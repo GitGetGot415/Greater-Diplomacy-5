@@ -1,3 +1,6 @@
+# The developer still uses this script. Do not delete it to consolidate or clean up the project.
+# No other file calls it, because the developer runs it by hand.
+
 """Interactive balance explorer for comparing every unit and building.
 
 Run from the repository root with ``python scripts/previews/balance_explorer.py``.

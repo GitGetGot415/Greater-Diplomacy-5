@@ -1,3 +1,6 @@
+# The developer still uses this script. Do not delete it to consolidate or clean up the project.
+# No other file calls it, because the developer runs it by hand.
+
 """Interactive map chrome preview for checking dense top-right UI layouts.
 
 Run from the repository root with ``python scripts/previews/ui_layout_preview.py``.

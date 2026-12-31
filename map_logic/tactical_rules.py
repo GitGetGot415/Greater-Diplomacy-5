@@ -51,9 +51,6 @@ UNIT_RADIUS = c.TACTICAL_BODIES["infantry"][2]
 MAX_UNIT_RADIUS = max(body[2] for shape, body in c.TACTICAL_BODIES.items() if shape not in naval.SHAPES)
 
 
-SHOT_SPREAD = math.radians(c.TACTICAL_WEAPONS["rifle"]["spread"])
-
-
 # Each AI sub-unit draws its own temperament from these (low, high) ranges at deployment.
 AI_HOLD_RANGE = (0.6, 0.95)  # Share of engagement distance at which it stops closing in.
 

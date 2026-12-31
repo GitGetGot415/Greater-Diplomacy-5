@@ -200,7 +200,6 @@ TUTORIAL_PANEL_STYLES = {
 # The main style applies to both the army editor and the custom emblem editor.
 ARMY_EDITOR_STYLES = {
     "main": {"color": EDITOR_BG, "gradient_strength": 0.0},
-    "name_field": {"color": c.COLOR_BLACK, "gradient_strength": 0.0},
     "emblem_preview": {"color": (10, 20, 40), "gradient_strength": 1.0},
 }
 

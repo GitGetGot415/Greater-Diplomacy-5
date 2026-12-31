@@ -140,8 +140,7 @@ def get_country_summary(context, country_id):
     economy_available = can_view_country_economy(context, country_id)
     economy = {"available": False, "resources": []}
     if economy_available:
-        # Older local maps and test doubles have no network presentation cache.
-        shared_economies = getattr(context, "country_economy_summaries", {})
+        shared_economies = context.country_economy_summaries
         if networked and country_id != viewer and country_id in shared_economies:
             economy = copy.deepcopy(shared_economies[country_id])
         elif not (session_state.is_realtime and country_id != viewer

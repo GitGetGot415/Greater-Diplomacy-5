@@ -146,60 +146,17 @@ class ValidationTests(unittest.TestCase):
         self.assertTrue(any("already a puppet" in p for p in problems))
 
 
-class LegacyStringTests(unittest.TestCase):
-    """Saves written before the rework can have any of these in flight."""
-
-    def test_ceasefire_becomes_a_white_peace(self):
-        agreement = deal.from_legacy_string(c.PEACE_WHITE_PEACE, "A", "B")
-        self.assertTrue(deal.is_white_peace(agreement))
-
-    def test_demand_claims_takes_from_the_target(self):
-        terms = f"{c.PEACE_DEMAND_CLAIMS} (Territories demanded: 12, 44, 91 + cores)"
-        clause = deal.clauses(deal.from_legacy_string(terms, "A", "B"))[0]
-
-        self.assertEqual(clause["type"], deal.TILES)
-        self.assertEqual((clause["from"], clause["to"]), ("B", "A"))
-        self.assertEqual(clause["ids"], [12, 44, 91])
-        self.assertTrue(clause["plus_originals"],
-                        "the old treaties also recovered occupied homeland")
-
-    def test_surrender_takes_from_the_proposer(self):
-        terms = f"{c.PEACE_SURRENDER} (Territories surrendered: 3, 7 + cores)"
-        clause = deal.clauses(deal.from_legacy_string(terms, "A", "B"))[0]
-
-        self.assertEqual((clause["from"], clause["to"]), ("A", "B"))
-        self.assertEqual(clause["ids"], [3, 7])
-
-    def test_prose_reads_as_the_white_peace_it_always_executed_as(self):
-        """The AI's own offers carried a sentence where the terms belonged, and
-        treaty_effects then fell back to PEACE_WHITE_PEACE. Same outcome, but
-        now it is written down rather than an accident of an empty parameter."""
-        agreement = deal.from_legacy_string(
-            "This war has cost us both too much. We propose terms.", "A", "B")
-        self.assertTrue(deal.is_white_peace(agreement))
-
-    def test_coerce_reads_the_old_four_key_trade_dict(self):
-        agreement = deal.coerce(
-            {"give_materials": 500, "take_fuel": 200, "puppet_state": "NONE"}, "A", "B")
-
-        moves = {(cl["from"], cl["to"], cl["resource"]): cl["amount"]
-                 for cl in deal.clauses(agreement)}
-        self.assertEqual(moves[("A", "B", "materials")], 500)
-        self.assertEqual(moves[("B", "A", "fuel")], 200)
-
-    def test_coerce_reads_the_old_puppet_toggle(self):
-        agreement = deal.coerce({"give_fuel": 1, "puppet_state": "SENDER"}, "A", "B")
-        vassalage = [cl for cl in deal.clauses(agreement) if cl["type"] == deal.VASSALIZE]
-        self.assertEqual(vassalage[0]["master"], "A")
-        self.assertEqual(vassalage[0]["subject"], "B")
-
-    def test_coerce_passes_a_real_deal_straight_through(self):
+class ReadTermsTests(unittest.TestCase):
+    def test_a_deal_is_returned_unchanged(self):
         agreement = deal.ceasefire_deal("A", "B")
-        self.assertIs(deal.coerce(agreement, "A", "B"), agreement)
+        self.assertIs(deal.read_terms(agreement, "A", "B", deal.KIND_PEACE), agreement)
 
-    def test_peace_hint_stops_a_dict_being_read_as_a_trade(self):
-        agreement = deal.coerce({}, "A", "B", kind=deal.KIND_PEACE)
-        self.assertTrue(deal.is_white_peace(agreement))
+    def test_an_offer_without_a_deal_is_an_empty_offer_of_its_kind(self):
+        for terms in (None, "This war has cost us both too much.", {}):
+            with self.subTest(terms=terms):
+                self.assertTrue(deal.is_white_peace(deal.read_terms(terms, "A", "B", deal.KIND_PEACE)))
+                trade = deal.read_terms(terms, "A", "B", deal.KIND_TRADE)
+                self.assertEqual((trade["kind"], deal.clauses(trade)), (deal.KIND_TRADE, []))
 
 
 class ValuationTests(unittest.TestCase):

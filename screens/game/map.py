@@ -43,7 +43,7 @@ from ui.camera.camera_handler import MapCamera
 from ui.camera import camera_handler
 from map_logic.diplomacy import guarantees, war_actions
 from map_logic.random_map import random_map_generator
-from ui.rendering import map_renderer, overlay_renderer, refresh_map
+from ui.rendering import army_markers, map_renderer, refresh_map, unit_render_index
 from ui.rendering.font_manager import fonts
 from ui.rendering.country_names import update_country_centers as calc_country_centers
 from screens.setup import player_setup
@@ -58,6 +58,10 @@ from map_logic.ai import ai_handler
 from map_logic.actions import unit_actions
 from ui.information import feedback_text, tooltip, ui_info_popup
 from data.number_utils import count_label
+
+
+# Only the progress display changes while the AI thinks. Fewer frames leave more time for the turn.
+TURN_PROGRESS_FPS = 20
 
 MAX_Y_TILT_FACTOR = 0.0 # The maximum compression of the Y axis (0.6 = 60% of original height)
 
@@ -118,6 +122,7 @@ class Map(StateAccess, Screen):
     unit_view_animation_from = 1.0
     slider_num_players = None
     btn_unit_view_toggle = None
+    btn_setup_ironman_mode = None
     _ignore_left_until_release = False
     _ignore_right_until_release = False
     _unit_roster_cache = None
@@ -130,7 +135,6 @@ class Map(StateAccess, Screen):
     deal_drafts = None
     hovered_combat_bubble = None
     strategic_unit_fade_states = None
-    army_custom_symbol_state = None
     army_panel_visible_in_orders = False
     # The turn loading screen's model threads panel (ui/panels/llm_threads_panel.py).
     llm_threads_open = False
@@ -278,7 +282,7 @@ class Map(StateAccess, Screen):
         economy_processor.initialize_income(self, skip=skip_initial_income)
         modding.emit("map_loaded", self)
         # Build unit membership after loading, before any planning-frame draw.
-        overlay_renderer._unit_render_index(self)
+        unit_render_index.index_for(self)
 
     def _init_session_state(self):
         self.scroll_state("country_actions").content_rect = pygame.Rect(
@@ -487,7 +491,6 @@ class Map(StateAccess, Screen):
         self.army_group_transition_states = {}
         # Army-card editing is local UI state like selection.  The edited
         # record itself still lives in nation_data and is saved/synchronized.
-        self.army_editor_state = None
         self.unassigned_army_card = None
         self.unassigned_army_country = None
         self._ignore_left_until_release = False
@@ -677,11 +680,11 @@ class Map(StateAccess, Screen):
             self.unit_stack_hitboxes = []
             self.unit_hover_hitboxes = []
             self.hovered_unit_stack = None
-            overlay_renderer._unit_render_index(self)
+            unit_render_index.index_for(self)
         map_buttons.update_button_states(self)
 
     def set_play_view_defaults(self):
-        """Apply the player-facing map view after country selection finishes."""
+        """Apply the unit view that players see after they choose a country, and while they choose one in tactical mode."""
         self.secondary_mode = "UNITS"
         self.show_country_names = False
 
@@ -689,11 +692,6 @@ class Map(StateAccess, Screen):
         """Apply the strategic country-picker's uncluttered political view."""
         self.secondary_mode = "BLANK"
         self.show_country_names = True
-
-    def set_tactical_view_defaults(self):
-        """Apply the unit-focused view used while choosing or playing tactically."""
-        self.secondary_mode = "UNITS"
-        self.show_country_names = False
 
     def focus_camera_on_country(self, country_id, animate=False):
         """Frame a country's core-territory center at the unit-visible zoom."""
@@ -707,7 +705,7 @@ class Map(StateAccess, Screen):
 
     def focus_camera_on_position(self, center, animate=False):
         """Frame a world position at the unit-visible zoom."""
-        marker_zoom = overlay_renderer.compact_unit_marker_zoom(self)
+        marker_zoom = army_markers.compact_unit_marker_zoom(self)
         detail_zoom = max(c.DEFAULT_COMPACT_UNIT_MARKER_ZOOM, marker_zoom or 0)
         target_zoom = max(
             self.min_zoom,
@@ -801,7 +799,7 @@ class Map(StateAccess, Screen):
         """
         if IS_WEB or not self.session.ai_is_thinking or turn_progress.threads_panel_available(self):
             return None
-        return c.TURN_PROGRESS_FPS
+        return TURN_PROGRESS_FPS
 
     def update_country_centers(self):
         """Calculates new label centers and text blobs for the map."""
@@ -949,9 +947,7 @@ class Map(StateAccess, Screen):
         """
         self._presentation_cache_revision = (
             self._presentation_cache_revision + 1)
-        # Lightweight map doubles may not initialize hover presentation state.
-        if hasattr(self, "_tooltip_building_stamp"):
-            tooltip.prepare_building_yields(self)
+        tooltip.prepare_building_yields(self)
         self._combat_bubble_records_cache = None
         self._combat_unit_view_cache = None
         self._unit_render_index_cache = None
@@ -969,7 +965,7 @@ class Map(StateAccess, Screen):
         # The next update serializes it once after the action that changed it.
         self._realtime_draft_dirty = True
         # Classification belongs to this state boundary, not the frame loop.
-        overlay_renderer._unit_render_index(self)
+        unit_render_index.index_for(self)
 
     def queue_editor_visual_refresh(self, *layers):
         """Record editor changes for one post-stroke visual-layer rebuild."""
@@ -1014,7 +1010,7 @@ class Map(StateAccess, Screen):
                 self.MAP_LAYER_REFRESHERS[layer](self)
             except KeyError as error:
                 raise ValueError(f"Unknown map layer: {layer!r}") from error
-        if "fog" in layers and hasattr(self, "_tooltip_building_stamp"):
+        if "fog" in layers:
             tooltip.prepare_building_yields(self)
 
     def shown_map_layers(self, layers):
@@ -1251,10 +1247,7 @@ class Map(StateAccess, Screen):
         return True
 
     def is_unit_selected(self, unit):
-        selected = self.selected_unit_ids
-        # ``id(unit)`` remains accepted for lightweight legacy test doubles,
-        # while live maps use the persistent identity introduced for armies.
-        return unit.get("unit_id") in selected or id(unit) in selected
+        return unit.get("unit_id") in self.selected_unit_ids
 
     def clear_map_unit_selection(self):
         self.selected_unit_ids.clear()
@@ -1264,7 +1257,6 @@ class Map(StateAccess, Screen):
         """Remove specific stacks without disturbing selections elsewhere."""
         for unit in units:
             self.selected_unit_ids.discard(unit.get("unit_id"))
-            self.selected_unit_ids.discard(id(unit))
 
     def select_map_units(self, units, additive=False, *, sound_kind="select_unit"):
         """Select commandable units represented by one or more visible stacks."""
@@ -1779,7 +1771,7 @@ class Map(StateAccess, Screen):
                         if session.sync_draft(self.realtime_player_id, turn, commands) is not False:
                             self._realtime_draft_fingerprint = fingerprint
                     except RealtimeError as error:
-                        self.show_feedback(f"Order update rejected: {error}")
+                        self.show_feedback(f"Order Update Rejected: {error}")
                 self._realtime_draft_dirty = False
         if self.session.is_realtime and self.realtime_client:
             # Local import: desktop-only real-time networking stays off web code paths.
@@ -1812,7 +1804,7 @@ class Map(StateAccess, Screen):
                             self.realtime_client.close()
                         self.realtime_client = None
                         self.show_feedback(
-                            f"Match ended by host: {message} Multiplayer actions are disabled."
+                            f"Match Ended by Host: {message} Multiplayer actions are disabled."
                             if event.get("type") == "shutdown" else
                             "Connection lost. Multiplayer actions are disabled; rejoin from the menu.")
                     else:

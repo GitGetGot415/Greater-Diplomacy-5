@@ -914,13 +914,6 @@ class FolderListState(Screen):
     def managed_dir(self):
         raise NotImplementedError
 
-    def list_folders(self, directory=None):
-        """Lists a directory's entries, creating it first if it is missing."""
-        directory = self.managed_dir if directory is None else directory
-        if not os.path.exists(directory):
-            os.makedirs(directory)
-        return os.listdir(directory)
-
     # ---------------------------------------------------------------- #
     #                         RENAME / DELETE                          #
     # ---------------------------------------------------------------- #
@@ -1174,7 +1167,7 @@ class EditorSliderScreen(EditorOverlayScreen):
         footer_y = p.bottom - self.FOOTER_Y_OFFSET
         self.elements = [
             make_back_button(self.exit_screen, style="map"),
-            Button(p.x + self.RESET_X, footer_y, "medium", "grey", self.RESET_LABEL, self.reset),
+            Button(p.x + self.RESET_X, footer_y, "medium", "red", self.RESET_LABEL, self.reset),
             Button(p.right - self.SAVE_RIGHT_OFFSET, footer_y, "medium", "green", "Save", self.save),
         ] + [slider for slider, _low, _high in self.rows]
 

@@ -10,12 +10,12 @@ from unittest import mock
 import pygame
 
 import data.constants as c
-from ui.dialogs import message_box
-from ui.dialogs.message_box import _NavigationIntroPopup
+from ui.dialogs import help_window
+from ui.dialogs.help_window import _NavigationIntroPopup
 from tests.stub_map_screen import map_double
 
 ROOT = Path(__file__).resolve().parents[1]
-SHIPPED_PATH = str(ROOT / message_box.TUTORIAL_PATH)
+SHIPPED_PATH = str(ROOT / help_window.TUTORIAL_PATH)
 
 
 def artificial_content(first_blocks=None):
@@ -38,7 +38,7 @@ def shipped_blocks(content):
 
 class HelpContentTests(unittest.TestCase):
     def test_shipped_content_loads(self):
-        self.assertTrue(message_box.load_tutorial(SHIPPED_PATH)["categories"])
+        self.assertTrue(help_window.load_tutorial(SHIPPED_PATH)["categories"])
 
     def test_invalid_content_names_the_field_to_correct(self):
         steps_item = {"heading": "H", "text": "T"}
@@ -56,7 +56,7 @@ class HelpContentTests(unittest.TestCase):
         )
         for content, field in cases:
             with self.subTest(field=field), self.assertRaisesRegex(ValueError, field):
-                message_box.validate_tutorial(content)
+                help_window.validate_tutorial(content)
 
     def test_mode_fields_accept_only_supported_modes_and_name_invalid_fields(self):
         for level in ("category", "topic"):
@@ -67,19 +67,19 @@ class HelpContentTests(unittest.TestCase):
                     entry = category if level == "category" else category["topics"][0]
                     entry["mode"] = mode
                     if mode in ("strategic", "tactical"):
-                        self.assertIs(message_box.validate_tutorial(content), content)
+                        self.assertIs(help_window.validate_tutorial(content), content)
                     else:
                         field = "categories[0]" + (".topics[0]" if level == "topic" else "") + ".mode"
                         with self.assertRaisesRegex(ValueError, re.escape(field)):
-                            message_box.validate_tutorial(content)
+                            help_window.validate_tutorial(content)
 
     def test_unreadable_file_names_its_path(self):
         with tempfile.TemporaryDirectory() as directory:
             path = str(Path(directory, "tutorial.json"))
             Path(path).write_text("{", encoding="utf-8")
-            self.addCleanup(message_box.load_tutorial.cache_clear)
+            self.addCleanup(help_window.load_tutorial.cache_clear)
             with self.assertRaisesRegex(ValueError, re.escape(path)):
-                message_box.load_tutorial(path)
+                help_window.load_tutorial(path)
 
     def test_every_named_icon_is_registered_at_startup(self):
         # main.py fills ui_elements.UI_ICONS. An unregistered name would leave
@@ -93,16 +93,16 @@ class HelpContentTests(unittest.TestCase):
                 registered.update(key.value for key in node.value.keys)
         self.assertTrue(registered)
 
-        content = message_box.load_tutorial(SHIPPED_PATH)
+        content = help_window.load_tutorial(SHIPPED_PATH)
         named = {category.get("icon") for category in content["categories"]}
         for block in shipped_blocks(content):
             named.update(item.get("icon") for item in block.get("items", []))
-            named.update(marker.group(1) for marker in message_box._ICON_MARKER.finditer(block.get("text", "")))
+            named.update(marker.group(1) for marker in help_window._ICON_MARKER.finditer(block.get("text", "")))
         named.discard(None)
         self.assertLessEqual(named, registered)
 
     def test_every_mouse_image_exists(self):
-        content = message_box.load_tutorial(SHIPPED_PATH)
+        content = help_window.load_tutorial(SHIPPED_PATH)
         images = [item["image"] for block in shipped_blocks(content)
                   if block["type"] == "mouse_buttons" for item in block["items"]]
         for image in images:
@@ -117,12 +117,12 @@ class HelpPopupTests(unittest.TestCase):
         self.addCleanup(setattr, _NavigationIntroPopup, "last_topic_index",
                         _NavigationIntroPopup.last_topic_index)
         self.map_stub = map_double(navigation_intro_popup=None, tactical_mode=False)
-        settings = mock.patch.object(message_box.queries, "get_settings", return_value={})
+        settings = mock.patch.object(help_window.queries, "get_settings", return_value={})
         self.saved_settings = settings.start()
         self.addCleanup(settings.stop)
 
     def popup(self, content=None):
-        with mock.patch.object(message_box, "load_tutorial", return_value=content or artificial_content()):
+        with mock.patch.object(help_window, "load_tutorial", return_value=content or artificial_content()):
             return _NavigationIntroPopup(self.map_stub)
 
     def click(self, popup, pos):
@@ -136,20 +136,20 @@ class HelpPopupTests(unittest.TestCase):
         for tactical_mode in (False, True):
             with self.subTest(tactical_mode=tactical_mode):
                 self.map_stub.session.tactical_mode = tactical_mode
-                name = message_box.settings_schema.intro_popup_setting(tactical_mode)
-                other = message_box.settings_schema.intro_popup_setting(not tactical_mode)
+                name = help_window.settings_schema.intro_popup_setting(tactical_mode)
+                other = help_window.settings_schema.intro_popup_setting(not tactical_mode)
                 saved = {name: True, other: True, "keybinds": {"BACK": None}}
                 self.saved_settings.return_value = saved
                 popup = self.popup()
                 self.assertFalse(popup.dont_show_again)
-                with mock.patch.object(message_box.queries, "save_cached_json") as save:
+                with mock.patch.object(help_window.queries, "save_cached_json") as save:
                     self.click(popup, popup.checkbox_rect.center)
                 expected = dict(saved, **{name: False})
                 save.assert_called_once_with("settings", expected)
                 self.saved_settings.return_value = expected
                 reopened = self.popup()
                 self.assertTrue(reopened.dont_show_again)
-                with mock.patch.object(message_box.queries, "save_cached_json") as save:
+                with mock.patch.object(help_window.queries, "save_cached_json") as save:
                     self.click(reopened, reopened.checkbox_rect.center)
                 save.assert_called_once_with("settings", saved)
 
@@ -158,14 +158,14 @@ class HelpPopupTests(unittest.TestCase):
         popup = self.popup()
         self.assertTrue(popup.dont_show_again)
         self.map_stub.session.tactical_mode = True
-        with mock.patch.object(message_box.queries, "save_cached_json") as save:
+        with mock.patch.object(help_window.queries, "save_cached_json") as save:
             self.click(popup, popup.checkbox_rect.center)
         self.assertTrue(popup.dont_show_again)
         save.assert_called_once_with("settings", {"show_strategic_intro_popup": False, "show_tactical_intro_popup": False})
 
     def test_category_rows_open_their_first_topic_and_topic_rows_select_topics(self):
         popup = self.popup()
-        with mock.patch.object(message_box.sound_effects, "play_ui_sound") as sound:
+        with mock.patch.object(help_window.sound_effects, "play_ui_sound") as sound:
             self.assertTrue(self.click(popup, self.rail_row(popup, "category", 1).center))
             self.assertEqual(popup.topics[popup.topic_index], (1, 0))
             sound.assert_called_once_with("select_category")
@@ -182,7 +182,7 @@ class HelpPopupTests(unittest.TestCase):
         self.click(popup, self.rail_row(popup, "category", 0).center)
         # Only the open category lists its topics.
         self.assertEqual({index for _rect, kind, index in popup.rail_rows if kind == "topic"}, {0, 1})
-        with mock.patch.object(message_box.sound_effects, "play_ui_sound") as sound:
+        with mock.patch.object(help_window.sound_effects, "play_ui_sound") as sound:
             self.click(popup, self.rail_row(popup, "topic", 1).center)
         self.assertEqual(popup.topic_index, 1)
         sound.assert_called_once_with("select_sub_category")
@@ -196,7 +196,7 @@ class HelpPopupTests(unittest.TestCase):
 
     def test_every_shipped_category_and_topic_can_be_opened(self):
         """Category additions must remain reachable through the real Help navigation."""
-        content = message_box.load_tutorial(SHIPPED_PATH)
+        content = help_window.load_tutorial(SHIPPED_PATH)
         for tactical in (False, True):
             self.map_stub.session.tactical_mode = tactical
             popup = self.popup(content)
@@ -212,7 +212,7 @@ class HelpPopupTests(unittest.TestCase):
 
     def test_shipped_categories_follow_the_requested_mode_restrictions(self):
         strategic_only = {"Aircraft", "Production", "Economy", "Research", "Diplomacy", "Units & Orders", "Combat"}
-        content = message_box.load_tutorial(SHIPPED_PATH)
+        content = help_window.load_tutorial(SHIPPED_PATH)
         for tactical in (False, True):
             with self.subTest(tactical=tactical):
                 self.map_stub.session.tactical_mode = tactical
@@ -248,8 +248,8 @@ class HelpPopupTests(unittest.TestCase):
         content = artificial_content()
         content["categories"][0]["topics"][0]["mode"] = "tactical"
         content["categories"][1]["mode"] = "strategic"
-        with mock.patch.object(message_box, "load_tutorial", return_value=content):
-            message_box.show_navigation_intro(self.map_stub)
+        with mock.patch.object(help_window, "load_tutorial", return_value=content):
+            help_window.show_navigation_intro(self.map_stub)
             popup = self.map_stub.navigation_intro_popup
             self.assertEqual(popup.topics[popup.topic_index], (0, 0))  # Shared "Two", source index 1.
             self.assertEqual(_NavigationIntroPopup.last_topic_index, 1)
@@ -259,15 +259,15 @@ class HelpPopupTests(unittest.TestCase):
             self.assertEqual(_NavigationIntroPopup.last_topic_index, 1)
 
             self.map_stub.session.tactical_mode = True
-            message_box.show_navigation_intro(self.map_stub, resume=True)
+            help_window.show_navigation_intro(self.map_stub, resume=True)
             popup = self.map_stub.navigation_intro_popup
             self.assertEqual(popup.topics[popup.topic_index], (0, 1))  # Same source topic, new visible index.
 
             self.map_stub.session.tactical_mode = False
-            message_box.show_navigation_intro(self.map_stub)
+            help_window.show_navigation_intro(self.map_stub)
             self.map_stub.navigation_intro_popup.select_topic(1)  # Strategic-only source topic 2.
             self.map_stub.session.tactical_mode = True
-            message_box.show_navigation_intro(self.map_stub, resume=True)
+            help_window.show_navigation_intro(self.map_stub, resume=True)
             popup = self.map_stub.navigation_intro_popup
             self.assertEqual(popup.topic_index, 0)  # Hidden remembered topic falls back to visible content.
             self.assertEqual(popup._page_buttons_enabled(), (False, True))
@@ -278,7 +278,7 @@ class HelpPopupTests(unittest.TestCase):
         content = artificial_content()
         content["categories"][0]["mode"] = "strategic"
         content["categories"][1]["mode"] = "tactical"
-        with mock.patch.object(message_box, "load_tutorial", return_value=content):
+        with mock.patch.object(help_window, "load_tutorial", return_value=content):
             popup = _NavigationIntroPopup(self.map_stub)
             surface = pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
             with mock.patch.object(popup, "_prepare_categories", wraps=popup._prepare_categories) as prepare:
@@ -318,20 +318,20 @@ class HelpPopupTests(unittest.TestCase):
         self.assertEqual(popup.topic_index, 0)
 
     def test_help_button_resumes_the_last_topic_and_a_fresh_game_starts_at_the_first(self):
-        with mock.patch.object(message_box, "load_tutorial", return_value=artificial_content()):
-            message_box.show_navigation_intro(self.map_stub)
+        with mock.patch.object(help_window, "load_tutorial", return_value=artificial_content()):
+            help_window.show_navigation_intro(self.map_stub)
             self.assertEqual(self.map_stub.navigation_intro_popup.topic_index, 0)
             self.map_stub.navigation_intro_popup.select_topic(2)
 
-            message_box.show_navigation_intro(self.map_stub, resume=True)
+            help_window.show_navigation_intro(self.map_stub, resume=True)
             self.assertEqual(self.map_stub.navigation_intro_popup.topic_index, 2)
 
-            message_box.show_navigation_intro(self.map_stub)
+            help_window.show_navigation_intro(self.map_stub)
             self.assertEqual(self.map_stub.navigation_intro_popup.topic_index, 0)
 
             # A player who closed every category gets them closed again.
             self.map_stub.navigation_intro_popup.select_topic(None)
-            message_box.show_navigation_intro(self.map_stub, resume=True)
+            help_window.show_navigation_intro(self.map_stub, resume=True)
             self.assertIsNone(self.map_stub.navigation_intro_popup.topic_index)
 
     def test_long_topics_scroll_with_the_wheel_and_scrollbar(self):
@@ -365,8 +365,8 @@ class HelpPopupTests(unittest.TestCase):
 
     def test_shipped_category_list_fits_with_any_category_open(self):
         """Rows past the list's bottom would be clipped and could not be clicked."""
-        with mock.patch.object(message_box, "load_tutorial",
-                               return_value=message_box.load_tutorial(SHIPPED_PATH)):
+        with mock.patch.object(help_window, "load_tutorial",
+                               return_value=help_window.load_tutorial(SHIPPED_PATH)):
             popup = _NavigationIntroPopup(self.map_stub)
         for category_index, first_topic in popup.first_topic.items():
             popup.select_topic(first_topic)

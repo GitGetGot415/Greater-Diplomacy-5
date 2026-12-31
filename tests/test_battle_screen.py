@@ -93,7 +93,8 @@ class BattleScreenTestCase(unittest.TestCase):
         self.addCleanup(self.province.pop, "units", None)
 
     def screen(self):
-        return battle_screen.Battle_Screen(self.map, self.province)
+        beside_orders = pygame.Rect(500, 20, c.SCREEN_WIDTH - 520, c.SCREEN_HEIGHT - 40)
+        return battle_screen.Battle_Screen(self.map, self.province, self.map, beside_orders)
 
     def battle(self):
         return combat_rules.build_battle(
@@ -125,13 +126,13 @@ class BuildAndPaintTests(BattleScreenTestCase):
                 width = combat_rules.combat_width_for_terrain(terrain)
                 slots = combat_rules.lane_slots(1, width)
                 screen = self.screen()
-                self.assertEqual(screen.battle.lanes[0].slots, slots)
-                self.assertEqual(len(screen.battle.lanes[0].a.front), slots)
+                self.assertEqual(screen.view.battle.lanes[0].slots, slots)
+                self.assertEqual(len(screen.view.battle.lanes[0].a.front), slots)
 
                 with mock.patch.object(screen, "label") as label:
                     screen.draw_body(self.surface)
                 summary = label.call_args_list[0].args[1]
-                self.assertIn(f"{screen.battle.width} of {width}", summary)
+                self.assertIn(f"{screen.view.battle.width} of {width}", summary)
 
                 roster_battles = []
                 build_battle = combat_rules.build_battle
@@ -154,48 +155,43 @@ class BuildAndPaintTests(BattleScreenTestCase):
         screen.refresh_ui()
         screen.draw(self.surface)
 
-        self.assertTrue(screen.battle.lanes)
+        self.assertTrue(screen.view.battle.lanes)
         self.assertTrue(screen.elements)
 
     def test_color_help_opens_shared_popup_with_one_sound_and_preserves_orders(self):
         from screens.game.orders import Orders_Screen
         from ui.navigation import modal_stack
 
-        for embedded in (False, True):
-            with self.subTest(embedded=embedded):
-                if embedded:
-                    orders = Orders_Screen()
-                    orders.start_with_province(self.province, self.map)
-                    orders.go_to_battle()
-                    screen = orders.battle_screen
-                else:
-                    screen = self.screen()
-                screen._select(1)
-                before = copy.deepcopy(self.province["units"])
-                button = next(element for element in screen.elements
-                              if getattr(element, "callback", None) == screen.show_color_help)
-                with mock.patch.object(sound_effects, "play_ui_sound") as sound:
-                    screen.handle_events([
-                        pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=button.rect.center, button=1),
-                        pygame.event.Event(pygame.MOUSEBUTTONUP, pos=button.rect.center, button=1)])
-                    sound.assert_called_once_with("info")
-                modal = modal_stack.active()
-                self.assertIsNotNone(modal)
-                try:
-                    modal.draw(self.surface)
-                    modal.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)])
-                    modal.update()
-                    self.assertFalse(screen.done)
-                    self.assertEqual(screen.selected_lane, 1)
-                    self.assertEqual(self.province["units"], before)
-                finally:
-                    if modal_stack.active() is modal:
-                        modal_stack.pop()
+        orders = Orders_Screen()
+        orders.start_with_province(self.province, self.map)
+        orders.go_to_battle()
+        screen = orders.battle_screen
+        screen._select(1)
+        before = copy.deepcopy(self.province["units"])
+        button = next(element for element in screen.elements
+                      if getattr(element, "callback", None) == screen.show_color_help)
+        with mock.patch.object(sound_effects, "play_ui_sound") as sound:
+            screen.handle_events([
+                pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=button.rect.center, button=1),
+                pygame.event.Event(pygame.MOUSEBUTTONUP, pos=button.rect.center, button=1)])
+            sound.assert_called_once_with("info")
+        modal = modal_stack.active()
+        self.assertIsNotNone(modal)
+        try:
+            modal.draw(self.surface)
+            modal.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)])
+            modal.update()
+            self.assertFalse(screen.done)
+            self.assertEqual(screen.view.selected_lane, 1)
+            self.assertEqual(self.province["units"], before)
+        finally:
+            if modal_stack.active() is modal:
+                modal_stack.pop()
 
     def test_overview_preserves_the_shared_fort_defense_entries(self):
         screen = self.screen()
         unit = self.province["units"][0]
-        row = screen.combat_row_data[id(unit)]
+        row = screen.view.combat_row_data[id(unit)]
         detailed_entries = [(c.ICON_ATTACK, "20"), (c.ICON_HEALTH, "100"),
                             (c.ICON_DEFENSE, "7 + 5")]
         with mock.patch.dict(row, defense=7, fort=5, entries=detailed_entries):
@@ -224,7 +220,6 @@ class BuildAndPaintTests(BattleScreenTestCase):
         orders.draw(self.surface)
 
         self.assertIsNotNone(orders.battle_screen)
-        self.assertTrue(orders.battle_screen.embedded)
         self.assertFalse(army_panel._visible(self.map, orders))
 
     def test_combat_bubble_entry_opens_the_battle_inspector(self):
@@ -238,7 +233,6 @@ class BuildAndPaintTests(BattleScreenTestCase):
 
         select_units.assert_not_called()
         self.assertIsNotNone(orders.battle_screen)
-        self.assertTrue(orders.battle_screen.embedded)
         self.assertFalse(self.map._orders_entered_from_combat_bubble)
 
     def test_combat_bubble_orders_exit_returns_to_the_map(self):
@@ -259,19 +253,19 @@ class BuildAndPaintTests(BattleScreenTestCase):
 
     def test_selecting_the_other_lane_repaints(self):
         screen = self.screen()
-        self.assertGreater(len(screen.battle.lanes), 1)
+        self.assertGreater(len(screen.view.battle.lanes), 1)
 
         screen._select(1)
         screen.draw(self.surface)
 
-        self.assertEqual(screen.selected_lane, 1)
+        self.assertEqual(screen.view.selected_lane, 1)
 
     def test_lane_outlook_is_rebuilt_for_the_selected_lane(self):
         screen = self.screen()
         self.assertIsInstance(screen.lane_outcome, dict)
 
-        with mock.patch.object(screen, "_estimate_lane_outcome",
-                               wraps=screen._estimate_lane_outcome) as estimate:
+        with mock.patch.object(screen.view, "estimate_outcome",
+                               wraps=screen.view.estimate_outcome) as estimate:
             screen._select(1)
 
         self.assertEqual(estimate.call_args.args[0].index, 1)
@@ -297,7 +291,7 @@ class BuildAndPaintTests(BattleScreenTestCase):
         screen = self.screen()
         screen.draw(self.surface)
 
-        self.assertEqual(screen.battle.lanes, [])
+        self.assertEqual(screen.view.battle.lanes, [])
 
     def test_fog_of_war_hides_the_order_of_battle(self):
         self.map.visible_provinces = set()
@@ -306,7 +300,7 @@ class BuildAndPaintTests(BattleScreenTestCase):
         screen = self.screen()
         screen.draw(self.surface)
 
-        self.assertFalse(screen.visible)
+        self.assertFalse(screen.view.visible)
         # Nothing but the footer buttons: no lane rows, no unit rows.
         self.assertFalse([el for el in screen.elements if getattr(el, "pane", None)])
 
@@ -325,8 +319,8 @@ class LaneOrderTests(BattleScreenTestCase):
 
     def test_the_screen_only_offers_the_player_s_own_units(self):
         screen = self.screen()
-        self.assertTrue(screen.my_units())
-        for unit in screen.my_units():
+        self.assertTrue(screen.view.my_units())
+        for unit in screen.view.my_units():
             self.assertEqual(unit["owner"], self.a)
 
 
@@ -343,12 +337,12 @@ class BattleEditorTests(BattleScreenTestCase):
 
     def own_row(self, screen, pane):
         return next((rect, unit) for rect, (unit, _note) in screen.row_paint[pane]
-                    if screen.can_command(unit))
+                    if screen.view.can_command(unit))
 
     def test_disabled_front_spaces_reject_reserve_drops_without_changing_capacity(self):
         screen = self.editor()
         pane = battle_screen.PANE_FRONT
-        start, reserve = self.own_row(screen, battle_screen.PANE_RESERVE)
+        start, reserve = self.own_row(screen, battle_editor.PANE_RESERVE)
         disabled = next(rect for rect in screen.disabled_slots[pane]
                         if screen.regions[pane].collidepoint(rect.center))
         self.assertFalse(any(rect.collidepoint(disabled.center)
@@ -373,10 +367,10 @@ class BattleEditorTests(BattleScreenTestCase):
         screen = self.screen()
         before = copy.deepcopy(self.province["units"])
         pane = battle_screen.PANE_FRONT
-        reserve_ids = {id(unit) for unit in screen.bench()}
+        reserve_ids = {id(unit) for unit in screen.view.bench()}
         for is_reserve in (False, True):
             rect = next(rect for rect, (unit, _note) in screen.row_paint[pane]
-                        if screen.can_command(unit) and (id(unit) in reserve_ids) == is_reserve)
+                        if screen.view.can_command(unit) and (id(unit) in reserve_ids) == is_reserve)
             pos = rect.clip(screen.regions[pane]).center
             with mock.patch.object(pygame.mouse, "get_pos", return_value=pos):
                 screen.handle_events([
@@ -388,7 +382,7 @@ class BattleEditorTests(BattleScreenTestCase):
         from ui.navigation import modal_stack
         screen = self.editor()
         _rect, front = self.own_row(screen, battle_screen.PANE_FRONT)
-        screen.drop_unit(front, battle_screen.PANE_RESERVE)
+        screen.drop_unit(front, battle_editor.PANE_RESERVE)
         before = copy.deepcopy(self.province["units"])
         positions = {key: [id(unit) if unit is not None else None for unit in slots]
                      for key, slots in screen.front_slots.items()}
@@ -417,7 +411,7 @@ class BattleEditorTests(BattleScreenTestCase):
         from ui.navigation import modal_stack
         screen = self.editor()
         _rect, front = self.own_row(screen, battle_screen.PANE_FRONT)
-        screen.drop_unit(front, battle_screen.PANE_RESERVE)
+        screen.drop_unit(front, battle_editor.PANE_RESERVE)
         before = copy.deepcopy(self.province['units'])
         positions = {key: [id(unit) if unit is not None else None for unit in slots]
                      for key, slots in screen.front_slots.items()}
@@ -447,7 +441,7 @@ class BattleEditorTests(BattleScreenTestCase):
 
     def test_confirmed_organize_runs_automatic_assignment_once(self):
         screen = self.editor()
-        ours = screen.my_units()
+        ours = screen.view.my_units()
         ours[0].update(health=1, max_health=100)
         for unit in ours:
             unit['lane_target'] = self.x
@@ -488,21 +482,21 @@ class BattleEditorTests(BattleScreenTestCase):
     def test_outlook_uses_the_overview_forecast_for_the_selected_lane(self):
         screen = self.editor()
         forecast = {"winner_side": 0, "turns": 3}
-        with mock.patch.object(screen.overview, "_estimate_lane_outcome", return_value=forecast) as estimate, \
-                mock.patch.object(screen.overview, "_paint_outcome",
-                                  wraps=screen.overview._paint_outcome) as paint:
+        with mock.patch.object(screen.view, "estimate_outcome", return_value=forecast) as estimate, \
+                mock.patch.object(screen.view, "draw_outcome",
+                                  wraps=screen.view.draw_outcome) as paint:
             screen._select(1)
         self.assertEqual(estimate.call_args.args[0].index, 1)
         self.assertIs(screen.lane_outcome, forecast)
-        self.assertIs(paint.call_args.kwargs["outcome"], forecast)
+        self.assertIs(paint.call_args.args[3], forecast)
 
     def test_outlook_refreshes_after_unit_changes_and_reset(self):
         screen = self.editor()
         _rect, front = self.own_row(screen, battle_screen.PANE_FRONT)
         first = {"winner_side": 0, "turns": 2}
         second = {"winner_side": 1, "turns": 4}
-        with mock.patch.object(screen.overview, "_estimate_lane_outcome", side_effect=[first, second]) as estimate:
-            self.assertTrue(screen.drop_unit(front, battle_screen.PANE_RESERVE))
+        with mock.patch.object(screen.view, "estimate_outcome", side_effect=[first, second]) as estimate:
+            self.assertTrue(screen.drop_unit(front, battle_editor.PANE_RESERVE))
             self.assertIs(screen.lane_outcome, first)
             screen.reset_assignments()
             self.assertIs(screen.lane_outcome, second)
@@ -540,12 +534,12 @@ class BattleEditorTests(BattleScreenTestCase):
         self.assertIs(orders.battle_screen, screen)
         self.assertEqual(orders.scroll.value, previous_scroll)
         self.assertEqual(set(self.map.selected_unit_ids), previous_selection)
-        self.assertEqual(screen.selected_lane, 1)
+        self.assertEqual(screen.view.selected_lane, 1)
         self.assertFalse(screen.done)
 
     def test_dragging_a_reserve_onto_a_front_unit_swaps_them(self):
         screen = self.editor()
-        start_rect, reserve = self.own_row(screen, battle_screen.PANE_RESERVE)
+        start_rect, reserve = self.own_row(screen, battle_editor.PANE_RESERVE)
         end_rect, front = self.own_row(screen, battle_screen.PANE_FRONT)
         start, end = start_rect.center, end_rect.center
         screen.handle_events([
@@ -564,7 +558,7 @@ class BattleEditorTests(BattleScreenTestCase):
         _rect, front = self.own_row(screen, battle_screen.PANE_FRONT)
         _lane, _near, far = screen.current()
         front["lane_target"] = far.nations[0]
-        self.assertTrue(screen.drop_unit(front, battle_screen.PANE_RESERVE))
+        self.assertTrue(screen.drop_unit(front, battle_editor.PANE_RESERVE))
         self.assertNotIn("lane_target", front)
         self.assertNotIn("combat_stance", front)
         self.assertNotIn(id(front), screen.seated())
@@ -583,11 +577,11 @@ class BattleEditorTests(BattleScreenTestCase):
         self.assertNotIn(id(unit), screen.seated())
         self.assertEqual(sum(current is unit for current in screen.current()[1].reserve), 1)
 
-        self.assertTrue(screen.drop_unit(unit, battle_screen.PANE_RESERVE))
+        self.assertTrue(screen.drop_unit(unit, battle_editor.PANE_RESERVE))
         self.assertNotIn('combat_stance', unit)
         self.assertNotIn(id(unit), screen.seated())
         self.assertEqual(sum(current is unit for current in screen.current()[1].reserve), 1)
-        self.assertFalse(screen.drop_unit(unit, battle_screen.PANE_RESERVE))
+        self.assertFalse(screen.drop_unit(unit, battle_editor.PANE_RESERVE))
 
         self.assertTrue(screen.drop_unit(unit, battle_editor.PANE_HELD))
         self.assertTrue(screen.drop_unit(unit, battle_screen.PANE_FRONT, slot_index=index))
@@ -606,7 +600,7 @@ class BattleEditorTests(BattleScreenTestCase):
         for top, bottom in battle_editor.OPPOSING_PANES:
             self.assertEqual(screen.regions[top], before[bottom])
             self.assertEqual(screen.regions[bottom], before[top])
-        start, unit = self.own_row(screen, battle_screen.PANE_RESERVE)
+        start, unit = self.own_row(screen, battle_editor.PANE_RESERVE)
         screen.handle_events([
             pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=start.center, button=1),
             pygame.event.Event(pygame.MOUSEBUTTONUP, pos=screen.regions[battle_editor.PANE_HELD].center, button=1)])
@@ -616,7 +610,7 @@ class BattleEditorTests(BattleScreenTestCase):
 
     def test_dragging_a_reserve_to_held_and_back_changes_its_hold_preference(self):
         screen = self.editor()
-        start, unit = self.own_row(screen, battle_screen.PANE_RESERVE)
+        start, unit = self.own_row(screen, battle_editor.PANE_RESERVE)
         screen.handle_events([
             pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=start.center, button=1),
             pygame.event.Event(pygame.MOUSEBUTTONUP, pos=screen.regions[battle_editor.PANE_HELD].center, button=1)])
@@ -625,7 +619,7 @@ class BattleEditorTests(BattleScreenTestCase):
         start = next(rect for rect, (current, _note) in screen.row_paint[battle_editor.PANE_HELD] if current is unit)
         screen.handle_events([
             pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=start.center, button=1),
-            pygame.event.Event(pygame.MOUSEBUTTONUP, pos=screen.regions[battle_screen.PANE_RESERVE].center, button=1)])
+            pygame.event.Event(pygame.MOUSEBUTTONUP, pos=screen.regions[battle_editor.PANE_RESERVE].center, button=1)])
         self.assertNotIn('combat_stance', unit)
         self.assertNotIn(id(unit), screen.seated())
         self.assertIsNone(screen.drag_unit)
@@ -637,24 +631,24 @@ class BattleEditorTests(BattleScreenTestCase):
             queries.create_unit_dict("Infantry", owner, library)
             for owner in (self.x, self.y) for _ in range(3)]
         screen = self.editor()
-        self.assertEqual(screen.battle.shares[id(defender)], 2)
+        self.assertEqual(screen.view.battle.shares[id(defender)], 2)
         return screen, defender
 
     def test_placing_a_lone_defender_in_either_lane_restores_both_fronts(self):
         for enemy in (self.x, self.y):
             with self.subTest(enemy=enemy):
                 screen, defender = self.three_way_editor_with_lone_defender()
-                required = [lane for lane in screen.battle.lanes
-                            if any(unit is defender for unit in screen.overview.near_far(lane)[0].front)]
-                chosen = next(lane for lane in required if enemy in screen.overview.near_far(lane)[1].nations)
+                required = [lane for lane in screen.view.battle.lanes
+                            if any(unit is defender for unit in screen.view.near_far(lane)[0].front)]
+                chosen = next(lane for lane in required if enemy in screen.view.near_far(lane)[1].nations)
                 screen._select(chosen.index)
-                self.assertTrue(screen.drop_unit(defender, battle_screen.PANE_RESERVE))
+                self.assertTrue(screen.drop_unit(defender, battle_editor.PANE_RESERVE))
                 others = {index: [id(unit) if unit is not None else None for unit in slots]
                           for index, slots in screen.front_slots.items()
                           if index not in {lane.index for lane in required}}
                 units_before = list(self.province["units"])
                 foreign_before = copy.deepcopy(units_before[1:])
-                start, unit = self.own_row(screen, battle_screen.PANE_RESERVE)
+                start, unit = self.own_row(screen, battle_editor.PANE_RESERVE)
                 end = screen.empty_slots[battle_screen.PANE_FRONT][0][0].center
                 self.assertIs(unit, defender)
                 screen.handle_events([
@@ -674,13 +668,13 @@ class BattleEditorTests(BattleScreenTestCase):
 
     def test_returning_shared_defender_to_reserves_removes_all_its_copies(self):
         screen, defender = self.three_way_editor_with_lone_defender()
-        required = [lane.index for lane in screen.battle.lanes
-                    if any(unit is defender for unit in screen.overview.near_far(lane)[0].front)]
+        required = [lane.index for lane in screen.view.battle.lanes
+                    if any(unit is defender for unit in screen.view.near_far(lane)[0].front)]
         screen._select(required[0])
-        screen.drop_unit(defender, battle_screen.PANE_RESERVE)
+        screen.drop_unit(defender, battle_editor.PANE_RESERVE)
         screen.drop_unit(defender, battle_screen.PANE_FRONT)
         screen._select(required[1])
-        self.assertTrue(screen.drop_unit(defender, battle_screen.PANE_RESERVE))
+        self.assertTrue(screen.drop_unit(defender, battle_editor.PANE_RESERVE))
         self.assertFalse(any(unit is defender for slots in screen.front_slots.values() for unit in slots))
         self.assertEqual(sum(unit is defender for unit in screen.current()[1].reserve), 1)
 
@@ -689,23 +683,23 @@ class BattleEditorTests(BattleScreenTestCase):
         first_lane, _near, _far = screen.current()
         _rect, first = self.own_row(screen, battle_screen.PANE_FRONT)
         first_index = next(index for index, unit in enumerate(screen.front_slots[first_lane.index]) if unit is first)
-        screen.drop_unit(first, battle_screen.PANE_RESERVE)
-        other_lane = next(lane for lane in screen.battle.lanes if lane.index != first_lane.index
-                          and any(unit is not None and screen.can_command(unit)
+        screen.drop_unit(first, battle_editor.PANE_RESERVE)
+        other_lane = next(lane for lane in screen.view.battle.lanes if lane.index != first_lane.index
+                          and any(unit is not None and screen.view.can_command(unit)
                                   for unit in screen.front_slots[lane.index]))
         screen._select(other_lane.index)
         _rect, other = self.own_row(screen, battle_screen.PANE_FRONT)
-        screen.drop_unit(other, battle_screen.PANE_RESERVE)
+        screen.drop_unit(other, battle_editor.PANE_RESERVE)
         expected = [id(unit) if unit is not None else None for unit in screen.front_slots[other_lane.index]]
         screen._select(first_lane.index)
         self.assertTrue(screen.drop_unit(first, battle_screen.PANE_FRONT, slot_index=first_index))
-        self.assertEqual(screen.battle.shares[id(first)], 1)
+        self.assertEqual(screen.view.battle.shares[id(first)], 1)
         self.assertEqual([id(unit) if unit is not None else None
                           for unit in screen.front_slots[other_lane.index]], expected)
 
     def test_dropping_outside_the_lists_changes_nothing(self):
         screen = self.editor()
-        rect, _unit = self.own_row(screen, battle_screen.PANE_RESERVE)
+        rect, _unit = self.own_row(screen, battle_editor.PANE_RESERVE)
         before = copy.deepcopy(self.province["units"])
         outside = (0, 0)
         screen.handle_events([
@@ -718,16 +712,16 @@ class BattleEditorTests(BattleScreenTestCase):
         screen = self.editor()
         lane, _near, _far = screen.current()
         before = list(screen.front_slots[lane.index])
-        front = next(unit for unit in before if unit is not None and screen.can_command(unit))
+        front = next(unit for unit in before if unit is not None and screen.view.can_command(unit))
         index = next(index for index, unit in enumerate(before) if unit is front)
-        self.assertTrue(screen.drop_unit(front, battle_screen.PANE_RESERVE))
+        self.assertTrue(screen.drop_unit(front, battle_editor.PANE_RESERVE))
         expected = list(before)
         expected[index] = None
         self.assertEqual([id(unit) if unit is not None else None for unit in screen.front_slots[lane.index]],
                          [id(unit) if unit is not None else None for unit in expected])
         self.assertIn(id(front), {id(unit) for unit in screen.current()[1].reserve})
 
-        screen._select(next(index for index in range(len(screen.battle.lanes)) if index != lane.index))
+        screen._select(next(index for index in range(len(screen.view.battle.lanes)) if index != lane.index))
         screen._select(lane.index)
         screen.refresh_ui()
         screen.update()
@@ -738,11 +732,11 @@ class BattleEditorTests(BattleScreenTestCase):
         lane, _near, _far = screen.current()
         _rect, front = self.own_row(screen, battle_screen.PANE_FRONT)
         index = next(index for index, unit in enumerate(screen.front_slots[lane.index]) if unit is front)
-        self.assertTrue(screen.drop_unit(front, battle_screen.PANE_RESERVE))
+        self.assertTrue(screen.drop_unit(front, battle_editor.PANE_RESERVE))
         expected = list(screen.front_slots[lane.index])
         reserve_rect, reserve = next((rect, unit) for rect, (unit, _note)
-                                     in screen.row_paint[battle_screen.PANE_RESERVE]
-                                     if screen.can_command(unit) and unit is not front)
+                                     in screen.row_paint[battle_editor.PANE_RESERVE]
+                                     if screen.view.can_command(unit) and unit is not front)
         end = next(rect.center for rect, slot in screen.empty_slots[battle_screen.PANE_FRONT] if slot == index)
         screen.handle_events([
             pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=reserve_rect.center, button=1),
@@ -754,13 +748,13 @@ class BattleEditorTests(BattleScreenTestCase):
     def test_all_own_front_units_can_be_removed_without_autofill(self):
         screen = self.editor()
         own_front = {id(unit): unit for slots in screen.front_slots.values() for unit in slots
-                     if unit is not None and screen.can_command(unit)}
+                     if unit is not None and screen.view.can_command(unit)}
         for unit in own_front.values():
-            self.assertTrue(screen.drop_unit(unit, battle_screen.PANE_RESERVE))
-        self.assertTrue(all(unit is None or not screen.can_command(unit)
+            self.assertTrue(screen.drop_unit(unit, battle_editor.PANE_RESERVE))
+        self.assertTrue(all(unit is None or not screen.view.can_command(unit)
                             for slots in screen.front_slots.values() for unit in slots))
         screen.reset_assignments()
-        self.assertTrue(any(unit is not None and screen.can_command(unit)
+        self.assertTrue(any(unit is not None and screen.view.can_command(unit)
                             for slots in screen.front_slots.values() for unit in slots))
 
     def test_front_card_can_be_moved_to_a_vacant_position(self):
@@ -768,12 +762,12 @@ class BattleEditorTests(BattleScreenTestCase):
         self.enterContext(mock.patch.object(combat_rules, "combat_width_for_terrain", return_value=24))
         screen = self.editor()
         lane, near, _far = screen.current()
-        ours = [unit for unit in near.front if screen.can_command(unit)]
+        ours = [unit for unit in near.front if screen.view.can_command(unit)]
         removed, moved = ours[:2]
         original = list(screen.front_slots[lane.index])
         empty_index = next(index for index, unit in enumerate(original) if unit is removed)
         old_index = next(index for index, unit in enumerate(original) if unit is moved)
-        self.assertTrue(screen.drop_unit(removed, battle_screen.PANE_RESERVE))
+        self.assertTrue(screen.drop_unit(removed, battle_editor.PANE_RESERVE))
         self.assertTrue(screen.drop_unit(moved, battle_screen.PANE_FRONT, slot_index=empty_index))
         self.assertIs(screen.front_slots[lane.index][empty_index], moved)
         self.assertIsNone(screen.front_slots[lane.index][old_index])
@@ -782,14 +776,14 @@ class BattleEditorTests(BattleScreenTestCase):
         from ui import dialogs
         screen = self.editor()
         _rect, front = self.own_row(screen, battle_screen.PANE_FRONT)
-        self.assertTrue(screen.drop_unit(front, battle_screen.PANE_RESERVE))
+        self.assertTrue(screen.drop_unit(front, battle_editor.PANE_RESERVE))
         self.assertTrue(any(unit is None for slots in screen.front_slots.values() for unit in slots))
         with mock.patch.object(dialogs, "ask_yes_no") as ask:
             screen.exit_screen()
         self.assertFalse(screen.done)
         ask.call_args.kwargs["on_result"](True)
         self.assertTrue(screen.done)
-        for lane in screen.overview.battle.lanes:
+        for lane in screen.view.battle.lanes:
             self.assertTrue(lane.a.front)
             self.assertTrue(lane.b.front)
 
@@ -797,7 +791,7 @@ class BattleEditorTests(BattleScreenTestCase):
         from ui.navigation import modal_stack
         screen = self.editor()
         _rect, front = self.own_row(screen, battle_screen.PANE_FRONT)
-        screen.drop_unit(front, battle_screen.PANE_RESERVE)
+        screen.drop_unit(front, battle_editor.PANE_RESERVE)
         before = copy.deepcopy(self.province["units"])
         positions = {key: [id(unit) if unit is not None else None for unit in slots]
                      for key, slots in screen.front_slots.items()}
@@ -826,7 +820,7 @@ class BattleEditorTests(BattleScreenTestCase):
         from ui.navigation import modal_stack
         screen = self.editor()
         _rect, front = self.own_row(screen, battle_screen.PANE_FRONT)
-        screen.drop_unit(front, battle_screen.PANE_RESERVE)
+        screen.drop_unit(front, battle_editor.PANE_RESERVE)
         screen.handle_back_key()
         modal = modal_stack.active()
         self.assertIsNotNone(modal)
@@ -845,8 +839,8 @@ class BattleEditorTests(BattleScreenTestCase):
         screen = self.editor()
         lane, _near, _far = screen.current()
         _rect, front = self.own_row(screen, battle_screen.PANE_FRONT)
-        screen.drop_unit(front, battle_screen.PANE_RESERVE)
-        screen._select(next(index for index in range(len(screen.battle.lanes)) if index != lane.index))
+        screen.drop_unit(front, battle_editor.PANE_RESERVE)
+        screen._select(next(index for index in range(len(screen.view.battle.lanes)) if index != lane.index))
         with mock.patch.object(dialogs, "ask_yes_no") as ask:
             screen.handle_back_key()
             screen.handle_back_key()
@@ -879,7 +873,7 @@ class BattleEditorTests(BattleScreenTestCase):
         from ui import dialogs
         screen = self.editor()
         _rect, front = self.own_row(screen, battle_screen.PANE_FRONT)
-        screen.drop_unit(front, battle_screen.PANE_RESERVE)
+        screen.drop_unit(front, battle_editor.PANE_RESERVE)
         with mock.patch.object(dialogs, "ask_yes_no") as ask, \
                 mock.patch.object(self.map.session, "player_country", self.x):
             screen.update()
@@ -888,7 +882,7 @@ class BattleEditorTests(BattleScreenTestCase):
 
     def test_reset_removes_manual_pins_and_rotates_wounded_units(self):
         screen = self.editor()
-        ours = screen.my_units()
+        ours = screen.view.my_units()
         hurt = ours[0]
         hurt["health"], hurt["max_health"] = 1, 100
         for unit in ours:
@@ -901,13 +895,13 @@ class BattleEditorTests(BattleScreenTestCase):
 
     def test_foreign_units_and_allied_front_rows_cannot_be_changed(self):
         screen = self.editor()
-        _rect, reserve = self.own_row(screen, battle_screen.PANE_RESERVE)
+        _rect, reserve = self.own_row(screen, battle_editor.PANE_RESERVE)
         _lane, near, far = screen.current()
         ally = next(unit for unit in near.front if unit["owner"] != self.a)
         enemy = far.front[0]
         before = copy.deepcopy(self.province["units"])
         self.assertFalse(screen.drop_unit(reserve, battle_screen.PANE_FRONT, ally))
-        self.assertFalse(screen.drop_unit(enemy, battle_screen.PANE_RESERVE))
+        self.assertFalse(screen.drop_unit(enemy, battle_editor.PANE_RESERVE))
         self.assertFalse(screen.drop_unit(enemy, battle_editor.PANE_HELD))
         self.assertFalse(screen.drop_unit(ally, battle_editor.PANE_HELD))
         self.assertEqual(self.province["units"], before)
@@ -927,7 +921,7 @@ class BattleEditorTests(BattleScreenTestCase):
 
     def test_stale_unit_reference_cannot_be_dropped(self):
         screen = self.editor()
-        _rect, reserve = self.own_row(screen, battle_screen.PANE_RESERVE)
+        _rect, reserve = self.own_row(screen, battle_editor.PANE_RESERVE)
         self.province["units"] = [unit for unit in self.province["units"] if unit is not reserve]
         before = copy.deepcopy(self.province["units"])
         self.assertFalse(screen.drop_unit(reserve, battle_screen.PANE_FRONT))
@@ -935,7 +929,7 @@ class BattleEditorTests(BattleScreenTestCase):
 
     def test_snapshot_change_during_drag_cancels_the_drop(self):
         screen = self.editor()
-        start, _reserve = self.own_row(screen, battle_screen.PANE_RESERVE)
+        start, _reserve = self.own_row(screen, battle_editor.PANE_RESERVE)
         end, _front = self.own_row(screen, battle_screen.PANE_FRONT)
         before = copy.deepcopy(self.province["units"])
         screen.handle_events([pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=start.center, button=1)])
@@ -947,7 +941,7 @@ class BattleEditorTests(BattleScreenTestCase):
     def test_invalid_batch_changes_no_units(self):
         from map_logic.actions import unit_actions
         screen = self.editor()
-        own = screen.my_units()[0]
+        own = screen.view.my_units()[0]
         foreign = next(unit for unit in self.province["units"] if unit["owner"] != self.a)
         before = copy.deepcopy(self.province["units"])
         for changes in ([(own, None, True), (foreign, None, True)],
@@ -960,7 +954,7 @@ class BattleEditorTests(BattleScreenTestCase):
         self.enterContext(mock.patch.object(combat_rules, "combat_width_for_terrain", return_value=120))
         screen = self.editor()
         _rect, unit = self.own_row(screen, battle_screen.PANE_FRONT)
-        self.assertTrue(screen.drop_unit(unit, battle_screen.PANE_RESERVE))
+        self.assertTrue(screen.drop_unit(unit, battle_editor.PANE_RESERVE))
         pane = battle_screen.PANE_FRONT
         initially_visible = {index for rect, index in screen.empty_slots[pane]
                              if screen.regions[pane].collidepoint(rect.center)}
@@ -989,7 +983,7 @@ class BattleEditorTests(BattleScreenTestCase):
                              if index not in initially_visible
                              and screen.regions[pane].collidepoint(rect.center))
         source = next(rect.center for rect, (candidate, _note)
-                      in screen.row_paint[battle_screen.PANE_RESERVE] if candidate is unit)
+                      in screen.row_paint[battle_editor.PANE_RESERVE] if candidate is unit)
         screen.handle_events([
             pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=source, button=1),
             pygame.event.Event(pygame.MOUSEBUTTONUP, pos=target, button=1)])
@@ -1003,7 +997,7 @@ class BattleEditorTests(BattleScreenTestCase):
             queries.create_unit_dict("Infantry", self.a, library) for _ in range(30))
         screen = self.editor()
         screen.draw(self.surface)
-        pane = battle_screen.PANE_RESERVE
+        pane = battle_editor.PANE_RESERVE
         track = screen.pane(pane).track
         self.assertIsNotNone(track)
         before = copy.deepcopy(self.province["units"])
@@ -1033,7 +1027,7 @@ class BattleEditorTests(BattleScreenTestCase):
             pygame.event.Event(pygame.MOUSEBUTTONUP, pos=pos, button=1)])
         self.assertLess(screen.pane_scroll(pane), 0)
         self.assertEqual(screen.pane_scroll(pane), screen.pane_scroll_limit(pane))
-        self.assertEqual(screen.pane_scroll(battle_screen.PANE_RESERVE), 0)
+        self.assertEqual(screen.pane_scroll(battle_editor.PANE_RESERVE), 0)
         self.assertEqual(self.province['units'], before)
 
     def test_enemy_cards_cannot_be_dragged(self):
@@ -1076,7 +1070,7 @@ class BattleEditorTests(BattleScreenTestCase):
     def test_idle_frames_use_cached_battle_data(self):
         screen = self.editor()
         with mock.patch.object(combat_rules, "build_battle") as build, \
-                mock.patch.object(screen.overview, "_estimate_lane_outcome") as estimate:
+                mock.patch.object(screen.view, "estimate_outcome") as estimate:
             screen.draw(self.surface)
             screen.update()
             screen.draw(self.surface)
@@ -1093,7 +1087,7 @@ class BattleEditorTests(BattleScreenTestCase):
                 mock.patch.object(self.map, "realtime_session", session), \
                 mock.patch.object(self.map, "realtime_player_id", "fixture"):
             before = copy.deepcopy(self.province["units"])
-            self.assertFalse(screen.drop_unit(front, battle_screen.PANE_RESERVE))
+            self.assertFalse(screen.drop_unit(front, battle_editor.PANE_RESERVE))
             self.assertFalse(screen.drop_unit(front, battle_editor.PANE_HELD))
             screen.reset_assignments()
             self.assertEqual(self.province["units"], before)
@@ -1108,7 +1102,7 @@ class SideReserveTests(BattleScreenTestCase):
     """
 
     def our_side(self, screen):
-        _lane, near, _far = screen.current()
+        _lane, near, _far = screen.view.current()
         return near
 
     def listed_units(self, screen, pane):
@@ -1129,7 +1123,7 @@ class SideReserveTests(BattleScreenTestCase):
     def test_our_ally_s_reserves_are_listed_beside_ours(self):
         screen = self.screen()
 
-        owners = {u["owner"] for u in screen.side_bench(self.our_side(screen))}
+        owners = {u["owner"] for u in screen.view.side_bench(self.our_side(screen))}
 
         self.assertIn(self.a, owners)
         self.assertIn(self.b, owners)
@@ -1137,24 +1131,24 @@ class SideReserveTests(BattleScreenTestCase):
     def test_ours_come_first(self):
         """The rows a player can actually act on are the ones at the top."""
         screen = self.screen()
-        bench = screen.side_bench(self.our_side(screen))
+        bench = screen.view.side_bench(self.our_side(screen))
 
-        self.assertEqual([u["owner"] for u in bench[:len(screen.bench())]],
-                         [self.a] * len(screen.bench()))
+        self.assertEqual([u["owner"] for u in bench[:len(screen.view.bench())]],
+                         [self.a] * len(screen.view.bench()))
 
     def test_nobody_from_the_other_side_is_on_it(self):
         screen = self.screen()
-        _lane, _near, far = screen.current()
+        _lane, _near, far = screen.view.current()
 
-        owners = {u["owner"] for u in screen.side_bench(self.our_side(screen))}
+        owners = {u["owner"] for u in screen.view.side_bench(self.our_side(screen))}
 
         self.assertFalse(owners & set(far.nations))
 
     def test_a_unit_already_fighting_is_not_in_reserve(self):
         screen = self.screen()
-        seated = screen.seated()
+        seated = screen.view.seated()
 
-        for unit in screen.side_bench(self.our_side(screen)):
+        for unit in screen.view.side_bench(self.our_side(screen)):
             self.assertNotIn(id(unit), seated)
 
     def test_reserve_cards_do_not_register_clickable_controls(self):
@@ -1165,9 +1159,9 @@ class SideReserveTests(BattleScreenTestCase):
 
     def test_both_sides_reserves_remain_reachable(self):
         screen = self.screen()
-        _lane, near, far = screen.current()
+        _lane, near, far = screen.view.current()
         self.assertEqual(self.listed_units(screen, battle_screen.PANE_FRONT),
-                         {id(unit) for unit in list(near.front) + screen.side_bench(near)})
+                         {id(unit) for unit in list(near.front) + screen.view.side_bench(near)})
         self.assertEqual(self.listed_units(screen, battle_screen.PANE_ENEMY),
                          {id(unit) for unit in list(far.front) + list(far.reserve)})
 
@@ -1179,8 +1173,8 @@ class SideReserveTests(BattleScreenTestCase):
             for nation in (self.x, self.y) for _ in range(12))
         with mock.patch.object(combat_rules, "lane_slots", return_value=2):
             screen = self.screen()
-            screen._select(max(range(len(screen.battle.lanes)), key=lambda index:
-                               len(screen.near_far(screen.battle.lanes[index])[1].reserve)))
+            screen._select(max(range(len(screen.view.battle.lanes)), key=lambda index:
+                               len(screen.view.near_far(screen.view.battle.lanes[index])[1].reserve)))
             screen.draw(self.surface)
             pane = battle_screen.PANE_ENEMY
             others = {name: screen.pane_scroll(name) for name in screen.regions if name != pane}
@@ -1194,13 +1188,13 @@ class SideReserveTests(BattleScreenTestCase):
         screen = self.screen()
         screen.draw(self.surface)
 
-        allied = len(screen.side_bench(self.our_side(screen))) - len(screen.bench())
+        allied = len(screen.view.side_bench(self.our_side(screen))) - len(screen.view.bench())
         self.assertTrue(allied)
 
     def test_in_tactical_mode_the_rest_of_the_host_country_shows_too(self):
         """One division is the player's; the other four are their host's, and
         the front column already lists them without giving anything away."""
-        resting = self.screen().seated()
+        resting = self.screen().view.seated()
         self.map.session.tactical_mode = True
         self.map.session.player_unit = next(u for u in self.province["units"]
                                     if u["owner"] == self.a and id(u) not in resting)
@@ -1208,9 +1202,9 @@ class SideReserveTests(BattleScreenTestCase):
         self.addCleanup(setattr, self.map.session, "player_unit", None)
 
         screen = self.screen()
-        bench = screen.side_bench(self.our_side(screen))
+        bench = screen.view.side_bench(self.our_side(screen))
 
-        self.assertEqual([u for u in bench if screen.can_command(u)],
+        self.assertEqual([u for u in bench if screen.view.can_command(u)],
                          [self.map.session.player_unit])
         self.assertGreater(len([u for u in bench if u["owner"] == self.a]), 1)
 
@@ -1222,7 +1216,7 @@ class SideReserveTests(BattleScreenTestCase):
         self.addCleanup(setattr, self.map.session, "player_country", self.a)
 
         screen = self.screen()
-        _lane, near, far = screen.current()
+        _lane, near, far = screen.view.current()
         for pane, side in ((battle_screen.PANE_FRONT, near),
                            (battle_screen.PANE_ENEMY, far)):
             self.assertEqual(self.listed_units(screen, pane),
@@ -1242,18 +1236,18 @@ class ObserverTests(BattleScreenTestCase):
 
     def test_both_sides_of_a_foreign_lane_are_shown(self):
         screen = self.screen()
-        lane, near, far = screen.current()
+        lane, near, far = screen.view.current()
 
         self.assertIsNotNone(near)
         self.assertIsNotNone(far)
         self.assertEqual({near.nations, far.nations}, {lane.a.nations, lane.b.nations})
-        self.assertFalse(screen.is_mine(near))
-        self.assertFalse(screen.is_mine(far))
+        self.assertFalse(screen.view.is_mine(near))
+        self.assertFalse(screen.view.is_mine(far))
 
     def test_every_lane_is_listed_not_just_your_own(self):
         screen = self.screen()
-        self.assertEqual(len(screen.battle.lanes), 3)
-        self.assertEqual(screen.my_lanes(), [])
+        self.assertEqual(len(screen.view.battle.lanes), 3)
+        self.assertEqual(screen.view.my_lanes(), [])
         self.assertEqual(len([el for el in screen.elements
                               if getattr(el, "pane", None) == battle_screen.PANE_LANES]), 3)
 
@@ -1262,7 +1256,7 @@ class ObserverTests(BattleScreenTestCase):
         self.assertTrue(screen.row_paint[battle_screen.PANE_FRONT])
         self.assertFalse([el for el in screen.elements
                           if getattr(el, "pane", None) in battle_screen.UNIT_PANES])
-        self.assertTrue(all(not screen.can_command(unit)
+        self.assertTrue(all(not screen.view.can_command(unit)
                             for unit in self.province["units"]))
 
     def test_it_paints_and_switches_lanes(self):
@@ -1270,7 +1264,7 @@ class ObserverTests(BattleScreenTestCase):
         screen.draw(self.surface)
         screen._select(1)
         screen.draw(self.surface)
-        self.assertEqual(screen.selected_lane, 1)
+        self.assertEqual(screen.view.selected_lane, 1)
 
     def test_the_title_says_view_rather_than_manage(self):
         self.assertIn("View Battle", self.screen().get_panel_title())
@@ -1292,7 +1286,7 @@ class ObserverTests(BattleScreenTestCase):
         self.assertIn("View Battle", editor.title)
         before = copy.deepcopy(self.province["units"])
         rect, unit = next((rect, unit) for rect, (unit, _note)
-                          in editor.row_paint[battle_screen.PANE_RESERVE])
+                          in editor.row_paint[battle_editor.PANE_RESERVE])
         editor.handle_events([
             pygame.event.Event(pygame.MOUSEBUTTONDOWN, pos=rect.center, button=1),
             pygame.event.Event(pygame.MOUSEBUTTONUP,
@@ -1303,7 +1297,7 @@ class ObserverTests(BattleScreenTestCase):
     def test_observed_sides_are_named_by_who_holds_the_province(self):
         self.enterContext(mock.patch.dict(self.province, owner=self.x))
         editor = battle_editor.BattleEditorScreen(self.screen())
-        for lane in editor.battle.lanes:
+        for lane in editor.view.battle.lanes:
             for side in (lane.a, lane.b):
                 expected = "DEFENDER" if self.x in side.nations else "ATTACKER"
                 self.assertEqual(editor.side_role(side), expected)
@@ -1333,7 +1327,7 @@ class TacticalModeTests(BattleScreenTestCase):
     def test_only_the_tactical_unit_is_yours_to_move(self):
         screen = self.screen()
 
-        self.assertEqual([id(u) for u in screen.my_units()],
+        self.assertEqual([id(u) for u in screen.view.my_units()],
                          [id(self.map.session.player_unit)])
 
     def test_your_own_countrymen_are_not_editable(self):
@@ -1343,19 +1337,19 @@ class TacticalModeTests(BattleScreenTestCase):
 
         self.assertTrue(theirs)
         for unit in theirs:
-            self.assertFalse(screen.can_command(unit))
+            self.assertFalse(screen.view.can_command(unit))
 
     def test_the_bench_offers_nobody_else(self):
         screen = self.screen()
 
-        for unit in screen.bench():
+        for unit in screen.view.bench():
             self.assertIs(unit, self.map.session.player_unit)
 
     def test_overview_cards_cannot_issue_orders_in_tactical_mode(self):
         screen = self.screen()
         self.assertFalse([el for el in screen.elements
                           if getattr(el, "pane", None) in battle_screen.UNIT_PANES])
-        self.assertEqual(screen.my_units(), [self.map.session.player_unit])
+        self.assertEqual(screen.view.my_units(), [self.map.session.player_unit])
 
 
 class RowOrderingTests(BattleScreenTestCase):
@@ -1368,27 +1362,27 @@ class RowOrderingTests(BattleScreenTestCase):
         before = copy.deepcopy(self.province["units"])
         with mock.patch.object(combat_rules, "lane_slots", return_value=2):
             screen = self.screen()
-        _lane, near, far = screen.current()
+        _lane, near, far = screen.view.current()
         for pane, side in ((battle_screen.PANE_FRONT, near),
                            (battle_screen.PANE_ENEMY, far)):
             front_ids = {id(unit) for unit in side.front}
-            reserves = screen.side_bench(side) if screen.is_mine(side) else side.reserve
+            reserves = screen.view.side_bench(side) if screen.view.is_mine(side) else side.reserve
             expected = list(side.front)
             expected.extend(unit for unit in reserves if unit.get("combat_stance") != "RESERVE")
             expected.extend(unit for unit in reserves if unit.get("combat_stance") == "RESERVE")
             listed = [unit for _rect, (unit, _note) in screen.row_paint[pane]]
             self.assertEqual([id(unit) for unit in listed], [id(unit) for unit in expected])
             self.assertEqual({id(unit) for unit in listed[:len(side.front)]}, front_ids)
-        self.assertTrue(any(unit.get("combat_stance") == "RESERVE" for unit in screen.side_bench(near)))
-        self.assertTrue(any(unit.get("combat_stance") != "RESERVE" for unit in screen.side_bench(near)))
+        self.assertTrue(any(unit.get("combat_stance") == "RESERVE" for unit in screen.view.side_bench(near)))
+        self.assertTrue(any(unit.get("combat_stance") != "RESERVE" for unit in screen.view.side_bench(near)))
         self.assertEqual(self.province["units"], before)
 
     def test_your_side_is_listed_first_whichever_half_of_the_lane_it_is(self):
         screen = self.screen()
-        for lane in screen.battle.lanes:
-            near, _far = screen.near_far(lane)
-            if screen.is_mine(lane.a) or screen.is_mine(lane.b):
-                self.assertTrue(screen.is_mine(near))
+        for lane in screen.view.battle.lanes:
+            near, _far = screen.view.near_far(lane)
+            if screen.view.is_mine(lane.a) or screen.view.is_mine(lane.b):
+                self.assertTrue(screen.view.is_mine(near))
 
 
 class ReadOnlyOrdersTests(BattleScreenTestCase):
@@ -1694,8 +1688,7 @@ class ButtonSwapTests(BattleScreenTestCase):
         orders = Orders_Screen()
         orders.start_with_province(self.province, self.map)
 
-        labels = [getattr(el, "text", "") for el in orders.elements]
-        self.assertIn("Manage Battle", labels)
+        self.assertIn(orders.go_to_battle, [getattr(el, "callback", None) for el in orders.elements])
 
     def test_orders_opens_battle_beside_itself(self):
         from screens.game.orders import Orders_Screen
@@ -1705,8 +1698,7 @@ class ButtonSwapTests(BattleScreenTestCase):
         orders.go_to_battle()
 
         self.assertIsInstance(orders.battle_screen, battle_screen.Battle_Screen)
-        self.assertTrue(orders.battle_screen.embedded)
-        self.assertIs(orders.battle_screen.origin_screen, orders)
+        self.assertIs(orders.battle_screen.orders_screen, orders)
         self.assertEqual(orders.battle_screen.panel_rect, orders.battle_panel_rect())
 
     def test_closing_embedded_battle_keeps_orders_open(self):
@@ -1735,20 +1727,6 @@ class ButtonSwapTests(BattleScreenTestCase):
 
         self.assertIsNone(orders.battle_screen)
         self.assertTrue(orders.done)
-
-    def test_closing_battle_modal_reveals_its_orders_screen(self):
-        from screens.game.orders import Orders_Screen
-
-        orders = Orders_Screen()
-        orders.start_with_province(self.province, self.map)
-        battle = battle_screen.Battle_Screen(
-            self.map, self.province, origin_screen=orders)
-
-        battle.exit_screen()
-
-        self.assertTrue(battle.done)
-        self.assertFalse(orders.done)
-        self.assertIs(self.map.selected_province, self.province)
 
     def test_preemptive_fighting_tile_enters_orders_before_battle(self):
         from screens.game import map_input 
@@ -1816,22 +1794,12 @@ class TacticalOrdersScreenTests(BattleScreenTestCase):
                 self.assertTrue(self.map.done)
                 self.assertEqual(self.map.next_state, "TACTICAL_ORDERS")
 
-    def test_closing_a_direct_battle_returns_to_tactical_orders(self):
-        for attribute in ("done", "next_state"):
-            self.enterContext(mock.patch.object(state_owner(self.map, attribute), attribute, getattr(state_owner(self.map, attribute), attribute)))
-        self.map.done = False
-        battle = battle_screen.Battle_Screen(self.map, self.province)
-
-        battle.exit_screen()
-
-        self.assertEqual(self.map.next_state, "TACTICAL_ORDERS")
-
     def test_only_the_division_gets_commands_and_no_group_controls_exist(self):
         screen = self.tactical_screen()
 
         labels = {getattr(element, "text", "") for element in screen.elements}
         self.assertFalse(labels & self.GROUP_CONTROLS)
-        self.assertIn("Manage Battle", labels)
+        self.assertIn(screen.go_to_battle, [getattr(element, "callback", None) for element in screen.elements])
         self.assertTrue(screen.action_buttons)
         self.assertEqual({button.unit_index for button in screen.action_buttons},
                          {screen._player_row_key})

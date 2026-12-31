@@ -788,7 +788,7 @@ class Music_Player(ScrollPanes, Screen):
     def start_new_album(self):
         if self.preview:
             return
-        dialogs.ask_string("New Album", "Album name:", self.create_album, allow_empty=False)
+        dialogs.ask_string("New Album", "Album Name:", self.create_album, allow_empty=False)
 
     def create_album(self, name):
         if self.preview:

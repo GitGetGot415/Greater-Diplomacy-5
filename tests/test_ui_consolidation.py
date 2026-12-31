@@ -638,7 +638,7 @@ class EditorWindowTests(SharedUiTestCase):
         from screens.editors.date_economy_screens import Starting_Economy_Edit_Screen
         from ui.navigation.screen import keyboard_input_is_captured
 
-        map_screen = mock_map(player_country="Editor", nation_data={"Alpha": {}}, army_editor_state=None)
+        map_screen = mock_map(player_country="Editor", nation_data={"Alpha": {}})
         screen = Starting_Economy_Edit_Screen(map_screen, "Alpha")
         self.assertFalse(keyboard_input_is_captured(screen))
         next(iter(screen.fields.values())).active = True

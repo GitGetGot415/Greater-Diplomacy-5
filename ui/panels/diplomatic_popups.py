@@ -113,7 +113,7 @@ def _spawn_spectator_release_notices(map_screen):
                     or msg.get("spectator_read") or msg.get("spectator_popup_shown")):
                 continue
             name = queries.get_country_display_name(country, nation_data)
-            content = diplomacy_messages.conversation_message_text(msg, country, nation_data)
+            content = msg.get("content", "")
             sender = diplomacy_messages.message_author_name(msg, nation_data)
             popup = DiplomaticPopup(sender, f"To {name}: {content}",
                                     len(map_screen.diplomatic_popups), message=msg, read_key="spectator_read")
@@ -152,7 +152,7 @@ def spawn_popups_for_player(map_screen):
             if not msg.get("sender", "").startswith("To: "):
                 idx = len(map_screen.diplomatic_popups)
                 is_system = diplomacy_messages.is_system_notice(msg)
-                content = diplomacy_messages.conversation_message_text(msg, map_screen.session.player_country, map_screen.world.nation_data)
+                content = msg.get("content", "")
                 sender_id = msg.get("sender", "Unknown")
                 sender = diplomacy_messages.message_author_name(msg, map_screen.world.nation_data)
 

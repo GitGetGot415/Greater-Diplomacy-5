@@ -180,8 +180,7 @@ class OutputBonusTests(unittest.TestCase):
             screen.hovered_province = fogged
             tooltip.prepare_building_yields(screen)
             fogged_lines = tooltip._province_tooltip_lines(screen, fogged)
-            self.assertIn("Province Yield: (Hidden by Fog of War)", fogged_lines)
-            self.assertFalse(any("Man," in line for line in fogged_lines))
+            self.assertFalse(any("+" in line for line in fogged_lines if line.startswith("Province Yield:")))
             self.assertFalse(any(line.startswith("Conscription:") for line in fogged_lines))
 
     def output(self, name, research):

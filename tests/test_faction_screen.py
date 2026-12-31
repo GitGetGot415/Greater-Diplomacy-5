@@ -42,7 +42,7 @@ class FactionScreenTests(unittest.TestCase):
         queries.set_faction_leadership(game.world.nation_data, nations[0], False)
         for nation in nations[1:]:
             queries.set_faction_leadership(game.world.nation_data, nation, False)
-        self.assertEqual(screen._claim_button("").text, "Faction Needs A Leader")
+        self.assertTrue(screen._claim_button("").disabled)
 
     def test_claim_needs_the_full_count_and_the_margin_now(self):
         """The count comes from the last turn processing. A member that has

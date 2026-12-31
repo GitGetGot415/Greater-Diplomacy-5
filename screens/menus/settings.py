@@ -5,7 +5,9 @@ from ui.widgets.ui_elements import Button, Slider, TextField, make_info_button, 
 from ui.navigation.screen import Screen
 import data.constants as c
 from data import queries
+from data.ai_providers import PROVIDERS
 from data.io import settings_schema, standalone_game
+from data.io.starting_defaults import get_starting_value
 from data.number_utils import count_label
 from ui.dialogs import pickers
 from ui.rendering.font_manager import fonts
@@ -14,6 +16,18 @@ from ui.bars import ui_bars
 from ui import dialogs
 from map_logic.ai import ai_handler
 from screens.menus.keybinds import default_keybinds
+
+
+# The provider selected when the AI is turned on and no provider was used before.
+AI_MODE_REENABLE_FALLBACK = get_starting_value("ai_defaults", "reenable_mode")
+MIN_TARGET_FPS = 20
+MAX_TARGET_FPS = 120
+MIN_AI_THREADS = 1
+MAX_AI_THREADS = 16
+# The immersion levels, in order. MAJOR sits between FULL and ABSOLUTE: the
+# model drives the countries a player actually notices, which is great-power
+# diplomacy at a fraction of what ABSOLUTE costs.
+AI_IMMERSION_LEVELS = ("LITE", "FULL", "MAJOR", "ABSOLUTE")
 
 MAX_API_KEY_LENGTH = 200
 MAX_MODEL_NAME_LENGTH = 150
@@ -287,7 +301,7 @@ def render_settings_buttons(settings_screen):
         zoom_span = c.MAX_COMPACT_UNIT_MARKER_ZOOM - c.MIN_COMPACT_UNIT_MARKER_ZOOM
         slider_ys = [GENERAL_FIRST_SLIDER_Y + index * GENERAL_SLIDER_GAP for index in range(5)]
         screen.autosave_slider = Slider(screen.second_x, slider_ys[0], SETTINGS_SLIDER_WIDTH, autosave_interval_text(controller.autosave_interval_turns), controller.autosave_interval_turns - c.MIN_AUTOSAVE_INTERVAL_TURNS, screen.set_autosave_interval, visual_max=interval_span, allowed_max=interval_span)
-        screen.fps_slider = Slider(screen.second_x, slider_ys[1], SETTINGS_SLIDER_WIDTH, f"Max FPS: {controller.target_fps}", (controller.target_fps - c.MIN_TARGET_FPS) / (c.MAX_TARGET_FPS - c.MIN_TARGET_FPS), screen.set_fps)
+        screen.fps_slider = Slider(screen.second_x, slider_ys[1], SETTINGS_SLIDER_WIDTH, f"Max FPS: {controller.target_fps}", (controller.target_fps - MIN_TARGET_FPS) / (MAX_TARGET_FPS - MIN_TARGET_FPS), screen.set_fps)
         screen.checkerboard_gradient_slider = Slider(screen.second_x, slider_ys[2], SETTINGS_SLIDER_WIDTH, f"Checkerboard Gradient: {controller.checkerboard_gradient_strength:.2f}", controller.checkerboard_gradient_strength, screen.set_checkerboard_gradient, visual_max=c.MAX_CHECKERBOARD_GRADIENT_STRENGTH, allowed_max=c.MAX_CHECKERBOARD_GRADIENT_STRENGTH)
         screen.checkerboard_speed_slider = Slider(screen.second_x, slider_ys[3], SETTINGS_SLIDER_WIDTH, f"Checkerboard Speed: {controller.checkerboard_scroll_speed:g}", controller.checkerboard_scroll_speed, screen.set_checkerboard_speed, visual_max=c.MAX_CHECKERBOARD_SCROLL_SPEED, allowed_max=c.MAX_CHECKERBOARD_SCROLL_SPEED)
         screen.compact_unit_marker_zoom_slider = Slider(screen.second_x, slider_ys[4], SETTINGS_SLIDER_WIDTH, f"{COMPACT_MARKER_ZOOM_LABEL}: {zoom:.1f}×", zoom - c.MIN_COMPACT_UNIT_MARKER_ZOOM, screen.set_compact_unit_marker_zoom, visual_max=zoom_span, allowed_max=zoom_span, click_track=True)
@@ -312,7 +326,7 @@ def render_settings_buttons(settings_screen):
             ai_info_button(SETTINGS_AI_INFO_TITLE, SETTINGS_AI_INFO_TEXT, SETTINGS_INFO_X, SETTINGS_AI_TOGGLE_Y, SETTINGS_OPTION_SIZE[1]),
         ])
         if ai_is_on:
-            screen.elements.extend(make_option_buttons([(SETTINGS_X + index * SETTINGS_AI_PROVIDER_STEP_X, SETTINGS_AI_PROVIDER_Y, mode, screen.AI_PROVIDER_LABELS.get(mode, mode)) for index, mode in enumerate(screen.ai_modes[1:])], screen.set_ai_mode, screen.ai_mode))
+            screen.elements.extend(make_option_buttons([(SETTINGS_X + index * SETTINGS_AI_PROVIDER_STEP_X, SETTINGS_AI_PROVIDER_Y, mode, PROVIDERS[mode].label) for index, mode in enumerate(screen.ai_modes[1:])], screen.set_ai_mode, screen.ai_mode))
             for box_type, box_x, box_y, _label in screen.ai_field_rows():
                 clear_x = box_x + SETTINGS_BOX_W + SETTINGS_CLEAR_BTN_GAP_X
                 default_x = clear_x + c.SIZES["small_square"][0] + SETTINGS_CLEAR_BTN_GAP_X
@@ -323,13 +337,13 @@ def render_settings_buttons(settings_screen):
                     screen.elements.append(Button(default_x, box_y, "small", "blue", "Default", screen.reset_model_default))
             # MAJOR lets the LLM drive diplomacy for the countries a player notices,
             # between FULL's human-facing diplomacy and ABSOLUTE's every country.
-            screen.elements.extend(make_option_buttons([(SETTINGS_X + index * SETTINGS_AI_PROVIDER_STEP_X, SETTINGS_AI_IMMERSION_Y, level, f"{level} AI") for index, level in enumerate(c.AI_IMMERSION_LEVELS)], screen.set_ai_immersion_level, screen.ai_immersion_level, size=(108, 32), color="red"))
+            screen.elements.extend(make_option_buttons([(SETTINGS_X + index * SETTINGS_AI_PROVIDER_STEP_X, SETTINGS_AI_IMMERSION_Y, level, f"{level} AI") for index, level in enumerate(AI_IMMERSION_LEVELS)], screen.set_ai_immersion_level, screen.ai_immersion_level, size=(108, 32), color="red"))
             label_font = fonts.get("normal")
             screen.elements.append(ai_info_button(
                 SETTINGS_AI_IMMERSION_LABEL, SETTINGS_AI_IMMERSION_INFO_TEXT,
                 SETTINGS_X + label_font.size(SETTINGS_AI_IMMERSION_LABEL)[0] + SETTINGS_INFO_GAP_X,
                 SETTINGS_AI_IMMERSION_Y - SETTINGS_AI_LABEL_OFFSET_Y, label_font.get_height()))
-            screen.ai_thread_slider = Slider(SETTINGS_SECOND_X + 38, SETTINGS_AI_THREAD_Y, SETTINGS_SLIDER_WIDTH, f"Maximum AI Threads: {screen.ai_threads}", (screen.ai_threads - c.MIN_AI_THREADS) / (c.MAX_AI_THREADS - c.MIN_AI_THREADS), screen.set_ai_threads)
+            screen.ai_thread_slider = Slider(SETTINGS_SECOND_X + 38, SETTINGS_AI_THREAD_Y, SETTINGS_SLIDER_WIDTH, f"Maximum AI Threads: {screen.ai_threads}", (screen.ai_threads - MIN_AI_THREADS) / (MAX_AI_THREADS - MIN_AI_THREADS), screen.set_ai_threads)
             screen.elements.append(screen.ai_thread_slider)
             screen.elements.append(make_toggle_button(SETTINGS_X, SETTINGS_AI_INJECTION_Y, SETTINGS_OPTION_SIZE, SETTINGS_INFO["prompt_injection_protection"][0], screen.prompt_injection_protection, screen.toggle_prompt_injection_protection))
             screen.elements.append(screen.setting_info_button("prompt_injection_protection", SETTINGS_INFO_X, SETTINGS_AI_INJECTION_Y, SETTINGS_OPTION_SIZE[1]))
@@ -359,23 +373,18 @@ class Settings(Screen):
     #: The active provider's TextField per box type, rebuilt with the buttons.
     ai_fields = {}
 
-    # Hosted providers use API keys and model names. Ollama uses a base URL.
-    # Custom uses a base URL, a model name and an optional API key.
-    AI_MODES = ["OFF", "OLLAMA", "GEMINI", "CHATGPT", "CLAUDE", "DEEPSEEK", "KIMI", "OPENROUTER", "CUSTOM"]
-    # Preserve service-name capitalization in the UI.
-    AI_PROVIDER_LABELS = {"OPENROUTER": "OpenRouter"}
-    AI_FIELD_SUFFIX = {"KEY": "api_key", "MOD": "model", "URL": "base_url"}
+    AI_MODES = ["OFF", *PROVIDERS]
 
-    # key -> (constants attribute to keep in sync, default value, picker title)
+    # key -> (constants attribute to keep in sync, picker title)
     DIR_FIELDS = {
-        "saves_dir":            ("SAVES_DIR",            c.DEFAULT_SAVES_DIR,     "Select Saves Directory"),
-        "custom_scenarios_dir": ("SCENARIOS_CUSTOM_DIR", c.DEFAULT_SCENARIOS_CUSTOM_DIR, "Select Custom Scenarios Directory"),
-        "tournament_saves_dir": ("TOURNAMENT_SAVES_DIR", c.DEFAULT_TOURNAMENT_SAVES_DIR, "Select Tournament Saves Directory"),
+        "saves_dir":            ("SAVES_DIR",            "Select Saves Directory"),
+        "custom_scenarios_dir": ("SCENARIOS_CUSTOM_DIR", "Select Custom Scenarios Directory"),
+        "tournament_saves_dir": ("TOURNAMENT_SAVES_DIR", "Select Tournament Saves Directory"),
     }
-    # key -> (constants attribute, constants attribute holding the default, picker title)
+    # key -> (constants attribute to keep in sync, picker title)
     COLOR_FIELDS = {
-        "ocean_light_color": ("OCEAN_LIGHT_BLUE", "DEFAULT_OCEAN_LIGHT_BLUE", "Select Zoom-In Water Color"),
-        "ocean_dark_color":  ("OCEAN_DARK_BLUE",  "DEFAULT_OCEAN_DARK_BLUE",  "Select Zoom-Out Water Color"),
+        "ocean_light_color": ("OCEAN_LIGHT_BLUE", "Select Zoom-In Water Color"),
+        "ocean_dark_color":  ("OCEAN_DARK_BLUE",  "Select Zoom-Out Water Color"),
     }
 
     # Category resets retain credentials, models, URLs, audio, and Unit Art.
@@ -420,7 +429,7 @@ class Settings(Screen):
         self.prompt_injection_protection = self.controller.prompt_injection_protection
         self.ai_modes = self.AI_MODES
 
-        self.last_ai_mode = self.ai_mode if self.ai_mode != "OFF" else c.AI_MODE_REENABLE_FALLBACK
+        self.last_ai_mode = self.ai_mode if self.ai_mode != "OFF" else AI_MODE_REENABLE_FALLBACK
 
         self.fullscreen = False
 
@@ -492,24 +501,10 @@ class Settings(Screen):
     #                       AI PROVIDER TEXT FIELDS                      #
     # ------------------------------------------------------------------ #
 
-    @classmethod
-    def provider_boxes(cls, mode):
-        """The text boxes a provider's settings use."""
-        return ("URL", "MOD", "KEY") if mode == "CUSTOM" else ("KEY", "MOD")
-
-    @classmethod
-    def editable_attrs(cls):
+    @staticmethod
+    def editable_attrs():
         """Controller attributes for provider credentials and models."""
-        return [cls.provider_field_attr(mode, box_type)
-                for mode in cls.AI_MODES if mode != "OFF"
-                for box_type in cls.provider_boxes(mode)]
-
-    @classmethod
-    def provider_field_attr(cls, mode, box_type):
-        """Use a URL field for Ollama and API-key fields for hosted providers."""
-        if mode == "OLLAMA" and box_type == "KEY":
-            return "ollama_base_url"
-        return f"{mode.lower()}_{cls.AI_FIELD_SUFFIX[box_type]}"
+        return [name for provider in PROVIDERS.values() for name in provider.setting_names]
 
     def ai_field_rows(self):
         """Share field positions and labels across rendering and input handling.
@@ -517,23 +512,24 @@ class Settings(Screen):
         Each row is (box type, x, y, label). Custom's optional key box is in
         the second column, beside its URL box.
         """
-        provider_name = self.AI_PROVIDER_LABELS.get(self.ai_mode, self.ai_mode.capitalize())
+        provider_name = PROVIDERS[self.ai_mode].label
         if self.ai_mode == "CUSTOM":
             return [
                 ("URL", SETTINGS_BOX_X, SETTINGS_KEY_BOX_Y, "Custom Base URL:"),
                 ("MOD", SETTINGS_BOX_X, SETTINGS_MOD_BOX_Y, "Custom Model Name:"),
                 ("KEY", SETTINGS_SECOND_X, SETTINGS_KEY_BOX_Y, "Paste Custom API Key (optional):"),
             ]
+        first_box = (("URL", SETTINGS_BOX_X, SETTINGS_KEY_BOX_Y, "Ollama Base URL (blank = localhost):") if self.ai_mode == "OLLAMA"
+                     else ("KEY", SETTINGS_BOX_X, SETTINGS_KEY_BOX_Y, f"Paste {provider_name} API Key:"))
         return [
-            ("KEY", SETTINGS_BOX_X, SETTINGS_KEY_BOX_Y,
-             "Ollama Base URL (blank = localhost):" if self.ai_mode == "OLLAMA"
-             else f"Paste {provider_name} API Key:"),
+            first_box,
             ("MOD", SETTINGS_BOX_X, SETTINGS_MOD_BOX_Y, f"{provider_name} Model Name:"),
         ]
 
     def field_attr(self, box_type):
         """Controller attribute for an editable field in the active mode."""
-        return self.provider_field_attr(self.ai_mode, box_type)
+        provider = PROVIDERS[self.ai_mode]
+        return {"KEY": provider.key_setting, "MOD": provider.model_setting, "URL": provider.url_setting}[box_type]
 
     @property
     def active_input(self):
@@ -700,7 +696,7 @@ class Settings(Screen):
 
     def set_ai_threads(self, val):
         # Scale 0.0-1.0 to MIN_AI_THREADS-MAX_AI_THREADS
-        threads = c.MIN_AI_THREADS + int(val * (c.MAX_AI_THREADS - c.MIN_AI_THREADS))
+        threads = MIN_AI_THREADS + int(val * (MAX_AI_THREADS - MIN_AI_THREADS))
         self.ai_threads = threads
         self.controller.ai_threads = threads
         if self.ai_thread_slider is not None:
@@ -815,10 +811,10 @@ class Settings(Screen):
                 self.apply_setting(key, chosen)
 
         if key in self.DIR_FIELDS:
-            _const, _default, title = self.DIR_FIELDS[key]
+            _const, title = self.DIR_FIELDS[key]
             pickers.ask_directory(self, title, current, on_chosen)
         else:
-            _const, _default_attr, title = self.COLOR_FIELDS[key]
+            _const, title = self.COLOR_FIELDS[key]
             pickers.ask_color(self, title, current, on_chosen)
 
     def reset_setting(self, key, refresh=True):
@@ -856,7 +852,7 @@ class Settings(Screen):
         self.save_settings()
 
     def set_fps(self, val):
-        fps = int(c.MIN_TARGET_FPS + (val * (c.MAX_TARGET_FPS - c.MIN_TARGET_FPS)))
+        fps = int(MIN_TARGET_FPS + (val * (MAX_TARGET_FPS - MIN_TARGET_FPS)))
         self.controller.target_fps = fps
         if self.fps_slider is not None:
             self.fps_slider.text = f"Max FPS: {fps}"

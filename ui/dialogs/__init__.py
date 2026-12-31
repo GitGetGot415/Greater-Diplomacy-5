@@ -9,7 +9,7 @@ that shape (see ui/navigation/modal_stack.py for the full rationale):
   it can't block the caller, since blocking is exactly what freezes a pygbag
   browser tab (main.py's loop never gets to yield to the browser).
 - When no display exists yet (standalone dev tools like
-  scripts/maps/reset_map_data.py, run outside the game's main loop entirely),
+  scripts/maps/interactive_map_tester.py, run outside the game's main loop entirely),
   there's no modal stack pumping frames, so the dialog runs in its own window
   and short-lived blocking loop and calls on_result() right before returning --
   same callback shape, just resolved synchronously. Closing that window gives
@@ -21,8 +21,8 @@ either way: `ask_yes_no(title, msg, on_result=...)`.
 
 Split by dialog kind: base.py (DialogScreen, the shared dialog shape, and
 open_dialog), yes_no.py, text_input.py (ask_integer/ask_string),
-message_box.py (show_info/success/warning/error), person_info.py,
-comparison_table.py (show_comparison_table). Call sites
+message_box.py (show_info/success/warning/error), help_window.py (show_navigation_intro),
+person_info.py, comparison_table.py (show_comparison_table). Call sites
 do `from ui import dialogs; dialogs.ask_yes_no(...)` or import a
 name directly (`from ui.dialogs import show_person_info`), so every
 public name is re-exported here at package level.
@@ -36,7 +36,7 @@ from ui.dialogs.message_box import (
     show_success,
     show_warning,
     show_error,
-    show_navigation_intro,
 )
+from ui.dialogs.help_window import show_navigation_intro
 from ui.dialogs.person_info import show_person_info
 from ui.dialogs.comparison_table import show_comparison_table

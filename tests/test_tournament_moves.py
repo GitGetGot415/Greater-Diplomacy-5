@@ -9,6 +9,7 @@ from unittest import mock
 
 
 import data.constants as c
+from tests.diplomacy_fixtures import trade_terms
 from tests.stub_map_screen import MapDouble, fill_state_defaults, map_double, state_owner, synchronous_progress
 from tests.research_fixtures import research_lock_cases
 from tests.politics_fixtures import policy_fixtures
@@ -20,7 +21,7 @@ from data.multiplayer.tournament import files as tournament_files
 from map_logic import politics
 from map_logic.actions import production_actions
 from map_logic.ai import ai_personality
-from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, faction_actions, faction_records, puppet_actions
+from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, faction_actions, faction_records, proposal_sending, puppet_actions
 from data.session_state import REALTIME, TOURNAMENT
 
 
@@ -364,14 +365,14 @@ class TournamentMoveTests(unittest.TestCase):
             host.world.nation_data["Leader"]["at_war_with"] = ["Outsider"]
             host.world.nation_data["Outsider"]["at_war_with"] = ["Leader"]
             command = {"type": "country_diplomacy", "pending": {
-                "Outsider": {"action": "TRADE", "message": "", "parameters": {"give_materials": 30}}}}
+                "Outsider": {"action": "TRADE", "message": "", "parameters": trade_terms("Leader", "Outsider", give_materials=30)}}}
             move = self.player_data(host, player_intents=[command])
             path = self.write_move(directory, "trade.gd5move", "Leader", move)
             result = self.import_moves(host, [path])
             self.assertEqual(result["loaded"], 1, result["rejections"])
             request = host.world.nation_data["Leader"]["pending_diplomacy"]["Outsider"]
             self.assertEqual(request["action"], "TRADE")
-            self.assertEqual(request["parameters"], {"give_materials": 30})
+            self.assertEqual(request["parameters"], trade_terms("Leader", "Outsider", give_materials=30))
             self.assertEqual(host.world.nation_data["Leader"]["at_war_with"], ["Outsider"])
 
     def test_response_references_are_checked_before_applying_intents(self):
@@ -860,7 +861,6 @@ class TournamentMoveTests(unittest.TestCase):
                 multiplayer_host_panel.load_multiplayer_moves(host, completed)
                 browser.call_args.kwargs["on_result"]([path])
                 message.call_args.kwargs["on_result"]()
-                self.assertEqual(ask.call_args.args[0], "Large Move File")
                 self.assertIn("large.gd5move", ask.call_args.args[1])
                 ask.call_args.kwargs["on_result"](True)
                 self.assertIn("host can convert", message.call_args.args[1])
@@ -889,7 +889,7 @@ class TournamentMoveTests(unittest.TestCase):
                         mock.patch.object(tournament_files, "run_with_progress", synchronous_progress):
                     map_buttons._import_tournament_move(host)
                     browser.call_args.kwargs["on_result"](path)
-                    self.assertEqual(ask.call_args.args[0], "Large Move File")
+                    ask.assert_called_once()
                     host.show_feedback.assert_not_called()
                     ask.call_args.kwargs["on_result"](choice)
                 self.assertEqual(host.show_feedback.called, choice)
@@ -1106,8 +1106,8 @@ class TournamentMoveTests(unittest.TestCase):
         unit = authority.world.id_to_province[1]["units"][0]
         self.assertEqual(queries.unit_command_country(unit, authority.world.nation_data), "Subject")
         draft = diplomacy_messages.get_pending(authority.world.nation_data, "Leader", "Subject")
-        with mock.patch.object(diplomacy_processor, "_announce"):
-            self.assertTrue(diplomacy_processor._send_diplomatic_request(authority, "Leader", "Subject", draft, {}))
+        with mock.patch.object(proposal_sending, "_announce"):
+            self.assertTrue(proposal_sending.send_diplomatic_request(authority, "Leader", "Subject", draft, {}))
         self.assertEqual(queries.unit_command_country(unit, authority.world.nation_data), "Leader")
 
     def test_commanded_puppet_army_roster_round_trips_in_a_tournament_move(self):

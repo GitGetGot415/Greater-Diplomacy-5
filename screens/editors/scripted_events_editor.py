@@ -5,19 +5,17 @@ the left and that nation's events on the right, an event window holding a
 scrolling stack of conditional rows above a stack of action rows, plus the
 Variables editor and the Help popup it opened.
 
-Where the original used a ttk.Combobox, a row here shows the current value on a
-button that opens the shared modal list picker -- the same thing a dropdown
-does, using the picker every other converted tool already uses.
+Each row picks a rule of map_logic/ai/scripted_events.py. The shared rule editor
+in ui/dialogs/scenario_rule_editor.py, which focus trees also use, picks its options.
 """
-import re
 import pygame
 import data.constants as c
 from ui.background_styles import EDITOR_PANEL_STYLES
 from data import queries
-from ui.dialogs import pickers, province_picker, scenario_rule_editor
+from ui.dialogs import scenario_rule_editor
 from map_logic.system32.time_handler import TimeHandler
 from map_logic import scenario_options, scenario_rules
-from map_logic.ai.scripted_events import ACTIONS, CONDITIONS, CHAIN_OPS, NUMERIC_OPS, TURN_OPS
+from map_logic.ai.scripted_events import ACTIONS, CONDITIONS, CHAIN_OPS
 from map_logic.diplomacy import global_rules
 from ui.rendering.font_manager import fonts
 from ui import dialogs
@@ -37,40 +35,23 @@ from ui.navigation import screen_runner
 # Longest condition/action summary shown on an event row before ellipsising.
 SUMMARY_MAX_CHARS = 40
 
-RECEIVED_ACTIONS = ["WAR_DECLARATION", "JOIN_WARS", "CALL_TO_ARMS", "CREATE_FACTION",
-                    "FACTION_INVITE", "JOIN_FACTION_REQ", "TRADE", "CEASEFIRE",
-                    "REQ_MILITARY_ACCESS", "SEND_MILITARY_ATTACHE", "SEND_VOLUNTEERS"]
 TRIGGER_TYPES = ["AI Only", "Player Only", "Both"]
-
-CONDITION_FIELDS = {
-    "country": (["=="], "(Target Country ID, comma separated)"),
-    "countries": (["=="], "(Target Country IDs, comma separated)"),
-    "country_or_self": (["=="], "(Target Country ID, or blank for self)"),
-    "count": (NUMERIC_OPS, "(This country's count)"),
-    "random": (TURN_OPS, ""),
-    "received_action": (RECEIVED_ACTIONS, "(Sender Country ID)"),
-    "none": (["=="], ""),
-    "compare_countries": (["==", "!="], "(Target Country IDs, comma separated)"),
-    "compare_tiles": (["==", "!="], ""),
-}
+#: The rules that a new row starts with.
+NEW_CONDITION = {"kind": "turn"}
+NEW_ACTION = {"kind": "draft_diplomacy"}
 
 
-def _province_count(ids):
-    count = len(set(ids))
-    return f"{count} {'province' if count == 1 else 'provinces'}"
-
-
-def _rule_items(definitions):
-    return [(rule.label, key) if isinstance(rule, scenario_options.Rule) else key
-            for key, rule in definitions.items()]
-
-
-def _option_text(world, rule, parameters):
+def _rule_text(world, rules, entry):
+    """Describe a row, or show that its rule or options are not complete."""
+    rule = rules.get(entry["kind"])
+    if rule is None:
+        return "Unknown Type"
     try:
-        scenario_options.validate_parameters(rule, parameters)
+        scenario_options.validate_parameters(rule, scenario_options.entry_parameters(entry))
     except ValueError:
         return "Set Options"
-    return scenario_options.describe_parameters(world, rule, parameters)
+    return scenario_options.describe(world, entry, rules)
+
 
 VAR_TYPES = ["int", "double", "string"]
 
@@ -79,14 +60,14 @@ HELP_TEXT = "\n".join((
 - AI Only: Event fires only if this country is controlled by an AI
 - Player Only: Event fires only if this country is controlled by a player
 - Both: Event fires if this country is controlled by either an AI or a player""", "", "=== CONDITIONALS ===",
-    *("- " + entry.help_text for entry in CONDITIONS.values() if not isinstance(entry, scenario_options.Rule) and entry.help_text),
+    "- NOT: Reverses the result of the condition",
+    *(f"- {rule.label}: {rule.help_text}" for rule in CONDITIONS.values() if rule.help_text),
     "", "=== ACTIONS ===",
-    *("- " + entry.help_text for entry in ACTIONS.values() if not isinstance(entry, scenario_options.Rule) and entry.help_text),
-    "", """The AI Msg Checkbox means that you can allow the ai to generate custom text for that message
-It will fallback to whatever you manually entered if the llm ai is turned off or otherwise fails""",
+    *(f"- {rule.label}: {rule.help_text}" for rule in ACTIONS.values() if rule.help_text),
 ))
 
-VARIABLES_HELP_TEXT = """Variables hold values that every country's scripted events share. Events check them with the Variable condition and change them with the Set Variable action.
+
+VARIABLES_HELP_TEXT = """Variables hold values that every country's scripted events share. Events check them with the Scenario Variable condition and change them with the Change Scenario Variable action.
 
 Each variable has a unique name, a type, and a starting value:
 - int: a whole number. Decimals are dropped.
@@ -97,7 +78,7 @@ Variable conditions:
 - int and double variables can be compared with ==, !=, >, <, >=, and <=.
 - string variables can only be compared with == and !=.
 
-Set Variable actions:
+Change Scenario Variable actions:
 - int and double variables can be set, added to, subtracted from, multiplied, or divided. Dividing by 0 leaves the value unchanged.
 - string variables can only be set.
 
@@ -249,16 +230,13 @@ class _VariablesScreen(_ModalScreen):
 
     def _usage(self, var_name):
         """Every (nation, event) pair that reads or writes this variable."""
-        usage = []
-        for nat, ndata in self.map_ref.world.nation_data.items():
-            for ev in ndata.get("scripted_events", []):
-                used = any(cond.get("type") == "Variable" and cond.get("variable") == var_name
-                           for cond in ev.get("conditions", []))
-                used = used or any(a.get("type") == "Set Variable" and a.get("target") == var_name
-                                   for a in ev.get("actions", []))
-                if used:
-                    usage.append((nat, ev))
-        return usage
+        return [(nat, ev) for nat, ndata in self.map_ref.world.nation_data.items()
+                for ev in ndata.get("scripted_events", []) if any(self._entries(ev, var_name))]
+
+    @staticmethod
+    def _entries(event, var_name):
+        """The conditions and actions of an event that use the variable."""
+        return (entry for entry in (*event.get("conditions", []), *event.get("actions", [])) if entry.get("variable") == var_name)
 
     @staticmethod
     def _nations_used(usage):
@@ -295,14 +273,9 @@ class _VariablesScreen(_ModalScreen):
         usage = self._usage(old["name"])
 
         def _finish_rename_and_save():
-            if old["name"] != new_name and usage:
-                for _nat, ev in usage:
-                    for cond in ev.get("conditions", []):
-                        if cond.get("type") == "Variable" and cond.get("variable") == old["name"]:
-                            cond["variable"] = new_name
-                    for a in ev.get("actions", []):
-                        if a.get("type") == "Set Variable" and a.get("target") == old["name"]:
-                            a["target"] = new_name
+            for _nat, ev in usage:
+                for entry in self._entries(ev, old["name"]):
+                    entry["variable"] = new_name
 
             self.variables[idx] = {"name": new_name, "type": new_type, "value": self.value_field.text}
             self.refresh_ui()
@@ -311,32 +284,22 @@ class _VariablesScreen(_ModalScreen):
             if not ok:
                 return
             for _nat, ev in usage:
-                for cond in ev.get("conditions", []):
-                    if cond.get("type") == "Variable" and cond.get("variable") == old["name"]:
-                        if cond.get("operator") not in scenario_rules.TEXT_COMPARISON_OPERATORS:
-                            cond["operator"] = "=="
-                for a in ev.get("actions", []):
-                    if a.get("type") == "Set Variable" and a.get("target") == old["name"]:
-                        if a.get("unit_type") != "Set":
-                            a["unit_type"] = "Set"
+                for entry in self._entries(ev, old["name"]):
+                    if "operation" in entry:
+                        entry["operation"] = "Set"
+                    elif entry.get("operator") not in scenario_rules.TEXT_COMPARISON_OPERATORS:
+                        entry["operator"] = "=="
             _finish_rename_and_save()
 
         def _coerce_to_numeric(ok):
             if not ok:
                 return
             for _nat, ev in usage:
-                for cond in ev.get("conditions", []):
-                    if cond.get("type") == "Variable" and cond.get("variable") == old["name"]:
-                        try:
-                            float(cond.get("value", "0"))
-                        except ValueError:
-                            cond["value"] = "0"
-                for a in ev.get("actions", []):
-                    if a.get("type") == "Set Variable" and a.get("target") == old["name"]:
-                        try:
-                            float(a.get("message", "0"))
-                        except ValueError:
-                            a["message"] = "0"
+                for entry in self._entries(ev, old["name"]):
+                    try:
+                        float(entry.get("value", "0"))
+                    except ValueError:
+                        entry["value"] = "0"
             _finish_rename_and_save()
 
         if old["type"] in ("int", "double") and new_type == "string" and usage:
@@ -748,51 +711,31 @@ class _AIWarWaitScreen(_ModalScreen):
 # EVENT WINDOW
 # ==========================================
 
-class _CondRow:
-    """One conditional, holding a live TextField for its value."""
-    def __init__(self, data=None):
-        data = data or {}
-        self.chain = data.get("chain", "AND")
-        self.type = data.get("type", "Turn Number")
-        self.variable = data.get("variable", "")
-        self.operator = data.get("operator", "==")
-        self.parameters = data.get("rule_parameters")
-        self.field = TextField(0, 0, 140, 28, str(data.get("value", "")))
+class _RuleRow:
+    """One condition or action. `rules` has every rule that its type can be."""
+    def __init__(self, rules, entry):
+        self.rules = rules
+        self.header = {"negate": False, **scenario_options.entry_header(entry)}
+        self.parameters = scenario_options.entry_parameters(entry)
+
+    @property
+    def rule(self):
+        return self.rules.get(self.header["kind"])
+
+    def set_kind(self, kind):
+        if kind != self.header["kind"]:
+            self.header["kind"] = kind
+            self.parameters = {}
 
     def to_dict(self):
-        definition = CONDITIONS.get(self.type)
-        if isinstance(definition, scenario_options.Rule):
-            return {"chain": self.chain, "type": self.type, "rule_parameters": self.parameters}
-        return {"chain": self.chain, "type": self.type, "variable": self.variable,
-                "operator": self.operator, "value": self.field.text}
-
-
-class _ActRow:
-    """One action. `field` is the single message store the original kept in msg_var:
-    the color string and the image base64 live in it too, and the entry is simply
-    not shown for the action types that write it through a picker instead."""
-    def __init__(self, data=None):
-        data = data or {}
-        self.type = data.get("type", "Declare War")
-        self.target = data.get("target", "None")
-        self.unit_type = data.get("unit_type") or queries.get_unit_for_family_year(
-            queries.get_unit_library(), "Infantry Type", c.DEFAULT_EQUIPMENT_YEAR)
-        self.ai_generate = bool(data.get("ai_generate", False))
-        self.send_up_to = bool(data.get("send_up_to", False))
-        self.parameters = data.get("rule_parameters")
-        self.field = TextField(0, 0, 220, 28, str(data.get("message", "")))
-
-    def to_dict(self):
-        definition = ACTIONS.get(self.type)
-        if isinstance(definition, scenario_options.Rule):
-            return {"type": self.type, "rule_parameters": self.parameters}
-        return {"type": self.type, "target": self.target, "unit_type": self.unit_type,
-                "message": self.field.text, "ai_generate": self.ai_generate,
-                "send_up_to": self.send_up_to}
+        header = {key: value for key, value in self.header.items() if key != "negate" or value}
+        return {**header, **self.parameters}
 
 
 class _EventEditScreen(_ModalScreen):
     LIST_VIEW_H = 204
+    TYPE_W = 250
+    PREVIEW_W = 46
 
     def __init__(self, game_state, map_ref, target, event_idx=None):
         verb = "Edit" if event_idx is not None else "Add"
@@ -807,24 +750,10 @@ class _EventEditScreen(_ModalScreen):
         if event_idx is not None:
             event_data = map_ref.world.nation_data[target]["scripted_events"][event_idx]
 
-        conds_data = event_data.get("conditions") or [{"chain": "AND", "type": "Turn Number",
-                                                       "operator": "==", "value": ""}]
-        acts_data = event_data.get("actions", [])
-
-        self.conds = [_CondRow(d) for d in conds_data]
-        self.acts = [_ActRow(d) for d in acts_data]
+        self.conds = [_RuleRow(CONDITIONS, entry) for entry in event_data.get("conditions") or [NEW_CONDITION]]
+        self.acts = [_RuleRow(ACTIONS, entry) for entry in event_data.get("actions", [])]
         self.fire_once = event_data.get("fire_once", True)
         self.trigger_type = event_data.get("trigger_type", "AI Only")
-
-        world = map_ref.world
-        country_ids = sorted(queries.get_living_nations(world.map_data))
-        self.country_items = [("None", "None"), *queries.country_picker_items(country_ids, world.nation_data)]
-        self.country_labels = {country: label for label, country in self.country_items}
-        # The default library lists every unit. The world's active library omits disabled families,
-        # which the Spawn Unit picker lists as disabled.
-        self.unit_library = queries.get_unit_library()
-        self.unit_types = list(self.unit_library)
-        self.enabled_unit_types = set(queries.get_unit_library(map_ref))
 
         p = self.panel_rect
         self.list_x = p.x + self.PAD
@@ -835,60 +764,30 @@ class _EventEditScreen(_ModalScreen):
 
         self.refresh_ui()
 
-    @property
-    def listening_for(self):
-        return any(r.field.active for r in self.conds) or any(r.field.active for r in self.acts)
-
-    # -- condition semantics -------------------------------------------- #
-
-    def _date_string(self, turns_str):
-        """The in-game date(s) a turn number lands on, as the original showed in grey."""
-        nums = re.findall(r'\d+', turns_str)
-        if not nums:
-            return ""
-        tm = self.map_ref.world.time_manager
-        dpt = self.map_ref.world.scenario_settings.get("base_days_per_turn", c.DEFAULT_DAYS_PER_TURN)
-        out = []
-        for num in nums[:2]:  # Max 2 for BETWEEN intervals
-            temp_time = TimeHandler(start_year=tm.year)
-            temp_time.day = tm.day
-            temp_time.month_index = tm.month_index
-            temp_time.process_time(int(num) * dpt)
-            out.append(temp_time.get_date_string())
-        return " / ".join(out)
-
-    def cond_options(self, row):
-        """Return operators and the hint for the selected field."""
-        definition = CONDITIONS.get(row.type)
-        field = definition.field if definition else "country"
-        if field == "variable":
-            record = scenario_rules.script_variable(self.map_ref.world, row.variable)
-            return scenario_rules.variable_operators(record), ""
-        if field == "turn":
-            dates = self._date_string(row.field.text)
-            return TURN_OPS, f"({dates})" if dates else ""
-        return CONDITION_FIELDS[field]
-
     # -- row edits ------------------------------------------------------ #
 
-    def _set(self, row, attr, value):
-        if attr == "type" and row.type != value:
-            definition = (CONDITIONS if row in self.conds else ACTIONS).get(value)
-            # A rule without options needs no visit to the option pickers.
-            row.parameters = {} if isinstance(definition, scenario_options.Rule) and not definition.fields else None
-            row.field.active = False
-            if value == "Variable" and row.operator in scenario_rules.RANGE_OPERATORS:
-                row.operator = "=="
-        setattr(row, attr, value)
+    def _date_string(self, turns):
+        """The in-game date that a turn number lands on."""
+        tm = self.map_ref.world.time_manager
+        temp_time = TimeHandler(start_year=tm.year)
+        temp_time.day = tm.day
+        temp_time.month_index = tm.month_index
+        temp_time.process_time(turns * self.map_ref.world.scenario_settings.get("base_days_per_turn", c.DEFAULT_DAYS_PER_TURN))
+        return temp_time.get_date_string()
+
+    def _set_header(self, row, key, value):
+        row.header[key] = value
         self.refresh_ui()
 
-    def _option_button(self, row, rule, x, y):
-        label = _option_text(self.map_ref.world, rule, row.parameters)
-        button = self.button(x, y, 430, "light_blue", label, lambda: self._edit_option(row, rule))
-        button.fit_text = button.fit_single_line = True
-        return button
+    def _set_kind(self, row, kind):
+        row.set_kind(kind)
+        self.refresh_ui()
 
-    def _edit_option(self, row, rule):
+    def _set_parameters(self, row, parameters):
+        row.parameters = parameters
+        self.refresh_ui()
+
+    def _edit_option(self, row):
         def redraw():
             surface = pygame.display.get_surface()
             if surface is not None:
@@ -898,24 +797,8 @@ class _EventEditScreen(_ModalScreen):
             scenario_rule_editor.choose_option(self, title, prompt, items, select, back, redraw=redraw, is_enabled=is_enabled)
 
         scenario_rule_editor.edit_fields(
-            self.map_ref, self.target, rule, row.parameters if isinstance(row.parameters, dict) else {},
-            lambda parameters: self._set(row, "parameters", parameters), redraw, choose=choose, redraw=redraw)
-
-    def _province_button(self, row, x, y, width, *, include_water=False, condition=False):
-        initial = queries.parse_province_ids(row.field.text, digits_only=not condition)
-        label = f"Pick on Map ({len(set(initial))})" if initial else "Pick on Map"
-
-        def picked(ids):
-            if ids is not None and ids != initial:
-                row.field.text = ", ".join(map(str, ids))
-                self.refresh_ui()
-
-        def open_picker():
-            row.field.active = False
-            province_picker.pick_provinces(self.map_ref, picked, initial_ids=initial,
-                                           multiple=True, include_water=include_water)
-
-        return self.button(x, y, width, "light_blue", label, open_picker)
+            self.map_ref, self.target, row.rule, row.parameters,
+            lambda parameters: self._set_parameters(row, parameters), redraw, choose=choose, redraw=redraw)
 
     def _move_row(self, rows, row, delta, pin_first):
         idx = rows.index(row)
@@ -931,55 +814,24 @@ class _EventEditScreen(_ModalScreen):
         self.refresh_ui()
 
     def add_condition(self):
-        self.conds.append(_CondRow())
+        self.conds.append(_RuleRow(CONDITIONS, {**NEW_CONDITION, "chain": "AND"}))
         self.refresh_ui()
 
     def add_action(self):
-        self.acts.append(_ActRow())
+        self.acts.append(_RuleRow(ACTIONS, NEW_ACTION))
         self.refresh_ui()
-
-    # -- action pickers ------------------------------------------------- #
-
-    def pick_color(self, row):
-        try:
-            initial = tuple(int(v) for v in row.field.text.split(","))[:3]
-        except ValueError:
-            initial = ()
-        if len(initial) != 3:
-            initial = (150, 150, 150)
-        def on_chosen(chosen):
-            if chosen:
-                row.field.text = f"{int(chosen[0])},{int(chosen[1])},{int(chosen[2])}"
-            self.refresh_ui()
-
-        pickers.ask_color(self.map_screen, "Choose color", initial, on_chosen)
-
-    def pick_image(self, row):
-        def on_picked(path):
-            if path:
-                try:
-                    img = pygame.image.load(path).convert_alpha()
-                    size = c.PORTRAIT_SIZE if ACTIONS[row.type].field == "portrait" else c.FLAG_SIZE
-                    row.field.text = queries.encode_surf_to_b64(pygame.transform.scale(img, size))
-                except (pygame.error, OSError) as e:
-                    dialogs.show_error("Scripted Events", f"Could not load image: {e}")
-            self.refresh_ui()
-
-        pickers.open_file_browser(self.map_screen, "Select Image", c.ASSETS_DIR,
-                                  extensions=[".png", ".jpg", ".jpeg", ".bmp"], on_result=on_picked)
 
     # -- saving --------------------------------------------------------- #
 
     def save_event(self):
-        for rows, definitions in ((self.conds, CONDITIONS), (self.acts, ACTIONS)):
-            for row in rows:
-                definition = definitions.get(row.type)
-                if isinstance(definition, scenario_options.Rule):
-                    try:
-                        scenario_options.validate_parameters(definition, row.parameters)
-                    except ValueError as error:
-                        dialogs.show_error("Event Options", str(error))
-                        return
+        for row in (*self.conds, *self.acts):
+            try:
+                if row.rule is None:
+                    raise ValueError("Choose a type for every row.")
+                scenario_options.validate_parameters(row.rule, row.parameters)
+            except ValueError as error:
+                dialogs.show_error("Event Options", str(error))
+                return
         new_event = {
             "conditions": [r.to_dict() for r in self.conds],
             "actions": [r.to_dict() for r in self.acts],
@@ -1012,163 +864,44 @@ class _EventEditScreen(_ModalScreen):
         return out
 
     def _build_cond_row(self, row, index, y):
-        els = []
-        x = self.list_x
         if index == 0:
-            els.append(self.button(x, y + 2, 76, "grey", "IF", lambda: None))
-            els[-1].apply_state(enabled=False)
+            chain = self.button(self.list_x, y + 2, 76, "grey", "IF", lambda: None)
+            chain.apply_state(enabled=False)
         else:
-            els.append(self.combo(x, y + 2, 76, row.chain, CHAIN_OPS, "Chain",
-                                  lambda v: self._set(row, "chain", v), color="orange"))
-        x += 82
-
-        definition = CONDITIONS.get(row.type)
-        els.append(self.combo(x, y + 2, 200, row.type, _rule_items(CONDITIONS), "Condition Type",
-                              lambda v: self._set(row, "type", v),
-                              display_value=definition.label if isinstance(definition, scenario_options.Rule) else None))
-        x += 206
-
-        if isinstance(definition, scenario_options.Rule):
-            els.append(self._option_button(row, definition, x, y + 2))
-            return els + self._row_controls(self.conds, row, index, y, pin_first=True)
-
-        is_variable = definition and definition.field == "variable"
-        if is_variable:
-            els.append(self.combo(x, y + 2, 170, row.variable or "-",
-                                  scenario_rules.script_variable_names(self.map_ref.world), "Variable",
-                                  lambda v: self._set(row, "variable", v)))
-            x += 176
-
-        ops, hint = self.cond_options(row)
-        # Keep an existing unsupported variable range until the maker replaces it.
-        if row.operator not in ops and not (is_variable and row.operator in scenario_rules.RANGE_OPERATORS):
-            row.operator = ops[0]
-        els.append(self.combo(x, y + 2, 155, row.operator, ops, "Operator",
-                              lambda v: self._set(row, "operator", v)))
-        x += 161
-
-        if definition and definition.field == "compare_tiles":
-            els.append(self._province_button(row, x, y + 2, row.field.rect.width, include_water=True, condition=True))
-        else:
-            row.field.rect.topleft = (x, y + 3)
-            els.append(row.field)
-            self._hints.append((hint, x + 146, y))
-        els += self._row_controls(self.conds, row, index, y, pin_first=True)
-        return els
+            chain = self.combo(self.list_x, y + 2, 76, row.header.get("chain", "AND"), CHAIN_OPS, "Chain",
+                               lambda v: self._set_header(row, "chain", v), color="orange")
+        negate = row.header["negate"]
+        reverse = self.button(self.list_x + 82, y + 2, 76, ui_elements.toggle_color(negate), "NOT",
+                              lambda: self._set_header(row, "negate", not negate))
+        reverse.is_selected = negate
+        return [chain, reverse, *self._rule_controls(row, self.list_x + 164, y, "Condition Type"),
+                *self._row_controls(self.conds, row, index, y, pin_first=True)]
 
     def _build_act_row(self, row, index, y):
-        definition = ACTIONS.get(row.type)
-        els = [self.combo(self.list_x, y + 2, 200, row.type, _rule_items(ACTIONS), "Action Type",
-                          lambda v: self._set(row, "type", v),
-                          display_value=definition.label if isinstance(definition, scenario_options.Rule) else None)]
-        x = self.list_x + 206
-        if isinstance(definition, scenario_options.Rule):
-            els.append(self._option_button(row, definition, x, y + 2))
-            return els + self._row_controls(self.acts, row, index, y, pin_first=False)
-        field = definition.field if definition else "message"
+        return [*self._rule_controls(row, self.list_x, y, "Action Type"), *self._row_controls(self.acts, row, index, y, pin_first=False)]
 
-        def target_combo(options=None, title="Target"):
-            nonlocal x
-            display_value = None
-            if options is None:
-                options = self.country_items
-                display_value = self.country_labels.get(row.target, row.target)
-            els.append(self.combo(x, y + 2, 180, row.target, options, title,
-                                  lambda v: self._set(row, "target", v), display_value=display_value))
-            x += 186
-
-        def message_field():
-            nonlocal x
-            row.field.rect.topleft = (x, y + 3)
-            els.append(row.field)
-            x += 226
-
-        def province_field(*, include_water=False):
-            nonlocal x
-            els.append(self._province_button(row, x, y + 2, row.field.rect.width, include_water=include_water))
-            x += 226
-
-        def flag_toggle(text):
-            nonlocal x
-            toggle = self.toggle(x, y + 2, 160, row.ai_generate, text,
-                                 lambda: self._set(row, "ai_generate", not row.ai_generate))
-            toggle.text = ui_elements.checkbox_label(text, row.ai_generate)
-            toggle.fit_text = toggle.fit_single_line = True
-            els.append(toggle)
-            x += 166
-
-        if field == "variable":
-            world = self.map_ref.world
-            target_combo(scenario_rules.script_variable_names(world), "Variable")
-            modes = scenario_rules.variable_math_operators(scenario_rules.script_variable(world, row.target))
-            if row.unit_type not in modes:
-                row.unit_type = modes[0]
-            els.append(self.combo(x, y + 2, 250, row.unit_type, modes, "Operation",
-                                  lambda v: self._set(row, "unit_type", v)))
-            x += 256
-            message_field()
-        elif field == "color":
-            row.target = "None"
-            els.append(self.button(x, y + 2, 130, "purple", "Pick Color", lambda: self.pick_color(row)))
-            x += 136
-            self._previews.append(("color", row.field.text, pygame.Rect(x, y + 3, 60, 28)))
-            x += 66
-        elif field in ("flag", "portrait"):
-            row.target = "None"
-            els.append(self.button(x, y + 2, 150, "purple", "Browse Image", lambda: self.pick_image(row)))
-            x += 156
-            kind = field
-            self._previews.append((kind, row.field.text, pygame.Rect(x, y + 2, 46, 30)))
-            x += 52
-        elif field == "text":
-            row.target = "None"
-            message_field()
-        elif field == "provinces":
-            row.target = "None"
-            province_field()
-        elif field == "target":
-            target_combo()
-        elif field == "territory":
-            target_combo()
-            province_field(include_water=True)
-            flag_toggle("Must Control")
-        elif field in ("land_offer", "land_request"):
-            target_combo()
-            province_field()
-            if field == "land_request":
-                flag_toggle("Vassalize Them")
-        elif field == "unit":
-            target_combo()
-            # unit_type doubles as the Set Variable operation, so a row switched over
-            # from that can arrive holding "Add"/"Set"; snap it back to a real unit.
-            if row.unit_type not in self.unit_types and self.unit_types:
-                row.unit_type = next((name for name in self.unit_types if name in self.enabled_unit_types),
-                                     self.unit_types[0])
-            els.append(self.combo(x, y + 2, 250, row.unit_type,
-                                  queries.unit_picker_items(self.unit_types, self.unit_library, context=self.map_ref),
-                                  "Unit Type", lambda v: self._set(row, "unit_type", v),
-                                  display_value=queries.get_unit_display_name(row.unit_type, self.unit_library,
-                                                                              context=self.map_ref),
-                                  is_enabled=lambda item: item[1] in self.enabled_unit_types))
-            x += 256
-            province_field(include_water=True)
-            flag_toggle("Must Control")
-        elif field == "volunteers":
-            target_combo()
-            message_field()
-            els.append(self.toggle(x, y + 2, 200, row.send_up_to, "Use Available Capacity",
-                                   lambda: self._set(row, "send_up_to", not row.send_up_to)))
-        else:
-            target_combo()
-            message_field()
-            flag_toggle("AI Msg")
-
-        els += self._row_controls(self.acts, row, index, y, pin_first=False)
-        return els
+    def _rule_controls(self, row, x, y, title):
+        """The type picker of a row, and the button that shows and edits its options."""
+        kind = row.header["kind"]
+        controls = [self.combo(x, y + 2, self.TYPE_W, kind, [(rule.label, key) for key, rule in row.rules.items()], title,
+                               lambda v: self._set_kind(row, v), display_value=row.rule.label if row.rule else kind)]
+        if row.rule is None:
+            return controls
+        x += self.TYPE_W + 6
+        width = self.btn_col_x - 12 - x
+        preview = next((field for field in ("color", "flag", "portrait") if field in row.parameters), None)
+        if preview:
+            width -= self.PREVIEW_W + 6
+            self._previews.append((preview, row.parameters[preview], pygame.Rect(x + width + 6, y + 2, self.PREVIEW_W, 30)))
+        text = _rule_text(self.map_ref.world, row.rules, row.to_dict())
+        if kind == "turn" and "turn" in row.parameters:
+            text += f" ({self._date_string(row.parameters['turn'])})"
+        options = self.button(x, y + 2, width, "light_blue", text, lambda: self._edit_option(row))
+        options.fit_text = options.fit_single_line = True
+        return [*controls, options]
 
     def refresh_ui(self):
         p = self.panel_rect
-        self._hints = []
         self._previews = []
 
         self.elements = [
@@ -1221,13 +954,6 @@ class _EventEditScreen(_ModalScreen):
                 surface, pygame.Rect(p.x + 8, band_top - 4, p.width - 16, self.LIST_VIEW_H + 8),
                 EDITOR_PANEL_STYLES["scripted_event_lists"])
 
-        small = fonts.get("small")
-        with ui_bars.clip_scroll_region(surface, self.pane("conds").content_rect):
-            for hint, x, y in self._hints:
-                if hint:
-                    surface.blit(small.render(hint, True, (150, 150, 165)),
-                                 (x, y + self.ROW_HEIGHT // 2 - 8))
-
         with ui_bars.clip_scroll_region(surface, self.pane("acts").content_rect):
             for kind, payload, rect in self._previews:
                 self._draw_preview(surface, kind, payload, rect)
@@ -1242,17 +968,9 @@ class _EventEditScreen(_ModalScreen):
                                  scroll=self.pane("acts"))
 
     def _draw_preview(self, surface, kind, payload, rect):
-        """Swatch for Edit Color, thumbnail for Edit Flag/Portrait.
-
-        The tkinter version had to round-trip the surface through a temp PNG to
-        show it; pygame just blits it.
-        """
+        """Swatch for a color, thumbnail for a flag or portrait."""
         if kind == "color":
-            try:
-                color = tuple(int(v) for v in payload.split(","))[:3]
-            except (ValueError, AttributeError):
-                color = (128, 128, 128)
-            pygame.draw.rect(surface, color if len(color) == 3 else (128, 128, 128), rect)
+            pygame.draw.rect(surface, payload, rect)
             pygame.draw.rect(surface, c.COLOR_WHITE, rect, 1)
             return
 
@@ -1310,52 +1028,12 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
     # -- summaries ------------------------------------------------------ #
 
     def _event_summary(self, evt, index):
-        """The one-line description the original listbox showed, verbatim."""
-        cond_strs = []
-        for idx, c_dict in enumerate(evt.get("conditions", [])):
-            prefix = "" if idx == 0 else f" {c_dict.get('chain', 'AND')} "
-            definition = CONDITIONS.get(c_dict.get("type"))
-            negation = "!= " if c_dict.get("operator") == "!=" else ""
-            if isinstance(definition, scenario_options.Rule):
-                cond_strs.append(prefix + _option_text(self.map_ref.world, definition, c_dict.get("rule_parameters")))
-            elif c_dict.get("type") == "Turn Number":
-                cond_strs.append(f"{prefix}Turn {c_dict.get('operator', '==')} {c_dict.get('value')}")
-            elif c_dict.get("type") == "Variable":
-                cond_strs.append(f"{prefix}Var {c_dict.get('variable', '')} "
-                                 f"{c_dict.get('operator', '==')} {c_dict.get('value')}")
-            elif definition and definition.field == "compare_tiles":
-                cond_strs.append(f"{prefix}{c_dict['type']} {negation}({_province_count(queries.parse_province_ids(c_dict.get('value', '')))})")
-            else:
-                cond_strs.append(f"{prefix}{c_dict.get('type')} {negation}{c_dict.get('value')}")
-
+        """Describe the event on one line."""
+        world = self.map_ref.world
+        cond_strs = [("" if idx == 0 else f" {entry.get('chain', 'AND')} ") + _rule_text(world, CONDITIONS, entry)
+                     for idx, entry in enumerate(evt.get("conditions", []))]
         full_cond_str = text_utils.truncate_chars("".join(cond_strs), SUMMARY_MAX_CHARS)
-
-        actions = evt.get("actions", [])
-
-        act_strs = []
-        for a in actions:
-            a_type = a.get("type")
-            definition = ACTIONS.get(a_type)
-            if isinstance(definition, scenario_options.Rule):
-                act_strs.append(_option_text(self.map_ref.world, definition, a.get("rule_parameters")))
-            elif a_type == "Send Custom Message":
-                act_strs.append(f"MSG to '{a.get('target')}'")
-            elif a_type in ACTIONS and ACTIONS[a_type].edits_identity:
-                act_strs.append(f"{a_type}: '{a.get('message')}'")
-            elif definition and definition.field == "provinces":
-                act_strs.append(f"{a_type} ({_province_count(queries.parse_province_ids(a.get('message', ''), digits_only=True))})")
-            elif a_type == "Revoke All Claims":
-                act_strs.append(f"Revoke All Claims for '{a.get('target')}'")
-            elif a_type == "Give Territory":
-                act_strs.append(f"Give Territory to '{a.get('target')}'")
-            elif a_type == "Spawn Unit":
-                label = queries.get_unit_display_name(a.get('unit_type', 'Unit'), context=self.map_ref)
-                act_strs.append(f"Spawn {label} for '{a.get('target')}'")
-            elif a_type == "Set Variable":
-                act_strs.append(f"Set Var '{a.get('target')}' {a.get('unit_type', '')} {a.get('message')}")
-            else:
-                act_strs.append(f"{a_type} '{a.get('target')}'")
-
+        act_strs = [_rule_text(world, ACTIONS, entry) for entry in evt.get("actions", [])]
         act_str = text_utils.truncate_chars(f"Then {', '.join(act_strs)}", SUMMARY_MAX_CHARS)
 
         once_str = " [Once]" if evt.get("fire_once", True) else " [Repeat]"

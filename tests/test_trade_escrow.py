@@ -20,11 +20,11 @@ import unittest
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
 from data.state_access import BackendState
 from map_logic.diplomacy import deal, diplomacy_messages, player_diplomacy_actions
+from tests.diplomacy_fixtures import trade_terms
 from tests.stub_map_screen import StubMapScreen
 
 
-OFFER = {"give_materials": 300, "give_fuel": 0,
-         "take_materials": 0, "take_fuel": 200, "puppet_state": "NONE"}
+OFFER = {"give_materials": 300, "take_fuel": 200}
 
 
 class WartimeTradeTests(unittest.TestCase):
@@ -35,7 +35,7 @@ class WartimeTradeTests(unittest.TestCase):
                     game = StubMapScreen(["A", "B"], human_players=("A", "B"))
                     if war_stage == "draft":
                         game.set_war("A", "B")
-                    game.propose(sender, receiver, "TRADE", parameters=dict(OFFER))
+                    game.propose(sender, receiver, "TRADE", parameters=trade_terms(sender, receiver, **OFFER))
                     self.assertEqual(game.pending_action(sender, receiver), "TRADE")
                     game.run_turn()
                     self.assertTrue(game.inbound(receiver, sender))
@@ -60,7 +60,7 @@ class WartimeTradeTests(unittest.TestCase):
     def test_ai_refuses_an_enemy_gift_and_refunds_it_after_delivery(self):
         game = StubMapScreen(["A", "B"], human_players=("A",))
         game.set_war("A", "B")
-        game.propose("A", "B", "TRADE", parameters={"give_materials": 300})
+        game.propose("A", "B", "TRADE", parameters=trade_terms("A", "B", give_materials=300))
         game.run_turn()
         self.assertTrue(game.inbound("B", "A"))
         self.assertEqual(game.world.nation_data["A"]["materials"], 700)
@@ -76,7 +76,7 @@ class WartimeTradeTests(unittest.TestCase):
         game = StubMapScreen(["A", "B"], human_players=("A",))
         game.world.scenario_settings["comically_naive_ai"] = True
         game.set_war("A", "B")
-        game.propose("A", "B", "TRADE", parameters=dict(OFFER))
+        game.propose("A", "B", "TRADE", parameters=trade_terms("A", "B", **OFFER))
         game.run_turn()
         game.run_turn()
         self.assertEqual((game.world.nation_data["A"]["materials"], game.world.nation_data["A"]["fuel"]),
@@ -90,7 +90,7 @@ class AiTradeEscrowTests(unittest.TestCase):
 
     def setUp(self):
         self.game = StubMapScreen(["A", "B"], human_players=("A",))
-        self.game.propose("B", "A", "TRADE", parameters=dict(OFFER))
+        self.game.propose("B", "A", "TRADE", parameters=trade_terms("B", "A", **OFFER))
 
     def stock(self, nation):
         data = self.game.world.nation_data[nation]
@@ -142,7 +142,7 @@ class PlayerTradeEscrowTests(unittest.TestCase):
 
     def setUp(self):
         self.game = StubMapScreen(["A", "B"], human_players=("A",))
-        self.game.propose("A", "B", "TRADE", parameters=dict(OFFER))
+        self.game.propose("A", "B", "TRADE", parameters=trade_terms("A", "B", **OFFER))
 
     def stock(self, nation):
         data = self.game.world.nation_data[nation]
@@ -163,7 +163,7 @@ class PlayerTradeEscrowTests(unittest.TestCase):
         promises it owes."""
         self.game.world.nation_data["A"]["materials"] = 120
         self.game.propose("A", "B", "TRADE")   # clear the draft from setUp
-        self.game.propose("A", "B", "TRADE", parameters=dict(OFFER))
+        self.game.propose("A", "B", "TRADE", parameters=trade_terms("A", "B", **OFFER))
 
         self.game.run_turn()
         self.assertEqual(self.game.world.nation_data["A"]["materials"], -180)
@@ -177,7 +177,7 @@ class PlayerTradeEscrowTests(unittest.TestCase):
         self.game.set_income("A", materials=200)
         self.game.propose("A", "B", "TRADE")   # clear the draft from setUp
         self.game.propose("A", "B", "TRADE",
-                          parameters={"give_materials": 99999999, "take_fuel": 10})
+                          parameters=trade_terms("A", "B", give_materials=99999999, take_fuel=10))
 
         self.game.run_turn()
         self.assertEqual(self.game.world.nation_data["A"]["materials"], 800)

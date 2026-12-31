@@ -19,7 +19,7 @@ from unittest.mock import patch
 
 import data.constants as c
 from map_logic.actions import unit_actions
-from map_logic.ai import ai_construction, ai_movement, ai_tuning
+from map_logic.ai import ai_construction, ai_movement, ai_tuning, ai_unit_maintenance
 from tests.stub_map_screen import MapDouble, fill_state_defaults
 from map_logic.system32 import movement_processor
 
@@ -60,11 +60,11 @@ def run(screen, provs, units_info, **ctx_over):
         "friendly_nations": {"Avaria"}, "unsafe_waters": {},
     }
     ctx.update(ctx_over)
-    ctx["repair_havens"] = ai_movement._repair_havens(screen, "Avaria", mine)
+    ctx["repair_havens"] = ai_unit_maintenance.repair_havens(screen, "Avaria", mine)
 
     allowed = {p["id"] for p in provs}
     neighbors = {p["id"]: list(p.get("neighbors", ())) for p in provs}
-    ai_movement._assign_maintenance_orders(
+    ai_unit_maintenance.assign_maintenance_orders(
         screen, "Avaria", units_info, ctx, allowed, set(), neighbors)
     return ctx
 
@@ -74,7 +74,7 @@ class HavenTests(unittest.TestCase):
 
     def havens(self, provs):
         screen = Screen(provs)
-        return ai_movement._repair_havens(
+        return ai_unit_maintenance.repair_havens(
             screen, "Avaria", [p for p in provs if p["owner"] == "Avaria"])
 
     def test_a_factory_province_is_a_haven(self):
@@ -103,7 +103,7 @@ class HavenTests(unittest.TestCase):
         """The other half of the split -- see _march_havens."""
         havens = {1, 2}
         self.assertEqual(
-            ai_movement._march_havens(havens, {"war_borders": {1}}), {2})
+            ai_unit_maintenance._march_havens(havens, {"war_borders": {1}}), {2})
 
 
 class RepairOnTheSpotTests(unittest.TestCase):
@@ -300,10 +300,10 @@ class ShipsSailHomeTests(unittest.TestCase):
         ctx = {"war_borders": set(), "peace_borders": set(), "coastal_borders": set(),
                "active_battles": set(), "target_assignments": {},
                "friendly_nations": {"Avaria"}, "unsafe_waters": {}}
-        ctx["repair_havens"] = ai_movement._repair_havens(screen, "Avaria", mine)
+        ctx["repair_havens"] = ai_unit_maintenance.repair_havens(screen, "Avaria", mine)
         water = {p["id"] for p in provs if p["terrain"] == "ocean"}
         neighbors = {p["id"]: list(p["neighbors"]) for p in provs}
-        ai_movement._assign_maintenance_orders(
+        ai_unit_maintenance.assign_maintenance_orders(
             screen, "Avaria", [(ship, provs[0])], ctx,
             {p["id"] for p in provs}, water, neighbors)
 

@@ -22,9 +22,7 @@ def summary_country(map_screen):
     session = map_screen.session
     if session.selection_mode or session.is_saving or session.ai_is_thinking or session.viewing_ai_moves:
         return None
-    # Optional attributes support map-input test doubles and older tool screens.
-    blocked = ("hide_top_info", "hide_flag", "show_player_ready_screen")
-    if any(getattr(map_screen, name, False) for name in blocked):
+    if map_screen.hide_top_info or country_header_hidden(map_screen):
         return None
     country = displayed_country(map_screen)
     if country in c.UNPLAYABLE_NATIONS or country not in map_screen.world.nation_data:

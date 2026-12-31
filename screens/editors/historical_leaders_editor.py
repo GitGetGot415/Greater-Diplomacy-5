@@ -1,6 +1,7 @@
 """Historical Leaders Editor: a dated timeline of name/adjective/color/flag/
-portrait/leader_name/leader_title per country, saved to
-data/json/historical_leaders.json.
+portrait/leader_name/leader_title per country. The game ships
+data/json/historical_leaders.json. Save writes the player's own timeline to
+data/json/historical_leaders_custom.json, which then replaces the shipped one.
 
 Left column is the working roster of countries being tracked; the right
 column -- much wider, since each row holds several fields -- lists the active
@@ -16,7 +17,6 @@ at load time, keyed off that scenario's own date, so edits made here always
 take effect the next time a historical scenario is opened.
 """
 import copy
-import json
 import pygame
 from ui.navigation.screen import Screen
 import data.constants as c
@@ -69,15 +69,6 @@ def _new_entry(year=c.START_YEAR):
             "name": "", "adjective": "", "leader_name": "", "leader_title": ""}
 
 
-def _date_key(entry):
-    def as_int(v):
-        try:
-            return int(v)
-        except (TypeError, ValueError):
-            return 0
-    return (as_int(entry.get("year", 0)), as_int(entry.get("month", 0)), as_int(entry.get("day", 0)))
-
-
 class Historical_Leaders_Editor(ScrollPanes, Screen):
     back_state = "NEW_GAME"
     title = "Historical Leaders & Names"
@@ -98,11 +89,11 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
 
     def _load_from_disk(self):
         """(Re)builds self.data/roster/active_country from whatever's
-        currently saved in historical_leaders.json -- shared by __init__,
+        currently saved on disk -- shared by __init__,
         Import and Reset, which all need to throw away in-memory state and
         start over from the file on disk."""
         raw = queries.get_historical_leader_timeline()
-        self.data = {country: sorted((dict(e) for e in entries), key=_date_key)
+        self.data = {country: sorted((dict(e) for e in entries), key=queries.historical_entry_date)
                     for country, entries in copy.deepcopy(raw).items()}
         self.roster = sorted(self.data.keys())
         self.active_country = self.roster[0] if self.roster else None
@@ -318,7 +309,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
                     "leader_name": str(e.get("leader_name", "")).strip(),
                     "leader_title": str(e.get("leader_title", "")).strip(),
                 })
-            parsed.sort(key=_date_key)
+            parsed.sort(key=queries.historical_entry_date)
             if parsed:
                 cleaned[country] = parsed
 
@@ -335,18 +326,18 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
         self.refresh_ui()
 
     def export_timeline(self):
-        """Sends the on-disk historical_leaders.json to Downloads as-is --
+        """Sends the on-disk timeline to Downloads as-is --
         exports the last saved state, not unsaved edits still sitting in the
         on-screen fields (same "Save is its own separate step" split the rest
         of this editor already uses)."""
-        file_exchange.export_json_file(c.HISTORICAL_LEADERS_PATH, "historical_leaders.json", game_state=self)
+        file_exchange.export_json_file(queries.json_file_path("historical_leaders"), "historical_leaders.json", game_state=self)
 
     @staticmethod
     def _is_valid_timeline(data):
         """A historical_leaders.json is {country: [ {year, month, day, ...}, ... ]}
         -- rejects anything else before it gets anywhere near disk or self.data,
         since a malformed shape here would only surface later as a confusing
-        crash in _date_key or the scenario loader."""
+        crash in queries.historical_entry_date or the scenario loader."""
         if not isinstance(data, dict):
             return False
         for entries in data.values():
@@ -385,12 +376,10 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
             if not ok:
                 return
             try:
-                with open(c.HISTORICAL_LEADERS_DEFAULT_PATH, "r", encoding="utf-8") as f:
-                    default_data = json.load(f)
-            except (OSError, ValueError) as e:
+                queries.reset_historical_leader_timeline()
+            except OSError as e:
                 dialogs.show_error("Reset Failed", str(e))
                 return
-            queries.save_historical_leader_timeline(default_data)
             self._load_from_disk()
             self.pane("roster").value = 0
             self.pane("timeline").value = 0
@@ -399,7 +388,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
 
         dialogs.ask_yes_no(
             "Reset to Defaults",
-            "This overwrites historical_leaders.json with the game's built-in defaults, discarding "
+            "This restores the game's built-in timeline, discarding "
             "every custom entry and any unsaved edits. This cannot be undone.", on_confirm)
 
     # ------------------------------------------------------------------ #
@@ -413,7 +402,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
         None -- same fall-through so the swatch preview never lies about
         what a blank field on this entry actually means."""
         value = None
-        for e in sorted(entries, key=_date_key):
+        for e in sorted(entries, key=queries.historical_entry_date):
             v = e.get(field)
             if v:
                 value = v
@@ -498,7 +487,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
                   "+ Add Country", self.add_country, sound_kind=None),
             Button(700, c.SCREEN_HEIGHT - 60, "small", "blue", "Export", self.export_timeline),
             Button(810, c.SCREEN_HEIGHT - 60, "small", "purple", "Import", self.import_timeline),
-            Button(920, c.SCREEN_HEIGHT - 60, "small", "orange", "Reset", self.reset_timeline),
+            Button(920, c.SCREEN_HEIGHT - 60, "small", "red", "Reset", self.reset_timeline),
             Button(c.SCREEN_WIDTH - 240, c.SCREEN_HEIGHT - 60, "medium", "green",
                   "Save Timeline", self.save),
         ]

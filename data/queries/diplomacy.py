@@ -184,7 +184,7 @@ def get_unread_message_count(nation, nation_data):
     # If the user is the spectator, count unread messages across ALL playable nations
     if nation == "Spectator":
         # The message service uses queries for country names and diplomacy state.
-        from map_logic.diplomacy.diplomacy_messages import system_notice_identity
+        from map_logic.diplomacy.diplomacy_messages import system_notice_id
 
         # Calling get_pending_request_senders() once per playable nation -- as this
         # used to -- reruns its full nation_data scan every time, which makes the
@@ -212,7 +212,7 @@ def get_unread_message_count(nation, nation_data):
                 for msg in inbox:
                     if msg.get("spectator_read", False):
                         continue
-                    key = system_notice_identity(msg, n_name)
+                    key = system_notice_id(msg)
                     if key:
                         unread_notices.add(key)
                     else:

@@ -1,3 +1,4 @@
+from data.session_state import TURN_PHASES
 from data.state_access import session_for
 import pygame
 import data.constants as c
@@ -95,16 +96,8 @@ def draw_turn_loading_screen(map_screen, surface):
         return
 
     # Keep every phase visible and in a fixed position, including phases with no work.
-    phases = (
-        ("Writing Letters", "letters"),
-        ("Evaluating AI Grand Strategy", "proactive_tasks"),
-        ("Generating AI Movement Orders", "movement_tasks"),
-        ("Directing AI Countries", "proactive_llm_tasks"),
-        ("Processing Global Responses", "responsive_tasks"),
-        ("Refreshing World Maps", "refresh_tasks"),
-    )
     top = center_y + TURN_PROGRESS_FIRST_ROW_OFFSET
-    for index, (label, phase) in enumerate(phases):
+    for index, (phase, label) in enumerate(TURN_PHASES.items()):
         progress = session_state.progress[phase]
         draw_bar(top + spacing * index, f"{index + 1}. {label}", progress.completed, progress.total)
 

@@ -1,5 +1,5 @@
 import pygame
-from ui.rendering import map_renderer, map_utils, overlay_renderer, refresh_map
+from ui.rendering import combat_bubbles, map_renderer, map_utils, refresh_map
 from map_logic.territory import ownership
 from map_logic.actions import unit_actions
 import data.constants as c
@@ -7,7 +7,6 @@ from ui.camera import camera_handler
 from screens.setup import player_setup
 from data import queries
 from ui import sound_effects
-from screens.game import battle_screen
 from ui.bars import flag_renderer, ui_bars
 
 from ui.panels import sidebar_info, diplomatic_popups, llm_threads_panel, turn_progress
@@ -445,7 +444,7 @@ def _update_map_hover(map_screen, on_ui, mx, my):
     map_screen.hovered_combat_bubble = None
     if (map_screen.secondary_mode == "UNITS"
             and not map_screen.session.viewing_ai_moves):
-        map_screen.hovered_combat_bubble = overlay_renderer.combat_bubble_at_screen_pos(
+        map_screen.hovered_combat_bubble = combat_bubbles.combat_bubble_at_screen_pos(
             map_screen, (mx, my))
 
     map_screen.hovered_unit_stack = (
@@ -743,7 +742,7 @@ def _handle_combat_bubble_click(map_screen, event, on_ui, origin=None):
             or map_screen.session.viewing_ai_moves or on_ui
             or map_screen._ignore_left_until_release):
         return False
-    bubble = overlay_renderer.combat_bubble_at_screen_pos(map_screen, event.pos)
+    bubble = combat_bubbles.combat_bubble_at_screen_pos(map_screen, event.pos)
     if bubble is None:
         return False
     province = map_screen.world.id_to_province.get(bubble.get("orders_province_id"))
@@ -945,7 +944,7 @@ def _jump_to_view_mode_screen(map_screen, mode, origin=None):
             # import this module for their view-mode row. Every command screen
             # already exists by the time a user can click this control.
             from ui.panels.unit_commands import UnitCommandControls
-            if not isinstance(origin, (UnitCommandControls, battle_screen.Battle_Screen)):
+            if not isinstance(origin, UnitCommandControls):
                 to(orders_state(map_screen))
         else:
             # Orders_Screen already renders fine with nothing to show -- an

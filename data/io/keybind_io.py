@@ -55,32 +55,16 @@ def _load_keybinds(saved_data, default_binds):
     return binds
 
 
-def load_settings_result(default_binds, default_volume=None, default_music_volume=None):
-    """Load named settings and retain caller volume defaults and keybind behavior."""
-    fallback = settings_schema.defaults()
-    if default_volume is None:
-        default_volume = fallback["sfx_volume"]
-    if default_music_volume is None:
-        default_music_volume = fallback["music_volume"]
-    fallback["sfx_volume"] = default_volume
-    fallback["music_volume"] = default_music_volume
-
+def load_settings_result(default_binds):
+    """Load named settings. Missing values use their starting defaults."""
     try:
         saved_data = (queries.get_settings() if os.path.exists(CONFIG_PATH)
                       else starting_defaults.get_starting_default("settings_config.json"))
         saved_data = saved_data if isinstance(saved_data, dict) else {}
 
         values = settings_schema.from_json_dict(saved_data)
-        # The two volumes fall back to the caller's arguments rather than the
-        # schema defaults -- a settings file that predates them, or one that is
-        # a bare keybind map, must not reset the player's audio to full.
-        if "sfx_volume" not in saved_data:
-            values["sfx_volume"] = default_volume
-        if "music_volume" not in saved_data:
-            values["music_volume"] = default_music_volume
-
         return settings_schema.SettingsLoadResult(_load_keybinds(saved_data, default_binds), values)
     except (OSError, ValueError, TypeError) as e:
         # A missing, unreadable or malformed settings file falls back to the defaults.
         print(f"[ERROR] Could not load settings: {e}")
-        return settings_schema.SettingsLoadResult(dict(default_binds), fallback)
+        return settings_schema.SettingsLoadResult(dict(default_binds), settings_schema.defaults())

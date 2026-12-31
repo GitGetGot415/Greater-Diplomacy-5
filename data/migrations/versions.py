@@ -3,7 +3,7 @@
 The version stamp records which game wrote a file. It matches real-time players, and tells
 a tournament host that a move needs approval. A file from a newer game gives a warning and still loads.
 Conversion never depends on it. Every rule in conversions.py runs on every load.
-See data/migrations/MIGRATIONS.md.
+See documentation/migration/MIGRATIONS.md.
 """
 
 import re

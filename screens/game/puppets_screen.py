@@ -7,7 +7,7 @@ from ui.widgets import flag_icons
 from ui.navigation.screen import MapOverlayScreen, Screen
 from ui.widgets.ui_elements import Button, Slider, make_back_button, make_choice_button, make_toggle_button, on_off_color
 from ui.rendering.font_manager import fonts
-from ui.rendering import map_renderer, overlay_renderer, refresh_map
+from ui.rendering import map_renderer, overlay_renderer, refresh_map, unit_boxes
 from ui.bars import ui_bars
 from ui.background_styles import PUPPET_PANEL_STYLES
 from ui.navigation.screen_runner import _run_pygame_sub_screen
@@ -678,7 +678,7 @@ class Puppet_Divisions_Screen(MapOverlayScreen):
             if units:
                 best = queries.get_best_unit_by_defense_then_attack_then_speed(units)
                 if best:
-                    self.stacks.append((province["center"], units, overlay_renderer.unit_symbol_name(best)))
+                    self.stacks.append((province["center"], units, unit_boxes.unit_symbol_name(best)))
 
     def pending(self):
         return diplomacy_messages.get_pending(self.map_screen.world.nation_data, self.player, self.subject)
@@ -814,11 +814,11 @@ class Puppet_Divisions_Screen(MapOverlayScreen):
         pending = self.pending()
         pending_ids = set(pending.get("parameters", {}).get("unit_ids", ())) if pending.get("action") in puppet_actions.DIVISION_COMMAND_ACTIONS else set()
         offsets = (0, -world.map_w, world.map_w) if world.loop_map else (0,)
-        width, height, _scale = overlay_renderer.unit_box_size(map_screen)
+        width, height, _scale = unit_boxes.unit_box_size(map_screen)
         for center, units, symbol in self.stacks:
             keys = {unit.get("unit_id") for unit in units}
             border = c.COLOR_GOLD_HIGHLIGHT if keys & self.selected else c.UI_ACCENT_BLUE if keys & pending_ids else self.color
-            icon = overlay_renderer.unit_box(symbol, border, len(units), False, (width, height), owner=self.subject)
+            icon = unit_boxes.unit_box(symbol, border, len(units), False, (width, height), owner=self.subject)
             for offset in offsets:
                 rect = icon.get_rect(center=queries.world_to_screen(center, map_screen, offset))
                 if rect.colliderect(surface.get_rect()):
@@ -939,10 +939,6 @@ class Puppet_Territory_Screen(MapOverlayScreen):
         surface.blit(font.render(fit_text(self.title, font, c.SCREEN_WIDTH - 560), True, c.UI_TEXT_LIGHT), (124, 12))
         if pending_ids:
             surface.blit(font.render(f"Pending provinces: {len(pending_ids)}", True, c.UI_TEXT_LIGHT), (16, c.SCREEN_HEIGHT - 35))
-
-
-# Preserve the older screen name for callers and mods.
-Create_Integrated_Puppet_Screen = Create_Puppet_Screen
 
 
 def open_puppets_menu(map_screen):

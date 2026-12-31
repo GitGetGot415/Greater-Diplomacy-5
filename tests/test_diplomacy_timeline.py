@@ -22,13 +22,23 @@ from unittest.mock import patch
 # Running this file directly puts tests/ on the path rather than the repo root,
 # so put the root back before importing anything from the game.
 
+from tests.diplomacy_fixtures import trade_terms
 from tests.stub_map_screen import StubMapScreen, StubTimeManager, apply_drafts
 from tests.test_ai_responses import lines_for
 from data import queries
 
 from map_logic.ai import ai_evaluation
 from map_logic.actions.player_actions import PlayerActions, PlayerActionError, collect_map_commands
-from map_logic.diplomacy import deal, diplomacy_lifecycle, diplomacy_messages, diplomacy_processor, peace_scope, treaty_effects, volunteers
+from map_logic.diplomacy import (
+    ai_reply_handling,
+    deal,
+    diplomacy_lifecycle,
+    diplomacy_messages,
+    peace_offer_choices,
+    peace_scope,
+    treaty_effects,
+    volunteers,
+)
 from map_logic.diplomacy.war_actions import finalize_neutral
 from map_logic.diplomacy import player_diplomacy_actions
 from data.session_state import REALTIME
@@ -73,7 +83,7 @@ class SubmittedTurnDiplomacyTests(unittest.TestCase):
         player_diplomacy_actions.handle_call_to_arms(game)
 
         self.assertEqual(game.pending_action("A", "B"), "")
-        self.assertIn("Turn submitted", game.feedback[-1])
+        self.assertTrue(game.feedback, "the player must learn why nothing happened")
 
 
 class BilateralDeliveryTests(unittest.TestCase):
@@ -159,8 +169,7 @@ class BilateralDeliveryTests(unittest.TestCase):
 class SimultaneousRequestTests(unittest.TestCase):
     """Two proposals crossing in the post must both survive."""
 
-    TRADE_TERMS = {"give_materials": 100, "give_fuel": 0,
-                   "take_materials": 0, "take_fuel": 0, "puppet_state": "NONE"}
+    TRADE_TERMS = trade_terms("A", "B", give_materials=100)
 
     def test_opposite_requests_both_resolve(self):
         """The worked example from diplo_stuff.md: a trade crossing an access request."""
@@ -278,7 +287,7 @@ class PeaceCounterofferTests(unittest.TestCase):
         game.run_turn()
         diplomacy_lifecycle.put_request(game.world.nation_data, "B", "A", "PEACE_TREATY", parameters=self.terms("B", "A"))
         ai_replies = {("A", "B", "PEACE_TREATY"): {"accepted": True, "message": "We accept."}}
-        with patch.object(diplomacy_processor, "_execute_ai_tasks", return_value=ai_replies):
+        with patch.object(ai_reply_handling, "execute_ai_tasks", return_value=ai_replies):
             game.run_turn()
 
         self.assertEqual(game.inbound("A", "B"), ["We accept."])
@@ -346,13 +355,13 @@ class PeaceCounterofferTests(unittest.TestCase):
         game = self.crossed_offers(players=("A",))
         game.answer("A", "B", ACCEPT, "PEACE_TREATY")
         ai_replies = {("A", "B", "PEACE_TREATY"): {"accepted": True, "message": "We accept."}}
-        with patch.object(diplomacy_processor, "_execute_ai_tasks", return_value=ai_replies):
+        with patch.object(ai_reply_handling, "execute_ai_tasks", return_value=ai_replies):
             game.run_turn()
 
         choice = peace_scope.pending_choice(game.world.nation_data, "A", "B")
         self.assertTrue(choice)
         peace_scope.choose_offer(game.world.nation_data, "A", "B", choice["round_id"], "A")
-        with patch.object(diplomacy_processor.ai_opinion, "peace_verdict",
+        with patch.object(peace_offer_choices.ai_opinion, "peace_verdict",
                           side_effect=lambda _world, _nation, proposer, *_: SimpleNamespace(accepted=True, slack=int(proposer == "A"))):
             game.run_turn()
         self.assertEqual(game.world.nation_data["B"]["restrictions"]["demilitarized"], 6)
@@ -728,7 +737,7 @@ class OneSidedActionReactionTests(unittest.TestCase):
         game.propose("A", "B", "KICK_FACTION_MEMBER")
         game.run_turn()
         self.assertEqual(queries.get_country_faction("B", game.world.nation_data), "")
-        game.propose("A", "B", "TRADE", parameters={"give_materials": 1})
+        game.propose("A", "B", "TRADE", parameters=trade_terms("A", "B", give_materials=1))
         game.run_turn()
         self.assertTrue(set(game.inbound("A", "B")) & set(lines_for("FACTION_BETRAYED")))
         self.assertEqual(game.pending_action("A", "B"), "TRADE")

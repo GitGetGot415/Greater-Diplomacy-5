@@ -12,10 +12,11 @@ import pygame
 import data.constants as c
 from data import queries
 from data.queries import movement
-from ui.rendering import overlay_renderer
+from ui.rendering import army_markers, combat_bubbles, overlay_renderer, unit_boxes
 from ui.rendering import country_names
 from ui.rendering import symbol_loader
-from ui.panels import army_panel, map_top_right_layout, minimap
+from ui.navigation import screen_runner
+from ui.panels import army_editor, army_panel, map_top_right_layout, minimap
 from tests.stub_map_screen import state_owner, bare_orders_screen, map_double
 from data.session_state import LOCAL_PLAY, MAP_EDITOR
 
@@ -388,26 +389,30 @@ class ArmyControlTests(unittest.TestCase):
         pygame.font.init()
 
     def _open_name_editor(self, map_stub, army):
-        with patch.object(army_panel.screen_runner, "_run_pygame_sub_screen") as launch:
-            army_panel._open_editor(map_stub, army)
+        with patch.object(army_editor.screen_runner, "_run_pygame_sub_screen") as launch:
+            army_editor.open_army_editor(map_stub, army)
         map_stub.army_modal = launch.call_args.args[1]
 
     def _editor_event(self, map_stub, event):
         map_stub.army_modal.handle_events([event])
         map_stub.army_modal.update()
 
+    def _click(self, map_stub, text):
+        button = next(element for element in map_stub.army_modal.elements if element.text == text)
+        for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+            self._editor_event(map_stub, pygame.event.Event(event_type, pos=button.rect.center, button=1))
+
     def _name_editor_map(self):
         pygame.display.init()
         army = {"id": "army", "name": "Army 1", "unit_ids": []}
         map_stub = map_double(player_country="A", nation_data={"A": {"armies": [army]}},
-                                   map_data={}, army_custom_symbol_state=None)
+                                   map_data={})
         self._open_name_editor(map_stub, army)
         return map_stub
 
     def _focus_name(self, map_stub):
-        field = army_panel._name_field_rect(army_panel._editor_rect())
         self._editor_event(map_stub, pygame.event.Event(
-            pygame.MOUSEBUTTONDOWN, button=1, pos=field.center))
+            pygame.MOUSEBUTTONDOWN, button=1, pos=map_stub.army_modal.army_name.rect.center))
         self.assertTrue(map_stub.army_modal.army_name.active)
 
     def test_general_tab_keeps_army_draft_and_saves_both_tabs(self):
@@ -420,32 +425,27 @@ class ArmyControlTests(unittest.TestCase):
         game.invalidate_map_presentation_cache = Mock()
         editor = game.army_modal
 
-        def select_tab(label):
-            button = next(element for element in editor.elements if element.text == label)
-            for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
-                self._editor_event(game, pygame.event.Event(event_type, pos=button.rect.center, button=1))
-
         self._focus_name(game)
         self._editor_event(game, pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x, mod=0, unicode="x"))
-        select_tab("General")
+        self._click(game, "General")
         with patch.object(c, "PORTRAIT_SIZE", (4, 4)):
             for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
                 self._editor_event(game, pygame.event.Event(event_type, pos=editor.canvas_rect.center, button=1))
-            portrait = game.army_editor_state["general_portrait"]
+            portrait = editor.draft["general_portrait"]
             self.assertEqual(portrait.get_at((0, 0)).a, 0)
             self.assertEqual(portrait.get_at((2, 2)).a, 255)
-            editor._undo_portrait()
-            self.assertIsNone(game.army_editor_state["general_portrait"])
-            editor._redo_portrait()
-            with patch.object(army_panel.dialogs, "show_warning") as show_warning:
+            editor.undo()
+            self.assertIsNone(editor.draft["general_portrait"])
+            editor.redo()
+            with patch.object(army_editor.dialogs, "show_warning") as show_warning:
                 self._editor_event(game, pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0))
             show_warning.assert_called_once()
             self.assertEqual(show_warning.call_args.kwargs["opening_sound"], "info")
             game.show_feedback.assert_not_called()
             self.assertFalse(editor.done)
             editor.general_name.set_text("Mira Hale")
-            select_tab("Army")
-            select_tab("General")
+            self._click(game, "Army")
+            self._click(game, "General")
             self.assertEqual(editor.general_name.text, "Mira Hale")
             self.assertEqual(army["name"], "Army 1")
             self.assertNotIn("general", army)
@@ -466,8 +466,8 @@ class ArmyControlTests(unittest.TestCase):
         source = pygame.Surface((2, 2), pygame.SRCALPHA)
         source.set_at((1, 1), (90, 60, 30, 128))
         with patch.object(c, "PORTRAIT_SIZE", source.get_size()), patch.object(pygame.image, "load", return_value=source):
-            game.army_modal._load_portrait("fixture.png")
-        portrait = game.army_editor_state["general_portrait"]
+            game.army_modal.load_portrait("fixture.png")
+        portrait = game.army_modal.draft["general_portrait"]
         self.assertEqual(portrait.get_at((0, 0)).a, 0)
         self.assertEqual(portrait.get_at((1, 1)), (90, 60, 30, 128))
         self.assertEqual(game.army_modal.general_name.text, "fixture")
@@ -478,14 +478,14 @@ class ArmyControlTests(unittest.TestCase):
         app_harness.boot()
         game = self._name_editor_map()
         editor = game.army_modal
-        editor._select_tab("General")
-        self.assertTrue(editor._export_portrait_button.disabled)
+        editor.select_tab("General")
+        self.assertTrue(editor.export_portrait_button.disabled)
         source = pygame.Surface((2, 2), pygame.SRCALPHA)
         source.set_at((1, 1), (90, 60, 30, 128))
         with patch.object(c, "PORTRAIT_SIZE", source.get_size()), patch.object(pygame.image, "load", return_value=source):
-            editor._load_portrait("Mira Hale.png")
+            editor.load_portrait("Mira Hale.png")
         editor.update()
-        self.assertFalse(editor._export_portrait_button.disabled)
+        self.assertFalse(editor.export_portrait_button.disabled)
 
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory) / "Mira Hale.png"
@@ -494,9 +494,9 @@ class ArmyControlTests(unittest.TestCase):
                 self.assertEqual(Path(default_path).name, target.name)
                 on_ready(str(target), False)
 
-            with (patch.object(army_panel.file_exchange, "choose_save_destination", side_effect=choose_destination),
-                  patch.object(army_panel.file_exchange.dialogs, "show_success")):
-                editor._export_portrait_button.callback()
+            with (patch.object(army_editor.file_exchange, "choose_save_destination", side_effect=choose_destination),
+                  patch.object(army_editor.file_exchange.dialogs, "show_success")):
+                editor.export_portrait_button.callback()
 
             self.assertTrue(target.read_bytes().startswith(queries.PNG_SIGNATURE))
             exported = pygame.image.load(target)
@@ -514,27 +514,28 @@ class ArmyControlTests(unittest.TestCase):
         source = pygame.Surface((2, 2), pygame.SRCALPHA)
         editor = game.army_modal
         with (patch.object(c, "PORTRAIT_SIZE", source.get_size()),
-              patch.object(army_panel.pixel_art, "load_canvas_image", return_value=source)):
-            editor._load_portrait("Mira Hale.png")
+              patch.object(army_editor.pixel_art, "load_canvas_image", return_value=source)):
+            editor.load_portrait("Mira Hale.png")
             self.assertEqual(editor.general_name.text, "Mira Hale")
-            editor._load_portrait("Ren Ward.png")
+            editor.load_portrait("Ren Ward.png")
             self.assertEqual(editor.general_name.text, "Ren Ward")
-            editor._undo_portrait()
+            editor.undo()
             self.assertEqual(editor.general_name.text, "Mira Hale")
-            editor._redo_portrait()
+            editor.redo()
             self.assertEqual(editor.general_name.text, "Ren Ward")
-            self.assertTrue(army_panel._save_editor(game))
+            editor.save()
+            self.assertTrue(editor.done)
             saved = game.world.nation_data["A"]["armies"][0]
             self.assertEqual(saved["general"]["portrait_name"], "Ren Ward")
 
             self._open_name_editor(game, saved)
             editor = game.army_modal
-            editor._load_portrait("Alex Gibson.png")
+            editor.load_portrait("Alex Gibson.png")
             self.assertEqual(editor.general_name.text, "Alex Gibson")
             editor.general_name.set_text("My General")
-            editor._load_portrait("Sam Noble.png")
+            editor.load_portrait("Sam Noble.png")
             self.assertEqual(editor.general_name.text, "My General")
-            editor._undo_portrait()
+            editor.undo()
             self.assertEqual(editor.general_name.text, "My General")
 
     def test_canceling_the_general_tab_discards_removal(self):
@@ -563,7 +564,7 @@ class ArmyControlTests(unittest.TestCase):
                 with self.subTest(key=key, modifiers=modifiers):
                     self._editor_event(map_stub, pygame.event.Event(
                         pygame.KEYDOWN, key=key, mod=modifiers, unicode=text))
-                    self.assertEqual(map_stub.army_editor_state["name"], "Army 1")
+                    self.assertEqual(map_stub.army_modal.draft["name"], "Army 1")
         paste.assert_not_called()
         copy.assert_not_called()
 
@@ -572,17 +573,15 @@ class ArmyControlTests(unittest.TestCase):
         self._focus_name(map_stub)
         self._editor_event(map_stub, pygame.event.Event(
             pygame.KEYDOWN, key=pygame.K_x, mod=0, unicode="x"))
-        self.assertEqual(map_stub.army_editor_state["name"], "Army 1x")
+        self.assertEqual(map_stub.army_modal.draft["name"], "Army 1x")
         self.assertEqual(map_stub.world.nation_data["A"]["armies"][0]["name"], "Army 1")
 
-        flip = army_panel._flip_button_rect(army_panel._editor_rect())
-        self._editor_event(map_stub, pygame.event.Event(
-            pygame.MOUSEBUTTONDOWN, button=1, pos=flip.center))
-        self.assertTrue(map_stub.army_editor_state["symbol_flipped"])
+        self._click(map_stub, "Flip")
+        self.assertTrue(map_stub.army_modal.draft["symbol_flipped"])
         self.assertFalse(map_stub.army_modal.army_name.active)
         self._editor_event(map_stub, pygame.event.Event(
             pygame.KEYDOWN, key=pygame.K_BACKSPACE, mod=0, unicode=""))
-        self.assertEqual(map_stub.army_editor_state["name"], "Army 1x")
+        self.assertEqual(map_stub.army_modal.draft["name"], "Army 1x")
 
         self._focus_name(map_stub)
         self._editor_event(map_stub, pygame.event.Event(
@@ -603,14 +602,14 @@ class ArmyControlTests(unittest.TestCase):
                     map_stub = self._name_editor_map()
                     if focused:
                         self._focus_name(map_stub)
-                    with patch.object(army_panel, "_save_editor") as save:
+                    with patch.object(map_stub.army_modal, "save") as save:
                         self._editor_event(map_stub, pygame.event.Event(
                             pygame.KEYDOWN, key=key, mod=0, unicode=""))
                     if key == pygame.K_RETURN:
-                        save.assert_called_once_with(map_stub)
+                        save.assert_called_once_with()
                     else:
                         save.assert_not_called()
-                        self.assertIsNone(map_stub.army_editor_state)
+                        self.assertTrue(map_stub.army_modal.done)
 
     def test_army_name_editor_accepts_clipboard_shortcuts(self):
         for key, modifiers in ((pygame.K_v, pygame.KMOD_CTRL),
@@ -623,7 +622,7 @@ class ArmyControlTests(unittest.TestCase):
                 with patch("ui.widgets.ui_elements._clipboard_text", return_value=" Northern\nCommand"), \
                      patch("ui.widgets.ui_elements.pygame.key.get_mods", return_value=0):
                     self._editor_event(map_stub, paste)
-                self.assertEqual(map_stub.army_editor_state["name"], "Army 1 NorthernCommand")
+                self.assertEqual(map_stub.army_modal.draft["name"], "Army 1 NorthernCommand")
                 self.assertEqual(map_stub.world.nation_data["A"]["armies"][0]["name"], "Army 1")
 
     def test_army_name_editor_limits_pasted_text(self):
@@ -634,7 +633,7 @@ class ArmyControlTests(unittest.TestCase):
         with patch("ui.widgets.ui_elements._clipboard_text", return_value="x" * 100), \
              patch("ui.widgets.ui_elements.pygame.key.get_mods", return_value=0):
             self._editor_event(map_stub, paste)
-        self.assertEqual(map_stub.army_editor_state["name"], "Army 1" + "x" * (80 - len("Army 1")))
+        self.assertEqual(map_stub.army_modal.draft["name"], "Army 1" + "x" * (80 - len("Army 1")))
 
     def test_army_name_editor_copies_the_selected_name(self):
         for modifiers in (pygame.KMOD_CTRL, pygame.KMOD_GUI):
@@ -645,19 +644,19 @@ class ArmyControlTests(unittest.TestCase):
                     for key, text in ((pygame.K_a, "a"), (pygame.K_c, "c")):
                         self._editor_event(map_stub, pygame.event.Event(pygame.KEYDOWN, key=key, mod=modifiers, unicode=text))
                 clipboard.assert_called_once_with("Army 1")
-                self.assertEqual(map_stub.army_editor_state["name"], "Army 1")
+                self.assertEqual(map_stub.army_modal.draft["name"], "Army 1")
 
     def test_undo_in_the_general_tab_belongs_to_the_field_or_the_portrait(self):
         map_stub = self._name_editor_map()
         editor = map_stub.army_modal
-        editor._select_tab("General")
+        editor.select_tab("General")
         undo = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_z, mod=pygame.KMOD_CTRL, unicode="")
         editor.general_name.active = True
         self._editor_event(map_stub, pygame.event.Event(pygame.KEYDOWN, key=pygame.K_x, mod=0, unicode="x"))
-        with patch.object(editor, "_undo_portrait") as undo_portrait:
+        with patch.object(editor, "undo") as undo_portrait:
             self._editor_event(map_stub, undo)
             undo_portrait.assert_not_called()
-            self.assertEqual(map_stub.army_editor_state["general_name"], "")
+            self.assertEqual(map_stub.army_modal.draft["general_name"], "")
             editor.general_name.active = False
             self._editor_event(map_stub, undo)
             undo_portrait.assert_called_once_with()
@@ -670,10 +669,8 @@ class ArmyControlTests(unittest.TestCase):
         map_stub = map_double(player_country="A", nation_data={"A": {"armies": [army]}},
                                    map_data={})
         self._open_name_editor(map_stub, army)
-        rect = army_panel._editor_rect()
-        flip = army_panel._flip_button_rect(rect)
-        self._editor_event(map_stub, pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=flip.center))
-        self.assertTrue(map_stub.army_editor_state["symbol_flipped"])
+        self._click(map_stub, "Flip")
+        self.assertTrue(map_stub.army_modal.draft["symbol_flipped"])
 
     def test_custom_emblem_cache_separates_requested_colors(self):
         size = c.ARMY_CUSTOM_SYMBOL_SIZE
@@ -693,12 +690,11 @@ class ArmyControlTests(unittest.TestCase):
                 "symbol_rotation": 0, "symbol_flipped": False,
                 "custom_symbol": None}
         map_stub = map_double(player_country="A", nation_data={"A": {"armies": [army]}},
-                                   map_data={}, army_custom_symbol_state=None)
+                                   map_data={})
         self._open_name_editor(map_stub, army)
 
         map_stub.army_modal.handle_back_key()
         self.assertTrue(map_stub.army_modal.done)
-        self.assertIsNone(map_stub.army_editor_state)
 
     def test_custom_emblem_back_restores_the_army_draft(self):
         from tests import app_harness
@@ -707,20 +703,54 @@ class ArmyControlTests(unittest.TestCase):
         app_harness.boot()
         army = {"id": "army", "name": "Army 1", "unit_ids": []}
         game = map_double(player_country="A", nation_data={"A": {"armies": [army]}}, map_data={})
-        army_panel._open_editor(game, army)
+        army_editor.open_army_editor(game, army)
         editor = modal_stack.active()
         self.addCleanup(lambda: modal_stack.pop() if modal_stack.active() is editor else None)
         self.assertIsNone(editor.screen.touch_map_at((0, 0)))
-        game.army_editor_state["name"] = "Draft Name"
-        army_panel._open_custom_symbol_editor(game, game.army_editor_state)
+        editor.screen.draft["name"] = "Draft Name"
+        editor.screen.draw_custom_emblem()
         emblem = modal_stack.active()
         self.addCleanup(lambda: modal_stack.pop() if modal_stack.active() is emblem else None)
+        emblem.screen.canvas.set_at((3, 4), c.COLOR_BLACK)
         emblem.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_ESCAPE)])
         emblem.update()
         self.assertIs(modal_stack.active(), editor)
-        self.assertIsNone(game.army_custom_symbol_state)
-        self.assertEqual(game.army_editor_state["name"], "Draft Name")
+        self.assertIsNone(editor.screen.draft["custom_symbol"])
+        self.assertEqual(editor.screen.draft["name"], "Draft Name")
         self.assertEqual(army["name"], "Army 1")
+
+    def test_custom_emblem_strokes_undo_and_done(self):
+        game, used = self._name_editor_map(), []
+        editor = army_editor.CustomEmblemEditor(game, None, used.append)
+        self.assertIsNone(editor.rows())
+
+        def stroke():
+            for event_type in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP):
+                editor.handle_events([pygame.event.Event(event_type, pos=editor.canvas_rect.center, button=1)])
+
+        stroke()
+        red = editor.rows()
+        self.assertEqual("".join(red).count(c.ARMY_CUSTOM_SYMBOL_RED), 1)
+        editor.brush_color = c.COLOR_BLACK
+        stroke()
+        self.assertEqual("".join(editor.rows()).count(c.ARMY_CUSTOM_SYMBOL_BLACK), 1)
+        editor.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_z, mod=pygame.KMOD_CTRL)])
+        self.assertEqual(editor.rows(), red)
+        editor._clear()
+        self.assertIsNone(editor.rows())
+        editor.undo()
+        editor.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_RETURN, mod=0)])
+        self.assertTrue(editor.done)
+        self.assertEqual(used, [red])
+        self.assertEqual(army_editor.CustomEmblemEditor(game, red, used.append).rows(), red)
+
+    def test_color_sliders_change_only_their_channel(self):
+        game = self._name_editor_map()
+        editor = game.army_modal
+        before = list(editor.draft["symbol_color"])
+        red = next(element for element in editor.elements if element.text == "Red")
+        red.callback(1.0)
+        self.assertEqual(editor.draft["symbol_color"], [255, *before[1:]])
 
     def test_map_army_bands_show_each_player_member_but_never_foreign_members(self):
         first = {"owner": "A", "unit_id": "first"}
@@ -739,13 +769,13 @@ class ArmyControlTests(unittest.TestCase):
         surface.fill((0, 0, 0))
         box = pygame.Rect(40, 30, 40, 20)
 
-        band_left = overlay_renderer.draw_army_unit_bands(
+        band_left = unit_boxes.draw_army_unit_bands(
             surface, [first, second], "A", "A", nations, box, box.width)
         self.assertLess(band_left, box.left)
 
         foreign_surface = pygame.Surface((100, 100))
         foreign_surface.fill((0, 0, 0))
-        self.assertEqual(overlay_renderer.draw_army_unit_bands(
+        self.assertEqual(unit_boxes.draw_army_unit_bands(
             foreign_surface, [foreign], "B", "A", nations, box, box.width), box.left)
         self.assertEqual(foreign_surface.get_at((box.left - 3, box.centery))[:3], (0, 0, 0))
 
@@ -768,13 +798,13 @@ class ArmyControlTests(unittest.TestCase):
         map_screen.world.map_data = {"one": province}
         surface = pygame.Surface((200, 200), pygame.SRCALPHA)
 
-        with (patch.object(overlay_renderer, "unit_box",
+        with (patch.object(unit_boxes, "unit_box",
                            side_effect=lambda *_args, **kwargs: pygame.Surface(
                                kwargs.get("size", _args[4]), pygame.SRCALPHA)) as boxes,
-              patch.object(overlay_renderer, "draw_army_unit_bands",
+              patch.object(unit_boxes, "draw_army_unit_bands",
                            side_effect=lambda _surface, _units, _owner, _player,
                                               _nations, box, _width, army=None: box.left),
-              patch.object(overlay_renderer, "draw_army_emblem") as emblems):
+              patch.object(unit_boxes, "draw_army_emblem") as emblems):
             overlay_renderer.draw_unit_icon(
                 map_screen, surface, 100, 100, province, units_are_visible=True)
 
@@ -802,13 +832,13 @@ class ArmyControlTests(unittest.TestCase):
         second_province = {"units": second_tile_units}
         map_screen.world.map_data = {"one": first_province, "two": second_province}
 
-        with (patch.object(overlay_renderer, "unit_box",
+        with (patch.object(unit_boxes, "unit_box",
                            side_effect=lambda *_args, **kwargs: pygame.Surface(
                                kwargs.get("size", _args[4]), pygame.SRCALPHA)) as boxes,
-              patch.object(overlay_renderer, "draw_army_unit_bands",
+              patch.object(unit_boxes, "draw_army_unit_bands",
                            side_effect=lambda _surface, _units, _owner, _player,
                                               _nations, box, _width, army=None: box.left),
-              patch.object(overlay_renderer, "draw_army_emblem")):
+              patch.object(unit_boxes, "draw_army_emblem")):
             overlay_renderer.draw_unit_icon(
                 map_screen, surface, 50, 50, first_province,
                 units_are_visible=True)
@@ -832,7 +862,7 @@ class ArmyControlTests(unittest.TestCase):
         first_province = {"center": (20, 20), "units": [first]}
         second_province = {"center": (80, 40), "units": [second]}
         map_screen = map_double(
-            camera=SimpleNamespace(zoom=overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM,
+            camera=SimpleNamespace(zoom=army_markers.ARMY_GROUP_ICON_MAX_ZOOM,
                                    tilt_factor=1),
             player_country="A", nation_data={"A": {"armies": [army]}},
             map_data={"first": first_province, "second": second_province},
@@ -843,18 +873,18 @@ class ArmyControlTests(unittest.TestCase):
             is_unit_selected=lambda _unit: False)
         surface = pygame.Surface((200, 200), pygame.SRCALPHA)
 
-        with (patch.object(overlay_renderer, "compact_army_group_icon",
+        with (patch.object(army_markers, "compact_army_group_icon",
                            return_value=pygame.Surface((20, 20), pygame.SRCALPHA)) as icons,
               patch.object(queries, "world_to_screen", side_effect=lambda center, *_args:
                            center)):
-            groups = overlay_renderer.compact_army_groups(map_screen, set())
-            overlay_renderer.draw_compact_army_groups(map_screen, surface, groups)
+            groups = army_markers.compact_army_groups(map_screen, set())
+            army_markers.draw_compact_army_groups(map_screen, surface, groups)
             map_screen.is_unit_selected = lambda unit: unit is first
-            partial_groups = overlay_renderer.compact_army_groups(map_screen, set())
+            partial_groups = army_markers.compact_army_groups(map_screen, set())
 
         self.assertEqual([call.args[0]["id"] for call in icons.call_args_list], ["one", "one"])
         self.assertEqual(icons.call_args_list[0].args[4],
-                         overlay_renderer.unit_box_size(map_screen)[:2])
+                         unit_boxes.unit_box_size(map_screen)[:2])
         self.assertEqual(groups[0]["center"], (50, 30))
         self.assertEqual([stack["units"] for stack in map_screen.unit_stack_hitboxes],
                          [[first, second]])
@@ -864,21 +894,21 @@ class ArmyControlTests(unittest.TestCase):
     def test_army_group_zoom_hides_partial_fog_unit_markers(self):
         map_screen = map_double(
             camera=SimpleNamespace(
-                zoom=overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM,
+                zoom=army_markers.ARMY_GROUP_ICON_MAX_ZOOM,
                 tilt_factor=1),
             tactical_mode=False, player_country="A", nation_data={})
         surface = pygame.Surface((100, 100), pygame.SRCALPHA)
         unit = {"owner": "B", "type": "Infantry"}
 
-        with patch.object(overlay_renderer, "unknown_box") as unknown:
+        with patch.object(unit_boxes, "unknown_box") as unknown:
             overlay_renderer.draw_unit_icon(
                 map_screen, surface, 50, 50, {"units": [unit]},
                 is_partial=True, units=[unit], units_are_visible=True)
 
         unknown.assert_not_called()
 
-        map_screen.camera.zoom = overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM + 0.1
-        with patch.object(overlay_renderer, "unknown_box",
+        map_screen.camera.zoom = army_markers.ARMY_GROUP_ICON_MAX_ZOOM + 0.1
+        with patch.object(unit_boxes, "unknown_box",
                           return_value=pygame.Surface((10, 10), pygame.SRCALPHA)) as unknown:
             overlay_renderer.draw_unit_icon(
                 map_screen, surface, 50, 50, {"units": [unit]},
@@ -887,7 +917,7 @@ class ArmyControlTests(unittest.TestCase):
         unknown.assert_called_once()
 
         map_screen.is_unit_selected = lambda _unit: True
-        self.assertEqual(overlay_renderer.compact_army_groups(map_screen, set()), [])
+        self.assertEqual(army_markers.compact_army_groups(map_screen, set()), [])
 
     def test_strategic_zoom_groups_unorganized_and_foreign_units_by_visible_area(self):
         organized = {"owner": "A", "unit_id": "organized", "type": "Infantry"}
@@ -898,7 +928,7 @@ class ArmyControlTests(unittest.TestCase):
             organized, unorganized_one, foreign]}
         nearby_province = {"id": 2, "center": (50, 20), "units": [unorganized_two]}
         map_screen = map_double(
-            camera=SimpleNamespace(zoom=overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM,
+            camera=SimpleNamespace(zoom=army_markers.ARMY_GROUP_ICON_MAX_ZOOM,
                                    tilt_factor=1),
             player_country="A", nation_data={"A": {"armies": [
                 {"id": "one", "unit_ids": ["organized"]}]}, "B": {}},
@@ -907,8 +937,8 @@ class ArmyControlTests(unittest.TestCase):
             nation_colors={"A": (220, 60, 70), "B": (70, 120, 220)})
 
         marker = pygame.Surface((20, 20), pygame.SRCALPHA)
-        with patch.object(overlay_renderer, "compact_army_group_icon", return_value=marker):
-            groups = overlay_renderer.compact_area_unit_groups(
+        with patch.object(army_markers, "compact_army_group_icon", return_value=marker):
+            groups = army_markers.compact_area_unit_groups(
                 map_screen, set(), {id(organized)})
 
         self.assertEqual([group["units"] for group in groups], [
@@ -918,15 +948,15 @@ class ArmyControlTests(unittest.TestCase):
         self.assertEqual(groups[1]["center"], (20, 20))
 
         map_screen.camera.zoom = 0.5
-        with patch.object(overlay_renderer, "compact_army_group_icon", return_value=marker):
-            zoomed_out_groups = overlay_renderer.compact_area_unit_groups(
+        with patch.object(army_markers, "compact_army_group_icon", return_value=marker):
+            zoomed_out_groups = army_markers.compact_area_unit_groups(
                 map_screen, set(), {id(organized)})
         self.assertEqual(
             [(group["units"], group["center"]) for group in zoomed_out_groups],
             [(group["units"], group["center"]) for group in groups])
 
         map_screen.visible_provinces = set()
-        self.assertEqual(overlay_renderer.compact_area_unit_groups(
+        self.assertEqual(army_markers.compact_area_unit_groups(
             map_screen, set(), {id(organized)}), [])
 
     def test_strategic_zoom_keeps_a_selected_unorganized_local_stack_expanded(self):
@@ -934,7 +964,7 @@ class ArmyControlTests(unittest.TestCase):
         other_local = {"owner": "A", "unit_id": "other", "type": "Tank"}
         foreign = {"owner": "B", "unit_id": "foreign", "type": "Infantry"}
         map_screen = map_double(
-            camera=SimpleNamespace(zoom=overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM,
+            camera=SimpleNamespace(zoom=army_markers.ARMY_GROUP_ICON_MAX_ZOOM,
                                    tilt_factor=1),
             player_country="A", nation_data={"A": {"armies": []}, "B": {}},
             map_data={"province": {"id": 1, "center": (20, 20), "units": [
@@ -944,24 +974,24 @@ class ArmyControlTests(unittest.TestCase):
             strategic_unit_fade_states={id(foreign): {"target_alpha": 0}})
 
         marker = pygame.Surface((20, 20), pygame.SRCALPHA)
-        with patch.object(overlay_renderer, "compact_army_group_icon", return_value=marker):
-            groups = overlay_renderer.compact_area_unit_groups(map_screen, set(), set())
+        with patch.object(army_markers, "compact_army_group_icon", return_value=marker):
+            groups = army_markers.compact_area_unit_groups(map_screen, set(), set())
 
         self.assertEqual([group["units"] for group in groups], [[foreign]])
-        self.assertEqual(overlay_renderer.strategic_unit_fade_alphas(map_screen), {})
+        self.assertEqual(army_markers.strategic_unit_fade_alphas(map_screen), {})
         self.assertEqual(map_screen.strategic_unit_fade_states, {})
 
     def test_tactical_zoom_never_compacts_or_fades_units(self):
         local = {"owner": "A", "unit_id": "local", "type": "Infantry"}
         foreign = {"owner": "B", "unit_id": "foreign", "type": "Infantry"}
         map_screen = map_double(
-            camera=SimpleNamespace(zoom=overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM),
+            camera=SimpleNamespace(zoom=army_markers.ARMY_GROUP_ICON_MAX_ZOOM),
             player_country="A", nation_data={"A": {"armies": []}, "B": {}},
             map_data={"province": {"units": [local, foreign]}}, tactical_mode=True,
             strategic_unit_fade_states={id(local): {"target_alpha": 0}})
 
-        self.assertFalse(overlay_renderer.uses_compact_army_icons(map_screen))
-        self.assertEqual(overlay_renderer.strategic_unit_fade_alphas(map_screen), {})
+        self.assertFalse(army_markers.uses_compact_army_icons(map_screen))
+        self.assertEqual(army_markers.strategic_unit_fade_alphas(map_screen), {})
         self.assertEqual(map_screen.strategic_unit_fade_states, {})
 
     def test_tactical_country_name_cache_follows_selection_and_toggle(self):
@@ -986,22 +1016,22 @@ class ArmyControlTests(unittest.TestCase):
         desired = [{"army": {"id": "one"}, "units": [first, second],
                     "province": first_province, "center": (50, 30),
                     "icon": pygame.Surface((20, 20), pygame.SRCALPHA)}]
-        transition_ms = round(overlay_renderer.ARMY_GROUP_TRANSITION_SECONDS * 1000)
+        transition_ms = round(army_markers.ARMY_GROUP_TRANSITION_SECONDS * 1000)
         halfway_ms = transition_ms // 2
 
         with patch.object(pygame.time, "get_ticks", side_effect=[
                 0, halfway_ms, transition_ms + 1, transition_ms + 1,
                 transition_ms + 1 + halfway_ms]):
-            groups, moving, suppressed = overlay_renderer.army_group_presentation(
+            groups, moving, suppressed = army_markers.army_group_presentation(
                 map_screen, desired, set())
             halfway_groups, halfway_moving, _suppressed = (
-                overlay_renderer.army_group_presentation(map_screen, desired, set()))
+                army_markers.army_group_presentation(map_screen, desired, set()))
             _finished_groups, finished_moving, _suppressed = (
-                overlay_renderer.army_group_presentation(map_screen, desired, set()))
+                army_markers.army_group_presentation(map_screen, desired, set()))
             expanding_groups, expanding_moving, _suppressed = (
-                overlay_renderer.army_group_presentation(map_screen, [], set()))
+                army_markers.army_group_presentation(map_screen, [], set()))
             halfway_expanding_groups, halfway_expanding_moving, _suppressed = (
-                overlay_renderer.army_group_presentation(map_screen, [], set()))
+                army_markers.army_group_presentation(map_screen, [], set()))
 
         self.assertEqual(suppressed, {id(first), id(second)})
         self.assertEqual([record["position"] for record in moving], [(20, 20), (80, 40)])
@@ -1034,7 +1064,7 @@ class ArmyControlTests(unittest.TestCase):
         c.ARMY_GROUP_ANIMATIONS = False
 
         with patch.object(pygame.time, "get_ticks") as get_ticks:
-            groups, moving, suppressed = overlay_renderer.army_group_presentation(
+            groups, moving, suppressed = army_markers.army_group_presentation(
                 map_screen, desired, set())
 
         self.assertEqual(groups, desired)
@@ -1055,14 +1085,14 @@ class ArmyControlTests(unittest.TestCase):
                     "units": [first, second], "province": first_province,
                     "center": (35, 20),
                     "icon": pygame.Surface((20, 20), pygame.SRCALPHA)}]
-        transition_ms = round(overlay_renderer.ARMY_GROUP_TRANSITION_SECONDS * 1000)
+        transition_ms = round(army_markers.ARMY_GROUP_TRANSITION_SECONDS * 1000)
         halfway_ms = transition_ms // 2
 
         with patch.object(pygame.time, "get_ticks", side_effect=[0, halfway_ms]):
-            groups, moving, suppressed = overlay_renderer.army_group_presentation(
+            groups, moving, suppressed = army_markers.army_group_presentation(
                 map_screen, desired, set())
             halfway_groups, halfway_moving, _suppressed = (
-                overlay_renderer.army_group_presentation(map_screen, desired, set()))
+                army_markers.army_group_presentation(map_screen, desired, set()))
 
         self.assertEqual(suppressed, {id(first), id(second)})
         self.assertEqual(groups[0]["alpha"], 0)
@@ -1086,13 +1116,13 @@ class ArmyControlTests(unittest.TestCase):
         remaining_area = [{"army": None, "presentation_id": ("area", "A", 1),
                            "units": [first], "province": first_province,
                            "center": (20, 20), "icon": icon}]
-        transition_ms = round(overlay_renderer.ARMY_GROUP_TRANSITION_SECONDS * 1000)
+        transition_ms = round(army_markers.ARMY_GROUP_TRANSITION_SECONDS * 1000)
 
         with patch.object(pygame.time, "get_ticks", side_effect=[
                 0, transition_ms + 1, transition_ms + 1]):
-            overlay_renderer.army_group_presentation(map_screen, combined_area, set())
-            overlay_renderer.army_group_presentation(map_screen, combined_area, set())
-            _groups, moving, suppressed = overlay_renderer.army_group_presentation(
+            army_markers.army_group_presentation(map_screen, combined_area, set())
+            army_markers.army_group_presentation(map_screen, combined_area, set())
+            _groups, moving, suppressed = army_markers.army_group_presentation(
                 map_screen, remaining_area, set())
 
         self.assertEqual(suppressed, {id(first)})
@@ -1113,15 +1143,16 @@ class ArmyControlTests(unittest.TestCase):
         first_only_group = [{"army": {"id": "one"}, "units": [first],
                              "province": first_province, "center": (50, 30),
                              "icon": icon}]
-        transition_ms = round(overlay_renderer.ARMY_GROUP_TRANSITION_SECONDS * 1000)
+        transition_ms = round(army_markers.ARMY_GROUP_TRANSITION_SECONDS * 1000)
 
         with patch.object(pygame.time, "get_ticks", side_effect=[
                 0, transition_ms + 1, transition_ms + 1, transition_ms + 2]):
-            overlay_renderer.army_group_presentation(map_screen, combined_group, set())
-            overlay_renderer.army_group_presentation(map_screen, combined_group, set())
-            overlay_renderer.army_group_presentation(map_screen, first_only_group, set())
+            army_markers.army_group_presentation(map_screen, combined_group, set())
+            army_markers.army_group_presentation(map_screen, combined_group, set())
+            army_markers.army_group_presentation(map_screen, first_only_group, set())
             second_province["units"].remove(second)
-            _groups, moving, _suppressed = overlay_renderer.army_group_presentation(
+            map_screen._presentation_cache_revision += 1
+            _groups, moving, _suppressed = army_markers.army_group_presentation(
                 map_screen, first_only_group, set())
 
         self.assertNotIn(second, [record["unit"] for record in moving])
@@ -1141,17 +1172,17 @@ class ArmyControlTests(unittest.TestCase):
         remaining_group = [{"army": {"id": "one"}, "units": [second],
                             "province": second_province, "center": (80, 40),
                             "icon": icon}]
-        transition_ms = round(overlay_renderer.ARMY_GROUP_TRANSITION_SECONDS * 1000)
+        transition_ms = round(army_markers.ARMY_GROUP_TRANSITION_SECONDS * 1000)
         halfway_ms = transition_ms // 2
 
         with patch.object(pygame.time, "get_ticks", side_effect=[
                 0, transition_ms + 1, transition_ms + 1,
                 transition_ms + 1 + halfway_ms]):
-            overlay_renderer.army_group_presentation(map_screen, combined_group, set())
-            overlay_renderer.army_group_presentation(map_screen, combined_group, set())
-            groups, moving, suppressed = overlay_renderer.army_group_presentation(
+            army_markers.army_group_presentation(map_screen, combined_group, set())
+            army_markers.army_group_presentation(map_screen, combined_group, set())
+            groups, moving, suppressed = army_markers.army_group_presentation(
                 map_screen, remaining_group, set())
-            _groups, halfway_moving, _suppressed = overlay_renderer.army_group_presentation(
+            _groups, halfway_moving, _suppressed = army_markers.army_group_presentation(
                 map_screen, remaining_group, set())
 
         self.assertEqual(groups[0]["units"], [second])
@@ -1180,17 +1211,17 @@ class ArmyControlTests(unittest.TestCase):
         second_selected = [{"army": {"id": "one"}, "units": [first],
                             "province": first_province, "center": (50, 30),
                             "icon": icon}]
-        transition_ms = round(overlay_renderer.ARMY_GROUP_TRANSITION_SECONDS * 1000)
+        transition_ms = round(army_markers.ARMY_GROUP_TRANSITION_SECONDS * 1000)
         halfway_ms = transition_ms // 2
 
         with patch.object(pygame.time, "get_ticks", side_effect=[
                 0, transition_ms + 1, transition_ms + 1,
                 transition_ms + 1, transition_ms + 1 + halfway_ms]):
-            overlay_renderer.army_group_presentation(map_screen, combined_group, set())
-            overlay_renderer.army_group_presentation(map_screen, combined_group, set())
-            overlay_renderer.army_group_presentation(map_screen, first_selected, set())
-            overlay_renderer.army_group_presentation(map_screen, second_selected, set())
-            groups, moving, suppressed = overlay_renderer.army_group_presentation(
+            army_markers.army_group_presentation(map_screen, combined_group, set())
+            army_markers.army_group_presentation(map_screen, combined_group, set())
+            army_markers.army_group_presentation(map_screen, first_selected, set())
+            army_markers.army_group_presentation(map_screen, second_selected, set())
+            groups, moving, suppressed = army_markers.army_group_presentation(
                 map_screen, second_selected, set())
 
         self.assertEqual(groups[0]["center"], (50, 30))
@@ -1206,7 +1237,7 @@ class ArmyControlTests(unittest.TestCase):
         second_province = {"id": 2, "center": (80, 40), "units": [second]}
         map_screen = map_double(
             secondary_mode="UNITS", visible_provinces=None,
-            camera=SimpleNamespace(zoom=overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM,
+            camera=SimpleNamespace(zoom=army_markers.ARMY_GROUP_ICON_MAX_ZOOM,
                                    tilt_factor=1),
             player_country="A", nation_data={"A": {"armies": [army]}},
             map_data={"first": first_province, "second": second_province},
@@ -1215,13 +1246,13 @@ class ArmyControlTests(unittest.TestCase):
             unit_selection_drag=None, is_unit_selected=lambda _unit: False)
         surface = pygame.Surface((200, 200), pygame.SRCALPHA)
 
-        with (patch.object(overlay_renderer, "combat_bubble_records", return_value=[]),
-              patch.object(overlay_renderer, "compact_army_group_icon",
+        with (patch.object(combat_bubbles, "combat_bubble_records", return_value=[]),
+              patch.object(army_markers, "compact_army_group_icon",
                            return_value=pygame.Surface((20, 20), pygame.SRCALPHA)),
               patch.object(queries, "world_to_screen", side_effect=lambda center, *_args:
                            center),
               patch.object(overlay_renderer, "draw_unit_icon") as unit_stacks,
-              patch.object(overlay_renderer, "draw_compact_army_groups") as groups):
+              patch.object(army_markers, "draw_compact_army_groups") as groups):
             overlay_renderer.draw_overlay_content(map_screen, surface)
 
         self.assertEqual([call.kwargs["units"] for call in unit_stacks.call_args_list],
@@ -1258,7 +1289,7 @@ class ArmyControlTests(unittest.TestCase):
             army_panel.prepare(map_stub)
         map_stub.assign_selection_to_army = assign_selection
         army_panel.prepare(map_stub)
-        orders = SimpleNamespace(read_only=False, refresh_ui=Mock())
+        orders = SimpleNamespace(read_only=False, battle_screen=None, refresh_ui=Mock())
         tray, armies = army_panel._layout(map_stub, show_create=True)
         army_index = next(index for index, item in enumerate(armies) if item["id"] == army["id"])
         card = map_top_right_layout.card_rect(tray, army_index, map_stub.scroll_state("army_panel").value)
@@ -1279,20 +1310,6 @@ class ArmyControlTests(unittest.TestCase):
             map_stub, pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=create.center),
             orders_screen=orders)
         self.assertEqual(len(nations["A"]["armies"]), 2)
-
-    def test_custom_emblem_canvas_is_exactly_twenty_pixels_square(self):
-        pixels = army_panel._blank_custom_symbol()
-        self.assertEqual(len(pixels), c.ARMY_CUSTOM_SYMBOL_SIZE)
-        self.assertTrue(all(len(row) == c.ARMY_CUSTOM_SYMBOL_SIZE for row in pixels))
-        canvas = pygame.Rect(50, 70, army_panel.CUSTOM_CANVAS_SIZE,
-                             army_panel.CUSTOM_CANVAS_SIZE)
-        state = {"pixels": pixels, "brush": c.ARMY_CUSTOM_SYMBOL_BLACK}
-        self.assertTrue(army_panel._set_custom_pixel(state, canvas, canvas.center))
-        custom_symbol = army_panel._custom_symbol_rows(pixels)
-        self.assertIsNotNone(custom_symbol)
-        self.assertEqual(len(custom_symbol), c.ARMY_CUSTOM_SYMBOL_SIZE)
-        self.assertTrue(all(len(row) == c.ARMY_CUSTOM_SYMBOL_SIZE
-                            for row in custom_symbol))
 
     def test_province_view_hides_the_army_tray_until_orders_open(self):
         map_ref = map_double(mode=LOCAL_PLAY, selected_province=None,
@@ -1334,7 +1351,7 @@ class UnassignedArmyPanelTests(unittest.TestCase):
             selected_province=None, selection_mode=False, mode=LOCAL_PLAY,
             tactical_mode=False, map_w=1000, map_h=500,
             selected_map_unit_ids=lambda: [], can_select_map_units=lambda: True,
-            select_army=Mock(), show_feedback=Mock(), army_editor_state=None,
+            select_army=Mock(), show_feedback=Mock(),
             assign_selection_to_army=Mock())
         army_panel.prepare(self.map)
         self.ids = [unit["unit_id"] for unit in self.world["home"]["units"]]
@@ -1344,7 +1361,7 @@ class UnassignedArmyPanelTests(unittest.TestCase):
         army_panel.prepare(self.map)
         cached = self.map.unassigned_army_card
         before = copy.deepcopy((self.nations, self.world))
-        orders = SimpleNamespace(read_only=False)
+        orders = SimpleNamespace(read_only=False, battle_screen=None)
         with patch.object(queries, "get_unassigned_army", side_effect=AssertionError("frame scan")):
             for context in (None, orders):
                 c.apply_runtime_settings({"show_unclaimed": False})
@@ -1427,7 +1444,7 @@ class UnassignedArmyPanelTests(unittest.TestCase):
                                            pos=control(card).center)
                 with (patch.object(queries, "disband_army") as disband,
                       patch.object(queries, "move_army") as move,
-                      patch.object(army_panel, "_open_editor") as edit,
+                      patch.object(army_panel, "open_army_editor") as edit,
                       patch.object(army_panel, "_open_target_area") as target):
                     self.assertTrue(army_panel.handle_event(self.map, event))
                 disband.assert_not_called()
@@ -1435,11 +1452,12 @@ class UnassignedArmyPanelTests(unittest.TestCase):
                 edit.assert_not_called()
                 target.assert_not_called()
         self.map.select_army.assert_called_with(c.UNASSIGNED_ARMY_ID, open_orders=True)
-        army_panel._open_editor(self.map, self.map.unassigned_army_card)
-        army_panel._open_target_area(self.map, self.map.unassigned_army_card)
-        self.assertIsNone(self.map.army_editor_state)
+        with patch.object(screen_runner, "_run_pygame_sub_screen") as launch:
+            army_editor.open_army_editor(self.map, self.map.unassigned_army_card)
+            army_panel._open_target_area(self.map, self.map.unassigned_army_card)
+        launch.assert_not_called()
 
-        orders = SimpleNamespace(read_only=False, refresh_ui=Mock())
+        orders = SimpleNamespace(read_only=False, battle_screen=None, refresh_ui=Mock())
         self.map.selected_map_unit_ids = lambda: self.ids
         self.assertTrue(army_panel.handle_event(self.map, pygame.event.Event(
             pygame.MOUSEBUTTONDOWN, button=3, pos=card.center), orders))
@@ -1454,7 +1472,7 @@ class UnassignedArmyPanelTests(unittest.TestCase):
         self.map.selected_map_unit_ids = lambda: self.ids
         with (patch.object(army_panel.fonts, "get", return_value=font),
               patch.object(queries, "get_unassigned_army", side_effect=AssertionError("frame scan")),
-              patch.object(army_panel, "_draw_emblem") as emblem,
+              patch.object(army_panel, "draw_emblem") as emblem,
               patch.object(army_panel, "_edit_rect") as edit,
               patch.object(army_panel, "_close_rect") as close,
               patch.object(army_panel, "_target_area_rect") as target,

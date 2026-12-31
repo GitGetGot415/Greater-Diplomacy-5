@@ -53,7 +53,7 @@ class _MatchDetails(TableScreen):
         values = []
         for player in session.players.values():
             turn = "Eliminated / spectating" if player.eliminated else (
-                "Submitted" if player.submitted else "Not submitted")
+                "Submitted" if player.submitted else "Not Submitted")
             values.append({
                 "player": str(player.name),
                 "country": (queries.get_country_display_name(player.country_id, map_screen.world.nation_data)

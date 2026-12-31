@@ -361,7 +361,7 @@ class Controller:
         default_keys = default_keybinds()
 
         # 2. Load settings (Safely handle old saves that might not have pitch/speed)
-        loaded_data = keybind_io.load_settings_result(default_keys, c.DEFAULT_SFX_VOLUME, c.DEFAULT_MUSIC_VOLUME)
+        loaded_data = keybind_io.load_settings_result(default_keys)
         self.keybinds = loaded_data.keybinds
         settings = loaded_data.values
         settings_schema.apply_to_controller(self, settings)

@@ -352,7 +352,7 @@ def canonical_order(context, country_id, province, unit, order):
         unit_type = unit.get("type", "")
         if (queries.is_water_province(province)
                 and not (unit.get("naval_unit") or queries.is_naval_unit(unit_type, context=context))):
-            raise ValueError("That unit cannot bombard from water.")
+            raise ValueError("This unit cannot bombard from water.")
         targets = queries.get_bombardment_targets(
             province, world_state.id_to_province, queries.get_bombardment_range(unit_type, context=context))
         if target["id"] not in targets:

@@ -662,9 +662,7 @@ def _build_general_buttons(map_screen):
 
         # Tactical selection needs division boxes, while strategic country
         # selection remains a clean political view for choosing a nation.
-        if map_screen.session.tactical_mode:
-            map_screen.set_tactical_view_defaults()
-        elif map_screen.session.selection_mode:
+        if map_screen.session.selection_mode and not map_screen.session.tactical_mode:
             map_screen.set_country_selection_view_defaults()
         else:
             map_screen.set_play_view_defaults()
@@ -844,8 +842,6 @@ def bilateral_response_forecast(map_screen, target, action):
 def cached_bilateral_response_forecast(map_screen, target, action):
     """Reuse proposal availability and forecasts until input or world state changes."""
     revision = map_screen._presentation_cache_revision
-    if revision is None or not hasattr(map_screen, "world"):
-        return bilateral_response_forecast(map_screen, target, action)
     world = map_screen.world
     stamp = (revision, world.diplomacy_revision, world.runtime_rules.revision,
              world.time_manager.total_turns, map_screen.session.player_country, tuple(map_screen.session.active_players))

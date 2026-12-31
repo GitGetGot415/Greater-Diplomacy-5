@@ -10,7 +10,6 @@ from ui.widgets.ui_elements import (Button, draw_resource_string, draw_combat_st
 from ui.rendering.font_manager import fonts
 from ui.rendering import symbol_loader
 from data import mod_changes, queries, research_display
-from ui.bars import ui_bars
 from ui.background_styles import RESEARCH_PANEL_STYLES
 from map_logic import politics
 from ui.widgets.text_utils import wrap_text
@@ -42,10 +41,10 @@ AIR_RULES_BTN_GAP = 10
 RESEARCH_BREAKDOWN_PADDING = 8
 RESEARCH_BREAKDOWN_GAP = 14
 RESEARCH_BREAKDOWN_LABELS = {
-    "base": "Base research",
-    "politics": "Political system",
-    "policies": "Domestic policies",
-    "funding": "Research funding",
+    "base": "Base Research",
+    "politics": "Political System",
+    "policies": "Domestic Policies",
+    "funding": "Research Funding",
 }
 
 TIMELINE_AXIS_Y = 180

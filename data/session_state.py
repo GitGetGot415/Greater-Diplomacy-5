@@ -18,9 +18,20 @@ class Progress:
     total: int = 0
 
 
-# The loading bars, in drawing order after save and multi-turn progress.
-PROGRESS_PHASES = ("save", "multi_turns", "letters", "proactive_tasks", "movement_tasks",
-                   "proactive_llm_tasks", "responsive_tasks", "refresh_tasks")
+# The label of each loading bar of a turn, in drawing order. The loading text and reports use the same labels.
+TURN_PHASES = {
+    "letters": "Writing Letters",
+    "proactive_tasks": "Evaluating AI Grand Strategy",
+    "movement_tasks": "Generating AI Movement Orders",
+    "proactive_llm_tasks": "Directing AI Countries",
+    "responsive_tasks": "Processing Global Responses",
+    "refresh_tasks": "Refreshing World Maps",
+}
+# Work that shares the loading bar of a phase, or has none.
+ANSWERING_PROPOSALS = "Answering Proposals"
+REWRITING_REPLIES = "Rewriting AI Replies"
+WRITING_EVENT_MESSAGES = "Writing Event Messages"
+PROGRESS_PHASES = ("save", "multi_turns", *TURN_PHASES)
 SAVE_STAGES = 5
 
 

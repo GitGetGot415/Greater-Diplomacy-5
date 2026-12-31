@@ -7,7 +7,7 @@ from unittest import mock
 import data.constants as c
 from data import queries
 from map_logic import politics
-from map_logic.ai import ai_world
+from map_logic.ai import ai_tuning, ai_world
 
 
 def unit(owner, attack=100, defense=10, health=1000):
@@ -153,7 +153,7 @@ class AIWorldParityTests(unittest.TestCase):
         undiscounted = sum(queries.calculate_unit_strength(u)
                            for u in self.id_to_province[4]["units"] if u["owner"] == "Borland")
         _, borland_front = self.world.border_strength("Avaria", "Borland")
-        self.assertAlmostEqual(borland_front, undiscounted * c.AI_BORDER_DISTRACTION_MULTIPLIER)
+        self.assertAlmostEqual(borland_front, undiscounted * ai_tuning.AI_BORDER_DISTRACTION_MULTIPLIER)
 
     def test_is_weaker_neighbor_compares_combined_military_and_economic_power(self):
         with (mock.patch.object(c, "AI_WEAK_NEIGHBOR_STRENGTH_RATIO", 0.5),

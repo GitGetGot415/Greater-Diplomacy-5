@@ -8,7 +8,7 @@ import unittest
 from data.state_access import BackendState
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle, diplomacy_messages as messages
-from map_logic.diplomacy.diplomacy_processor import _process_queued_responses
+from map_logic.diplomacy.diplomacy_processor import _process_queued_responses, draft_diplomacy_action
 
 
 class DiplomacyLifecycleTests(unittest.TestCase):
@@ -29,6 +29,15 @@ class DiplomacyLifecycleTests(unittest.TestCase):
         _process_queued_responses(context)
         self.assertEqual(messages.get_response(self.nations, "B", "A"), {})
         self.assertIs(messages.get_pending(self.nations, "A", "B"), second)
+
+    def test_a_second_action_for_the_same_country_is_refused(self):
+        context = BackendState()
+        context.world.nation_data.update(self.nations)
+        first = messages.set_pending(self.nations, "A", "B", "TRADE")
+        for action in ("TRADE", "CEASEFIRE"):
+            with self.subTest(action=action):
+                self.assertEqual(draft_diplomacy_action(context, "A", "B", action), messages.ALREADY_PENDING)
+                self.assertIs(messages.get_pending(self.nations, "A", "B"), first)
 
     def test_outgoing_requests_and_incoming_responses_remain_independent(self):
         ours = messages.set_pending(self.nations, "A", "B", "TRADE")

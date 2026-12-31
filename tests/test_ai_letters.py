@@ -44,10 +44,8 @@ class LetterTestCase(unittest.TestCase):
         self.addCleanup(lambda: setattr(module, name, original))
 
     def set_mode(self, mode, immersion):
-        """Both modules: ai_handler re-exports the settings getters by value."""
-        for module in (ai_settings, ai_handler):
-            self.patch(module, "get_ai_mode", lambda m=mode: m)
-            self.patch(module, "get_ai_immersion_level", lambda i=immersion: i)
+        self.patch(ai_settings, "get_ai_mode", lambda m=mode: m)
+        self.patch(ai_settings, "get_ai_immersion_level", lambda i=immersion: i)
 
     def set_friendly_relations(self, nation, other):
         world = self.game.world
@@ -190,8 +188,8 @@ class PlayerMessageTests(LetterTestCase):
         self.game.session.force_skip_llm = False
 
     def custom_tasks(self):
-        from map_logic.diplomacy import diplomacy_processor
-        return [t for t in diplomacy_processor._gather_ai_tasks(self.game)
+        from map_logic.diplomacy import ai_reply_handling
+        return [t for t in ai_reply_handling.gather_ai_tasks(self.game)
                 if t["action"] == "CUSTOM_MSG"]
 
     def test_the_sitting_reads_it_and_the_response_phase_does_not_reply(self):

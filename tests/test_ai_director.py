@@ -18,6 +18,7 @@ from types import SimpleNamespace
 from map_logic.ai import ai_tuning
 from map_logic.ai import (ai_candidates as ac, ai_diplomacy, ai_director,
                           ai_evaluation, ai_handler, ai_settings, ai_world)
+from tests.diplomacy_fixtures import trade_terms
 from tests.stub_map_screen import StubMapScreen
 
 
@@ -44,18 +45,9 @@ class NoNetworkTestCase(unittest.TestCase):
         self.addCleanup(lambda: setattr(module, name, original))
 
     def set_mode(self, mode, immersion="LITE"):
-        """Both modules, deliberately.
-
-        ai_handler re-exports the settings getters by value -- `from ai_settings
-        import get_ai_mode` -- so the two names are separate bindings, and
-        patching one leaves the other answering from the developer's real
-        settings file. ai_diplomacy asks ai_handler; these tests used to patch
-        only ai_settings, so whether they tested anything depended on what the
-        machine running them had last saved in Settings.
-        """
-        for module in (ai_settings, ai_handler):
-            self.patch(module, "get_ai_mode", lambda m=mode: m)
-            self.patch(module, "get_ai_immersion_level", lambda i=immersion: i)
+        """Replace the saved settings, so the developer's own settings file does not affect the test."""
+        self.patch(ai_settings, "get_ai_mode", lambda m=mode: m)
+        self.patch(ai_settings, "get_ai_immersion_level", lambda i=immersion: i)
 
 
 class ValidationTests(NoNetworkTestCase):
@@ -138,11 +130,11 @@ class ValidationTests(NoNetworkTestCase):
         """Without the terms, the model wrote "[insert resource]" into a trade offer."""
         bag = ac.Collector("A", {})
         bag.add(ac.make("TRADE", "B", 0.4, "because",
-                        parameters={"give_materials": 500, "take_fuel": 600}))
+                        parameters=trade_terms("A", "B", give_materials=500, take_fuel=600)))
         _system, user = ai_director.build_prompt(None, "A", bag.ranked(), 2)
         line = next(line for line in user.splitlines() if "with B" in line)
-        self.assertIn("your offer: You receive: 600 Fuel", line)
-        self.assertIn("You give: 500 Materials", line)
+        self.assertIn("you pay 500 Materials to B", line)
+        self.assertIn("B pay 600 Fuel to you", line)
 
     def test_the_messages_are_written_to_their_recipients(self):
         system, _user = ai_director.build_prompt(None, "A", self.cands, 2)
@@ -404,11 +396,11 @@ class RetaliationTests(unittest.TestCase):
     """The bypass that let a model start a war the rules forbade."""
 
     def test_a_war_demand_is_filed_rather_than_declared(self):
-        from map_logic.diplomacy import diplomacy_processor
+        from map_logic.diplomacy import ai_reply_handling
 
         game = StubMapScreen(["A", "B"], human_players=[])
         delayed = []
-        diplomacy_processor._process_ai_retaliation(
+        ai_reply_handling.process_ai_retaliation(
             game, ["A", "B"], delayed, "A",
             {"action": "WAR_DECLARATION", "action_target": "B", "message": "they insult us"})
 
@@ -417,11 +409,11 @@ class RetaliationTests(unittest.TestCase):
 
     def test_a_follow_up_war_is_filed_rather_than_queued(self):
         """A queued follow-up skipped the border, wargoal and waiting period checks."""
-        from map_logic.diplomacy import diplomacy_processor
+        from map_logic.diplomacy import ai_reply_handling
 
         game = StubMapScreen(["A", "B"], human_players=[])
         delayed = []
-        diplomacy_processor._process_ai_retaliation(
+        ai_reply_handling.process_ai_retaliation(
             game, ["A", "B"], delayed, "A",
             {"action": "NONE", "action_target": "NONE", "message": "they insult us",
              "follow_up_action": "WAR_DECLARATION", "follow_up_target": "B"})
@@ -437,14 +429,14 @@ class RetaliationTests(unittest.TestCase):
 
         from data import queries
         from map_logic.ai import ai_opinion
-        from map_logic.diplomacy import diplomacy_processor
+        from map_logic.diplomacy import ai_reply_handling
 
         world = SimpleNamespace(war_targets=lambda nation: {"B"})
         for action_field, target_field in (("action", "action_target"), ("follow_up_action", "follow_up_target")):
             with self.subTest(field=action_field):
                 game = StubMapScreen(["A", "B"], human_players=[])
                 game.world.scenario_settings["turns_to_wait_before_war"] = 0
-                diplomacy_processor._process_ai_retaliation(
+                ai_reply_handling.process_ai_retaliation(
                     game, ["A", "B"], [], "A",
                     {action_field: "WAR_DECLARATION", target_field: "B", "message": "they insult us"})
                 data = game.world.nation_data["A"]

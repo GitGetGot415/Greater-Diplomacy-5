@@ -2,13 +2,14 @@
 
 Each rule finds an older shape in the data and converts it to the current format.
 A rule does nothing to current data. Do not make a rule depend on a version number.
-See data/migrations/MIGRATIONS.md.
+See documentation/migration/MIGRATIONS.md.
 
 Rules that compare saved data with the active libraries run later in the load,
 when the scenario has selected its libraries. research.py and queries.refresh_unit_stats own them.
 """
 
 import base64
+import re
 import uuid
 from functools import partial
 
@@ -16,13 +17,27 @@ import data.constants as c
 from data.migrations.repairs import clamp_unit_level
 from data.migrations.units import LEGACY_UNIT_NAMES, equipment_stage_aliases
 from data.migrations.validation import container, expect, number, numeric_fields, records, repaired, research_country, text_fields
-from map_logic import politics
+from map_logic import politics, scenario_rules
 
 
 LEGACY_RESEARCH_DEFAULT_DAYS = 30
 
 
 LEGACY_RESEARCH_POINTS_PER_DAY = 10
+
+
+#: Notices of matching requests before shared outcomes had their own action, by their text.
+LEGACY_SHARED_OUTCOMES = {
+    "Our requests crossed paths. We are now united!": "CROSS_FACTION_JOIN",
+    "Mutual ceasefire agreements signed.": "CROSS_CEASEFIRE",
+    "Our diplomats crossed paths. We stand together in all our wars!": "CROSS_CALL_TO_ARMS",
+}
+
+
+LEGACY_AUTO_DECLINE = "Your proposal was ignored and automatically declined."
+
+
+LEGACY_NAMED_AUTO_DECLINE = re.compile(r".+'s proposal to (.+) was automatically declined because \1 didn't reply\.", re.DOTALL)
 
 
 #: Released scenario settings of each Unit / Building Stats category, by its Use Defaults setting.
@@ -37,10 +52,6 @@ RELEASED_CATEGORY_SETTINGS = {
 
 #: Flag and portrait fields, with the fixed size of their older raw-pixel text.
 IMAGE_FIELDS = {"flag_data": c.FLAG_SIZE, "portrait_data": c.PORTRAIT_SIZE}
-
-
-#: Scripted actions whose message holds flag or portrait text.
-IMAGE_ACTIONS = {"Edit Flag": c.FLAG_SIZE, "Edit Portrait": c.PORTRAIT_SIZE}
 
 
 def convert_image_text(value, size):
@@ -130,6 +141,7 @@ def convert_save(save_meta, map_data):
     rename = _unit_renamer()
     nation_data = container(save_meta, "nation_data", dict, "meta", repair=True)
     _nations(nation_data, rename)
+    _focus_tree(save_meta.get("default_focus_tree"), rename)
     for key, province in list(map_data.items()):
         if not isinstance(province, dict):
             del map_data[key]
@@ -137,7 +149,8 @@ def convert_save(save_meta, map_data):
             continue
         _province(province, province.get("terrain"), rename, f"map_data.{key}")
     _province_overlays(save_meta, map_data, rename, "meta")
-    _convert_legacy_release_notices(nation_data)
+    _convert_diplomatic_terms(nation_data)
+    _convert_legacy_notices(nation_data)
     _recover_integrated_release_sources(nation_data, map_data, save_meta.get("provinces", {}))
     # Completed real-time saves made before offline_view open as spectator replays.
     realtime_match = save_meta.get("realtime_match")
@@ -156,17 +169,95 @@ def convert_history_turn(snapshot, map_data):
     rename = _unit_renamer()
     nation_data = container(snapshot, "nation_data", dict, "history", repair=True)
     _nations(nation_data, rename, "history.nation_data")
+    _focus_tree(snapshot.get("default_focus_tree"), rename)
     _province_overlays(snapshot, map_data, rename, "history")
-    _convert_legacy_release_notices(nation_data)
+    _convert_diplomatic_terms(nation_data)
+    _convert_legacy_notices(nation_data)
     _recover_integrated_release_sources(nation_data, map_data, snapshot.get("provinces", {}))
 
 
-def _convert_legacy_release_notices(nation_data):
-    """File old release notices in Game and preserve their text and read state."""
+def _trade_terms(terms, proposer, target):
+    """Give the older {give_materials, take_fuel, puppet_state} trade fields as a deal.
+
+    The keys are from the proposer's point of view. Other terms stay unchanged.
+    """
+    # The diplomacy package also uses migrations through the save and query modules.
+    from map_logic.diplomacy import deal
+
+    amounts = {f"{way}_{resource}": (way, resource) for way in ("give", "take") for resource in c.TRADE_RESOURCE_KEYS}
+    if not isinstance(terms, dict) or deal.is_deal(terms) or not any(key in terms for key in (*amounts, "puppet_state")):
+        return terms
+    clauses = []
+    for key, (way, resource) in amounts.items():
+        amount = terms.get(key)
+        if type(amount) in (int, float) and amount >= 1:
+            giver, receiver = (proposer, target) if way == "give" else (target, proposer)
+            clauses.append(deal.resources_clause(giver, receiver, resource, amount))
+    puppet_state = terms.get("puppet_state") or "NONE"
+    if puppet_state == "RECEIVER":
+        clauses.append(deal.puppet_clause(target, proposer))
+    elif puppet_state != "NONE":
+        clauses.append(deal.puppet_clause(proposer, target))
+    return deal.new(deal.KIND_TRADE, [proposer], [target], clauses)
+
+
+def _peace_terms(request, proposer, target, nation_data):
+    """Give the deal for an older peace sentence, or None. An offer without a deal is already a white peace."""
+    # The diplomacy package also uses migrations through the save and query modules.
+    from map_logic.diplomacy import deal, peace_scope
+
+    terms = request.get("parameters") or request.get("message")
+    if deal.is_deal(terms):
+        return None
+    if isinstance(terms, dict):
+        terms = terms.get("peace_type") or terms.get("terms")
+    if not isinstance(terms, str) or not terms.startswith(("Demand Claims", "Surrender")):
+        return None
+    winner, loser = (proposer, target) if terms.startswith("Demand Claims") else (target, proposer)
+    match = re.search(r"\(Territories (?:demanded|surrendered): ([\d, ]+)", terms)
+    tiles = [int(tile) for tile in re.findall(r"\d+", match.group(1))] if match else []
+    ours, theirs = peace_scope.deal_sides(proposer, target, nation_data)
+    return deal.new(deal.KIND_PEACE, ours, theirs, [deal.tiles_clause(loser, winner, tiles, plus_originals=True)])
+
+
+def _convert_diplomatic_terms(nation_data):
+    """Give every offer, answer, and message a deal in place of the terms that came before deals."""
+    for country, data in nation_data.items():
+        if not isinstance(data, dict):
+            continue
+        _convert_draft_terms(country, data.get("pending_diplomacy", {}), data.get("diplo_responses", {}))
+        for target, request in data.get("pending_diplomacy", {}).items():
+            if isinstance(request, dict) and request.get("action") == "PEACE_TREATY":
+                agreement = _peace_terms(request, country, target, nation_data)
+                if agreement is not None:
+                    request["parameters"] = agreement
+        for message in data.get("inbox", ()):
+            if "parameters" not in message:
+                continue
+            sender = message.get("sender")
+            sender = sender if isinstance(sender, str) else ""
+            proposer, target = (country, sender[4:]) if sender.startswith("To: ") else (sender, country)
+            if message.get("forwarded") is True:
+                proposer, target = message.get("original_sender", proposer), message.get("original_receiver", target)
+            message["parameters"] = _trade_terms(message["parameters"], proposer, target)
+
+
+def _convert_draft_terms(country, pending, responses):
+    """Convert the trade terms on one country's offers and answers. An answer copies the other side's offer."""
+    for target, request in pending.items():
+        if isinstance(request, dict) and "parameters" in request:
+            request["parameters"] = _trade_terms(request["parameters"], country, target)
+    for proposer, response in responses.items():
+        if isinstance(response, dict) and "parameters" in response:
+            response["parameters"] = _trade_terms(response["parameters"], proposer, country)
+
+
+def _convert_legacy_notices(nation_data):
+    """Give old outcome and release notices their current action, sender, and text. Keep their read state."""
     # The diplomacy package also uses migrations through the save and query modules.
     from map_logic.diplomacy import diplomacy_messages as messages
 
-    for data in nation_data.values():
+    for country, data in nation_data.items():
         if not isinstance(data, dict) or not isinstance(data.get("inbox"), list):
             continue
         for message in data["inbox"]:
@@ -176,9 +267,45 @@ def _convert_legacy_release_notices(nation_data):
                     and message.get("related_action") == "RELEASE_PUPPET"):
                 message["action"] = messages.RELEASE_FAILED_ACTION
                 message.pop("related_action")
+            _convert_outcome_notice(message, country, nation_data)
             if messages.is_game_notice(message) and not messages.is_forwarded(message):
                 message["sender"] = messages.GAME_NOTICE_CONTACT
                 message["system_notice"] = True
+        # Older shared notices put a sent and a received copy in each inbox.
+        shared = set()
+        for message in list(data["inbox"]):
+            if isinstance(message, dict) and message.get("action") == messages.SHARED_OUTCOME_ACTION:
+                if message["message_id"] in shared:
+                    data["inbox"].remove(message)
+                shared.add(message["message_id"])
+
+
+def _convert_outcome_notice(message, country, nation_data):
+    """Give one older shared outcome or automatic decline the shared outcome action."""
+    # The diplomacy package also uses migrations through the save and query modules.
+    from map_logic.ai import ai_prompts
+    from map_logic.diplomacy import diplomacy_messages as messages
+    from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS
+
+    content, sender, action = message.get("content"), message.get("sender"), message.get("action")
+    if messages.is_forwarded(message) or not isinstance(content, str) or not isinstance(sender, str):
+        return
+    counterpart = sender.removeprefix("To: ")
+    outcome = LEGACY_SHARED_OUTCOMES.get(content) if message.get("system_notice") is True and not action else None
+    if outcome:
+        identity = ":".join(("gd5:outcome", outcome, str(message.get("date")), *sorted((country, counterpart))))
+        message.update(message_id=uuid.uuid5(uuid.NAMESPACE_URL, identity).hex,
+                       content=ai_prompts.AI_FALLBACK_RESPONSES[outcome])
+    elif message.get("type") == "DIPLOMACY" and action in BILATERAL_ACTIONS and not message.get("llm"):
+        if content == LEGACY_AUTO_DECLINE:
+            proposer, recipient = (counterpart, country) if sender.startswith("To: ") else (country, counterpart)
+            message["content"] = messages.automatic_decline_text(proposer, recipient, nation_data)
+        elif not LEGACY_NAMED_AUTO_DECLINE.fullmatch(content):
+            return
+        message["related_action"] = action
+    else:
+        return
+    message.update(action=messages.SHARED_OUTCOME_ACTION, sender=counterpart, system_notice=True)
 
 
 def _recover_integrated_release_sources(nation_data, map_data, overlays):
@@ -226,6 +353,7 @@ def clamp_saved_unit_levels(saved, map_data, unit_library):
     """
     rename = partial(clamp_unit_level, unit_library=unit_library)
     _nations(container(saved, "nation_data", dict, "meta", repair=True), rename)
+    _focus_tree(saved.get("default_focus_tree"), rename)
     for key, province in map_data.items():
         _province(province, province.get("terrain"), rename, f"map_data.{key}")
     _province_overlays(saved, map_data, rename, "meta")
@@ -274,6 +402,9 @@ def convert_move(player_data, unit_library=None):
         elif kind == "country_preferences":
             _reverse_quality_axis(command, command_path, player_input=True)
             _custom_production_units(command, rename, command_path, player_input=True)
+        elif kind == "country_diplomacy" and isinstance(player_data.get("country_id"), str):
+            _convert_draft_terms(player_data["country_id"], container(command, "pending", dict, command_path),
+                                 container(command, "responses", dict, command_path))
         elif kind == "country_appearance":
             convert_appearance_images(container(command, "appearance", dict, command_path))
         elif kind == "puppet_draft" and isinstance(command.get("appearances"), dict):
@@ -351,6 +482,7 @@ def _country(country, rename, path):
         entry.setdefault("release_type", c.PUPPET_TYPE_INTEGRATED)
     for event, event_path in records(country, "scripted_events", path, repair=True):
         _scripted_event(event, rename, event_path)
+    _focus_tree(country.get("focus_tree"), rename)
     for message, _message_path in records(country, "inbox", path, repair=True):
         if not message.get("message_id"):
             message["message_id"] = uuid.uuid4().hex
@@ -383,22 +515,64 @@ def _country(country, rename, path):
                 pending[other] = {"action": entry, "turns": 1, "timer": 0}
 
 
-# Released event files used these display labels as type identifiers.
-_SCRIPTED_CONDITION_TYPES = {
-    "Research Level": "research_level", "Resource Reserve": "resource_reserve",
-    "Political Position": "political_position", "Date": "date", "Owns Province": "owns_province",
-    "Has Claim": "has_claim", "Owns Building": "owns_building",
+# --- Scripted event and focus rules ---
+
+# Older events named a rule in "type". It was a display label with flat fields, or a rule ID with "rule_parameters".
+# Current events and focus trees name a rule in "kind", and its options are in the same record.
+_RULE_IDS = {
+    "Research Level": "research_level", "Resource Reserve": "resource_reserve", "Political Position": "political_position",
+    "Date": "date", "Owns Province": "owns_province", "Has Claim": "has_claim", "Owns Building": "owns_building",
+    "Research Progress": "research_progress", "Grant Research Level": "research_level", "Grant Core": "grant_core",
+    "Transfer Province": "transfer_province", "Queue Construction": "queue_building", "Advance Construction": "advance_building",
+    "Add Units": "add_units", "Remove Units": "remove_units", "Transfer Units": "transfer_units", "Grant Resources": "grant_resources",
 }
-_SCRIPTED_ACTION_TYPES = {
-    "Research Progress": "research_progress", "Grant Research Level": "research_level",
-    "Grant Core": "grant_core", "Transfer Province": "transfer_province", "Queue Construction": "queue_building",
-    "Advance Construction": "advance_building", "Add Units": "add_units", "Remove Units": "remove_units",
-    "Transfer Units": "transfer_units", "Grant Resources": "grant_resources",
+
+
+# Older condition labels: the rule, and whether it is reversed. The value held a list of countries.
+_COUNTRY_LIST_CONDITIONS = {
+    "At War With": ("at_war", False), "At Peace With": ("at_war", True),
+    "In Faction With": ("in_faction_with", False), "Not In Faction With": ("in_faction_with", True),
+    "Has Truce With": ("has_truce", False),
+    "Country Exists": ("country_exists", False), "Country Doesn't Exist": ("country_exists", True),
+    "Occupying Core Of": ("owns_core_of", False), "Occupying All Cores Of": ("owns_all_cores_of", False),
+    "Occupying Claims Of": ("owns_claim_of", False), "Occupying All Claims": ("owns_all_claims_of", False),
+    "Bordering": ("bordering", False), "Not Bordering": ("bordering", True),
+    "Guaranteeing": ("guaranteeing", False), "Not Guaranteeing": ("guaranteeing", True),
+    "Has Military Attaché": ("has_attache", False), "Doesn't Have Military Attaché": ("has_attache", True),
+    "Has Military Access Through": ("has_military_access", False), "Doesn't Have Military Access Through": ("has_military_access", True),
+    "Grants Military Access To": ("grants_military_access", False), "Doesn't Grant Military Access To": ("grants_military_access", True),
 }
+
+
+# The value held one country, or nothing for the country that has the event.
+_ONE_COUNTRY_CONDITIONS = {
+    "Is At War": ("in_any_war", False), "Is At Peace": ("in_any_war", True),
+    "Is In Faction": ("in_faction", False), "Not In Faction": ("in_faction", True),
+    "Is Faction Leader": ("faction_leader", False), "Is Puppet": ("is_puppet", False),
+    "Is Player Controlled": ("player_controlled", False), "Is AI Controlled": ("player_controlled", True),
+}
+
+
+_REQUEST_ACTIONS = {
+    "Declare War": "WAR_DECLARATION", "Join Faction": "JOIN_FACTION_REQ", "Create Faction": "CREATE_FACTION",
+    "Invite to Faction": "FACTION_INVITE", "Send Ceasefire": "CEASEFIRE", "Guarantee Independence": "GUARANTEE",
+    "Send Military Attaché": "SEND_MILITARY_ATTACHE", "Request Military Access": "REQ_MILITARY_ACCESS",
+}
+
+
+_ANSWERED_PROPOSALS = {"Proposal": None, "Military Attaché": "SEND_MILITARY_ATTACHE", "Military Access": "REQ_MILITARY_ACCESS",
+                       "Volunteer Divisions": "SEND_VOLUNTEERS"}
+
+
+_NAME_ACTIONS = {"Edit Name": "name", "Edit Leader Name": "leader_name", "Edit Leader Title": "leader_title"}
+
+
+# Focus conditions that named one country before they took a list.
+_COUNTRY_LIST_RULES = {rule for rule, _reversed in _COUNTRY_LIST_CONDITIONS.values()}
 
 
 def _scripted_event(event, rename, path):
-    """Give an event the condition and action lists that replaced single fields."""
+    """Give an event its condition and action lists, and give every entry the current rule format."""
     # Recover unreadable lists from local saves.
     container(event, "conditions", list, path, repair=True)
     container(event, "actions", list, path, repair=True)
@@ -411,20 +585,195 @@ def _scripted_event(event, rename, path):
     if not event.get("actions") and "action_type" in event:
         event["actions"] = [{"type": event["action_type"],
                              "target": event.get("action_target", "None")}]
-    for condition, condition_path in records(event, "conditions", path, repair=True):
-        text_fields(condition, ("type", "operator", "chain"), condition_path, repair=True)
-        if condition.get("type") in _SCRIPTED_CONDITION_TYPES:
-            condition["type"] = _SCRIPTED_CONDITION_TYPES[condition["type"]]
-    for action, action_path in records(event, "actions", path, repair=True):
-        text_fields(action, ("type",), action_path, repair=True)
-        if action.get("type") in _SCRIPTED_ACTION_TYPES:
-            action["type"] = _SCRIPTED_ACTION_TYPES[action["type"]]
-        if action.get("type") == "Spawn Unit":
-            text_fields(action, ("unit_type",), action_path, repair=True)
-            if "unit_type" in action:
-                action["unit_type"] = _unit_name(action["unit_type"], rename)
-        elif action.get("type") in IMAGE_ACTIONS and "message" in action:
-            action["message"] = convert_image_text(action["message"], IMAGE_ACTIONS[action["type"]])
+    for field, convert in (("conditions", _event_condition), ("actions", _event_actions)):
+        if field not in event:
+            continue
+        converted = []
+        for entry, entry_path in records(event, field, path, repair=True):
+            text_fields(entry, ("kind", "type", "operator", "chain", "unit_type"), entry_path, repair=True)
+            converted.extend([entry] if "kind" in entry else convert(entry))
+        event[field] = converted
+        for entry in converted:
+            _rule_entry(entry, rename)
+
+
+def _focus_tree(tree, rename):
+    """Convert the rules of a focus tree. The tree's own validation reports a malformed tree."""
+    for node in tree.values() if isinstance(tree, dict) else ():
+        for field in ("conditions", "start_effects", "effects"):
+            entries = node.get(field) if isinstance(node, dict) else None
+            for entry in entries if isinstance(entries, list) else ():
+                if isinstance(entry, dict):
+                    _rule_entry(entry, rename)
+
+
+def _rule_entry(entry, rename):
+    """Convert the older rules and options that events and focus trees had in common."""
+    kind = entry.get("kind")
+    if not isinstance(kind, str):
+        return
+    if kind == "at_peace":
+        entry.update(kind="at_war", negate=True)
+    elif kind == "countries_at_war":
+        entry["kind"] = "at_war"
+        if "enemy" in entry:
+            entry["countries"] = [entry.pop("enemy")]
+    elif kind == "country_owns_province":
+        entry["kind"] = "owns_province"
+    elif kind == "set_variable":
+        entry.update(kind="modify_variable", operation="Set")
+    elif kind == "add_units":
+        entry.setdefault("must_control", False)
+    if entry["kind"] in _COUNTRY_LIST_RULES and "country" in entry and "countries" not in entry:
+        entry["countries"] = [entry.pop("country")]
+    if entry["kind"] in ("add_units", "remove_units", "transfer_units") and isinstance(entry.get("unit_type"), str):
+        entry["unit_type"] = _unit_name(entry["unit_type"], rename)
+
+
+def _old_options(entry):
+    options = entry.get("rule_parameters")
+    return options if isinstance(options, dict) else {}
+
+
+def _event_condition(old):
+    """Yield the current entry of an older condition. An unreadable option is left out, so the condition still never passes."""
+    label, value, operator = old.get("type", ""), str(old.get("value", "")), old.get("operator", "==")
+    entry = {"chain": old.get("chain", "AND"), "kind": _RULE_IDS.get(label, label)}
+    reverse = False
+    if "rule_parameters" in old:
+        entry.update(_old_options(old))
+    elif label in _COUNTRY_LIST_CONDITIONS:
+        entry["kind"], reverse = _COUNTRY_LIST_CONDITIONS[label]
+        countries = list(dict.fromkeys(country.strip() for country in value.split(",") if country.strip()))
+        if countries:
+            entry["countries"] = countries
+        if reverse and len(countries) > 1:
+            # "Not ... With" needed a negative result for each country.
+            entry["every"] = False
+        reverse = reverse or (label == "Occupying All Cores Of" and operator == "!=")
+    elif label in _ONE_COUNTRY_CONDITIONS:
+        entry["kind"], reverse = _ONE_COUNTRY_CONDITIONS[label]
+        if value.strip():
+            entry["country"] = value.strip()
+    elif label == "Turn Number":
+        entry.update(kind="turn", **(_count_comparison(operator, value, "turn", int) if operator != "!=" else {}))
+    elif label in ("Volunteer Divisions Sent", "Volunteer Capacity Remaining"):
+        entry.update(kind="volunteers_sent" if label.endswith("Sent") else "volunteer_capacity",
+                     **_count_comparison(operator, value, "amount", scenario_rules.int_value))
+    elif label == "Random (0.00 - 1.00)":
+        entry.update(kind="random_chance", **_random_percent(operator, value))
+    elif label == "Variable":
+        entry.update(kind="scenario_variable", variable=old.get("variable", ""), operator=operator, value=value)
+    elif label == "Received Action":
+        entry.update(kind="received_action", country=value, proposal=operator)
+    elif label == "Occupying Tile":
+        entry.update(kind="owns_province", provinces=_unique_provinces(value))
+        reverse = operator == "!="
+    elif label in ("True", "False"):
+        entry["kind"], reverse = "always", label == "False"
+    if reverse:
+        entry["negate"] = True
+    yield entry
+
+
+def _count_comparison(operator, value, field, parse):
+    """The options that compare a count, which is never negative. Unreadable text gives none."""
+    try:
+        numbers = [parse(part.strip()) for part in value.split(",")]
+    except (ValueError, OverflowError):
+        return {}
+    if operator.startswith("BETWEEN") and len(numbers) > 1:
+        # The older "EXC" range left out its two limits.
+        margin = 1 if operator == "BETWEEN (EXC)" else 0
+        low, high = max(0, numbers[0] + margin), numbers[1] - margin
+        return {"operator": scenario_rules.BETWEEN, field: low, "maximum": high} if high >= 0 else {}
+    if operator not in scenario_rules.COMPARISON_OPERATORS or len(numbers) > 1:
+        return {}
+    if numbers[0] < 0:
+        # Every count has the same result against a negative number.
+        return {"operator": ">=", field: 0} if scenario_rules.compare_values(0, operator, numbers[0]) else {}
+    return {"operator": operator, field: numbers[0]}
+
+
+def _random_percent(operator, value):
+    """The chance that a random number from 0 to 1 passed the older comparison."""
+    try:
+        numbers = [min(1.0, max(0.0, float(part.strip()))) for part in value.split(",")]
+    except ValueError:
+        return {}
+    if operator.startswith("BETWEEN") and len(numbers) > 1:
+        chance = max(0.0, numbers[1] - numbers[0])
+    elif len(numbers) > 1 or operator not in ("==", "<", "<=", ">", ">="):
+        return {}
+    else:
+        chance = {"<": numbers[0], ">": 1 - numbers[0], "=": 0.0}[operator[0]]
+    percent = round(chance * 100, 4)
+    return {"percent": int(percent) if percent.is_integer() else percent}
+
+
+def _unique_provinces(text, *, digits_only=False):
+    # Local import: avoids a circular import with data.queries.
+    from data import queries
+    return list(dict.fromkeys(queries.parse_province_ids(text, digits_only=digits_only)))
+
+
+def _event_actions(old):
+    """Yield the current entries of an older action, one for each country in its target list."""
+    # Local import: avoids a circular import with data.queries.
+    from data import queries
+    label, message, switch = old.get("type", ""), str(old.get("message", "")), bool(old.get("ai_generate", False))
+    if "rule_parameters" in old or label in _RULE_IDS:
+        yield {"kind": _RULE_IDS.get(label, label), **_old_options(old)}
+        return
+    answer, _space, proposal = label.partition(" ")
+    provinces = {"provinces": _unique_provinces(message, digits_only=True)}
+    per_country = None
+    if label in _REQUEST_ACTIONS:
+        per_country = {"kind": "draft_diplomacy", "request": _REQUEST_ACTIONS[label], "message": message, "ai_message": switch}
+    elif answer in ("Accept", "Reject") and proposal in _ANSWERED_PROPOSALS:
+        per_country = {"kind": "answer_proposal", "accept": answer == "Accept", "message": message}
+        if _ANSWERED_PROPOSALS[proposal]:
+            per_country["proposal"] = _ANSWERED_PROPOSALS[proposal]
+    elif label == "Send Custom Message":
+        per_country = {"kind": "send_message", "message": message, "ai_message": switch}
+    elif label == "Revoke All Claims":
+        per_country = {"kind": "revoke_all_claims"}
+    elif label == "Give Territory":
+        per_country = {"kind": "give_province", **provinces, "must_control": switch}
+    elif label == "Send Trade Deal":
+        per_country = {"kind": "offer_land", **provinces}
+    elif label == "Request Land":
+        per_country = {"kind": "request_land", **provinces, "become_puppet": switch}
+    elif label == "Spawn Unit":
+        unit_type = old.get("unit_type") or queries.get_unit_for_family_year(
+            queries.get_unit_library(), "Infantry Type", c.DEFAULT_EQUIPMENT_YEAR)
+        per_country = {"kind": "add_units", **provinces, "unit_type": unit_type, "quantity": 1, "must_control": switch}
+    elif label == "Offer Volunteer Divisions":
+        quantity = int(message) if message.strip().isdecimal() else 1
+        per_country = {"kind": "offer_volunteers", "quantity": max(1, quantity), "up_to_capacity": bool(old.get("send_up_to", False))}
+    if per_country is not None:
+        targets = [target.strip() for target in str(old.get("target", "None")).split(",")]
+        targets = [target for target in targets if target and target != "None"]
+        # Keep an unfinished action, so that the map maker can complete it.
+        yield from [{**per_country, "country": target} for target in targets] or [per_country]
+    elif label in ("Queue Claims", "Revoke Claims"):
+        yield {"kind": "queue_claim" if label == "Queue Claims" else "revoke_claims", **provinces}
+    elif label == "Set Variable":
+        yield {"kind": "modify_variable", "variable": str(old.get("target", "")), "operation": old.get("unit_type", "Set"),
+               "value": str(old.get("message", "0"))}
+    elif label in _NAME_ACTIONS:
+        yield {"kind": "edit_name", "name_type": _NAME_ACTIONS[label], "value": message}
+    elif label == "Edit Color":
+        try:
+            yield {"kind": "edit_color", "color": [int(part) for part in message.split(",")]}
+        except ValueError:
+            yield {"kind": "edit_color"}
+    elif label == "Edit Flag":
+        yield {"kind": "edit_flag", "flag": convert_image_text(message, c.FLAG_SIZE)}
+    elif label == "Edit Portrait":
+        yield {"kind": "edit_portrait", "portrait": convert_image_text(message, c.PORTRAIT_SIZE)}
+    else:
+        yield {"kind": label, **{field: value for field, value in old.items() if field != "type"}}
 
 
 # --- Provinces ---

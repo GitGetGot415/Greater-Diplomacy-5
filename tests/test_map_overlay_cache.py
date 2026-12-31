@@ -29,7 +29,7 @@ import pygame
 
 import data.constants as c
 from data import queries
-from ui.rendering import overlay_renderer, symbol_loader
+from ui.rendering import army_markers, combat_bubbles, overlay_renderer, symbol_loader, unit_boxes, unit_render_index
 from tests import app_harness
 from tests.stub_map_screen import map_double
 from data.session_state import LOCAL_PLAY
@@ -49,10 +49,10 @@ class CombatBubbleRecordCacheTests(unittest.TestCase):
         )
 
         with mock.patch.object(queries, "get_combat_predictions", return_value=[]) as predictions:
-            first = overlay_renderer.combat_bubble_records(map_screen)
-            second = overlay_renderer.combat_bubble_records(map_screen)
+            first = combat_bubbles.combat_bubble_records(map_screen)
+            second = combat_bubbles.combat_bubble_records(map_screen)
             map_screen._presentation_cache_revision += 1
-            third = overlay_renderer.combat_bubble_records(map_screen)
+            third = combat_bubbles.combat_bubble_records(map_screen)
 
         self.assertIs(first, second)
         self.assertIsNot(first, third)
@@ -270,9 +270,9 @@ class CombatDisplayTests(unittest.TestCase):
                                return_value=True), \
              mock.patch.object(queries, "get_combat_location_category",
                                return_value=queries.COMBAT_LOCATION_DEFENSE), \
-             mock.patch.object(overlay_renderer, "combat_outlook_color",
+             mock.patch.object(combat_bubbles, "combat_outlook_color",
                                return_value=(255, 255, 0)):
-            return overlay_renderer.combat_bubble_records(self.map)
+            return combat_bubbles.combat_bubble_records(self.map)
 
     def test_full_display_keeps_active_battle_units_visible(self):
         # Switching the option must invalidate the presentation cache even
@@ -287,15 +287,15 @@ class CombatDisplayTests(unittest.TestCase):
 
     def test_army_group_zoom_suppresses_combat_bubbles_and_forecasts(self):
         self.map.camera = SimpleNamespace(
-            zoom=overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM)
+            zoom=army_markers.ARMY_GROUP_ICON_MAX_ZOOM)
         self.map.session.tactical_mode = False
         self.map.secondary_mode = "UNITS"
         surface = pygame.Surface((200, 200), pygame.SRCALPHA)
 
         with mock.patch.object(queries, "get_combat_predictions") as predictions, \
-             mock.patch.object(overlay_renderer, "_draw_combat_bubble") as draw:
-            records = overlay_renderer.combat_bubble_records(self.map)
-            drawn = overlay_renderer.draw_combat_bubbles(
+             mock.patch.object(combat_bubbles, "_draw_combat_bubble") as draw:
+            records = combat_bubbles.combat_bubble_records(self.map)
+            drawn = combat_bubbles.draw_combat_bubbles(
                 self.map, surface, [{"kind": "province"}])
 
         self.assertEqual(records, [])
@@ -307,15 +307,15 @@ class CombatDisplayTests(unittest.TestCase):
         self.map.camera = SimpleNamespace(zoom=3.5)
         self.map.session.tactical_mode = False
         with mock.patch.object(c, "COMPACT_UNIT_MARKERS", True), mock.patch.object(c, "COMPACT_UNIT_MARKER_ZOOM", 3.5):
-            self.assertTrue(overlay_renderer.uses_compact_army_icons(self.map))
-            self.assertFalse(overlay_renderer.combat_bubbles_are_visible(self.map))
+            self.assertTrue(army_markers.uses_compact_army_icons(self.map))
+            self.assertFalse(combat_bubbles.combat_bubbles_are_visible(self.map))
             self.map.camera.zoom = 3.6
-            self.assertFalse(overlay_renderer.uses_compact_army_icons(self.map))
+            self.assertFalse(army_markers.uses_compact_army_icons(self.map))
             self.map.camera.zoom = 3.0
             with mock.patch.object(c, "COMPACT_UNIT_MARKERS", False):
-                self.assertTrue(overlay_renderer.combat_bubbles_are_visible(self.map))
+                self.assertTrue(combat_bubbles.combat_bubbles_are_visible(self.map))
             self.map.session.tactical_mode = True
-            self.assertFalse(overlay_renderer.uses_compact_army_icons(self.map))
+            self.assertFalse(army_markers.uses_compact_army_icons(self.map))
 
     def test_informed_uninvolved_battle_uses_muted_expected_owner_color(self):
         attacker = dict(self.mine, owner="A", health=100, max_health=100,
@@ -329,13 +329,13 @@ class CombatDisplayTests(unittest.TestCase):
             "C": {"color": (40, 220, 80), "at_war_with": []},
         }
 
-        color = overlay_renderer.combat_outlook_color(
+        color = combat_bubbles.combat_outlook_color(
             [[attacker, defender]], nation_data,
             province=province, information_available=True)
 
         self.assertEqual(
-            color, overlay_renderer._desaturated_country_color((20, 100, 220)))
-        self.assertNotEqual(color, overlay_renderer.COMBAT_BUBBLE_UNKNOWN_COLOR)
+            color, combat_bubbles._desaturated_country_color((20, 100, 220)))
+        self.assertNotEqual(color, combat_bubbles.COMBAT_BUBBLE_UNKNOWN_COLOR)
 
     def test_uninformed_uninvolved_battle_stays_grey(self):
         attacker = dict(self.mine, owner="A", health=100, max_health=100,
@@ -348,11 +348,11 @@ class CombatDisplayTests(unittest.TestCase):
             "B": {"color": (220, 40, 40), "at_war_with": ["A"]},
         }
 
-        color = overlay_renderer.combat_outlook_color(
+        color = combat_bubbles.combat_outlook_color(
             [[attacker, defender]], nation_data,
             province=province, information_available=False)
 
-        self.assertEqual(color, overlay_renderer.COMBAT_BUBBLE_UNKNOWN_COLOR)
+        self.assertEqual(color, combat_bubbles.COMBAT_BUBBLE_UNKNOWN_COLOR)
 
     def test_informed_ownerless_battle_uses_the_health_leader_color(self):
         navy_a = dict(self.mine, owner="A", health=120, max_health=120,
@@ -365,12 +365,12 @@ class CombatDisplayTests(unittest.TestCase):
             "B": {"color": (220, 40, 40), "at_war_with": ["A"]},
         }
 
-        color = overlay_renderer.combat_outlook_color(
+        color = combat_bubbles.combat_outlook_color(
             [[navy_a, navy_b]], nation_data,
             province=sea, information_available=True)
 
         self.assertEqual(
-            color, overlay_renderer._desaturated_country_color((20, 100, 220)))
+            color, combat_bubbles._desaturated_country_color((20, 100, 220)))
 
     def test_uninformed_battle_draws_unknown_turn_count(self):
         record = {"estimated_turns": 3, "information_available": False}
@@ -379,9 +379,9 @@ class CombatDisplayTests(unittest.TestCase):
         tiny_font = mock.Mock()
         tiny_font.render.return_value = pygame.Surface((10, 10), pygame.SRCALPHA)
 
-        with mock.patch.object(overlay_renderer.fonts, "get",
+        with mock.patch.object(combat_bubbles.fonts, "get",
                                return_value=tiny_font):
-            overlay_renderer._draw_combat_bubble_turns(
+            combat_bubbles._draw_combat_bubble_turns(
                 surface, bubble.get_rect(center=(20, 20)), bubble, record, 1.0)
 
         self.assertEqual(tiny_font.render.call_args.args[0], "?")
@@ -400,11 +400,11 @@ class CombatDisplayTests(unittest.TestCase):
                                return_value=set()), \
              mock.patch.object(queries, "is_province_in_active_combat",
                                return_value=True):
-            record = overlay_renderer.combat_bubble_records(self.map)[0]
+            record = combat_bubbles.combat_bubble_records(self.map)[0]
 
         self.assertFalse(record["information_available"])
         self.assertEqual(record["category"], queries.COMBAT_LOCATION_GENERIC)
-        self.assertEqual(overlay_renderer.COMBAT_BUBBLE_ASSETS[record["category"]],
+        self.assertEqual(combat_bubbles.COMBAT_BUBBLE_ASSETS[record["category"]],
                          "Generic Bubble")
 
     def test_unaligned_known_battle_uses_generic_bubble(self):
@@ -452,13 +452,13 @@ class UnitBoxCacheTests(unittest.TestCase):
         app_harness.boot()
 
     def setUp(self):
-        overlay_renderer.UNIT_BOXES.clear()
+        unit_boxes.UNIT_BOXES.clear()
 
     def box(self, **kwargs):
         args = dict(symbol_name="Infantry", border_color=(200, 30, 30), count=3,
                     inverted=False, size=(40, 20))
         args.update(kwargs)
-        return overlay_renderer.unit_box(**args)
+        return unit_boxes.unit_box(**args)
 
     def test_two_tiles_showing_the_same_thing_share_one_box(self):
         self.assertIs(self.box(), self.box())
@@ -474,16 +474,16 @@ class UnitBoxCacheTests(unittest.TestCase):
         self.assertIsNot(self.box(), self.box(inverted=True))
 
     def test_the_unknown_box_is_shared_too(self):
-        self.assertIs(overlay_renderer.unknown_box((40, 20)),
-                      overlay_renderer.unknown_box((40, 20)))
+        self.assertIs(unit_boxes.unknown_box((40, 20)),
+                      unit_boxes.unknown_box((40, 20)))
 
     def test_the_cache_is_dropped_rather_than_grown_without_limit(self):
-        overlay_renderer.UNIT_BOXES.update(
-            {n: None for n in range(overlay_renderer.UNIT_BOX_CACHE_LIMIT)})
+        unit_boxes.UNIT_BOXES.update(
+            {n: None for n in range(unit_boxes.UNIT_BOX_CACHE_LIMIT)})
 
         self.box()
 
-        self.assertEqual(len(overlay_renderer.UNIT_BOXES), 1)
+        self.assertEqual(len(unit_boxes.UNIT_BOXES), 1)
 
 
 class CompactArmyIconCacheTests(unittest.TestCase):
@@ -492,7 +492,7 @@ class CompactArmyIconCacheTests(unittest.TestCase):
         app_harness.boot()
 
     def setUp(self):
-        overlay_renderer.UNIT_BOXES.clear()
+        unit_boxes.UNIT_BOXES.clear()
         grid_size = c.ARMY_CUSTOM_SYMBOL_SIZE
         self.army = {
             "id": "custom-army", "symbol": "",
@@ -506,7 +506,7 @@ class CompactArmyIconCacheTests(unittest.TestCase):
         }
 
     def icon(self, army):
-        return overlay_renderer.compact_army_group_icon(
+        return army_markers.compact_army_group_icon(
             army, {"type": "Infantry"}, (200, 30, 30), "A", (40, 20), 3)
 
     def test_json_custom_emblem_renders_and_reuses_cache_by_content(self):
@@ -593,8 +593,8 @@ class CullingTests(unittest.TestCase):
         overlay_renderer.draw_overlay_content(self.map, self.surface)
 
         self.assertTrue(self.drawn, "nothing drawn at all -- the test is not looking")
-        bottom = self.surface.get_height() + overlay_renderer.CULL_MARGIN
-        self.assertTrue(all(-overlay_renderer.CULL_MARGIN < sy < bottom
+        bottom = self.surface.get_height() + unit_render_index.CULL_MARGIN
+        self.assertTrue(all(-unit_render_index.CULL_MARGIN < sy < bottom
                             for _sx, sy in self.drawn))
 
     def test_zoomed_out_the_whole_map_is_still_drawn(self):

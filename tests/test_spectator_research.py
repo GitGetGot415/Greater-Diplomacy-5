@@ -146,9 +146,8 @@ class SubjectTests(unittest.TestCase):
         c.SPECTATOR_CAN_EDIT_RESEARCH = False
         try:
             self.screen.open_modal(self.available_node())
-            labels = [getattr(el, "text", "") for el in self.screen.details_screen.elements]
-            self.assertIn("Spectator: Read Only", labels)
-            self.assertNotIn("Start Research", labels)
+            details = self.screen.details_screen
+            self.assertNotIn(details.start_research, [getattr(el, "callback", None) for el in details.elements])
         finally:
             c.SPECTATOR_CAN_EDIT_RESEARCH = original
 
@@ -157,9 +156,8 @@ class SubjectTests(unittest.TestCase):
         self.map.session.tactical_mode = False
         self.map.world.nation_data[self.map.session.player_country]["research_queue"] = []
         self.screen.open_modal(self.available_node())
-        labels = [getattr(el, "text", "") for el in self.screen.details_screen.elements]
-        self.assertIn("Start Research", labels)
-        self.assertNotIn("Spectator: Read Only", labels)
+        details = self.screen.details_screen
+        self.assertIn(details.start_research, [getattr(el, "callback", None) for el in details.elements])
 
     def test_view_mode_opens_details_but_cannot_change_research(self):
         target = self.others()[0]

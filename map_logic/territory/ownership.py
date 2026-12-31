@@ -372,16 +372,13 @@ def add_claim(context, province, nation):
         context.centers_need_update = True
 
 
-def queue_scenario_claim(world, country_id, province_id, *, require_foreign=False):
+def queue_scenario_claim(world, country_id, province_id):
     """Start a claim from a scenario effect and return a reason when it is skipped."""
     province = world.id_to_province.get(province_id)
-    if province is None:
+    if not province or queries.is_water_province(province) or province.get("owner") in c.UNPLAYABLE_NATIONS:
         return "Province is unavailable."
-    if require_foreign:
-        if not province or queries.is_water_province(province) or province.get("owner") in c.UNPLAYABLE_NATIONS:
-            return "Province is unavailable."
-        if province.get("owner") == country_id:
-            return "Province is already owned by this country."
+    if province.get("owner") == country_id:
+        return "Province is already owned by this country."
     country = world.nation_data[country_id]
     if province_id in country.get("claims", []):
         return "Province is already claimed."

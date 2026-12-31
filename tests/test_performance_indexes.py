@@ -7,7 +7,7 @@ from unittest import mock
 
 from data import queries
 from map_logic.ai import ai_world
-from ui.rendering.overlay_renderer import _UnitRenderIndex
+from ui.rendering.unit_render_index import _UnitRenderIndex
 
 
 class PerformanceIndexTests(unittest.TestCase):

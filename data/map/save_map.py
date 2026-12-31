@@ -14,6 +14,11 @@ from data.session_state import LOCAL_PLAY, SAVE_STAGES
 from data.state_access import session_for
 
 
+# Marks a history snapshot whose images have already been scrubbed, so a save
+# does not redo identical work for every turn it has ever recorded.
+HISTORY_SCRUBBED_KEY = "_scrubbed"
+
+
 def editor_save_path(name):
     """Resolve a scenario folder inside the configured custom scenario directory."""
     name = queries.validated_scenario_name(name)
@@ -59,9 +64,9 @@ async def _write_save_files(self, save_path):
     history = {} if self.world.ironman_mode else self.world.history
     for turn_snap in history.values():
         nd = turn_snap.get("nation_data")
-        if nd and not turn_snap.get(c.HISTORY_SCRUBBED_KEY):
+        if nd and not turn_snap.get(HISTORY_SCRUBBED_KEY):
             queries.scrub_default_images(nd)
-            turn_snap[c.HISTORY_SCRUBBED_KEY] = True
+            turn_snap[HISTORY_SCRUBBED_KEY] = True
     history_io.write(save_path, history, encoder=self.world.history_encoder)
     self.session.progress["save"].completed = 4
     await asyncio.sleep(0)

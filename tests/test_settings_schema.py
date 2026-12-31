@@ -17,6 +17,7 @@ from unittest import mock
 
 import data.constants as c
 from tests.stub_map_screen import MapDouble, map_double
+from data.ai_providers import PROVIDERS
 from data.io import settings_schema
 from data import migrations
 
@@ -54,7 +55,7 @@ GOLDEN_JSON_KEYS = {
 class SchemaContractTests(unittest.TestCase):
     def test_json_keys_use_current_names(self):
         """Writers use current names. Legacy reader tests protect older files."""
-        on_disk = {field.json_key for field in settings_schema.SETTINGS_FIELDS}
+        on_disk = {field.name for field in settings_schema.SETTINGS_FIELDS}
         self.assertEqual(on_disk, GOLDEN_JSON_KEYS)
 
     def test_autosave_interval_stays_within_the_slider_range(self):
@@ -122,7 +123,7 @@ class RoundTripTests(unittest.TestCase):
         from types import SimpleNamespace
         from data import queries
 
-        field = settings_schema.SettingField("fixture_setting", "fixture_setting", lambda: "default", None)
+        field = settings_schema.SettingField("fixture_setting", lambda: "default", None)
         controller = SimpleNamespace(keybinds={"BACK": None}, fixture_setting="selected")
         with mock.patch.object(settings_schema, "SETTINGS_FIELDS", (*settings_schema.SETTINGS_FIELDS, field)), \
                 mock.patch.object(queries, "save_cached_json") as save:
@@ -303,7 +304,7 @@ class LegacyNamingTests(unittest.TestCase):
 
     def test_new_settings_use_the_current_claude_default(self):
         self.assertEqual(settings_schema.from_json_dict({})["claude_model"],
-                         c.DEFAULT_CLAUDE_MODEL)
+                         settings_schema.defaults()["claude_model"])
 
     def test_cache_migration_preserves_unknown_fields_and_runs_once(self):
         import json
@@ -691,7 +692,7 @@ class SettingsCategoryTests(unittest.TestCase):
         self.assertEqual(self.screen.fps_slider.value, 0.37)
 
     def test_general_color_controls_edit_and_reset_only_the_selected_color(self):
-        for key, (constant, _default, _title) in self.screen.COLOR_FIELDS.items():
+        for key, (constant, _title) in self.screen.COLOR_FIELDS.items():
             self.addCleanup(setattr, c, constant, getattr(c, constant))
         for index, key in enumerate(self.screen.COLOR_FIELDS):
             with self.subTest(key=key):
@@ -734,11 +735,12 @@ class SettingsScreenTests(unittest.TestCase):
         old_values = {"ai_mode": "KIMI", "kimi_model": "custom-kimi"}
         restored = settings_schema.from_json_dict(old_values)
         self.assertEqual(restored["openrouter_api_key"], "")
-        self.assertEqual(restored["openrouter_model"], c.DEFAULT_OPENROUTER_MODEL)
+        self.assertEqual(restored["openrouter_model"], settings_schema.defaults()["openrouter_model"])
         self.assertEqual(restored["kimi_model"], old_values["kimi_model"])
 
     def test_ai_help_buttons_explain_the_llm_and_every_immersion_level(self):
         from types import SimpleNamespace
+        from screens.menus import settings
         from screens.menus.settings import Settings
         from tests import app_harness
         app_harness.boot()          # a display, which the screen's images need
@@ -755,7 +757,7 @@ class SettingsScreenTests(unittest.TestCase):
                             item.callback()
                 shown = dict(call.args for call in show_info.call_args_list)
                 self.assertEqual([title for title in shown if title in ("LLM AI", "Immersion")], titles)
-                for level in c.AI_IMMERSION_LEVELS:
+                for level in settings.AI_IMMERSION_LEVELS:
                     self.assertNotIn(f"{level} AI:", shown["LLM AI"])
                     if "Immersion" in shown:
                         self.assertIn(f"{level} AI:", shown["Immersion"])
@@ -773,9 +775,9 @@ class SettingsScreenTests(unittest.TestCase):
                 mock.patch("screens.menus.settings.queries.save_global_settings") as save:
             screen = Settings(controller)
             screen.set_sub_state("AI")
-            next(item for item in screen.elements if item.text == "OpenRouter").callback()
+            next(item for item in screen.elements if item.text == PROVIDERS["OPENROUTER"].label).callback()
             self.assertEqual(controller.ai_mode, "OPENROUTER")
-            self.assertEqual(screen.get_field("MOD"), c.DEFAULT_OPENROUTER_MODEL)
+            self.assertEqual(screen.get_field("MOD"), settings_schema.defaults()["openrouter_model"])
             key_y = next(y for box, _x, y, _ in screen.ai_field_rows() if box == "KEY")
             screen.handle_events([pygame.event.Event(pygame.MOUSEBUTTONDOWN,
                 button=1, pos=(settings_screen.SETTINGS_BOX_X + 5, key_y + 5))])
@@ -820,7 +822,7 @@ class SettingsScreenTests(unittest.TestCase):
         with mock.patch("screens.menus.settings.queries.get_settings", return_value={}):
             screen = Settings(controller)
             screen.set_sub_state("AI")
-            next(item for item in screen.elements if item.text == "CUSTOM").callback()
+            next(item for item in screen.elements if item.text == PROVIDERS["CUSTOM"].label).callback()
             self.assertEqual(controller.ai_mode, "CUSTOM")
             rows = {box: (x, y) for box, x, y, _label in screen.ai_field_rows()}
             self.assertEqual(set(rows), {"URL", "MOD", "KEY"})
@@ -840,8 +842,8 @@ class SettingsScreenTests(unittest.TestCase):
                 mock.patch.object(queries, "get_settings", return_value=saved):
             self.assertEqual(keybind_io.load_settings_result({}).values,
                              settings_schema.from_controller(controller))
-            self.assertEqual(ai_settings.get_custom_url(), "http://localhost:8080/v1/chat/completions")
-            self.assertEqual(ai_settings.get_custom_model(), "qwen-test")
+            self.assertEqual(ai_settings.get_chat_url("CUSTOM"), "http://localhost:8080/v1/chat/completions")
+            self.assertEqual(ai_settings.get_model("CUSTOM"), "qwen-test")
 
     def test_the_custom_url_names_the_chat_endpoint_once(self):
         from map_logic.ai import ai_settings
@@ -851,7 +853,7 @@ class SettingsScreenTests(unittest.TestCase):
                                  "http://127.0.0.1:1234/v1/chat/completions")):
             with self.subTest(saved=saved), \
                     mock.patch.object(ai_settings.queries, "get_settings", return_value={"custom_base_url": saved}):
-                self.assertEqual(ai_settings.get_custom_url(), expected)
+                self.assertEqual(ai_settings.get_chat_url("CUSTOM"), expected)
 
     def test_openrouter_settings_save_load_round_trip(self):
         from types import SimpleNamespace
@@ -881,13 +883,13 @@ class SettingsScreenTests(unittest.TestCase):
         with mock.patch("screens.menus.settings.queries.get_settings", return_value={}):
             screen = Settings(controller)
             screen.set_sub_state("AI")
-        screen.set_field("KEY", " http://localhost:12345/api/chat ")
+        screen.set_field("URL", " http://localhost:12345/api/chat ")
         self.assertEqual(controller.ollama_base_url, "http://localhost:12345/api/chat")
         self.assertNotIn("ollama_api_key", vars(controller))
         with mock.patch("data.queries.get_settings", return_value=settings_schema.from_controller(controller)):
             self.assertEqual(ai_settings.get_ollama_url(), controller.ollama_base_url)
         with mock.patch("screens.menus.settings.queries.get_settings", return_value={}):
-            screen.clear_input("KEY")
+            screen.clear_input("URL")
         self.assertEqual(controller.ollama_base_url, "")
 
     def test_default_button_restores_each_providers_model(self):
@@ -905,17 +907,18 @@ class SettingsScreenTests(unittest.TestCase):
                 with mock.patch("screens.menus.settings.queries.get_settings", return_value={}):
                     screen = Settings(controller)
                     screen.set_sub_state("AI")
-                    screen.set_field("KEY", "kept-key")
+                    access_box = "URL" if mode == "OLLAMA" else "KEY"
+                    screen.set_field(access_box, "kept-key")
                     screen.set_field("MOD", "player-chosen-model")
                     next(item for item in screen.elements if item.text == "Default").callback()
                 model_attr = screen.field_attr("MOD")
                 self.assertEqual(getattr(controller, model_attr), defaults[model_attr])
                 self.assertEqual(screen.get_field("MOD"), defaults[model_attr])
-                self.assertEqual(getattr(controller, screen.field_attr("KEY")), "kept-key")
+                self.assertEqual(getattr(controller, screen.field_attr(access_box)), "kept-key")
 
     def test_checkerboard_gradient_defaults_and_invalid_saved_values(self):
         name = "checkerboard_gradient_strength"
-        default = c.DEFAULT_CHECKERBOARD_GRADIENT_STRENGTH
+        default = settings_schema.defaults()["checkerboard_gradient_strength"]
         self.assertEqual(settings_schema.from_json_dict({})[name], default)
         self.assertEqual(settings_schema.from_json_dict({name: 1.25})[name], 1.25)
         for value in ("bad", True, float("nan"), float("inf")):
@@ -926,7 +929,7 @@ class SettingsScreenTests(unittest.TestCase):
 
     def test_checkerboard_speed_defaults_and_invalid_saved_values(self):
         name = "checkerboard_scroll_speed"
-        default = c.DEFAULT_CHECKERBOARD_SCROLL_SPEED
+        default = settings_schema.defaults()["checkerboard_scroll_speed"]
         self.assertEqual(settings_schema.from_json_dict({})[name], default)
         for value in ("bad", True, float("nan"), float("inf")):
             with self.subTest(value=value):
@@ -964,8 +967,8 @@ class SettingsScreenTests(unittest.TestCase):
             screen.set_checkerboard_speed(0)
             self.assertEqual(c.CHECKERBOARD_SCROLL_SPEED, 0)
             screen.reset_defaults()
-            self.assertEqual(controller.checkerboard_scroll_speed, c.DEFAULT_CHECKERBOARD_SCROLL_SPEED)
-            self.assertEqual(c.CHECKERBOARD_SCROLL_SPEED, c.DEFAULT_CHECKERBOARD_SCROLL_SPEED)
+            self.assertEqual(controller.checkerboard_scroll_speed, settings_schema.defaults()["checkerboard_scroll_speed"])
+            self.assertEqual(c.CHECKERBOARD_SCROLL_SPEED, settings_schema.defaults()["checkerboard_scroll_speed"])
 
     def test_checkerboard_slider_updates_saves_and_resets(self):
         import pygame
@@ -995,8 +998,8 @@ class SettingsScreenTests(unittest.TestCase):
                 restored = keybind_io.load_settings_result({}).values
             self.assertEqual(restored["checkerboard_gradient_strength"], controller.checkerboard_gradient_strength)
             screen.reset_defaults()
-            self.assertEqual(controller.checkerboard_gradient_strength, c.DEFAULT_CHECKERBOARD_GRADIENT_STRENGTH)
-            self.assertEqual(c.CHECKERBOARD_GRADIENT_STRENGTH, c.DEFAULT_CHECKERBOARD_GRADIENT_STRENGTH)
+            self.assertEqual(controller.checkerboard_gradient_strength, settings_schema.defaults()["checkerboard_gradient_strength"])
+            self.assertEqual(c.CHECKERBOARD_GRADIENT_STRENGTH, settings_schema.defaults()["checkerboard_gradient_strength"])
 
     def test_show_unclaimed_toggle_updates_runtime_and_persists(self):
         from screens.menus.settings import Settings
@@ -1060,15 +1063,15 @@ class NavigationIntroPopupTests(unittest.TestCase):
     def test_intro_popup_handles_drag_navigation_and_persists_preferences(self):
         """The tutorial is a live map popup, not a snapshot modal screen."""
         import pygame
-        from ui.dialogs import message_box
+        from ui.dialogs import help_window
 
         pygame.init()
         pygame.display.set_mode((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
-        self.addCleanup(setattr, message_box._NavigationIntroPopup, "last_topic_index",
-                        message_box._NavigationIntroPopup.last_topic_index)
+        self.addCleanup(setattr, help_window._NavigationIntroPopup, "last_topic_index",
+                        help_window._NavigationIntroPopup.last_topic_index)
         map_stub = type("MapStub", (MapDouble,), {"navigation_intro_popup": None, "tactical_mode": False})()
-        with mock.patch.object(message_box.queries, "get_settings", return_value={"show_strategic_intro_popup": True}):
-            popup = message_box._NavigationIntroPopup(map_stub)
+        with mock.patch.object(help_window.queries, "get_settings", return_value={"show_strategic_intro_popup": True}):
+            popup = help_window._NavigationIntroPopup(map_stub)
         surface = pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
         map_stub.navigation_intro_popup = popup
         # Unit selection and map panning pass through the panel while active.
@@ -1094,13 +1097,13 @@ class NavigationIntroPopupTests(unittest.TestCase):
             pygame.KEYDOWN, key=pygame.K_ESCAPE)))
         self.assertIs(map_stub.navigation_intro_popup, popup)
 
-        with mock.patch.object(message_box.queries, "get_settings", return_value={}), \
-             mock.patch.object(message_box.queries, "save_cached_json") as save:
+        with mock.patch.object(help_window.queries, "get_settings", return_value={}), \
+             mock.patch.object(help_window.queries, "save_cached_json") as save:
             popup.handle_event(pygame.event.Event(
                 pygame.MOUSEBUTTONDOWN, pos=popup.checkbox_rect.center, button=1))
         save.assert_called_once_with("settings", {"show_strategic_intro_popup": False})
 
-        with mock.patch.object(message_box.sound_effects, "play_ui_sound") as sound:
+        with mock.patch.object(help_window.sound_effects, "play_ui_sound") as sound:
             popup.handle_event(pygame.event.Event(
                 pygame.MOUSEBUTTONDOWN, pos=popup.prev_rect.center, button=1))
             sound.assert_not_called()
@@ -1116,11 +1119,11 @@ class NavigationIntroPopupTests(unittest.TestCase):
                 pygame.MOUSEBUTTONDOWN, pos=popup.next_rect.center, button=1))
             self.assertEqual(popup.topic_index, topic)
             with mock.patch.object(popup, "_prepare_topic", side_effect=AssertionError("Frame prepared help")), \
-                    mock.patch.object(message_box, "render_inline_text",
+                    mock.patch.object(help_window, "render_inline_text",
                                       side_effect=AssertionError("Frame wrapped help")):
                 popup.draw(surface)
         self.assertEqual(popup.topic_index, len(popup.topics) - 1)
-        with mock.patch.object(message_box.sound_effects, "play_ui_sound") as sound:
+        with mock.patch.object(help_window.sound_effects, "play_ui_sound") as sound:
             popup.handle_event(pygame.event.Event(
                 pygame.MOUSEBUTTONDOWN, pos=popup.next_rect.center, button=1))
             sound.assert_not_called()
@@ -1153,18 +1156,18 @@ class KeybindIoTests(unittest.TestCase):
 
         pygame.init()
 
-    def test_named_load_keeps_legacy_json_and_caller_volume_defaults(self):
+    def test_named_load_keeps_legacy_json_and_default_volumes(self):
         from data.io import keybind_io
         from data import queries
         import pygame
         saved = {"keybinds": {"BACK": None}, "api_key": "legacy-fixture"}
         with mock.patch.object(keybind_io.os.path, "exists", return_value=True), \
                 mock.patch.object(queries, "get_settings", return_value=saved):
-            result = keybind_io.load_settings_result({"BACK": pygame.K_ESCAPE}, 0.23, 0.37)
+            result = keybind_io.load_settings_result({"BACK": pygame.K_ESCAPE})
         self.assertIsNone(result.keybinds["BACK"])
         self.assertEqual(result.values["gemini_api_key"], saved["api_key"])
-        self.assertEqual(result.values["sfx_volume"], 0.23)
-        self.assertEqual(result.values["music_volume"], 0.37)
+        for name in ("sfx_volume", "music_volume"):
+            self.assertEqual(result.values[name], settings_schema.defaults()[name])
 
     def test_named_load_preserves_whole_file_fallback_for_malformed_keybinds(self):
         from data.io import keybind_io
@@ -1173,10 +1176,9 @@ class KeybindIoTests(unittest.TestCase):
         defaults = {"BACK": pygame.K_ESCAPE}
         with mock.patch.object(keybind_io.os.path, "exists", return_value=True), \
                 mock.patch.object(queries, "get_settings", return_value={"keybinds": {"BACK": []}, "num_players": 7}):
-            result = keybind_io.load_settings_result(defaults, 0.23, 0.37)
+            result = keybind_io.load_settings_result(defaults)
         self.assertEqual(result.keybinds, defaults)
-        self.assertEqual(result.values["num_players"], settings_schema.defaults()["num_players"])
-        self.assertEqual(result.values["music_volume"], 0.37)
+        self.assertEqual(result.values, settings_schema.defaults())
 
     def test_older_keybind_map_gets_new_action_default(self):
         """Adding an action must not require players to delete old settings."""

@@ -4,7 +4,7 @@ Until now the model wrote prose. Every decision -- accept or reject, declare war
 or not, who to ally with -- was made in Python before it was ever called, and
 the prompt then told it what had been decided so it could phrase it. The one
 lever it had was a follow-up action applied afterwards, which bypassed the war
-prerequisites entirely (see the note in diplomacy_processor).
+prerequisites entirely (see the note in ai_reply_handling).
 
 Here it chooses. The heuristic layer builds the menu -- scored, with reasons,
 and every entry already checked against cooldowns, truces, wargoals and puppet
@@ -25,7 +25,7 @@ import data.constants as c
 from map_logic.ai import ai_tuning
 
 from map_logic.ai import ai_candidates, ai_personality, ai_prompts
-from map_logic.diplomacy import diplomacy_messages
+from map_logic.diplomacy import deal
 
 
 def top_scored(candidates, limit):
@@ -79,8 +79,7 @@ def _terms(candidate, nation, nation_data):
     answered its own trade offer with "We are interested in your proposal".
     """
     params = candidate.payload.get("parameters")
-    lines = diplomacy_messages.describe_trade(params, viewer_is_proposer=True, viewer=nation,
-                                              nation_data=nation_data) if params else []
+    lines = deal.describe(params, viewer=nation, nation_data=nation_data)
     return f" -- your offer: {'; '.join(lines)}" if lines else ""
 
 

@@ -16,18 +16,12 @@ import data.constants as c
 from map_logic.ai import ai_tuning
 from map_logic.ai import ai_opinion, ai_personality, ai_settings, ai_world
 from data import queries
+from data.number_utils import to_int
 from map_logic.ai import ai_prompts
 from map_logic.diplomacy import diplomacy_messages
 
 from map_logic.diplomacy import deal as deal_mod, global_rules, volunteers, military_attaches, peace_scope, restrictions, war_actions, war_calls
 from map_logic.system32.time_handler import day_number
-
-
-def _to_int(value, default=0):
-    try:
-        return int(value)
-    except (TypeError, ValueError):
-        return default
 
 
 def _reply(message, source=None, accepted=None, llm=False):
@@ -57,7 +51,7 @@ def _reply(message, source=None, accepted=None, llm=False):
         "action_target": source.get("action_target", "NONE"),
         "follow_up_action": source.get("follow_up_action", "NONE"),
         "follow_up_target": source.get("follow_up_target", "NONE"),
-        "opinion_change": _to_int(source.get("opinion_change", 0)),
+        "opinion_change": to_int(source.get("opinion_change", 0)),
     })
     return reply
 
@@ -187,7 +181,7 @@ def canned_verdict_reply(nation_data, map_data, ai_nation, sender_nation, action
     """
     if verdict is None:
         verdict = evaluate_verdict(nation_data, map_data, ai_nation, sender_nation,
-                                   action_type, custom_msg, world=world,
+                                   action_type, world=world,
                                    scenario_settings=scenario_settings)
 
     if verdict.accepted:
@@ -279,7 +273,7 @@ def get_world_context(nation_data, active_nations, ai_nation, target_nation=None
             else:
                 if diplomacy_messages.is_system_notice(msg):
                     speaker = diplomacy_messages.message_author_name(msg, nation_data)
-                content = diplomacy_messages.conversation_message_text(msg, ai_nation, nation_data)
+                content = msg.get("content", "")
                 thread.append(f"{speaker}: {ai_prompts.quoted_text(content)}")
 
         if thread:
@@ -475,14 +469,14 @@ def _confidence(slack):
     return max(0.15, min(1.0, abs(slack) * 2.5))
 
 
-def _peace_terms(nation_data, sender_nation, ai_nation, action, custom_msg):
+def _peace_terms(nation_data, sender_nation, ai_nation, action):
     pending = nation_data.get(sender_nation, {}).get("pending_diplomacy", {}).get(ai_nation, {})
     return peace_scope.offered_peace(sender_nation, ai_nation, action, pending.get("parameters"),
-                                   nation_data, message=pending.get("message") or custom_msg)
+                                     nation_data)
 
 
 def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_type,
-                     custom_msg="", world=None, scenario_settings=None):
+                     world=None, scenario_settings=None):
     """Whether the AI accepts a proposal, decided without consulting the model."""
     # Global rules that bind an AI's acceptance decide before any judgement call.
     forbidden = global_rules.forbidden_reason(nation_data, sender_nation, ai_nation, action_type,
@@ -571,7 +565,7 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
                                      {prov["id"]: prov for prov in map_data.values()},
                                      scenario_settings=scenario_settings)
 
-        terms = _peace_terms(nation_data, sender_nation, ai_nation, action_type, custom_msg)
+        terms = _peace_terms(nation_data, sender_nation, ai_nation, action_type)
         # One number decides and explains, so the sentence under the player's
         # verdict bar and the answer the engine gives cannot drift apart. The
         # confidence used to be derived from peace_appetite alone -- a quantity
@@ -587,17 +581,7 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
         pending = nation_data.get(sender_nation, {}).get("pending_diplomacy", {}).get(ai_nation, {})
         params = pending.get("parameters", {})
 
-        # Read the terms as a deal, whatever shape they arrived in.
-        #
-        # This branch used to reach straight for params["give_materials"] and
-        # friends. A trade the player builds has been a deal -- {"clauses": [...]}
-        # -- since the deal screen replaced the four number boxes, so all four
-        # of those lookups returned 0, every player-built trade netted out to
-        # exactly nothing, and the AI refused it with "we give up more than we
-        # gain" whatever was in it. The AI's own offers still use the flat keys,
-        # which is why nobody noticed: half the traffic worked.
-        agreement = deal_mod.coerce(params, sender_nation, ai_nation,
-                                    kind=deal_mod.KIND_TRADE)
+        agreement = deal_mod.read_terms(params, sender_nation, ai_nation, deal_mod.KIND_TRADE)
         # We are the AI: we take what they give, and give what they take.
         receive, give = deal_mod.resource_flows(agreement, ai_nation)
 
@@ -654,7 +638,7 @@ async def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai
     immersion = ai_settings.get_ai_immersion_level()
 
     verdict = evaluate_verdict(nation_data, map_data, ai_nation, sender_nation,
-                               action_type, custom_msg, world=world,
+                               action_type, world=world,
                                scenario_settings=scenario_settings)
     accepted = verdict.accepted
 

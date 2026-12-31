@@ -26,6 +26,9 @@ from ui.rendering.standalone_background import StandaloneBackground
 from ui.dialogs.character_select_screen import CHARACTERS_DIR
 from ui import dialogs
 
+
+VERSION_CHECK_URL = "https://raw.githubusercontent.com/GitGetGot415/Greater-Diplomacy-5/main/version.txt"
+
 MENU_BOTTOM_TEXT_COLOR = c.COLOR_WHITE
 MENU_BOTTOM_TEXT_HOVER_COLOR = (100, 255, 100)
 
@@ -36,7 +39,7 @@ MENU_VERSION_ACCEPT = "application/vnd.github.v3.raw"
 # The first item will be placed at the bottom, and subsequent items will stack upwards.
 MENU_BOTTOM_TEXTS = [
     {"main_text": "Discord - ", "link_text": "https://discord.gg/f5Jugz9SKa", "url": "https://discord.gg/f5Jugz9SKa/"},
-    {"main_text": "Github - ", "link_text": "https://github.com/GitGetGot415/Greater-Diplomacy-5", "url": "https://github.com/GitGetGot415/Greater-Diplomacy-5/"}
+    {"main_text": "GitHub - ", "link_text": "https://github.com/GitGetGot415/Greater-Diplomacy-5", "url": "https://github.com/GitGetGot415/Greater-Diplomacy-5/"}
 ]
 MENU_BOTTOM_TEXT_START_X = 20
 MENU_BOTTOM_TEXT_START_Y = c.SCREEN_HEIGHT - 40
@@ -816,7 +819,7 @@ class Menu(Screen):
                 MENU_VERSION_API_URL, headers={"Accept": MENU_VERSION_ACCEPT})
             if status in (403, 429):
                 status, text = await browser_fetch_text(
-                    f"{c.VERSION_CHECK_URL}?t={int(time.time())}")
+                    f"{VERSION_CHECK_URL}?t={int(time.time())}")
             if status != 200:
                 raise OSError(f"Version check returned HTTP {status}")
             self._set_version_status(text)
@@ -849,7 +852,7 @@ class Menu(Screen):
                 # If we hit the GitHub API rate limit (60 requests/hr for unauthenticated),
                 # fallback to the raw CDN URL which might be delayed but won't crash
                 if e.code == 403 or e.code == 429:
-                    bust_url = f"{c.VERSION_CHECK_URL}?t={int(time.time())}"
+                    bust_url = f"{VERSION_CHECK_URL}?t={int(time.time())}"
                     req = urllib.request.Request(bust_url, headers={'User-Agent': 'Greater-Diplomacy-5-Game'})
                     response = urllib.request.urlopen(req, timeout=3, context=ctx)
                 else:

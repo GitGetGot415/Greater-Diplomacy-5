@@ -253,18 +253,12 @@ def bound_members(deal_sides_for_proposer, proposer):
     return [n for n in deal_sides_for_proposer if n != proposer]
 
 
-def offered_peace(sender, target, action, params, nation_data, *, message=""):
-    """Read the existing terms, preserving the white-peace meaning of CEASEFIRE."""
-    if action == "CEASEFIRE":
-        ours, theirs = deal_sides(sender, target, nation_data)
-        return deal_mod.new(deal_mod.KIND_PEACE, ours, theirs, [deal_mod.white_peace()])
-    if deal_mod.is_deal(params):
+def offered_peace(sender, target, action, params, nation_data):
+    """The terms of a peace offer. A CEASEFIRE, or an offer without a deal, is a white peace."""
+    if action != "CEASEFIRE" and deal_mod.is_deal(params):
         return params
-    if isinstance(params, dict):
-        params = params.get("peace_type") or params.get("terms")
-    legacy = deal_mod.coerce(params or message, sender, target, kind=deal_mod.KIND_PEACE)
     ours, theirs = deal_sides(sender, target, nation_data)
-    return deal_mod.new(deal_mod.KIND_PEACE, ours, theirs, deal_mod.clauses(legacy))
+    return deal_mod.new(deal_mod.KIND_PEACE, ours, theirs, [deal_mod.white_peace()])
 
 
 def action_for(agreement):
@@ -272,8 +266,7 @@ def action_for(agreement):
 
 
 def recorded_offer(sender, target, request, nation_data):
-    return offered_peace(sender, target, request["action"], request.get("parameters"), nation_data,
-                         message=request.get("message", ""))
+    return offered_peace(sender, target, request["action"], request.get("parameters"), nation_data)
 
 
 def live_war_pairs(agreement, nation_data):

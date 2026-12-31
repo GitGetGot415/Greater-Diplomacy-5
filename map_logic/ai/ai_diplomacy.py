@@ -1,9 +1,10 @@
+from data.session_state import TURN_PHASES
 from data.state_access import world_for, session_for
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from collections import namedtuple
 from map_logic.ai import (ai_candidates, ai_director, ai_evaluation,
                           ai_handler, ai_letters, ai_llm_runner, ai_opinion,
-                          ai_personality, ai_politics, ai_prompts, ai_unit_eval, ai_world)
+                          ai_personality, ai_politics, ai_prompts, ai_settings, ai_unit_eval, ai_world)
 from map_logic import scenario_options
 from map_logic.diplomacy import diplomacy_events, faction_leadership, war_actions, war_calls
 from data import queries
@@ -69,7 +70,7 @@ def start_proactive_llm_tasks(context):
         return None
 
     world = ai_world.for_screen(context)
-    mode = ai_handler.get_ai_mode()
+    mode = ai_settings.get_ai_mode()
 
     def consulted(choice):
         # The immersion question comes first now: it is what decides whether
@@ -78,7 +79,7 @@ def start_proactive_llm_tasks(context):
         if mode == "OFF":
             return False
         wants_prose = not ai_evaluation._use_canned_reply(
-            mode, ai_handler.get_ai_immersion_level(), is_ai_to_ai=True,
+            mode, ai_settings.get_ai_immersion_level(), is_ai_to_ai=True,
             has_custom_msg=False, nation=choice["nation"], world=world)
         return wants_prose and ai_director.should_consult(choice["candidates"], wants_prose)
 
@@ -87,7 +88,7 @@ def start_proactive_llm_tasks(context):
 
     session_state.progress["proactive_llm_tasks"].total = len(jobs)
     session_state.progress["proactive_llm_tasks"].completed = 0
-    session_state.loading_status_text = f"Directing AI Countries (0/{len(jobs)})..."
+    ai_llm_runner.show_progress(session_state, "proactive_llm_tasks")
 
     my_turn_id = ai_handler.CURRENT_TURN_ID
     active_nations = set(queries.get_living_nations(world_state.map_data))
@@ -135,8 +136,7 @@ def start_proactive_llm_tasks(context):
     def record_fallback(choice):
         pass    # already holds the heuristic's own pick
 
-    count = ai_llm_runner.make_progress_counter(
-        context, "Directing AI Countries", "proactive_llm_tasks")
+    count = ai_llm_runner.make_progress_counter(context, "proactive_llm_tasks")
 
     if not jobs:
         return None
@@ -145,7 +145,7 @@ def start_proactive_llm_tasks(context):
         on_progress=count,
         should_abort=lambda: session_state.force_skip_llm,
         max_workers=queries.get_ai_threads(),
-        phase="Directing AI countries",
+        phase=TURN_PHASES["proactive_llm_tasks"],
         describe=lambda choice: queries.get_country_display_name(
             choice["nation"], world_state.nation_data))
 
@@ -160,11 +160,9 @@ async def finish_proactive_llm_tasks(context, batch):
     pending_choices = session_state.proactive_choices or []
 
     if batch is not None:
-        session_state.loading_status_text = (
-            f"Directing AI Countries ({session_state.progress['proactive_llm_tasks'].completed}/"
-            f"{session_state.progress['proactive_llm_tasks'].total})...")
+        ai_llm_runner.show_progress(session_state, "proactive_llm_tasks")
         outcome = await batch.collect()
-        ai_llm_runner.report_unserved(context, outcome, "Directing AI countries")
+        ai_llm_runner.report_unserved(context, outcome, TURN_PHASES["proactive_llm_tasks"])
 
     for choice in pending_choices:
         _execute_candidates(context, choice["nation"], choice["pending"],
@@ -948,9 +946,8 @@ def _offer_trades(bag, context, ai_name, active_nations, world):
         if not offer:
             continue
 
-        # The offer is written from our side: "take" is what comes to us.
-        incoming = sum(prices.get(res, 1.0) * offer.get(f"take_{res}", 0)
-                       for res in c.TRADE_RESOURCE_KEYS)
+        received, _paid = deal_mod.resource_flows(offer, ai_name)
+        incoming = sum(prices.get(resource, 1.0) * amount for resource, amount in received.items())
         # Partners arrive sorted, so a tie keeps the first name.
         if best is None or incoming > best[0]:
             best = (incoming, other, offer)
@@ -989,7 +986,7 @@ def _claim_faction_leadership(bag, context, ai_name, world, scenario_settings=No
 
 def _plans_for_itself(ai_name, world):
     """Whether a leader, not only its staff, chooses this nation's proposals."""
-    return (ai_handler.get_ai_mode() != "OFF"
+    return (ai_settings.get_ai_mode() != "OFF"
             and ai_evaluation.llm_enabled_for(ai_name, world) is True)
 
 
@@ -1192,7 +1189,7 @@ def _run_basic_proactive_ai(context):
     # --- Trigger the UI Progress Bar ---
     session_state.progress["proactive_tasks"].total = len(ai_nations)
     session_state.progress["proactive_tasks"].completed = 0
-    session_state.loading_status_text = "Evaluating AI Grand Strategy..."
+    ai_llm_runner.show_progress(session_state, "proactive_tasks")
 
     # Nothing below redraws the map, so every border, strength and relation
     # this pass asks about is the same for every nation in it. The snapshot
@@ -1303,4 +1300,4 @@ def _run_basic_proactive_ai(context):
 
         # --- Update Progress Bar ---
         session_state.progress["proactive_tasks"].completed += 1
-        session_state.loading_status_text = f"Evaluating AI Grand Strategy ({session_state.progress['proactive_tasks'].completed}/{session_state.progress['proactive_tasks'].total})..."
+        ai_llm_runner.show_progress(session_state, "proactive_tasks")

@@ -15,6 +15,7 @@ import unittest
 import data.constants as c
 from map_logic.ai import ai_tuning
 from map_logic.ai import ai_candidates as ac, ai_diplomacy, ai_world
+from map_logic.diplomacy import deal
 from tests.stub_map_screen import StubMapScreen
 
 
@@ -110,11 +111,19 @@ class ResourceOfferTests(unittest.TestCase):
         stock = {first: {"materials": 0, "fuel": 0}, second: {"materials": 0, "fuel": 0}}
         return self.FakeWorld(econ, stock, relations, total_turns)
 
+    @staticmethod
+    def asked(offer, resource):
+        return deal.resource_flows(offer, offer["sides"]["a"][0])[0][resource]
+
+    @staticmethod
+    def paid(offer, resource):
+        return deal.resource_flows(offer, offer["sides"]["a"][0])[1][resource]
+
     def test_materials_for_fuel_when_that_is_the_shortage(self):
         offer = ac.resource_offer(self.world(10000, 10, 500, 4000), "A", "B")
         self.assertIsNotNone(offer)
-        self.assertIn("give_materials", offer)
-        self.assertIn("take_fuel", offer)
+        self.assertGreater(self.paid(offer, "materials"), 0)
+        self.assertGreater(self.asked(offer, "fuel"), 0)
 
     def test_a_partner_whose_biggest_surplus_is_also_ours_can_still_trade(self):
         """The exact original bug. It picked each side's *best* surplus and bailed
@@ -125,8 +134,8 @@ class ResourceOfferTests(unittest.TestCase):
         """
         offer = ac.resource_offer(self.world(10000, 10, 8000, 2000), "A", "B")
         self.assertIsNotNone(offer, "both sides longest on materials, but B has fuel to spare")
-        self.assertIn("give_materials", offer)
-        self.assertIn("take_fuel", offer)
+        self.assertGreater(self.paid(offer, "materials"), 0)
+        self.assertGreater(self.asked(offer, "fuel"), 0)
 
     def test_nothing_to_spare_means_no_offer(self):
         self.assertIsNone(ac.resource_offer(self.world(0, 0, 0, 0), "A", "B"))
@@ -141,7 +150,7 @@ class ResourceOfferTests(unittest.TestCase):
         """Materials and fuel are nothing like the same value; an even swap by
         volume would be an absurd offer."""
         offer = ac.resource_offer(self.world(20000, 10, 500, 2000), "A", "B")
-        self.assertNotEqual(offer["give_materials"], offer["take_fuel"])
+        self.assertNotEqual(self.paid(offer, "materials"), self.asked(offer, "fuel"))
 
     def test_an_unknown_nation_is_handled(self):
         self.assertIsNone(ac.resource_offer(self.world(1, 1, 1, 1), "A", "Nowhere"))
@@ -159,14 +168,14 @@ class ResourceOfferTests(unittest.TestCase):
             offer = ac.resource_offer(
                 self.world(10000, 10, 500, 4000, names=(asker, "Target")), asker, "Target")
             self.assertIsNotNone(offer, asker)
-            asks.add(offer["take_fuel"])
+            asks.add(self.asked(offer, "fuel"))
 
         self.assertGreater(len(asks), 1, "every nation opened with the identical figure")
 
     def test_the_same_pair_asks_differently_as_the_war_goes_on(self):
         early = ac.resource_offer(self.world(10000, 10, 500, 4000, total_turns=1), "A", "B")
         later = ac.resource_offer(self.world(10000, 10, 500, 4000, total_turns=40), "A", "B")
-        self.assertNotEqual(early["take_fuel"], later["take_fuel"])
+        self.assertNotEqual(self.asked(early, "fuel"), self.asked(later, "fuel"))
 
     def test_the_same_pair_on_the_same_turn_is_reproducible(self):
         """Determinism matters more than variety: the same save re-run has to
@@ -180,19 +189,19 @@ class ResourceOfferTests(unittest.TestCase):
             self.world(10000, 10, 500, 4000, relations={("A", "B"): 180}), "A", "B")
         cold = ac.resource_offer(
             self.world(10000, 10, 500, 4000, relations={("A", "B"): 0}), "A", "B")
-        self.assertLess(warm["take_fuel"], cold["take_fuel"])
+        self.assertLess(self.asked(warm, "fuel"), self.asked(cold, "fuel"))
 
     def test_an_offer_is_a_round_number(self):
         offer = ac.resource_offer(self.world(10000, 10, 500, 4000), "A", "B")
-        self.assertEqual(offer["take_fuel"] % 10, 0)
-        self.assertEqual(offer["give_materials"] % 10, 0)
+        self.assertEqual(self.asked(offer, "fuel") % 10, 0)
+        self.assertEqual(self.paid(offer, "materials") % 10, 0)
 
     def test_it_never_asks_for_more_than_the_partner_can_spare(self):
         for turns in range(12):
             offer = ac.resource_offer(
                 self.world(10000, 10, 500, 4000, total_turns=turns), "A", "B")
             if offer:
-                self.assertLessEqual(offer["take_fuel"], 4000)
+                self.assertLessEqual(self.asked(offer, "fuel"), 4000)
 
 
 class LegalityTests(unittest.TestCase):

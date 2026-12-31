@@ -14,8 +14,8 @@ import pygame
 from data import constants as c, queries
 from data.queries import movement, relations
 from map_logic import politics
-from map_logic.ai import ai_movement, ai_unit_eval, ai_tech_eval
-from map_logic.diplomacy import diplomacy_processor as dp, diplomacy_messages as messages, faction_records, treaty_effects
+from map_logic.ai import ai_movement, ai_movement_paths, ai_retreat, ai_tech_eval, ai_unit_eval
+from map_logic.diplomacy import diplomacy_messages as messages, faction_records, order_clashes, treaty_effects
 from ui.information import ui_info_popup
 from ui.rendering import refresh_map
 from screens.game import map_input
@@ -33,7 +33,7 @@ class SparseDiplomacyTests(unittest.TestCase):
         messages.set_pending(data, "B", "A", "WAR_DECLARATION")
         messages.set_pending(data, "A", "B", "FACTION_INVITE")
         messages.set_pending(data, "C", "A", "JOIN_FACTION_REQ")
-        self.assertEqual(dp._pending_clash_pairs(data), [("C", "A"), ("A", "B")])
+        self.assertEqual(order_clashes._pending_clash_pairs(data), [("C", "A"), ("A", "B")])
 
     def test_delayed_converted_unknown_and_self_entries_do_not_clash(self):
         # A text request from an older save converts to a delivered request on load.
@@ -41,21 +41,21 @@ class SparseDiplomacyTests(unittest.TestCase):
             "B": {"action": "WAR_DECLARATION", "turns": 1},
             "C": {"action": "FACTION_INVITE", "turns": 1, "timer": 0}, "Missing": {}, "A": {},
         }}, "B": {}, "C": {}}
-        self.assertEqual(dp._pending_clash_pairs(data), [])
+        self.assertEqual(order_clashes._pending_clash_pairs(data), [])
 
     def test_one_way_war_cancels_responses_in_both_directions_only_when_due(self):
         for sender, target in (("A", "B"), ("B", "A")):
-            for action in dp.WAR_CANCELLED_ACTIONS:
+            for action in order_clashes.WAR_CANCELLED_ACTIONS:
                 with self.subTest(sender=sender, action=action):
                     game = StubMapScreen(["A", "B"])
                     entry = messages.set_pending(game.world.nation_data, sender, target,
                                                  "WAR_DECLARATION", turns=1)
                     messages.set_response(game.world.nation_data, target, sender,
                                           messages.RESPONSE_ACCEPT, action)
-                    dp._resolve_simultaneous_clashes(game)
+                    order_clashes.resolve_simultaneous_clashes(game)
                     self.assertTrue(messages.get_response(game.world.nation_data, target, sender))
                     entry["turns"] = 0
-                    dp._resolve_simultaneous_clashes(game)
+                    order_clashes.resolve_simultaneous_clashes(game)
                     self.assertFalse(messages.get_response(game.world.nation_data, target, sender))
 
     def test_pair_reads_live_actions_after_an_earlier_effect_removes_them(self):
@@ -74,7 +74,7 @@ class SparseDiplomacyTests(unittest.TestCase):
             return outcome
 
         with mock.patch.object(treaty_effects, "apply_treaty_effect", side_effect=settle) as effect:
-            dp._resolve_simultaneous_clashes(game)
+            order_clashes.resolve_simultaneous_clashes(game)
         effect.assert_called_once_with(game, "CEASEFIRE", "A", "B")
         self.assertFalse(queries.are_at_war("A", "B", data))
         self.assertTrue(queries.are_at_war("A", "C", data))
@@ -93,15 +93,15 @@ class PathSearchCacheTests(unittest.TestCase):
         self.cache = {}
 
     def route(self, assignments, targets=(2, 3), cache=True, *, unit=None, water_ids=(), **kwargs):
-        return ai_movement._bfs_nearest_target(
+        return ai_movement_paths.bfs_nearest_target(
             self.context, unit or {"type": "GroundFixture", "owner": "A", "speed": 1},
             1, set(targets), set(self.provinces), assignments,
             water_ids=set(water_ids), neighbor_ids=self.neighbors,
             path_cache=self.cache if cache else None, **kwargs)
 
     def test_reused_search_still_balances_changing_assignments(self):
-        with mock.patch.object(ai_movement, "_search_target_paths",
-                               wraps=ai_movement._search_target_paths) as search:
+        with mock.patch.object(ai_movement_paths, "search_target_paths",
+                               wraps=ai_movement_paths.search_target_paths) as search:
             self.assertEqual(self.route({2: 0, 3: 1}), [2])
             self.assertEqual(self.route({2: 2, 3: 1}), [3])
         self.assertEqual(search.call_count, 1)
@@ -158,7 +158,7 @@ class PathSearchCacheTests(unittest.TestCase):
 
     def test_a_search_keeps_only_the_first_of_equally_long_routes(self):
         self.provinces[4]["owner"] = "A"
-        found = ai_movement._search_target_paths(
+        found = ai_movement_paths.search_target_paths(
             self.context, {"type": "GroundFixture", "owner": "A"}, 1, {4}, set(self.provinces), False, False, 1, set(), self.neighbors)
         self.assertEqual(found, ((2.0, (4, (2, (1, None)))),))
 
@@ -183,11 +183,11 @@ class PathSearchCacheTests(unittest.TestCase):
         self.assertEqual(self.route({}, target_stacks={3: full}, target_capacity=capacity), [2])
 
     def test_search_storage_is_bounded_and_empty_results_are_cached(self):
-        for i in range(ai_movement._PATH_SEARCH_CACHE_LIMIT + 1):
+        for i in range(ai_movement_paths._PATH_SEARCH_CACHE_LIMIT + 1):
             self.route({}, targets=(1000 + i,))
-        self.assertLessEqual(len(self.cache), ai_movement._PATH_SEARCH_CACHE_LIMIT)
-        with mock.patch.object(ai_movement, "_search_target_paths",
-                               wraps=ai_movement._search_target_paths) as search:
+        self.assertLessEqual(len(self.cache), ai_movement_paths._PATH_SEARCH_CACHE_LIMIT)
+        with mock.patch.object(ai_movement_paths, "search_target_paths",
+                               wraps=ai_movement_paths.search_target_paths) as search:
             self.route({}, targets=(9999,))
             self.route({}, targets=(9999,))
         self.assertEqual(search.call_count, 1)
@@ -200,15 +200,15 @@ class AttackPreviewCacheTests(unittest.TestCase):
         self.screen = self.fixture.screen(self.fixture.defender(attack=500, health=1000))
 
     def check(self, unit, cache):
-        return ai_movement._attack_target_is_immediate_loss(
+        return ai_retreat.attack_target_is_immediate_loss(
             self.screen, "Avaria", 2, unit, cache)
 
     def test_equivalent_units_share_one_preview_but_wounds_do_not(self):
         weak = self.fixture.attacker(attack=1, health=1)
         strong = self.fixture.attacker(attack=1, health=1000)
         cache = {}
-        with mock.patch.object(ai_movement, "_attackers_would_survive",
-                               wraps=ai_movement._attackers_would_survive) as preview:
+        with mock.patch.object(ai_retreat, "_attackers_would_survive",
+                               wraps=ai_retreat._attackers_would_survive) as preview:
             self.assertTrue(self.check(weak, cache))
             self.assertTrue(self.check(dict(weak, custom_name="Another division"), cache))
             self.assertFalse(self.check(strong, cache))

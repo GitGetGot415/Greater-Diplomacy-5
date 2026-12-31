@@ -6,8 +6,8 @@ produced strings like
     "Demand Claims (Territories demanded: 12, 44, 91 + cores)"
 
 which were stored in pending_diplomacy, shown to the player, matched with
-`str.startswith` to decide who had won, and finally read back with a regex in
-queries.parse_peace_frozen_ids to find out which provinces were meant. Three
+`str.startswith` to decide who had won, and finally read back with a regex to
+find out which provinces were meant. Three
 separate places had to agree about how to read that sentence and they did not:
 the projected-peace map tested `prov["id"] in claims` where the execution tested
 `was_original_owner`, and an AI's peace offer -- which carried prose rather than
@@ -84,8 +84,15 @@ def new(kind, side_a, side_b, clauses=()):
 
 
 def is_deal(obj):
-    """Whether this is a deal rather than a legacy terms string or a trade dict."""
+    """Whether these terms are a deal rather than an AI's covering sentence or nothing."""
     return isinstance(obj, dict) and "clauses" in obj and "sides" in obj
+
+
+def read_terms(params, proposer, target, kind):
+    """The deal stored on an offer. An offer without one is a white peace, or a trade of nothing."""
+    if is_deal(params):
+        return params
+    return ceasefire_deal(proposer, target) if kind == KIND_PEACE else new(KIND_TRADE, [proposer], [target])
 
 
 def clauses(deal):
@@ -1048,72 +1055,3 @@ def headline(deal, viewer=None):
         return TRADE_DEAL_TITLE
     net_gain = any(_clause_receiver(clause) == viewer for clause in clauses(deal))
     return "Peace Terms" if net_gain else "Peace Settlement"
-
-
-# ==========================================
-# TERMS WITHOUT A DEAL
-# ==========================================
-# Old saves and AI offers can store prose or the old trade fields where a deal belongs.
-
-
-def from_legacy_string(peace_type, proposer, target):
-    """Turns one of the three old peace sentences into a deal.
-
-    Saves made before the rework can have a peace offer in flight, and the AI's
-    own offers carried free prose where the terms were supposed to be. Anything
-    that is not recognisably a demand is read as a white peace, which is what
-    those offers already did when they executed -- treaty_effects fell back to
-    PEACE_WHITE_PEACE whenever the parameters were empty.
-    """
-    terms = peace_type if isinstance(peace_type, str) else ""
-
-    if not (terms.startswith(c.PEACE_DEMAND_CLAIMS) or terms.startswith(c.PEACE_SURRENDER)):
-        return ceasefire_deal(proposer, target)
-
-    winner, loser = queries.get_peace_winner_loser(terms, proposer, target)
-    frozen = queries.parse_peace_frozen_ids(terms)
-    return new(KIND_PEACE, [proposer], [target],
-               [tiles_clause(loser, winner, frozen, plus_originals=True)])
-
-
-def coerce(params, proposer, target, kind=None):
-    """Whatever was stored on a pending action, as a deal.
-
-    Three shapes reach this: a real deal, one of the old peace strings, and the
-    old four-key trade dict {give_materials, take_fuel, puppet_state, ...}. Pass
-    `kind` when the caller knows which it should be -- an AI peace offer carried
-    free prose where the terms belonged, and reading that as a trade would be
-    worse than reading it as the white peace it always executed as.
-    """
-    if is_deal(params):
-        return params
-
-    if kind == KIND_PEACE:
-        return from_legacy_string(params if isinstance(params, str) else "", proposer, target)
-
-    if isinstance(params, dict):
-        agreement = new(KIND_TRADE, [proposer], [target])
-        for resource in c.TRADE_RESOURCE_KEYS:
-            given = int(params.get(f"give_{resource}", 0) or 0)
-            taken = int(params.get(f"take_{resource}", 0) or 0)
-            if given > 0:
-                agreement = add_clause(agreement, resources_clause(proposer, target, resource, given))
-            if taken > 0:
-                agreement = add_clause(agreement, resources_clause(target, proposer, resource, taken))
-
-        # "SENDER", "NONE" and "RECEIVER" are the three the old trade screen
-        # wrote. Anything else is read as a vassalage term all the same, in the
-        # sender's favour: the check it replaced was `!= "NONE"`, so an
-        # unrecognised value was refused rather than waved through, and a value
-        # this does not understand is the last thing that should quietly become
-        # no clause at all.
-        puppet_state = params.get("puppet_state") or "NONE"
-        if puppet_state == "RECEIVER":
-            agreement = add_clause(agreement, {"type": VASSALIZE, "master": target, "subject": proposer,
-                                     "puppet_type": c.PUPPET_TYPE_AUTONOMOUS})
-        elif puppet_state != "NONE":
-            agreement = add_clause(agreement, {"type": VASSALIZE, "master": proposer, "subject": target,
-                                     "puppet_type": c.PUPPET_TYPE_AUTONOMOUS})
-        return agreement
-
-    return from_legacy_string(params, proposer, target)

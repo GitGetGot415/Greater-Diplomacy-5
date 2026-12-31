@@ -37,7 +37,7 @@ def attaches_from(host, nation_data):
     return [sender for sender in nation_data if host in hosts_for(sender, nation_data)]
 
 
-def supports_an_enemy(sender, host, nation_data, observed_hosts=None):
+def supports_an_enemy(sender, host, nation_data):
     """Whether ``sender`` is aiding a country currently fighting ``host``.
 
     An attaché is an intelligence privilege, not a way to observe both sides of
@@ -57,8 +57,7 @@ def supports_an_enemy(sender, host, nation_data, observed_hosts=None):
             if isinstance(mission, dict) and mission.get("state") in ("OUTBOUND", "DEPLOYED"):
                 return True
 
-    if observed_hosts is None:
-        observed_hosts = hosts_for(sender, nation_data)
+    observed_hosts = hosts_for(sender, nation_data)
     return any(enemy in observed_hosts for enemy in enemies)
 
 
@@ -76,20 +75,19 @@ def allied_conflict_reason(sender, host, nation_data):
     return ai_prompts.AI_FALLBACK_RESPONSES[key]
 
 
-def conflict_reason(sender, host, nation_data, observed_hosts=None):
+def conflict_reason(sender, host, nation_data):
     """Why an AI ``host`` refuses or ends an attaché or volunteers from ``sender``, or an empty string."""
     reason = allied_conflict_reason(sender, host, nation_data)
-    if not reason and supports_an_enemy(sender, host, nation_data, observed_hosts):
-        reason = "You are supporting a country we are at war with."
+    if not reason and supports_an_enemy(sender, host, nation_data):
+        reason = ai_prompts.AI_FALLBACK_RESPONSES["ENEMY_SUPPORT"]
     return reason
 
 
-def ai_can_accept(sender, host, nation_data):
-    """AI-only acceptance rule for an attaché request."""
-    legal, reason = is_eligible(sender, host, nation_data)
-    if not legal:
-        return False, reason
-    reason = conflict_reason(sender, host, nation_data)
+def ai_can_accept(sender, host, nation_data, eligibility=is_eligible):
+    """AI-only acceptance rule for an attaché request, or for volunteers with their own ``eligibility``."""
+    legal, reason = eligibility(sender, host, nation_data)
+    if legal:
+        reason = conflict_reason(sender, host, nation_data)
     return not reason, reason
 
 
@@ -113,53 +111,50 @@ def revoke_by_host(host, sender, nation_data):
     return withdraw(sender, host, nation_data)
 
 
-def schedule_conflict_revocations_for_ai_hosts(nation_data, human_hosts=()):
-    """Schedule revocation by AI hosts whose observers support an enemy or are on its side.
+def schedule_conflict_ends(nation_data, pending_key, supports, human_hosts=()):
+    """Schedule the end of each (sender, host) support that an AI host does not accept any more.
 
-    Every host makes this decision against the same attachment snapshot. This
-    matters when an observer is attached to both sides of one war: each side
-    learns about the other attachment at the same moment, so both grant access
-    first and both subsequently schedule its removal. The withdrawal itself is
-    deliberately deferred to the following turn: no country can react to an
-    attaché before it has learned the request was accepted.
+    Every host makes this decision against the same snapshot. This matters when
+    a sender supports both sides of one war: each side learns about the other
+    support at the same moment, so both grant it first and both subsequently
+    schedule its end. The end itself is deliberately deferred to the following
+    turn: no country can react to support before it has learned the request was
+    accepted. Attachés and volunteers share this rule.
     """
-    human_hosts = set(human_hosts)
-    observed_hosts = {
-        sender: hosts_for(sender, nation_data)
-        for sender in nation_data
-    }
-    to_revoke = [
-        (sender, host)
-        for sender, hosts in observed_hosts.items()
-        for host in hosts
-        if host not in human_hosts
-        and conflict_reason(sender, host, nation_data, observed_hosts=hosts)
-    ]
+    conflicts = [(sender, host) for sender, host in supports
+                 if host not in human_hosts and conflict_reason(sender, host, nation_data)]
     scheduled = []
-    for sender, host in to_revoke:
+    for sender, host in conflicts:
         host_data = nation_data.get(host, {})
-        pending = host_data.setdefault(PENDING_REVOKE_KEY, [])
+        pending = host_data.setdefault(pending_key, [])
         if not isinstance(pending, list):
-            pending = host_data[PENDING_REVOKE_KEY] = []
+            pending = host_data[pending_key] = []
         if sender not in pending:
             pending.append(sender)
             scheduled.append((sender, host))
     return scheduled
 
 
+def process_scheduled_ends(nation_data, pending_key, end):
+    """Call end(host, sender) for each end scheduled last turn. Return the (sender, host) pairs that ended."""
+    ended = []
+    for host, host_data in nation_data.items():
+        pending = host_data.pop(pending_key, []) if isinstance(host_data, dict) else None
+        if isinstance(pending, list):
+            ended.extend((sender, host) for sender in dict.fromkeys(pending) if end(host, sender))
+    return ended
+
+
+def schedule_conflict_revocations_for_ai_hosts(nation_data, human_hosts=()):
+    """Schedule revocation by AI hosts whose observers support an enemy or are on its side."""
+    supports = [(sender, host) for sender in nation_data for host in hosts_for(sender, nation_data)]
+    return schedule_conflict_ends(nation_data, PENDING_REVOKE_KEY, supports, human_hosts)
+
+
 def process_scheduled_revocations(nation_data):
     """Carry out AI attaché revocations that were scheduled last turn."""
-    revoked = []
-    for host, host_data in nation_data.items():
-        if not isinstance(host_data, dict):
-            continue
-        pending = host_data.pop(PENDING_REVOKE_KEY, [])
-        if not isinstance(pending, list):
-            continue
-        for sender in dict.fromkeys(pending):
-            if revoke_by_host(host, sender, nation_data):
-                revoked.append((sender, host))
-    return revoked
+    return process_scheduled_ends(nation_data, PENDING_REVOKE_KEY,
+                                  lambda host, sender: revoke_by_host(host, sender, nation_data))
 
 
 def reconcile(nation_data):

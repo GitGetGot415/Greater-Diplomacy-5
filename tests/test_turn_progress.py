@@ -13,9 +13,10 @@ from data import platform
 from data.session_state import REALTIME, TOURNAMENT
 from data.state_access import BackendState
 from map_logic.actions.player_actions import PlayerActionError
-from map_logic.ai import ai_air_orders, ai_letters, ai_movement
+from map_logic.ai import (
+    ai_air_orders, ai_front_guard, ai_letters, ai_movement, ai_movement_paths, ai_redeployment, ai_settings, ai_unit_maintenance)
 from map_logic.system32 import turn_manager, turn_processor
-from screens.game import map_input
+from screens.game import map as map_module, map_input
 from screens.game.map import Map
 from ui.panels import turn_progress
 
@@ -187,7 +188,7 @@ class TurnCounterTests(unittest.TestCase):
             context.session.progress[phase].total = 9
             context.session.progress[phase].completed = 8
         with mock.patch.object(turn_processor.queries, "get_active_ai_nations", return_value=list(countries)), \
-                mock.patch.object(turn_manager.ai_handler, "get_ai_mode", return_value=mode), \
+                mock.patch.object(ai_settings, "get_ai_mode", return_value=mode), \
                 mock.patch.object(turn_manager.ai_handler, "FORCE_SKIP", True), \
                 mock.patch.object(turn_manager.ai_handler, "CURRENT_TURN_ID", 0), \
                 mock.patch.object(turn_manager.pygame.display, "get_surface"), \
@@ -227,7 +228,7 @@ class TurnCounterTests(unittest.TestCase):
                 self.assertEqual((refresh.completed, refresh.total), (0, expected))
 
     def test_only_the_desktop_progress_display_lowers_the_frame_rate(self):
-        for thinking, web, model_work, expected in ((False, False, 0, None), (True, False, 0, turn_processor.c.TURN_PROGRESS_FPS),
+        for thinking, web, model_work, expected in ((False, False, 0, None), (True, False, 0, map_module.TURN_PROGRESS_FPS),
                                                     (True, True, 0, None), (True, False, 3, None)):
             with self.subTest(thinking=thinking, web=web, model_work=model_work), \
                     mock.patch("screens.game.map.IS_WEB", web):
@@ -242,7 +243,7 @@ class TurnCounterTests(unittest.TestCase):
             context.world.nation_data[country] = {"is_playable": True}
             context.world.map_data[country] = {"owner": country}
         context.session.active_players = ["A"]
-        with mock.patch.object(turn_processor.ai_handler, "get_ai_mode", return_value="FIXTURE_PROVIDER"):
+        with mock.patch.object(ai_settings, "get_ai_mode", return_value="FIXTURE_PROVIDER"):
             for disabled, expected in ((False, 2), (True, 0)):
                 with self.subTest(disabled=disabled):
                     context.world.scenario_settings = {"ai_disabled": disabled}
@@ -275,14 +276,14 @@ class TurnCounterTests(unittest.TestCase):
     def test_model_off_letters_clear_previous_counts(self):
         context = BackendState()
         context.session.progress["letters"].total, context.session.progress["letters"].completed = 3, 2
-        with mock.patch.object(ai_letters.ai_handler, "get_ai_mode", return_value="OFF"):
+        with mock.patch.object(ai_settings, "get_ai_mode", return_value="OFF"):
             asyncio.run(ai_letters.process_letters(context))
         self.assertEqual((context.session.progress["letters"].completed, context.session.progress["letters"].total), (0, 0))
 
     def test_no_letter_writers_clear_the_pending_total(self):
         context = BackendState()
         context.session.progress["letters"].total = -1
-        with mock.patch.object(ai_letters.ai_handler, "get_ai_mode", return_value="FIXTURE_PROVIDER"), \
+        with mock.patch.object(ai_settings, "get_ai_mode", return_value="FIXTURE_PROVIDER"), \
                 mock.patch.object(ai_letters.ai_world, "for_screen"), \
                 mock.patch.object(ai_letters.queries, "get_living_nations", return_value={"A", "B"}), \
                 mock.patch.object(ai_letters.queries, "get_active_ai_nations", return_value=["A", "B"]), \
@@ -402,7 +403,7 @@ class MultiTurnProgressTests(unittest.TestCase):
 
                 with mock.patch.object(turn_processor, "prepare_turn"), \
                         mock.patch.object(turn_processor, "resolve_turn_logic", side_effect=resolve), \
-                        mock.patch.object(turn_processor.ai_handler, "FORCE_SKIP", False):
+                        mock.patch.object(turn_manager.ai_handler, "FORCE_SKIP", False):
                     asyncio.run(Map._run_multi_turn_thread(context, 3))
 
                 self.assertEqual(progress.completed, expected)
@@ -425,7 +426,7 @@ class MultiTurnProgressTests(unittest.TestCase):
                 mock.patch.object(turn_processor, "snapshot_history", side_effect=snapshot), \
                 mock.patch.object(turn_processor.c, "RECORD_HISTORY", True), \
                 mock.patch.object(turn_manager.save_map, "autosave") as autosave, \
-                mock.patch.object(turn_processor.ai_handler, "FORCE_SKIP", False):
+                mock.patch.object(turn_manager.ai_handler, "FORCE_SKIP", False):
             asyncio.run(Map._run_multi_turn_thread(context, 4))
         autosave.assert_awaited_once_with(context)
 
@@ -448,20 +449,23 @@ class MovementCounterTests(unittest.TestCase):
                 raise ValueError("Fixture planning failure")
 
         replacements = {
-            "_build_shared_pathing_caches": (set(), set(), {}),
-            "_reset_orders_and_collect_units": (units, provinces),
-            "_gather_enemies": [], "_compute_unsafe_waters": {},
-            "_discover_borders_and_targets": {"all_enemy_coasts": [], "enemy_coastal_waters": [],
-                                               "enemy_targets": set(), "unclaimed_targets": set(), "coastal_approaches": {}, "naval_approaches": {}},
-            "_track_battles_and_convoys": {"active_battles": set(), "lost_battles": set()},
-            "_build_target_assignments": {"target_destinations": [], "naval_destinations": []}, "_repair_havens": {},
+            (ai_movement_paths, "build_shared_pathing_caches"): (set(), set(), {}),
+            (ai_movement, "_reset_orders_and_collect_units"): (units, provinces),
+            (ai_movement, "_gather_enemies"): [], (ai_movement_paths, "compute_unsafe_waters"): {},
+            (ai_movement, "_discover_borders_and_targets"): {"all_enemy_coasts": [], "enemy_coastal_waters": [],
+                                                             "enemy_targets": set(), "unclaimed_targets": set(), "coastal_approaches": {}, "naval_approaches": {}},
+            (ai_movement, "_track_battles_and_convoys"): {"active_battles": set(), "lost_battles": set()},
+            (ai_movement, "_build_target_assignments"): {"target_destinations": [], "naval_destinations": []},
+            (ai_unit_maintenance, "repair_havens"): {},
         }
         with ExitStack() as patches:
-            for name, value in replacements.items():
-                patches.enter_context(mock.patch.object(ai_movement, name, return_value=value))
+            for (module, name), value in replacements.items():
+                patches.enter_context(mock.patch.object(module, name, return_value=value))
             patches.enter_context(mock.patch.object(ai_air_orders, "assign_air_orders", side_effect=assign_air))
-            for step in ("_assign_maintenance_orders", "_FrontGuard", "_fall_back", "_request_front_guards", "_Crossings", "_Redeployment"):
-                patches.enter_context(mock.patch.object(ai_movement, step))
+            for module, step in ((ai_unit_maintenance, "assign_maintenance_orders"), (ai_front_guard, "FrontGuard"),
+                                 (ai_front_guard, "fall_back"), (ai_front_guard, "request_front_guards"),
+                                 (ai_redeployment, "Crossings"), (ai_redeployment, "Redeployment")):
+                patches.enter_context(mock.patch.object(module, step))
             patches.enter_context(mock.patch.object(ai_movement, "_cancel_opposing_transitions",
                 side_effect=lambda *args: cleanup.append(context.session.progress["movement_tasks"].completed)))
             patches.enter_context(mock.patch.object(ai_movement.queries, "get_active_ai_nations", return_value=list(countries)))

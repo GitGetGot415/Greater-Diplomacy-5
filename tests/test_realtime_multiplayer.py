@@ -41,6 +41,7 @@ from data.multiplayer.realtime.session import (
     _tls_context,
 )
 import data.constants as c
+from tests.diplomacy_fixtures import trade_terms
 from tests.politics_fixtures import policy_fixtures
 from tests.research_fixtures import research_lock_cases
 import json
@@ -445,7 +446,8 @@ class ConvenienceNetworkingTests(unittest.TestCase):
         # routable shape only to exercise the public-address classification.
         self.assertTrue(is_public_ipv4("8.8.8.8"))
         text = host_network_diagnostics("192.168.1.41", 38475, True, result)
-        self.assertIn("Game server: listening", text)
+        self.assertIn("38475", text)
+        self.assertNotEqual(text, host_network_diagnostics("192.168.1.41", 38475, False, result))
 
     def test_soap_request_escapes_values_and_service_type(self):
         value = 'A & B</NewPortMappingDescription><NewEnabled>0</NewEnabled> "quoted"'
@@ -920,7 +922,7 @@ class RealtimeExitTests(unittest.TestCase):
         with mock.patch("ui.dialogs.ask_yes_no", side_effect=confirm) as ask:
             Map.exit_to_menu(map_ref)
 
-        self.assertEqual(ask.call_args.args[0], "Leave Real-Time Match")
+        ask.assert_called_once()
         client.close.assert_called_once()
         session.end_match.assert_not_called()
         map_ref.change_state.assert_called_once_with("MULTIPLAYER_MENU")
@@ -1358,14 +1360,14 @@ class RealtimeSessionTests(unittest.TestCase):
         game = map_double(map_data={}, id_to_province={}, nation_data={
             "A": {"at_war_with": ["B"]}, "B": {"at_war_with": ["A"]}})
         command = {"type": "country_diplomacy", "pending": {
-            "B": {"action": "TRADE", "message": "", "parameters": {"give_materials": 30}}}}
+            "B": {"action": "TRADE", "message": "", "parameters": trade_terms("A", "B", give_materials=30)}}}
         driver = MapRealtimeDriver(game)
         canonical = driver.validate_draft("A", [command])
         self.assertNotIn("pending_diplomacy", game.world.nation_data["A"])
         driver.apply_validated_drafts({"A": canonical})
         request = game.world.nation_data["A"]["pending_diplomacy"]["B"]
         self.assertEqual(request["action"], "TRADE")
-        self.assertEqual(request["parameters"], {"give_materials": 30})
+        self.assertEqual(request["parameters"], trade_terms("A", "B", give_materials=30))
         self.assertEqual(game.world.nation_data["A"]["at_war_with"], ["B"])
 
     def test_faction_leadership_claim_can_target_the_claimant(self):

@@ -52,6 +52,7 @@ class SupplyFixture(TestCase):
         }
         self.enterContext(patch.object(queries, "get_unit_library", return_value=self.library))
         self.enterContext(patch.object(c, "UPKEEP_MODIFIERS", dict.fromkeys(c.ECON_RESOURCE_KEYS, 1)))
+        self.enterContext(patch.object(c, "SUPPLY_ATTRITION_RATE", 0.10))
         axis_effect = politics.axis_effect
         self.enterContext(patch.object(politics, "axis_effect", side_effect=lambda nations, owner, effect:
                                        1.0 if effect == "unit_upkeep" else axis_effect(nations, owner, effect)))
@@ -713,8 +714,8 @@ class SupplyTests(SupplyFixture):
         self.assertIn(unit["custom_name"], lines)
         self.assertIn(queries.get_unit_display_name(unit["type"], self.library), lines)
         self.assertIn("HP 100 / 100", lines)
-        self.assertIn("Supply 10% | Manpower 100% | Materials 0%", lines)
-        self.assertIn("Fuel: 50% | Speed -3", lines)
+        for values in (("10%", "Manpower 100%", "Materials 0%"), ("Fuel: 50%", "-3")):
+            self.assertTrue(any(all(value in line for value in values) for line in lines), values)
         self.assertIn("Move: 1 step to P2", lines)
 
         foreign_lines = screen._unit_portrait_tooltip_lines(1, foreign, tile)

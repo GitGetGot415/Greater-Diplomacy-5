@@ -65,8 +65,8 @@ class FocusTreeDefinitionsTests(unittest.TestCase):
                             MATERIALS_REWARD],
             },
         }
-        events = [{"conditions": [{"type": "has_claim", "rule_parameters": {"provinces": [2, 3]}}],
-                   "actions": [{"type": "grant_core", "rule_parameters": {"provinces": [1]}}]}]
+        events = [{"conditions": [{"kind": "has_claim", "provinces": [2, 3]}],
+                   "actions": [{"kind": "grant_core", "provinces": [1]}]}]
         self.world.nation_data["A"]["scripted_events"] = events
         focus_trees.store_tree(self.world, None, default)
         custom = default | {"grants": default["grants"] | {"name": "Custom Grants"}}
@@ -187,25 +187,43 @@ class FocusProgressTests(unittest.TestCase):
         ):
             with self.subTest(entry=entry):
                 self.assertEqual(focus_rules.first_unmet(self.world, "A", [entry]), "")
-        self.assertEqual(focus_rules.condition_operators(self.world, "flag"), ("==", "!="))
+        self.assertEqual(focus_rules.condition_operators(self.world, focus_rules.CONDITIONS["scenario_variable"], "flag"), ("==", "!="))
 
     def test_scripted_actions_and_focus_rewards_share_variable_state(self):
         self.world.script_variables = [{"name": "support", "type": "int", "value": "2"}]
-        run = scripted_events.EventRun(self.game, self.world, {"A"}, [], 1, None)
-        scripted_events.ACTIONS["Set Variable"].run(run, "A", self.world.nation_data["A"], None,
-                                                   {"target": "support", "unit_type": "Add", "message": "2"})
+        run = scripted_events.EventRun(self.game, self.world, {"A"}, [], None)
+        scripted_events._run_action(run, "A", {"kind": "modify_variable", "variable": "support", "operation": "Add", "value": "2"})
         condition = {"kind": "scenario_variable", "variable": "support", "operator": "==", "value": "4"}
         self.assertEqual(focus_rules.first_unmet(self.world, "A", [condition]), "")
 
-        reward = {"kind": "set_variable", "variable": "support", "value": "7"}
+        reward = {"kind": "modify_variable", "variable": "support", "operation": "Set", "value": "7"}
         self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [reward])), [])
-        condition = {"variable": "support", "operator": "==", "value": "7"}
-        self.assertTrue(scripted_events.CONDITIONS["Variable"].evaluate(run, "A", condition))
-        multiply = {"kind": "modify_variable", "variable": "support", "operation": "Multiply", "value": "3"}
+        condition["value"] = "7"
+        self.assertTrue(scripted_events._conditions_met(run, "A", [condition]))
+        multiply = {**reward, "operation": "Multiply", "value": "3"}
         focus_rules.validate_entries([multiply], focus_rules.REWARDS)
         self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [multiply])), [])
-        self.assertFalse(scripted_events.CONDITIONS["Variable"].evaluate(run, "A", condition))
-        self.assertTrue(scripted_events.CONDITIONS["Variable"].evaluate(run, "A", condition | {"value": "21"}))
+        self.assertFalse(scripted_events._conditions_met(run, "A", [condition]))
+        self.assertTrue(scripted_events._conditions_met(run, "A", [condition | {"value": "21"}]))
+
+    def test_a_reversed_condition_names_what_is_missing(self):
+        condition = {"kind": "at_war", "countries": ["B"], "negate": True}
+        focus_rules.validate_entries([condition], focus_rules.CONDITIONS)
+        self.assertEqual(focus_rules.first_unmet(self.world, "A", [condition]), "")
+        self.world.nation_data["A"]["at_war_with"] = ["B"]
+        self.assertIn("at peace with", focus_rules.first_unmet(self.world, "A", [condition]))
+        with self.assertRaises(ValueError):
+            focus_rules.validate_entries([condition | {"negate": "yes"}], focus_rules.CONDITIONS)
+
+    def test_a_focus_can_change_the_name_and_color_of_its_country(self):
+        rewards = [{"kind": "edit_name", "name_type": "leader_name", "value": "New Leader"}, {"kind": "edit_color", "color": [1, 2, 3]}]
+        focus_rules.validate_entries(rewards, focus_rules.REWARDS)
+        self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", rewards)), [])
+        country = self.world.nation_data["A"]
+        self.assertEqual((country["leader_name"], country["color"]), ("New Leader", [1, 2, 3]))
+        for color in ([1, 2], [1, 2, 256], "1,2,3"):
+            with self.subTest(color=color), self.assertRaises(ValueError):
+                focus_rules.validate_entries([{"kind": "edit_color", "color": color}], focus_rules.REWARDS)
 
     def test_turns_complete_once_and_inherited_progress_is_independent(self):
         with self.assertRaisesRegex(ValueError, "Requires Survey"):
@@ -246,7 +264,7 @@ class FocusProgressTests(unittest.TestCase):
 
     def test_ordered_starting_and_completion_rewards_apply_once_at_each_stage(self):
         self.world.script_variables = [{"name": "support", "type": "int", "value": "0"}]
-        set_value = {"kind": "set_variable", "variable": "support", "value": "2"}
+        set_value = {"kind": "modify_variable", "variable": "support", "operation": "Set", "value": "2"}
         multiply = {"kind": "modify_variable", "variable": "support", "operation": "Multiply", "value": "3"}
         skipped = {"kind": "grant_core", "provinces": [999]}
         self.tree["survey"]["start_effects"] = [set_value, skipped, multiply]
@@ -282,7 +300,7 @@ class FocusProgressTests(unittest.TestCase):
         self.tree["survey"]["effects"] += [
             {"kind": "grant_core", "provinces": [1]},
             {"kind": "research_level", "technology": "industry", "level": 1},
-            {"kind": "set_variable", "variable": "settlement", "value": "1"},
+            {"kind": "modify_variable", "variable": "settlement", "operation": "Set", "value": "1"},
         ]
         focus_trees.store_tree(self.world, None, self.tree)
         tree = {"industry": {"max_lvl": 1, "cost": 8}}
@@ -349,11 +367,11 @@ class FocusProgressTests(unittest.TestCase):
         claim = {"kind": "queue_claim", "provinces": [2, 4]}
         transfer = {"kind": "transfer_province", "provinces": [2], "country": "B"}
         self.assertEqual(list(focus_rules.apply_rewards(self.game, "A", [claim])), [])
-        run = scripted_events.EventRun(self.game, self.world, {"A", "B"}, [], 1, None)
+        run = scripted_events.EventRun(self.game, self.world, {"A", "B"}, [], None)
         country = self.world.nation_data["A"]
         queued_claims = list(country["claim_queue"])
         self.assertEqual([item["prov_id"] for item in queued_claims], [2, 4])
-        scripted_events.ACTIONS["Queue Claims"].run(run, "A", country, None, {"message": "2, 4"})
+        scripted_events._run_action(run, "A", claim)
         self.assertEqual(country["claim_queue"], queued_claims)
         self.assertEqual(len(list(focus_rules.apply_rewards(self.game, "A", [claim]))), 2)
         tile = self.world.id_to_province[2]
@@ -366,12 +384,11 @@ class FocusProgressTests(unittest.TestCase):
         self.assertEqual(tile["_turn_start_owner"], "A")
         self.assertNotIn(2, self.world.nation_data["B"].get("claims", []))
 
-        give = scripted_events.ACTIONS["Give Territory"]
-        action = {"target": "A", "message": "3", "ai_generate": True}
+        action = {"kind": "give_province", "country": "A", "provinces": [3], "must_control": True}
         third_tile = self.world.id_to_province[3]
-        give.run(run, "A", country, None, action)
+        scripted_events._run_action(run, "A", action)
         self.assertEqual(third_tile["owner"], "B")
-        give.run(run, "B", self.world.nation_data["B"], None, action)
+        scripted_events._run_action(run, "B", action)
         self.assertEqual(third_tile["owner"], "A")
         self.assertIn(3, self.world.nation_data["B"]["claims"])
 
@@ -418,8 +435,8 @@ class FocusProgressTests(unittest.TestCase):
         self.world.scenario_settings["use_scripted_events"] = True
         country["scripted_events"] = json.loads(json.dumps([{
             "trigger_type": "Both",
-            "conditions": [{"type": "has_claim", "rule_parameters": claims}],
-            "actions": [{"type": "grant_core", "rule_parameters": core}],
+            "conditions": [condition],
+            "actions": [reward],
         }]))
         country["claims"].remove(3)
         scripted_events.process_scripted_events(self.game)
@@ -444,8 +461,8 @@ class FocusProgressTests(unittest.TestCase):
         self.assertTrue(list(focus_rules.apply_rewards(self.game, "A", [reward])))
         self.world.scenario_settings["use_scripted_events"] = True
         self.world.nation_data["A"]["scripted_events"] = [{
-            "trigger_type": "Both", "conditions": [{"type": "True"}],
-            "actions": [{"type": "transfer_province", "rule_parameters": {"provinces": [3], "country": None}}]}]
+            "trigger_type": "Both", "conditions": [{"kind": "always"}],
+            "actions": [reward | {"provinces": [3]}]}]
         scripted_events.process_scripted_events(self.game)
         for province, previous in ((tile, "C"), (other_tile, "B")):
             self.assertEqual(province["owner"], "A")

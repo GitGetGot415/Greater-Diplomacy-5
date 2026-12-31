@@ -84,7 +84,7 @@ class WebMenuVersionTests(unittest.IsolatedAsyncioTestCase):
                 instance = menu.Menu.__new__(menu.Menu)
                 await instance.check_version_web()
                 self.assertEqual(fetch.await_count, 2)
-                self.assertTrue(fetch.await_args_list[1].args[0].startswith(menu.c.VERSION_CHECK_URL + "?t="))
+                self.assertTrue(fetch.await_args_list[1].args[0].startswith(menu.VERSION_CHECK_URL + "?t="))
                 expected = menu.Menu.__new__(menu.Menu)
                 expected._set_version_status(menu.c.GAME_VERSION)
                 self.assertEqual(instance.version_status, expected.version_status)

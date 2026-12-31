@@ -15,7 +15,7 @@ from screens.editors.edit_country import Edit_Country_Screen
 from ui.widgets import text_utils
 from ui.widgets.table_screen import TableScreen, TableColumn
 from screens.game.research import ResearchCountrySelectScreen
-from map_logic.diplomacy import diplomacy_messages
+from map_logic.diplomacy import deal, diplomacy_messages
 from map_logic.system32.time_handler import MONTH_NAMES, day_number
 from ui.widgets.text_detail_screen import TextDetailScreen
 from ui.navigation import screen_runner
@@ -280,7 +280,7 @@ def open_spectator_messages(map_screen):
 
                 if not sender.startswith("To: "):
                     is_system = diplomacy_messages.is_system_notice(msg)
-                    key = diplomacy_messages.system_notice_identity(msg, c_name) if is_system else None
+                    key = diplomacy_messages.system_notice_id(msg)
                     if key:
                         if key in seen_notices:
                             continue
@@ -308,7 +308,7 @@ def open_spectator_messages(map_screen):
                         # diplomatic -- which is all this column could say
                         # before the action was recorded on the message.
                         "type": diplomacy_messages.message_category(msg),
-                        "message": diplomacy_messages.conversation_message_text(msg, c_name, map_screen.world.nation_data),
+                        "message": msg.get("content", ""),
                         "system_notice": is_system,
                         "parameters": msg.get("parameters"),
                         "llm": bool(msg.get("llm")),
@@ -335,15 +335,8 @@ def open_spectator_messages(map_screen):
     def open_message(row):
         body = row.get("message", "")
 
-        # The sent copies are dropped above, so the surviving copy is always
-        # the recipient's -- the terms read from their side, named rather than
-        # called "You", since the reader is neither party. A forwarded treaty
-        # still describes the original recipient's side, not the last relay.
-        terms_subject = row.get("receiver_id", "They")
-        if row.get("forwarded"):
-            terms_subject = row.get("original_receiver_id", terms_subject)
-        terms = diplomacy_messages.describe_trade(row.get("parameters"),
-                                                  subject=terms_subject)
+        # Without a viewer the terms name both countries, since the reader is neither party.
+        terms = deal.describe(row.get("parameters"), nation_data=map_screen.world.nation_data)
         if terms:
             body = f"{body}\n\nTerms:\n" + "\n".join(terms)
 

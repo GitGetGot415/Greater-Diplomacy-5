@@ -22,6 +22,9 @@ from ui.widgets.ui_elements import Slider
 from tests.stub_map_screen import map_double
 from data.session_state import LOCAL_PLAY
 
+#: The widest angle between a rifle shot and the direction of its gun.
+RIFLE_SPREAD = math.radians(c.TACTICAL_WEAPONS["rifle"]["spread"])
+
 
 def unit_stats(family="Fixture Infantry", *, tier=1, health=100, attack=40,
                defense=0, speed=3, **extra):
@@ -562,7 +565,7 @@ class BattleSimulationTests(unittest.TestCase):
             simulation.advance(rules.FIXED_STEP)
             self.assertEqual(projectiles.call_count, 1)
             shot = simulation.projectiles[0]
-            self.assertLessEqual(abs(math.atan2(shot.vy, shot.vx) - math.pi / 4), rules.SHOT_SPREAD)
+            self.assertLessEqual(abs(math.atan2(shot.vy, shot.vx) - math.pi / 4), RIFLE_SPREAD)
             self.assertAlmostEqual(math.hypot(shot.vx, shot.vy), rules.PROJECTILE_SPEED)
             simulation.advance(rules.FIRE_INTERVAL / 2)
             self.assertEqual(projectiles.call_count, 1)
@@ -617,7 +620,7 @@ class BattleSimulationTests(unittest.TestCase):
                 break
         shot, = simulation.projectiles
         self.assertLessEqual(abs(rules.wrap_angle(math.atan2(shot.vy, shot.vx) - math.pi / 2)),
-                             rules.AIM_TOLERANCE + rules.SHOT_SPREAD)
+                             rules.AIM_TOLERANCE + RIFLE_SPREAD)
 
     def test_controlled_index_must_refer_to_a_friendly_entry(self):
         for index in (-1, 1, True, "0"):
@@ -1129,7 +1132,7 @@ class BattleSimulationTests(unittest.TestCase):
             shot, = simulation.projectiles
             angles.add(round(math.atan2(shot.vy, shot.vx), 9))
         self.assertGreater(len(angles), 1)
-        self.assertTrue(all(abs(angle - player.aim) <= rules.SHOT_SPREAD for angle in angles))
+        self.assertTrue(all(abs(angle - player.aim) <= RIFLE_SPREAD for angle in angles))
 
     def test_nearest_enemy_search_matches_checking_every_unit(self):
         rng = random.Random(5)

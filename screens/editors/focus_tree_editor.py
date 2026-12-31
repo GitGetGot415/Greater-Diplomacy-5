@@ -282,6 +282,8 @@ class FocusTreeEditorScreen(FocusTreeScreen):
             options = [("Edit", "edit"), ("Remove", "remove")]
             if is_reward:
                 options.extend((("Move Up", -1), ("Move Down", 1)))
+            else:
+                options.append(("Reverse (NOT)", "negate"))
 
             def can_choose(item):
                 choice = item[1]
@@ -301,6 +303,8 @@ class FocusTreeEditorScreen(FocusTreeScreen):
                         self._edit_rule_fields(rules[entry["kind"]], entry, save_edit, back)
                 elif choice == "remove":
                     save(None, index)
+                elif choice == "negate":
+                    save({**entry, "negate": not entry.get("negate", False)}, index)
                 elif 0 <= index + choice < len(entries):
                     revised = list(entries)
                     revised.insert(index + choice, revised.pop(index))
@@ -337,7 +341,7 @@ class FocusTreeEditorScreen(FocusTreeScreen):
 
     def _edit_rule_fields(self, rule, entry, save, back):
         scenario_rule_editor.edit_fields(
-            self.map_screen, self.country_id, rule, entry, lambda fields: save({"kind": entry["kind"], **fields}), back,
+            self.map_screen, self.country_id, rule, entry, lambda fields: save({**focus_rules.entry_header(entry), **fields}), back,
             choose=self._pick_rule_option, redraw=self._redraw_rule_background)
 
     def _update_field(self, node_id, field, value):

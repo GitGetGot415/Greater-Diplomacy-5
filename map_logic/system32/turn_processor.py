@@ -1,12 +1,13 @@
+from data.session_state import TURN_PHASES
 from data.state_access import world_for, session_for
 import asyncio
 import gc
 from contextlib import contextmanager
 
 import modding
-from map_logic.diplomacy import diplomacy_processor, puppet_actions, treaty_effects
+from map_logic.diplomacy import diplomacy_processor, diplomacy_upkeep, puppet_actions, treaty_effects
 from map_logic.ai import (ai_movement, ai_research, ai_construction, ai_diplomacy, ai_letters,
-                          scripted_events, ai_handler, ai_llm_runner, ai_world, automation_logic)
+                          scripted_events, ai_settings, ai_llm_runner, ai_world, automation_logic)
 from map_logic.system32 import (
     combat_processor,
     movement_processor,
@@ -39,7 +40,7 @@ def initialize_ai_progress(context, *, multi_turn=False):
     ai_total = len(queries.get_active_ai_nations(context, randomize=not multi_turn))
     if ai_disabled:
         ai_total = 0
-    model_total = -1 if ai_total and not multi_turn and ai_handler.get_ai_mode() != "OFF" else 0
+    model_total = -1 if ai_total and not multi_turn and ai_settings.get_ai_mode() != "OFF" else 0
     _reset_ai_progress(session_for(context), ai_total, model_total)
 
 
@@ -116,7 +117,7 @@ async def _prepare_turn(context):
             # --- Letters ---
             # Before the proactive pass, so each nation decides what to propose
             # with this turn's letters read and its notebook up to date.
-            session_state.loading_status_text = "Writing Letters..."
+            session_state.loading_status_text = f"{TURN_PHASES['letters']}..."
             await ai_letters.process_letters(context)
             await turn_checkpoint(context)
 
@@ -141,13 +142,13 @@ async def _prepare_turn(context):
             ai_construction.process_ai_economy_decisions(context, prioritize_naval_repairs=True)
             await turn_checkpoint(context)
 
-            session_state.loading_status_text = "Generating AI Movement Orders..."
+            session_state.loading_status_text = f"{TURN_PHASES['movement_tasks']}..."
             print("[SYSTEM] Generating AI Movement Orders...")
 
             ai_movement.process_ai_unit_orders(context)
             await turn_checkpoint(context)
 
-            session_state.loading_status_text = "Directing AI Countries..."
+            session_state.loading_status_text = f"{TURN_PHASES['proactive_llm_tasks']}..."
             print("[SYSTEM] Drafting Proactive Responses...")
             await ai_diplomacy.finish_proactive_llm_tasks(context, director)
             director = None
@@ -337,7 +338,7 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
     modding.emit("economy_ended", context)
     await turn_checkpoint(context)
 
-    diplomacy_processor.report_release_territory_losses(context)
+    diplomacy_upkeep.report_release_territory_losses(context)
     modding.emit("turn_ended", context)
 
     if c.RECORD_HISTORY:

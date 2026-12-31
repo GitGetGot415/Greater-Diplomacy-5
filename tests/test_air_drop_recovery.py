@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 from data import constants as c, queries
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError, collect_map_commands
-from map_logic.ai import ai_movement, ai_world
+from map_logic.ai import ai_movement, ai_unit_maintenance, ai_world
 from map_logic.diplomacy import volunteers
 from map_logic.system32 import (
     air_processor,
@@ -18,7 +18,7 @@ from map_logic.system32 import (
     turn_processor,
     unit_events,
 )
-from screens.game.battle_screen import Battle_Screen
+from screens.game.battle_view import BattleView
 from screens.game.map import Map
 from tests.air_fixtures import TransportFixture, install_transport_library, make_runtime_save, tile, wing
 from tests.tournament_fixtures import fast_tournament_crypto
@@ -160,7 +160,7 @@ class AirDropRecoveryTests(TransportFixture, unittest.TestCase):
 
     def test_battle_screen_cannot_command_recovering_units(self):
         target = self.land()
-        screen = object.__new__(Battle_Screen)
+        screen = object.__new__(BattleView)
         screen.map_screen = self.game
         screen.province = target
         screen.player = "A"
@@ -183,7 +183,7 @@ class AirDropRecoveryTests(TransportFixture, unittest.TestCase):
         self.assertFalse(queries.disband_army("A", army["id"], self.game.world.nation_data, self.game.world.map_data))
         queries.set_army_defense_area("A", army["id"], [self.base["id"]], self.game.world.nation_data, self.game.world.map_data)
         self.assertEqual(queries.queue_army_defense_orders(self.game, "A", army["id"]), 0)
-        ai_movement._rotate_damaged_units(self.game, "A", [target["id"]])
+        ai_unit_maintenance.rotate_damaged_units(self.game, "A", [target["id"]])
         self.assertEqual(self.cargo, before)
 
     def test_ai_planning_preserves_recovery_and_does_not_rotate_the_unit(self):
@@ -199,7 +199,7 @@ class AirDropRecoveryTests(TransportFixture, unittest.TestCase):
         with patch.object(ai_world, "for_screen", return_value=snapshot):
             units, _provinces = ai_movement._reset_orders_and_collect_units(self.game, ["A"])
         self.assertEqual(units["A"], [])
-        ai_movement._rotate_damaged_units(self.game, "A", [target["id"]])
+        ai_unit_maintenance.rotate_damaged_units(self.game, "A", [target["id"]])
         self.assertEqual(self.cargo, before)
 
     def test_realtime_rejects_changed_recovery_orders_names_and_stances(self):

@@ -101,7 +101,7 @@ class ColorPickerScreen(ModalScreen):
         ]
         if self.on_reset is not None:
             self.elements.append(Button(self.panel_rect.centerx - 50, self.panel_rect.bottom - 55,
-                                        "small", "orange", "Reset", self._reset))
+                                        "small", "red", "Reset", self._reset))
 
     def draw_body(self, surface):
         swatch_rect = pygame.Rect(0, 0, 80, 80)

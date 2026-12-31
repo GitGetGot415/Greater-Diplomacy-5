@@ -5,7 +5,7 @@ Usage: python scripts/data/write_released_content.py
 Run it after each release, when GAME_VERSION changes to the next version.
 Commit the release first. The script reads only committed history.
 It reads each release with git show, so the working tree does not change.
-See data/migrations/MIGRATIONS.md, Released Names.
+See documentation/migration/MIGRATIONS.md, Released Names.
 This developer tool is not required or shipped by any platform build.
 """
 

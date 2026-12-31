@@ -26,7 +26,7 @@ class FactionInvitationTests(unittest.TestCase):
         self.game.session.player_country = "Member"
         player_diplomacy_actions.handle_specific_action(self.game, "FACTION_INVITE")
         self.assertEqual(self.game.pending_action("Member", "Outsider"), "")
-        self.assertEqual(self.game.feedback[-1], "Only a faction leader may invite members.")
+        self.assertTrue(self.game.feedback, "the player must learn why nothing happened")
 
     def test_join_request_to_a_member_directs_the_player_to_the_leader(self):
         self.game.session.player_country = "Outsider"

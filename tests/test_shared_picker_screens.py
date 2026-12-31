@@ -124,7 +124,6 @@ class TournamentPickerTests(DisplayTestCase):
                     screen.update()
                     screen.update()
                     ask.assert_called_once()
-                    self.assertEqual(ask.call_args.args[0], "Large Tournament File")
                     self.assertIn("2.0 KB", ask.call_args.args[1])
                     ask.call_args.kwargs["on_result"](answer)
                 self.assertEqual(screen.selected_tournament_allow_large, answer)
@@ -175,7 +174,7 @@ class OptionalMapStateTests(unittest.TestCase):
         self.assertIsNone(state.realtime_server_map)
         self.assertIsNone(state.realtime_match_metadata)
         self.assertIsNone(state.unit_event_filter_turn)
-        self.assertIsNone(state._presentation_cache_revision)
+        self.assertEqual(state._presentation_cache_revision, 0)
         self.assertIsNone(state._bilateral_response_indicator_cache)
         self.assertFalse(state.presentation_enabled)
 

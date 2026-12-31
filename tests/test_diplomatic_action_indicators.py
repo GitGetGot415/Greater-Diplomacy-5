@@ -70,6 +70,7 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
         for target_enemies, mark in ((["Enemy"], "YES"), ([], "NO")):
             with self.subTest(mark=mark):
                 nations["Target"]["at_war_with"] = target_enemies
+                screen._presentation_cache_revision += 1
                 verdict = ai_evaluation.evaluate_verdict(nations, {}, "Target", "Sender", action)
                 map_buttons.set_bilateral_response_indicator(screen, button, "Target", action)
                 self.assertIs(button.right_image, screen.ai_response_images[mark])
@@ -98,8 +99,8 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
         screen.world.scenario_settings["use_scripted_events"] = True
         screen.world.map_data[1] = {"id": 1, "owner": "Target"}
         screen.world.nation_data["Target"]["scripted_events"] = [{
-            "conditions": [{"type": "True"}],
-            "actions": [{"type": "Accept Military Access", "target": "Sender"}],
+            "conditions": [{"kind": "always"}],
+            "actions": [{"kind": "answer_proposal", "country": "Sender", "proposal": "REQ_MILITARY_ACCESS", "accept": True}],
         }]
         action = "REQ_MILITARY_ACCESS"
         self.assertEqual(map_buttons.bilateral_response_forecast(screen, "Target", action),

@@ -1,4 +1,4 @@
-"""Units a quiet place does not need go to the front that does (ai_movement._Redeployment).
+"""Units a quiet place does not need go to the front that does (ai_redeployment.Redeployment).
 
 Avaria is at war with Bruland and at peace with Cirenia. Every board is one line
 of tiles. Its west end is a front with Bruland.
@@ -8,7 +8,7 @@ import unittest
 from unittest.mock import patch
 
 from data import queries
-from map_logic.ai import ai_movement, ai_tuning, ai_world
+from map_logic.ai import ai_movement, ai_redeployment, ai_strike_orders, ai_tuning
 from tests.test_ai_orders import GridScreen, fixture_unit
 
 WATER = "Ocean"
@@ -118,7 +118,7 @@ class SpareUnitTests(RedeploymentTests):
         self.place(7)  # The lone guard that a quiet border had before was never reinforced.
         self.claim("Cirenia", 7)
         self.place(8, "Cirenia", attack=100, health=1000)
-        with patch.object(ai_movement, "_strike_group", return_value=None):
+        with patch.object(ai_strike_orders, "_strike_group", return_value=None):
             self.plan()
         leaving = [unit for unit in units if unit["order"]["path"] == [3]]
         self.assertTrue(leaving, "the long march starts before the war is won")
@@ -131,7 +131,7 @@ class SpareUnitTests(RedeploymentTests):
         self.place(7)
         self.claim("Cirenia", 7)
         self.place(8, "Cirenia", attack=100, health=1000)
-        with patch.object(ai_movement, "_strike_group", return_value=None):
+        with patch.object(ai_strike_orders, "_strike_group", return_value=None):
             self.plan()
         self.assertNotIn([3], [unit["order"]["path"] for unit in units])
 
@@ -178,7 +178,7 @@ class StrandedUnitTests(RedeploymentTests):
 
         # The outnumbered unit falls back a tile, so the enemy is two turns from the new front.
         with patch.object(ai_tuning, "AI_FRONT_REACH_TURNS", 2), patch.object(
-                ai_movement._Crossings, "match", lambda crossings, travellers, kept=(): {index: (8, [8]) for index in range(len(travellers))}):
+                ai_redeployment.Crossings, "match", lambda crossings, travellers, kept=(): {index: (8, [8]) for index in range(len(travellers))}):
             self.assertEqual(headings().count([5]), 0, "with no short front the landing keeps everyone")
             self.short_front()
             self.assertEqual(headings().count([5]), 2)

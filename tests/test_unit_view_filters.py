@@ -10,13 +10,13 @@ import pygame
 
 import data.constants as c
 from data import queries
-from ui.rendering import overlay_renderer, map_renderer
+from ui.rendering import army_markers, combat_bubbles, map_renderer, order_arrows, overlay_renderer, unit_boxes, unit_render_index
 from screens.game.map import Map
 from screens.game.map_buttons import update_button_states
 from tests import app_harness
 from screens.game import map_input
 from ui.bars import ui_bars
-from ui.dialogs.message_box import _NavigationIntroPopup
+from ui.dialogs.help_window import _NavigationIntroPopup
 from ui.information import tooltip
 from tests.stub_map_screen import map_double
 from data.session_state import MAP_EDITOR, TOURNAMENT
@@ -65,11 +65,11 @@ class UnitViewFilterTests(unittest.TestCase):
         badge = pygame.Surface((12, 12))
         surface = pygame.Surface((400, 400))
         with (patch.object(queries, "world_to_screen", return_value=(100, 100)),
-              patch.object(overlay_renderer, "combat_bubble_records", return_value=[]),
-              patch.object(overlay_renderer, "compact_army_groups", return_value=[]),
-              patch.object(overlay_renderer, "compact_area_unit_groups", return_value=[]),
-              patch.object(overlay_renderer, "army_group_presentation", return_value=([], [], set(suppressed))),
-              patch.object(overlay_renderer, "strategic_unit_fade_alphas", return_value=alphas or {}),
+              patch.object(combat_bubbles, "combat_bubble_records", return_value=[]),
+              patch.object(army_markers, "compact_army_groups", return_value=[]),
+              patch.object(army_markers, "compact_area_unit_groups", return_value=[]),
+              patch.object(army_markers, "army_group_presentation", return_value=([], [], set(suppressed))),
+              patch.object(army_markers, "strategic_unit_fade_alphas", return_value=alphas or {}),
               patch.object(overlay_renderer, "draw_unit_icon"),
               patch.object(overlay_renderer, "status_icon", return_value=badge) as icons):
             overlay_renderer.draw_overlay_content(self.game, surface, draw_combat=False)
@@ -86,7 +86,7 @@ class UnitViewFilterTests(unittest.TestCase):
                     icons = self.draw_training_badge()
                     expected = queries.unit_matches_view_filter(unit, view_filter)
                     self.assertEqual(icons, [overlay_renderer.ICON_TRAINING] if expected else [])
-                    index = overlay_renderer._unit_render_index(self.game)
+                    index = unit_render_index.index_for(self.game)
                     self.assertEqual(index.records, ())
                     self.assertEqual(index.total_units, 0)
 
@@ -111,10 +111,10 @@ class UnitViewFilterTests(unittest.TestCase):
 
     def test_queue_edits_refresh_cached_training_without_frame_classification(self):
         self.province["units"] = []
-        overlay_renderer._unit_render_index(self.game)
+        unit_render_index.index_for(self.game)
         self.province["unit_queue"] = [{"unit_type": self.units[0]["type"]}]
         self.game._presentation_cache_revision += 1
-        overlay_renderer._unit_render_index(self.game)
+        unit_render_index.index_for(self.game)
         with patch.object(queries, "is_training_troops", side_effect=AssertionError("Frame checked training")):
             self.assertEqual(self.draw_training_badge(), [overlay_renderer.ICON_TRAINING])
         self.province["unit_queue"].clear()
@@ -125,14 +125,14 @@ class UnitViewFilterTests(unittest.TestCase):
         self.province["units"] = []
         self.game.unit_view_filter = "AIR"
         self.province["unit_queue"] = [{"unit_type": "Test Land"}]
-        index = overlay_renderer._unit_render_index(self.game)
+        index = unit_render_index.index_for(self.game)
         self.assertIn(id(self.province), index.producing_unit_province_object_ids)
         self.assertNotIn(id(self.province), index.training_province_object_ids)
         with patch.object(queries, "is_training_troops", side_effect=AssertionError("Frame checked production")):
-            self.assertIs(overlay_renderer._unit_render_index(self.game), index)
+            self.assertIs(unit_render_index.index_for(self.game), index)
         self.province["unit_queue"].clear()
         self.game._presentation_cache_revision += 1
-        index = overlay_renderer._unit_render_index(self.game)
+        index = unit_render_index.index_for(self.game)
         self.assertNotIn(id(self.province), index.producing_unit_province_object_ids)
 
     def mission_units(self):
@@ -161,8 +161,8 @@ class UnitViewFilterTests(unittest.TestCase):
                          [box["units"] for box in groups])
         for index, group in enumerate(groups):
             if group["units"][0] in planes[2:]:
-                size = overlay_renderer._army_emblem_size(group["rect"].height)
-                badge_center = (group["rect"].right + overlay_renderer.AIR_MISSION_GAP + size // 2,
+                size = unit_boxes.army_emblem_size(group["rect"].height)
+                badge_center = (group["rect"].right + unit_boxes.AIR_MISSION_GAP + size // 2,
                                 group["rect"].centery)
                 self.assertIsNone(map_input._unit_stack_at(self.game, badge_center))
                 self.assertTrue(all(not box["rect"].collidepoint(badge_center)
@@ -176,9 +176,9 @@ class UnitViewFilterTests(unittest.TestCase):
         members = self.province["units"]
         self.game.world.nation_data["A"]["armies"] = [{
             "id": "mixed", "unit_ids": [unit["unit_id"] for unit in members]}]
-        army_groups = overlay_renderer.compact_army_groups(self.game, set())
+        army_groups = army_markers.compact_army_groups(self.game, set())
         self.game.world.nation_data["A"]["armies"] = []
-        area_groups = overlay_renderer.compact_area_unit_groups(self.game, set(), set())
+        area_groups = army_markers.compact_area_unit_groups(self.game, set(), set())
         for groups in (army_groups, area_groups):
             self.assertEqual(len(groups), 3)
             self.assertEqual(len({group["presentation_id"] for group in groups}), len(groups))
@@ -188,41 +188,41 @@ class UnitViewFilterTests(unittest.TestCase):
                 if domains == {"AIR"}:
                     self.assertEqual(group["units"], members[2:])
             self.game.unit_stack_hitboxes = []
-            with patch.object(overlay_renderer, "_draw_stack_badge") as badges:
-                overlay_renderer.draw_compact_army_groups(self.game, pygame.Surface((400, 400)), groups)
+            with patch.object(unit_boxes, "draw_stack_badge") as badges:
+                army_markers.draw_compact_army_groups(self.game, pygame.Surface((400, 400)), groups)
             badges.assert_not_called()
 
     def test_stack_classification_is_cached_until_orders_or_viewer_change(self):
         planes = self.mission_units()
-        index = overlay_renderer._unit_render_index(self.game)
+        index = unit_render_index.index_for(self.game)
         with patch.object(queries, "unit_map_stack_key", side_effect=AssertionError):
             overlay_renderer.draw_unit_icon(self.game, pygame.Surface((400, 400)),
                                             200, 200, self.province)
         planes[0]["order"] = {"type": "AIR_ATTACK", "target_id": 2}
         self.game._presentation_cache_revision += 1
-        updated = overlay_renderer._unit_render_index(self.game)
+        updated = unit_render_index.index_for(self.game)
         self.assertIsNot(index, updated)
         self.assertEqual(updated.stack_keys[id(planes[0])], ("AIR", "STRIKE"))
         self.game.session.player_country = "B"
-        self.assertEqual(overlay_renderer._unit_render_index(self.game).stack_keys[id(planes[0])],
+        self.assertEqual(unit_render_index.index_for(self.game).stack_keys[id(planes[0])],
                          ("AIR", "NONE"))
 
     def test_mission_change_preserves_the_compact_marker_without_restarting_animation(self):
         planes = self.mission_units()
         self.province["units"] = planes[:1]
         self.game.camera.zoom = 0.2
-        duration_ms = round(overlay_renderer.ARMY_GROUP_TRANSITION_SECONDS * 1000)
+        duration_ms = round(army_markers.ARMY_GROUP_TRANSITION_SECONDS * 1000)
         with patch.object(c, "ARMY_GROUP_ANIMATIONS", True), \
              patch.object(overlay_renderer.pygame.time, "get_ticks", return_value=0):
-            idle_groups = overlay_renderer.compact_area_unit_groups(self.game, set(), set())
-            overlay_renderer.army_group_presentation(self.game, idle_groups, set())
+            idle_groups = army_markers.compact_area_unit_groups(self.game, set(), set())
+            army_markers.army_group_presentation(self.game, idle_groups, set())
         with patch.object(overlay_renderer.pygame.time, "get_ticks", return_value=duration_ms):
-            _groups, moving, _suppressed = overlay_renderer.army_group_presentation(self.game, idle_groups, set())
+            _groups, moving, _suppressed = army_markers.army_group_presentation(self.game, idle_groups, set())
             self.assertEqual(moving, [])
             planes[0]["order"] = {"type": "AIR_ATTACK", "target_id": 2}
             self.game._presentation_cache_revision += 1
-            strike_groups = overlay_renderer.compact_area_unit_groups(self.game, set(), set())
-            groups, moving, suppressed = overlay_renderer.army_group_presentation(
+            strike_groups = army_markers.compact_area_unit_groups(self.game, set(), set())
+            groups, moving, suppressed = army_markers.army_group_presentation(
                 self.game, strike_groups, set())
         self.assertEqual([group["presentation_id"] for group in groups],
                          [group["presentation_id"] for group in idle_groups])
@@ -235,10 +235,10 @@ class UnitViewFilterTests(unittest.TestCase):
         self.game.world.nation_data["A"]["armies"] = [
             {"id": "first", "unit_ids": [unit["unit_id"] for unit in planes[:3]]},
             {"id": "second", "unit_ids": [unit["unit_id"] for unit in planes[3:5]]}]
-        groups = overlay_renderer.compact_army_groups(self.game, set())
+        groups = army_markers.compact_army_groups(self.game, set())
         self.assertEqual([group["army"]["id"] for group in groups], ["first", "second"])
         self.assertEqual([group["units"] for group in groups], [planes[:3], planes[3:5]])
-        areas = overlay_renderer.compact_area_unit_groups(
+        areas = army_markers.compact_area_unit_groups(
             self.game, set(), {id(unit) for unit in planes[:5]})
         air_areas = [group for group in areas if group["units"][0]["type"] == "Test Plane"]
         self.assertEqual([group["units"] for group in air_areas], [planes[5:]])
@@ -247,7 +247,7 @@ class UnitViewFilterTests(unittest.TestCase):
         self.mission_units()
         self.game.camera.zoom = 0.2
         self.game.is_unit_selected = lambda _unit: True
-        with patch.object(overlay_renderer, "_draw_stack_badge") as badges:
+        with patch.object(unit_boxes, "draw_stack_badge") as badges:
             overlay_renderer.draw_unit_icon(self.game, pygame.Surface((400, 400)),
                                             200, 200, self.province)
         badges.assert_not_called()
@@ -258,7 +258,7 @@ class UnitViewFilterTests(unittest.TestCase):
         self.game.camera.pos = pygame.Vector2()
         self.game.top_ui_height = 0
         plane = self.province["units"][-1]
-        with patch.object(overlay_renderer, "_draw_stack_badge") as badges:
+        with patch.object(unit_boxes, "draw_stack_badge") as badges:
             overlay_renderer.draw_army_group_transition_units(
                 self.game, pygame.Surface((400, 400)),
                 [{"unit": plane, "province": self.province, "position": (100, 100)}])
@@ -267,16 +267,16 @@ class UnitViewFilterTests(unittest.TestCase):
     def test_foreign_or_fogged_orders_do_not_reveal_missions(self):
         planes = self.mission_units()
         self.game.session.player_country = "B"
-        with patch.object(overlay_renderer, "_draw_stack_badge", wraps=overlay_renderer._draw_stack_badge) as badges:
+        with patch.object(unit_boxes, "draw_stack_badge", wraps=unit_boxes.draw_stack_badge) as badges:
             overlay_renderer.draw_unit_icon(self.game, pygame.Surface((400, 400)),
                                             200, 200, self.province)
         self.assertTrue(all(call.args[2] is None for call in badges.call_args_list))
         for viewer, preview in (("Spectator", False), ("B", True)):
             self.game.session.player_country = viewer
             self.game.session.viewing_ai_moves = preview
-            self.assertEqual(overlay_renderer._unit_render_index(self.game).stack_keys[id(planes[4])],
+            self.assertEqual(unit_render_index.index_for(self.game).stack_keys[id(planes[4])],
                              ("AIR", "STRIKE"))
-        with patch.object(overlay_renderer, "_draw_stack_badge") as badges:
+        with patch.object(unit_boxes, "draw_stack_badge") as badges:
             overlay_renderer.draw_unit_icon(self.game, pygame.Surface((400, 400)),
                                             200, 200, self.province, is_partial=True)
         badges.assert_not_called()
@@ -349,7 +349,7 @@ class UnitViewFilterTests(unittest.TestCase):
         for view_filter in queries.UNIT_VIEW_FILTERS:
             with self.subTest(view_filter=view_filter):
                 self.game.unit_view_filter = view_filter
-                expected = overlay_renderer._unit_render_index(self.game).view_records
+                expected = unit_render_index.index_for(self.game).view_records
                 with patch.object(queries, "unit_matches_view_filter", side_effect=AssertionError):
                     lines = self.preview_lines()
                 listed = [unit for unit in self.units if any(unit["type"] in line for line in lines)]
@@ -372,7 +372,7 @@ class UnitViewFilterTests(unittest.TestCase):
         submarine = {"type": "Submarine I", "owner": "B"}
         queries.get_unit_library()[submarine["type"]] = {"naval_unit": True}
         self.province["units"] = [self.units[1], submarine]
-        self.assertIn(submarine, overlay_renderer._unit_render_index(
+        self.assertIn(submarine, unit_render_index.index_for(
             self.game).view_units_by_province[id(self.province)])
         lines = self.preview_lines()
         self.assertTrue(any(self.units[1]["type"] in line for line in lines))
@@ -402,18 +402,18 @@ class UnitViewFilterTests(unittest.TestCase):
 
     def test_filter_membership_is_cached_and_world_units_are_preserved(self):
         self.game.unit_view_filter = "AIR"
-        first = overlay_renderer._unit_render_index(self.game)
+        first = unit_render_index.index_for(self.game)
         self.assertEqual(first.view_records, ((self.units[2], self.province),))
         self.assertEqual(len(first.records), len(self.units))
         with patch.object(queries, "unit_matches_view_filter", side_effect=AssertionError):
-            self.assertIs(overlay_renderer._unit_render_index(self.game), first)
+            self.assertIs(unit_render_index.index_for(self.game), first)
         self.game.unit_view_filter = "LAND"
-        second = overlay_renderer._unit_render_index(self.game)
+        second = unit_render_index.index_for(self.game)
         self.assertIsNot(first, second)
         self.assertEqual(second.view_records, ((self.units[0], self.province),))
         self.units[0]["type"] = "Test Plane"
         self.game._presentation_cache_revision += 1
-        self.assertEqual(overlay_renderer._unit_render_index(self.game).view_records, ())
+        self.assertEqual(unit_render_index.index_for(self.game).view_records, ())
         self.assertEqual(len(self.province["units"]), len(self.units))
 
     def test_only_matching_visible_units_publish_selection_and_hover_boxes(self):
@@ -440,26 +440,26 @@ class UnitViewFilterTests(unittest.TestCase):
         self.assertEqual(self.game.unit_hover_hitboxes, [])
 
     def test_mixed_armies_and_foreign_area_markers_count_only_matching_members(self):
-        self.game.camera.zoom = overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM
+        self.game.camera.zoom = army_markers.ARMY_GROUP_ICON_MAX_ZOOM
         self.game.unit_view_filter = "AIR"
         self.game.world.nation_data["A"]["armies"] = [{
             "id": "mixed", "unit_ids": [unit["unit_id"] for unit in self.units]}]
-        groups = overlay_renderer.compact_army_groups(self.game, set())
+        groups = army_markers.compact_army_groups(self.game, set())
         self.assertEqual([group["units"] for group in groups], [[self.units[2]]])
         self.game.world.nation_data["A"]["armies"] = []
         self.game.session.player_country = "Spectator"
-        groups = overlay_renderer.compact_area_unit_groups(self.game, set(), set())
+        groups = army_markers.compact_area_unit_groups(self.game, set(), set())
         self.assertEqual([group["units"] for group in groups], [[self.units[2]]])
         self.game.visible_provinces = set()
-        self.assertEqual(overlay_renderer.compact_area_unit_groups(self.game, set(), set()), [])
+        self.assertEqual(army_markers.compact_area_unit_groups(self.game, set(), set()), [])
 
     def test_area_clusters_are_shared_until_units_fog_or_armies_change(self):
-        self.game.camera.zoom = overlay_renderer.ARMY_GROUP_ICON_MAX_ZOOM
-        clusters = overlay_renderer._nearby_area_clusters
+        self.game.camera.zoom = army_markers.ARMY_GROUP_ICON_MAX_ZOOM
+        clusters = army_markers._nearby_area_clusters
 
         def rebuilds(organized=frozenset()):
-            with patch.object(overlay_renderer, "_nearby_area_clusters", side_effect=clusters) as cluster:
-                groups = overlay_renderer.compact_area_unit_groups(self.game, set(), set(organized))
+            with patch.object(army_markers, "_nearby_area_clusters", side_effect=clusters) as cluster:
+                groups = army_markers.compact_area_unit_groups(self.game, set(), set(organized))
             return cluster.called, [group["units"] for group in groups]
 
         everyone = [[unit] for unit in self.units]
@@ -484,7 +484,7 @@ class UnitViewFilterTests(unittest.TestCase):
         self.game.camera.pos = pygame.Vector2()
         self.game.top_ui_height = 0
         surface = pygame.Surface((400, 400))
-        index = overlay_renderer._unit_render_index(self.game)
+        index = unit_render_index.index_for(self.game)
         (province, x, y), = index.culled_provinces(self.game, surface)
         self.assertIs(province, self.province)
         self.assertEqual((x, y), queries.world_to_screen(self.province["center"], self.game))
@@ -493,7 +493,7 @@ class UnitViewFilterTests(unittest.TestCase):
 
     def test_unknown_stacks_cannot_reveal_their_domain(self):
         surface = pygame.Surface((300, 300))
-        with patch.object(overlay_renderer, "unknown_box",
+        with patch.object(unit_boxes, "unknown_box",
                           return_value=pygame.Surface((20, 20))) as unknown:
             for view_filter in queries.UNIT_VIEW_FILTERS:
                 self.game.unit_view_filter = view_filter
@@ -513,15 +513,15 @@ class UnitViewFilterTests(unittest.TestCase):
         self.game._combat_bubble_records_cache = (
             (self.game._presentation_cache_revision, self.game.session.player_country,
              id(None), id(None), c.BATTLE_DISPLAY_MODE), records)
-        with (patch.object(overlay_renderer, "combat_bubbles_are_visible", return_value=True),
+        with (patch.object(combat_bubbles, "combat_bubbles_are_visible", return_value=True),
               patch.object(queries, "get_combat_predictions", side_effect=AssertionError)):
-            first = overlay_renderer.combat_bubble_records(self.game)
+            first = combat_bubbles.combat_bubble_records(self.game)
             self.assertEqual(first, [records[1]])
-            self.assertIs(overlay_renderer.combat_bubble_records(self.game), first)
+            self.assertIs(combat_bubbles.combat_bubble_records(self.game), first)
             self.game.unit_view_filter = "LAND"
-            self.assertEqual(overlay_renderer.combat_bubble_records(self.game), [records[0]])
+            self.assertEqual(combat_bubbles.combat_bubble_records(self.game), [records[0]])
             self.game.unit_view_filter = "ALL"
-            self.assertIs(overlay_renderer.combat_bubble_records(self.game), records)
+            self.assertIs(combat_bubbles.combat_bubble_records(self.game), records)
 
 
 class UnitViewControlTests(unittest.TestCase):
@@ -815,10 +815,10 @@ class UnitViewControlTests(unittest.TestCase):
                          _unit_render_index_cache=None),
               patch.object(queries, "get_unit_library", return_value=library),
               patch.object(overlay_renderer, "draw_overlay_content", return_value=[]),
-              patch.object(overlay_renderer, "draw_midpoint_bounces"),
-              patch.object(overlay_renderer, "draw_combat_bubbles"),
+              patch.object(order_arrows, "draw_midpoint_bounces"),
+              patch.object(combat_bubbles, "draw_combat_bubbles"),
               patch.object(map_renderer.country_names, "draw_country_names"),
-              patch.object(overlay_renderer, "draw_split_movement_path") as arrows):
+              patch.object(order_arrows, "draw_split_movement_path") as arrows):
             for view_filter, expected in (("LAND", [[2]]), ("NAVAL", [[3]]),
                                           ("AIR", [[4]]), ("ALL", [[2], [3], [4]])):
                 game.unit_view_filter = view_filter
@@ -859,7 +859,7 @@ class UnitViewControlTests(unittest.TestCase):
         self.fail("No Help text shows inline icons.")
 
     def test_tutorial_shows_every_filter_icon_and_caches_it_before_drawing(self):
-        from ui.dialogs import message_box
+        from ui.dialogs import help_window
         icons = {}
         for index, view_filter in enumerate(queries.UNIT_VIEW_FILTERS):
             color = (40 + index * 30, 20, 70)
@@ -868,20 +868,20 @@ class UnitViewControlTests(unittest.TestCase):
             icons[view_filter.lower()] = icon
         self.addCleanup(setattr, _NavigationIntroPopup, "last_topic_index",
                         _NavigationIntroPopup.last_topic_index)
-        with patch.dict(message_box.ui_elements.UI_ICONS, icons):
+        with patch.dict(help_window.ui_elements.UI_ICONS, icons):
             popup = _NavigationIntroPopup(map_double(tactical_mode=False))
             topic, text = self._help_topic_with_inline_icons(popup)
             self.assertLessEqual(set(icons), set(re.findall(r"\[icon:([a-z_]+)", text)))
             popup.select_topic(topic)
-        with patch.object(message_box, "render_inline_text", side_effect=AssertionError("Frame prepared tutorial")):
+        with patch.object(help_window, "render_inline_text", side_effect=AssertionError("Frame prepared tutorial")):
             popup.draw(pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT)))
 
     def test_tutorial_image_markers_preserve_text_and_image_order(self):
-        from ui.dialogs import message_box
+        from ui.dialogs import help_window
         icon = pygame.Surface((20, 10))
         icon.fill((17, 83, 121))
         note = "[icon:air:32] first\nChanged [icon:naval:12] repeated [icon:air] end"
-        with patch.dict(message_box.ui_elements.UI_ICONS, {"air": icon, "naval": icon}):
+        with patch.dict(help_window.ui_elements.UI_ICONS, {"air": icon, "naval": icon}):
             popup = _NavigationIntroPopup(map_double(tactical_mode=False))
             parts = popup._inline_parts(note, (225, 225, 225))
         groups = [image for text, image in parts if image is not None]

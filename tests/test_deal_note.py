@@ -19,6 +19,7 @@ import unittest
 
 from map_logic.ai import ai_prompts
 from map_logic.diplomacy import diplomacy_messages
+from tests.diplomacy_fixtures import trade_terms
 from tests.stub_map_screen import StubMapScreen
 
 NOTE = "we need the fuel for the winter, and we will not forget the favour."
@@ -58,7 +59,7 @@ class DeliveryTests(unittest.TestCase):
     def send(self, note):
         diplomacy_messages.set_pending(
             self.game.world.nation_data, "A", "B", "TRADE",
-            parameters={"give_materials": 400},
+            parameters=trade_terms("A", "B", give_materials=400),
             message="you receive 400 Materials.", note=note)
         self.game.run_turn()
         return self.game.inbound("B", "A")
@@ -84,7 +85,7 @@ class DeliveryTests(unittest.TestCase):
     def test_reopening_the_offer_recovers_the_note(self):
         diplomacy_messages.set_pending(
             self.game.world.nation_data, "A", "B", "TRADE",
-            parameters={"give_materials": 400}, message="terms", note=NOTE)
+            parameters=trade_terms("A", "B", give_materials=400), message="terms", note=NOTE)
         pending = diplomacy_messages.get_pending(self.game.world.nation_data, "A", "B")
         self.assertEqual(pending.get("note"), NOTE)
 

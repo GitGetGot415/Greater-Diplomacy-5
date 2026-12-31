@@ -3,13 +3,12 @@ from data.state_access import world_for
 import copy
 import uuid
 
-import data.constants as c
 from data import queries
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 
-from map_logic.diplomacy import deal as deal_mod, peace_scope
+from map_logic.diplomacy import peace_scope
 from map_logic.ai import ai_prompts
-from map_logic.diplomacy.action_definitions import ACTION_DEFINITIONS, BILATERAL_ACTIONS
+from map_logic.diplomacy.action_definitions import ACTION_DEFINITIONS
 
 LLM_REPLY_DIAGNOSTICS_FIELD = "llm_reply_diagnostics"
 RELEASE_FAILED_ACTION = "RELEASE_PUPPET_FAILED"
@@ -27,22 +26,16 @@ MESSAGE_CATEGORIES = {
     SCENARIO_NOTICE_ACTION: "EVENT",
 }
 
+ALREADY_PENDING = "A diplomatic action is already pending with this country."
 SYSTEM_NOTICE_AUTHOR = "Game"
 GAME_NOTICE_CONTACT = "GLOBAL_EVENTS"
 SHARED_OUTCOME_ACTION = "SHARED_DIPLOMATIC_OUTCOME"
-_LEGACY_AUTO_DECLINE_TEXT = "Your proposal was ignored and automatically declined."
-_LEGACY_SHARED_OUTCOMES = {
-    "Our requests crossed paths. We are now united!": "CROSS_FACTION_JOIN",
-    "Mutual ceasefire agreements signed.": "CROSS_CEASEFIRE",
-    "Our diplomats crossed paths. We stand together in all our wars!": "CROSS_CALL_TO_ARMS",
-}
 
 # ==========================================
 # PENDING DIPLOMACY ACCESS
 # ==========================================
 # One set of accessors for the nation_data["pending_diplomacy"] dict, so
-# callers never have to repeat the nested .get() chains or remember that an
-# entry may be a bare action string from an older save rather than a dict.
+# callers never have to repeat the nested .get() chains.
 
 def get_pending_map(nation_data, player_name, writable=False):
     """The player's whole outgoing-diplomacy dict. writable=True creates it."""
@@ -58,55 +51,6 @@ def get_pending_action(nation_data, player_name, target_name):
     pending = get_pending_map(nation_data, player_name)
     info = pending.get(target_name)
     return info.get("action") if info else None
-
-def describe_trade(params, viewer_is_proposer=False, subject=None, viewer=None,
-                   nation_data=None):
-    """An agreement's terms in words, from one side's point of view.
-
-    `subject` names that side instead of calling it "You", which is what a
-    spectator watching two other countries needs -- "You receive" is a lie when
-    the reader is not either party.
-
-    Itemized deals describe themselves (see map_logic/diplomacy/deal.py) and are
-    handed straight through. What follows is the old four-key trade dict, which
-    saves written before the rework still carry: the keys are stored from the
-    PROPOSER's point of view -- `give_*` is what they hand over, `take_*` what
-    they ask for -- so the receiving side sees them inverted, and getting that
-    backwards would mislead a player into accepting the opposite of what they
-    thought.
-
-    Returns [] when there is nothing to say, so a caller can skip the bubble.
-    """
-
-    if deal_mod.is_deal(params):
-        return deal_mod.describe(params, viewer=viewer, nation_data=nation_data)
-
-    if not isinstance(params, dict):
-        return []
-
-    incoming = {res: params.get(f"give_{res}", 0) or 0 for res in c.TRADE_RESOURCE_KEYS}
-    outgoing = {res: params.get(f"take_{res}", 0) or 0 for res in c.TRADE_RESOURCE_KEYS}
-    if viewer_is_proposer:
-        incoming, outgoing = outgoing, incoming
-
-    def amounts(side):
-        return ", ".join(f"{int(qty)} {res.title()}"
-                         for res, qty in side.items() if qty > 0)
-
-    given, wanted = amounts(incoming), amounts(outgoing)
-    who = (queries.get_country_display_name(subject, nation_data)
-           if subject else "You")
-    receives, gives = ("receives", "gives") if subject else ("receive", "give")
-    lines = []
-    lines.append(f"{who} {receives}: {given or 'nothing'}")
-    lines.append(f"{who} {gives}: {wanted or 'nothing'}")
-
-    puppet_state = params.get("puppet_state", "NONE")
-    if puppet_state and puppet_state != "NONE":
-        lines.append(f"Puppet terms: {puppet_state}")
-
-    return lines
-
 
 def set_pending(nation_data, player_name, target_name, action, **extra):
     """Overwrites the pending action aimed at target_name.
@@ -242,12 +186,6 @@ def is_forwarded(msg):
     return isinstance(msg, dict) and msg.get("forwarded") is True
 
 
-def legacy_shared_outcome(msg):
-    if msg.get("system_notice") is True and not msg.get("action"):
-        return _LEGACY_SHARED_OUTCOMES.get(msg.get("content"))
-    return None
-
-
 def is_game_notice(msg):
     """Whether the game sent this message to one country."""
     return msg.get("action") in GAME_NOTICE_ACTIONS
@@ -255,36 +193,13 @@ def is_game_notice(msg):
 
 def is_system_notice(msg):
     """Recognize neutral outcomes independently of whose conversation stores them."""
-    if is_forwarded(msg):
-        return False
-    if (is_game_notice(msg) or msg.get("action") in (peace_scope.CHOICE_ACTION, SHARED_OUTCOME_ACTION)
-            or legacy_shared_outcome(msg)):
-        return True
-    # Older automatic declines used the original offer action for both copies.
-    return _is_legacy_auto_decline(msg)
+    return not is_forwarded(msg) and (
+        is_game_notice(msg) or msg.get("action") in (peace_scope.CHOICE_ACTION, SHARED_OUTCOME_ACTION))
 
 
-def _is_legacy_auto_decline(msg):
-    content = msg.get("content")
-    if (msg.get("type") != "DIPLOMACY" or msg.get("action") not in BILATERAL_ACTIONS
-            or msg.get("llm") or not isinstance(content, str)):
-        return False
-    if content == _LEGACY_AUTO_DECLINE_TEXT:
-        return True
-    offer, separator, reason = content.rpartition(" was automatically declined because ")
-    recipient = reason.removesuffix(" didn't reply.")
-    return bool(separator and recipient and recipient != reason and offer.endswith(f"'s proposal to {recipient}"))
-
-
-def system_notice_identity(msg, viewer):
-    """Identify a shared notice across inboxes, including older paired copies."""
-    if not is_system_notice(msg):
-        return None
-    legacy_outcome = legacy_shared_outcome(msg)
-    if legacy_outcome:
-        counterpart = msg.get("sender", "").removeprefix("To: ")
-        return (legacy_outcome, msg.get("date"), frozenset((viewer, counterpart)))
-    return msg.get("message_id")
+def system_notice_id(msg):
+    """The ID that the copies of one shared notice have in each inbox, or None for other messages."""
+    return msg.get("message_id") if is_system_notice(msg) else None
 
 
 def message_author_name(msg, nation_data):
@@ -300,27 +215,8 @@ def automatic_decline_text(proposer, recipient, nation_data):
         recipient=queries.get_country_display_name(recipient, nation_data))
 
 
-def conversation_message_text(msg, viewer, nation_data):
-    """Present older automatic replies from either side's point of view."""
-    content = msg.get("content", "")
-    if is_forwarded(msg):
-        return content
-    legacy_outcome = legacy_shared_outcome(msg)
-    if legacy_outcome:
-        return ai_prompts.AI_FALLBACK_RESPONSES[legacy_outcome]
-    if msg.get("type") == "DIPLOMACY" and msg.get("action") in BILATERAL_ACTIONS and content == _LEGACY_AUTO_DECLINE_TEXT:
-        sender = msg.get("sender", "")
-        proposer, recipient = (sender[4:], viewer) if sender.startswith("To: ") else (viewer, sender)
-        return automatic_decline_text(proposer, recipient, nation_data)
-    return content
-
-
 def forwarded_details(msg):
-    """Returns the reader-facing provenance fields for a forwarded message.
-
-    Old saves have no forwarding fields, so callers can use this helper without
-    having to distinguish a missing field from a malformed forwarded record.
-    """
+    """Returns the reader-facing provenance fields for a forwarded message, or None for other messages."""
     if not is_forwarded(msg):
         return None
     return {
@@ -374,7 +270,7 @@ def queue_forwarded_message(nation_data, player_name, target_name, source_owner,
         if existing_turns > 0:
             return "A diplomatic action is already in transit to this country."
         if not is_text or existing.get("timer", 0) > 0:
-            return "A diplomatic action is already pending with this country."
+            return ALREADY_PENDING
         # Text can travel beside the forward through the existing draft channel.
         # Copy a text-only pending entry there before replacing its action.
         draft = queries.get_message_draft(player_name, target_name, nation_data)

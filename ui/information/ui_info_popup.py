@@ -95,8 +95,7 @@ def prepare_relation_indicators(map_screen):
 
 
 def _relation_indicators(map_screen):
-    # Some map input callers use lightweight screens without the province HUD.
-    cached = getattr(map_screen, "_relation_indicator_cache", None)
+    cached = map_screen._relation_indicator_cache
     province = map_screen.selected_province
     if cached is None or not province or map_screen.session.selection_mode:
         return ()

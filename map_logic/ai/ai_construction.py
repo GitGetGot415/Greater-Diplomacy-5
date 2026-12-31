@@ -6,7 +6,7 @@ import data.constants as c
 from map_logic.ai import ai_tuning
 from data import queries
 from map_logic.actions import unit_actions
-from map_logic.ai import ai_movement, ai_tech_eval, ai_unit_eval, ai_world
+from map_logic.ai import ai_retreat, ai_tech_eval, ai_unit_eval, ai_unit_maintenance, ai_world
 from map_logic.diplomacy import global_rules, restrictions
 
 
@@ -446,8 +446,8 @@ def _panic_build_and_tally_forces(context, ai_name, data, my_provs, unit_library
             if own_units is None:
                 # Looked up once: outside a turn for_screen builds a snapshot.
                 own_units = ai_world.for_screen(context).units_by_side.get(ai_name, ())
-            reinforcements = ai_movement.available_reinforcements(context, ai_name, prov, own_units)
-            if ai_movement.tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements):
+            reinforcements = ai_retreat.available_reinforcements(context, ai_name, prov, own_units)
+            if ai_retreat.tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements):
                 for queue in ("unit_queue", "building_queue"):
                     while prov.get(queue):
                         production_actions.cancel_production(
@@ -1104,7 +1104,7 @@ def process_ai_economy_decisions(context, *, countries=None, prioritize_naval_re
                                        state["disband_deficits"], unit_library, all_values)
 
         if prioritize_naval_repairs and not state["at_war"]:
-            ai_movement.repair_docked_warships(context, ai_name, world.units_by_owner.get(ai_name, ()))
+            ai_unit_maintenance.repair_docked_warships(context, ai_name, world.units_by_owner.get(ai_name, ()))
 
         # --- Panic Builds & Combat Queue Clearing ---
         force_tally = _panic_build_and_tally_forces(

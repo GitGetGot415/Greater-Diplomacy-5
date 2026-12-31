@@ -36,7 +36,7 @@ from map_logic.diplomacy.diplomacy_messages import send_message
 
 from data import queries
 from map_logic.diplomacy import war_score
-from map_logic.ai import ai_opinion, ai_world
+from map_logic.ai import ai_opinion, ai_prompts, ai_world
 from map_logic.diplomacy.faction_actions import finalize_faction_leave
 
 
@@ -266,7 +266,7 @@ def settle(context, signatory, deal, opponent, refused, escrow=None):
                          f"{member} refused the terms {signatory} agreed with {opponent}, "
                          f"broke with the faction, and fights on.")
         send_message(context, member, signatory,
-                     "We will not be signed away. We leave your faction and fight on.",
+                     ai_prompts.AI_FALLBACK_RESPONSES["TREATY_REFUSED"],
                      "DIPLOMACY")
 
     dropped = deal_effects.execute(context, deal,

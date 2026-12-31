@@ -348,9 +348,9 @@ def resource_offer(world, nation, partner, scenario_settings=None):
     if give_amount * give_price < floor or take_amount <= 0:
         return None
 
-    # Read from the sender's point of view, as the diplomacy screen's parameters
-    # are: we "give" what they receive.
-    return {f"give_{give}": give_amount, f"take_{take}": take_amount}
+    return deal_mod.new(deal_mod.KIND_TRADE, [nation], [partner], [
+        deal_mod.resources_clause(nation, partner, give, give_amount),
+        deal_mod.resources_clause(partner, nation, take, take_amount)])
 
 
 def not_on_cooldown(nation_data, nation, target, action):

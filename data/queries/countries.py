@@ -5,11 +5,10 @@ import copy
 import data.constants as c
 import random
 from collections import Counter
-import re
 import unicodedata
 
 from data.state_access import session_for, viewer_context, world_for
-from data.queries.geometry import is_water_province, map_neighbors, parse_province_ids, tiles_in_reach
+from data.queries.geometry import is_water_province, map_neighbors, tiles_in_reach
 from map_logic.diplomacy import faction_records
 from data import queries
 
@@ -404,25 +403,11 @@ def is_occupying_all_cores(nation, target_nation, map_data):
     return has_cores
 
 
-def is_occupying_tiles(nation, tile_ids_str, id_to_province):
-    """Check ownership of each valid province ID in the scenario field."""
-    province_ids = parse_province_ids(tile_ids_str)
-    return bool(province_ids) and all((province := id_to_province.get(province_id)) and province.get("owner") == nation
-                                     for province_id in province_ids)
-
-
 def is_playable(nation, nation_data):
     """Safely checks if a nation exists and is a playable entity."""
     if nation in c.UNPLAYABLE_NATIONS:
         return False
     return nation_data.get(nation, {}).get("is_playable", False)
-
-
-def is_foreign_playable(owner, player_country, nation_data):
-    """Returns True if the owner is a valid, playable foreign nation."""
-    if player_country not in nation_data:
-        return False
-    return owner != player_country and owner in nation_data and nation_data[owner].get("is_playable", False)
 
 
 def is_ai_commanded(context, country):
@@ -472,20 +457,6 @@ def was_original_owner(prov, nation, nation_data):
     """
     recorded = faction_records.recorded_pre_war_owner(nation_data, prov["id"])
     return recorded == nation if recorded else nation in prov.get("cores", [])
-
-
-def parse_peace_frozen_ids(peace_type):
-    """Pulls the explicitly demanded/surrendered province ids out of a peace string."""
-    match = re.search(r'\(Territories (?:demanded|surrendered): ([\d, ]+)', peace_type)
-    if not match:
-        return []
-    return [int(x.strip()) for x in match.group(1).split(",") if x.strip().isdigit()]
-
-
-def get_peace_winner_loser(peace_type, proposer, target):
-    """Returns (winner, loser) for a treaty type, so the preview and the
-    execution can never disagree about which side is taking territory."""
-    return (proposer, target) if peace_type.startswith(c.PEACE_DEMAND_CLAIMS) else (target, proposer)
 
 
 def unique_country_name(base_name, nation_data):
