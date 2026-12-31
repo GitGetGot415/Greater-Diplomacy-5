@@ -29,7 +29,7 @@ from ui.navigation.screen import Screen
 from ui.rendering import symbol_loader
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
-from ui.widgets.ui_elements import Button, TextField, draw_pixel_background, make_back_button, make_toggle_button
+from ui.widgets.ui_elements import Button, TextField, draw_pixel_background, make_back_button
 
 # The mod that the player opened last in this session. Edit buttons in the game open this mod.
 _open_mod = None
@@ -230,18 +230,12 @@ class ModMakerScreen(ModalScreen):
         self.refresh_ui()
 
     # ------------------------------------------------------------------ #
-    #                              ON AND OFF                             #
+    #                            THE SAVED MOD                            #
     # ------------------------------------------------------------------ #
 
     def read_state(self):
         """Read again whether the saved mod is on and what waits for a restart."""
         self.info = mod_loader.describe_mod(self.mod.id)
-
-    def toggle_mod(self):
-        mod_loader.set_mod_enabled(self.mod.id, not self.info["enabled"])
-        mod_changes.apply_settings(self.map_screen)
-        self.read_state()
-        self.refresh_ui()
 
     # ------------------------------------------------------------------ #
     #                              THE DRAFT                              #
@@ -781,12 +775,8 @@ class ModMakerScreen(ModalScreen):
         width, y = self.HEADER_BUTTON_W, self.HEADER_GAP
         step = width + self.HEADER_GAP
         x = c.SCREEN_WIDTH - step
-        toggle = make_toggle_button(x - 2 * step, y, (width, c.SIZES["small"][1]), "Mod", self.info["enabled"], self.toggle_mod,
-                                    font_preset="button_small")
-        # A broken mod can still be turned off.
-        toggle.disabled = not self.info["valid"] and not self.info["enabled"]
         self._save_button = self.button(x - step, y, width, "green", "Save", self.save, preset="small")
-        self.elements += [toggle, self._save_button, self.button(x, y, width, "light_blue", "Export", self.export, preset="small")]
+        self.elements += [self._save_button, self.button(x, y, width, "light_blue", "Export", self.export, preset="small")]
 
     def _add_details(self):
         area = self.content_rect

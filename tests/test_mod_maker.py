@@ -181,18 +181,6 @@ class ModMakerTests(ModMakerScreenTestCase):
                 self.assertEqual(screen.done, answer)
         self.assertIsNone(self.data_file("rules"))
 
-    def test_the_header_button_turns_the_mod_on_and_off(self):
-        name, stats = next(iter(queries.get_unit_library().items()))
-        before = stats["health"]
-        write_mod_file(self.mod_id, "data/units.json", {name: {"health": {"add": 7}}})
-        screen = self.open()
-        self.press(screen, "Mod: OFF")
-        self.assertTrue(mod_loader.is_mod_active(self.mod_id))
-        self.assertEqual(queries.get_unit_library()[name]["health"], before + 7)
-        self.press(screen, "Mod: ON")
-        self.assertFalse(mod_loader.is_mod_active(self.mod_id))
-        self.assertEqual(queries.get_unit_library()[name]["health"], before)
-
     def test_tabs_items_and_buttons_follow_the_draft_while_the_player_types(self):
         screen = self.open(category=mod_changes.RULES_FILE)
         field = next(el for el in screen.elements if isinstance(el, TextField) and el is not screen.search)

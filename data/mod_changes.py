@@ -798,11 +798,11 @@ def reload_content(game=None):
         queries.refresh_unit_stats(game.world.map_data, game.world.nation_data, queries.get_unit_library(game))
 
 
-def apply_settings(game=None):
+def apply_settings():
     """Apply and keep a change of the player's mod settings, such as a mod that is now on."""
     import data.constants as c
     from data.platform import sync_persisted_dir
-    reload_content(game)
+    reload_content()
     sync_persisted_dir(c.MODS_DIR)
 
 

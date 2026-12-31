@@ -443,7 +443,7 @@ A constant is a value in the code, such as the combat width.
 PRIORITY
 Code has priority over the other categories. If Rules sets the combat width to 20 and your code sets it to 30, the game uses 30. If your code changes a function, it also decides the result of that function, even if the function uses values from Rules, Units, or Buildings.
 
-To run new code, save the mod, turn it on, and restart the game."""
+To run new code, save the mod, turn it on in the Mods screen, and restart the game."""
 
 
 class CodePage(Page):
