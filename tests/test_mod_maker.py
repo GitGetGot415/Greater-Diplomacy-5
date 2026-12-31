@@ -885,6 +885,22 @@ class NewItemEditorTests(ModMakerScreenTestCase):
         self.assertIsNone(screen._formula_area)
         self.assertEqual(len(screen.new_values(self.value_row(screen, path))), 1)
 
+    def test_a_unit_without_a_bombardment_attack_shows_that_it_uses_its_attack(self):
+        screen, library = self.open(category="units"), queries.read_shipped_json("unit_library")
+        found = set()
+        for family, levels in screen._members().items():
+            screen.select_item(family)
+            row = next((row for row in screen.value_rows() if row.path[-1] == "bombard_attack"), None)
+            if row is None:
+                continue
+            has_own = "bombard_attack" in library[levels[0]]
+            found.add(has_own)
+            with self.subTest(family=family):
+                self.assertEqual(row.game_text, None if has_own else "Same as normal ATK")
+                if not has_own:
+                    self.assertEqual(row.values, [library[name]["attack"] for name in levels])
+        self.assertEqual(found, {True, False})
+
     def test_only_a_value_with_levels_gets_a_formula(self):
         screen, _item, path = self.open_formula()
         level = screen.level_names()[1]

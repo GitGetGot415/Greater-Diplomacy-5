@@ -130,6 +130,8 @@ class ValueRow(NamedTuple):
     section: str = None
     #: The level of a unit or building for each value.
     names: tuple = ()
+    #: The text in the place of the game's own values, or None.
+    game_text: str = None
 
     @property
     def is_flag(self):
@@ -519,8 +521,10 @@ class ModMakerScreen(ModalScreen):
         """The ValueRow of one stat, for the open level or for all levels."""
         values = mod_changes.level_values({name: library[name] for name in ([self.level] if self.level else members)}, field)
         minimum = min(mod_changes.field_minimum(library[name], field) for name in values)
+        followed = {mod_changes.followed_field(library[name], field) for name in values}
+        source = followed.pop() if len(followed) == 1 else None
         return ValueRow((self.category, self.level or self.item, field), mod_changes.field_label(field), list(values.values()), minimum,
-                        section=section, names=tuple(values))
+                        section=section, names=tuple(values), game_text=source and f"Same as normal {mod_changes.field_label(source)}")
 
     def new_values(self, row):
         """The values of a row with the changes of this mod. Raises ValueError for a change that does not fit."""
@@ -1368,7 +1372,9 @@ class ModMakerScreen(ModalScreen):
                     surface.blit(row.icon, row.icon.get_rect(midleft=(x + self.GAME_X, y + self.ROW_HEIGHT // 2)))
                 continue
             surface.blit(font.render(row.label, True, c.UI_TEXT_BRIGHT), (x, text_y))
-            surface.blit(font.render(_range_text(row.values), True, c.UI_TEXT_LIGHT), (x + self.GAME_X, text_y))
+            # The text is wider than the numbers.
+            game = fonts.get("small" if row.game_text else "normal").render(row.game_text or _range_text(row.values), True, c.UI_TEXT_LIGHT)
+            surface.blit(game, (x + self.GAME_X, y + (self.ROW_HEIGHT - game.get_height()) // 2))
             if not self.has_change(row):
                 continue
             try:

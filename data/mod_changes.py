@@ -724,6 +724,12 @@ def field_value(entry, field):
     return entry.get(stat.default, 0) if isinstance(stat.default, str) else stat.default
 
 
+def followed_field(entry, field):
+    """The field that gives this one its value while the entry has no own value, or None."""
+    stat = SPECIAL_STATS.get(field)
+    return stat.default if stat and isinstance(stat.default, str) and _find_field(entry, field)[0] is None else None
+
+
 def _find_field(entry, field):
     """The dict or list that holds a dotted field, and its key there."""
     *parents, last = field.split(".")
