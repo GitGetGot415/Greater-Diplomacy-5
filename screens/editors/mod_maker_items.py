@@ -50,6 +50,8 @@ class DraftContent:
         """Forget what depends on the draft, after a change of it."""
         self._additions = None
         self._libraries, self._families, self._research = {}, {}, None
+        #: {(category, item, field): ({level: new value}, {level: its mistake})}
+        self.new_values = {}
 
     def clear_images(self):
         """Forget the loaded images, because a save can put another image in a file."""

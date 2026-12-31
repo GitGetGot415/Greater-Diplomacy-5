@@ -14,10 +14,10 @@ import pygame
 import data.constants as c
 import mod_loader
 import modding
-from data import mod_changes, mod_code, mod_items, queries
+from data import formulas, mod_changes, mod_code, mod_items, queries
 from data.io import mod_assets
 from data.platform import downloads_dir, sync_persisted_dir
-from screens.editors import mod_maker_items, mod_maker_pages, mod_maker_research
+from screens.editors import mod_maker_formula, mod_maker_items, mod_maker_pages, mod_maker_research
 from screens.editors.mod_maker_list import (ACCENT_COLORS, BUTTON_COLORS, CHANGED_COLOR, PLAIN_COLORS, EditorTab, EditorTabRow,
                                             MenuRow, NameEdit, OwnRow, is_shortcut)
 from ui import dialogs, sound_effects
@@ -38,7 +38,7 @@ _open_mod = None
 # The (category, item) that the Mod Maker shows first when it opens.
 _open_at = ("details", None)
 
-OPERATION_LABELS = {"set": "Set", "multiply": "x", "add": "+"}
+OPERATION_LABELS = {"set": "Set", "multiply": "x", "add": "+", mod_changes.FORMULA: "="}
 
 
 class Category(NamedTuple):
@@ -128,14 +128,18 @@ class ValueRow(NamedTuple):
     minimum: float
     maximum: float = None
     section: str = None
-    #: The path of the family's change, which comes before the change of one level.
-    family_path: tuple = None
-    #: The path of the change of each level, which comes after the change of the family.
-    level_paths: tuple = ()
+    #: The level of a unit or building for each value.
+    names: tuple = ()
 
     @property
     def is_flag(self):
         return isinstance(self.values[0], bool)
+
+
+class FormulaPart(NamedTuple):
+    """One of the lines that the open formula covers, below the row of its value."""
+    row: ValueRow
+    index: int
 
 
 class ItemRow(NamedTuple):
@@ -213,6 +217,7 @@ class ModMakerScreen(ModalScreen):
         self._pages = {}
         self.content = mod_maker_items.DraftContent(self)
         self.research_view = mod_maker_research.ResearchView(self)
+        self.formula = mod_maker_formula.FormulaEditor(self)
         #: Whether an item with research shows its place in the research screen, and not its numbers.
         self._shows_research = False
         #: The ID of the level that the player changes, or None for all levels.
@@ -512,32 +517,53 @@ class ModMakerScreen(ModalScreen):
 
     def _value_row(self, library, members, field, section):
         """The ValueRow of one stat, for the open level or for all levels."""
-        names = [name for name in ([self.level] if self.level else members) if mod_changes.field_value(library[name], field) is not None]
-        values = [mod_changes.field_value(library[name], field) for name in names]
-        if field in mod_changes.DECIMAL_STATS:
-            values = [float(value) for value in values]
-        minimum = min(mod_changes.field_minimum(library[name], field) for name in names)
-        family_path = self.category, self.item, field
-        level_paths = tuple((self.category, name, field) for name in names)
-        if self.level and self.level != self.item:
-            return ValueRow(level_paths[0], mod_changes.field_label(field), values, minimum, section=section, family_path=family_path)
-        # A family with the name of its only level has one change.
-        return ValueRow(family_path, mod_changes.field_label(field), values, minimum, section=section,
-                        level_paths=() if members == [self.item] else level_paths)
+        values = mod_changes.level_values({name: library[name] for name in ([self.level] if self.level else members)}, field)
+        minimum = min(mod_changes.field_minimum(library[name], field) for name in values)
+        return ValueRow((self.category, self.level or self.item, field), mod_changes.field_label(field), list(values.values()), minimum,
+                        section=section, names=tuple(values))
 
     def new_values(self, row):
         """The values of a row with the changes of this mod. Raises ValueError for a change that does not fit."""
-        found = []
-        for index, value in enumerate(row.values):
-            for path in (row.family_path, row.path, row.level_paths[index] if row.level_paths else None):
-                change = path and self.change_at(path)
-                if change is not None:
-                    value = mod_changes.changed_value(value, change, row.minimum, row.maximum)
-            found.append(value)
-        return found
+        if row.names:
+            values, problems = self._new_level_values(row.path[-1])
+            problem = next((problems[name] for name in row.names if name in problems), None)
+            if problem:
+                raise problem
+            return [values[name] for name in row.names]
+        change = self.change_at(row.path)
+        return [value if change is None else mod_changes.changed_value(value, change, row.minimum, row.maximum) for value in row.values]
+
+    def _new_level_values(self, field):
+        """({level: new value}, {level: its mistake}) of one stat in all levels of the open unit or building."""
+        key = self.category, self.item, field
+        if key not in self.content.new_values:
+            library = self.content.library(CATEGORIES[self.category].cache_key)
+            entries, problems = {name: library[name] for name in self.level_names()}, {}
+            values = mod_changes.level_values(entries, field)
+            # The change of all levels is before the changes of single levels. An item with the name of its only level has one change.
+            for name in dict.fromkeys((self.item, *values)):
+                change = self.change_at((self.category, name, field))
+                if change is None:
+                    continue
+                levels = [name] if name in values else list(values)
+                try:
+                    if mod_changes.is_formula(change):
+                        new = mod_changes.formula_values(entries, values, field, change, lambda: self.content.research()[0])
+                    else:
+                        new = {level: mod_changes.changed_value(values[level], change, mod_changes.field_minimum(entries[level], field))
+                               for level in levels}
+                except ValueError as problem:
+                    problems.update(dict.fromkeys(levels, problem))
+                    continue
+                for level in levels:
+                    values[level] = new[level]
+                    problems.pop(level, None)
+            self.content.new_values[key] = values, problems
+        return self.content.new_values[key]
 
     def has_change(self, row):
-        return any(self.change_at(path) is not None for path in (row.family_path, row.path, *row.level_paths) if path)
+        paths = [(self.category, name, row.path[-1]) for name in (self.item, *row.names)] if row.names else [row.path]
+        return any(self.change_at(path) is not None for path in paths)
 
     def select_category(self, category):
         """Open a category at the item that the player used last in it, if that is still open."""
@@ -629,7 +655,7 @@ class ModMakerScreen(ModalScreen):
                 other.label = labels[other.item]
         if tab is not self.active_tab:
             self._reveals = tab is not None
-            self.level = self._levels_problem = None
+            self.level = self._levels_problem = self.formula.path = None
             if tab and self.page:
                 self.page.reveal(item)
             elif tab and CATEGORIES[self.category].cache_key:
@@ -649,15 +675,30 @@ class ModMakerScreen(ModalScreen):
             return next(iter(change))
         return "set" if change is not None else self._operations.get(path, "set")
 
+    def _can_use_formula(self, path):
+        """Whether a value has a different number for each level of a unit or building, so that a formula is useful."""
+        return path[:2] == (self.category, self.item) and len(self.level_names()) > 1
+
     def next_operation(self, path):
-        """Go to the next of Set, x, and +, and keep the number that the player typed."""
-        operations = mod_changes.OPERATIONS
-        operation = operations[(operations.index(self._operation(path)) + 1) % len(operations)]
-        change = self.change_at(path)
+        """Go to the next of Set, x, +, and =, and keep the number and the formula that the player typed."""
+        operations = [*mod_changes.OPERATIONS, *([mod_changes.FORMULA] if self._can_use_formula(path) else [])]
+        before, change = self._operation(path), self.change_at(path)
+        operation = operations[(operations.index(before) + 1) % len(operations)]
+        if mod_changes.FORMULA in (before, operation):
+            change = self.formula.switch(path, operation)
+        elif change is not None:
+            change = {operation: change[before] if isinstance(change, dict) else change}
         self._operations[path] = operation
-        if change is not None:
-            self.set_change(path, {operation: change[self._operation(path)] if isinstance(change, dict) else change})
-        self.refresh_ui()
+        self.set_change(path, change)
+        if operation == mod_changes.FORMULA:
+            self.formula.open(path)
+        else:
+            self.refresh_ui()
+
+    def set_formula(self, path, text):
+        """Store the formula that the player typed. It stays in the draft with a mistake, and the status bar shows the mistake."""
+        self._operations[path] = mod_changes.FORMULA
+        self.set_change(path, {mod_changes.FORMULA: text} if text.strip() else None)
 
     def type_value(self, path, text):
         """Store what the player typed. Text that is not a number yet removes the change."""
@@ -668,6 +709,7 @@ class ModMakerScreen(ModalScreen):
 
     def reset_value(self, path):
         self._operations.pop(path, None)
+        self.formula.forget(path)
         self.set_change(path, None)
         self.refresh_ui()
 
@@ -740,7 +782,8 @@ class ModMakerScreen(ModalScreen):
         for name, rect in self.pane_rects().items():
             self.pane(name).content_rect = rect
         self._add_editor_tabs()
-        self._rows = []
+        #: (visible line, y), and (ValueRow, area) of the open formula, or None when the player does not see it.
+        self._rows, self._formula_area = [], None
         if self.category == "details":
             self._add_details()
         else:
@@ -774,7 +817,7 @@ class ModMakerScreen(ModalScreen):
             tab.is_preview = tab.is_preview and not row.unsaved
         for path, field, button in self._resets:
             # Reset also clears a chosen operation, and text that is not a number yet.
-            button.disabled = self.change_at(path) is None and not field.text and self._operation(path) == "set"
+            button.disabled = self.change_at(path) is None and self._operation(path) == "set" and not field.text
         self._save_button.disabled = not self.has_unsaved_changes()
 
     def _set_detail(self, key, text):
@@ -951,10 +994,19 @@ class ModMakerScreen(ModalScreen):
         self.refresh_ui()
 
     def _add_values(self):
-        rect = self.values_rect
+        rect, pane = self.values_rect, self.pane("values")
         rows = self._page_rows()
+        # The page is shorter after a formula closes.
+        pane.limit = min(0, rect.height - len(rows) * self.ROW_HEIGHT)
+        pane.scroll_by(0)
         for index, y in self.pane_rows("values", len(rows), rect.y, rect.height):
             row = rows[index]
+            if isinstance(row, FormulaPart):
+                if self._formula_area is None:
+                    area = pygame.Rect(rect.x, y - row.index * self.ROW_HEIGHT, rect.width - self.SCROLLBAR_W, self.formula.ROWS * self.ROW_HEIGHT)
+                    self._formula_area = row.row, area
+                    self.formula.build(area)
+                continue
             self._rows.append((row, y))
             if isinstance(row, ValueRow):
                 self._add_value_row(row, rect, y)
@@ -964,7 +1016,7 @@ class ModMakerScreen(ModalScreen):
                     self.add_pane_row("values", element)
 
     def _page_rows(self):
-        """The lines of the open item: a ValueRow, an ItemRow, or the name of a section."""
+        """The lines of the open item: a ValueRow, an ItemRow, the name of a section, or a FormulaPart."""
         rows = []
         if self.addition and self.level is None:
             rows += [f"New {mod_maker_items.KINDS[self.category][0]}", *self._item_rows()]
@@ -975,7 +1027,20 @@ class ModMakerScreen(ModalScreen):
             if named and (before is None or before.section != row.section):
                 rows.append(row.section)
             rows.append(row)
+            if self._shows_formula(row):
+                rows += [FormulaPart(row, index) for index in range(self.formula.ROWS)]
         return rows
+
+    def _shows_formula(self, row):
+        return row.path == self.formula.path and self._operation(row.path) == mod_changes.FORMULA and self._can_use_formula(row.path)
+
+    def reveal_formula(self):
+        """Scroll to the open formula and the row of its value."""
+        rows, pane = self._page_rows(), self.pane("values")
+        last = max((index for index, row in enumerate(rows) if isinstance(row, FormulaPart)), default=None)
+        if last is not None:
+            for index in (last, last - self.formula.ROWS):
+                pane.ensure_row_visible(index, self.ROW_HEIGHT, self.values_rect.height)
 
     def _item_rows(self):
         """What makes the open new unit or building."""
@@ -1058,8 +1123,10 @@ class ModMakerScreen(ModalScreen):
 
     def _add_value_row(self, row, rect, y):
         change = self.change_at(row.path)
-        # A mod made by hand can combine operations. The player can only reset such a change here.
+        # A mod made by hand can combine operations, or use a formula for one level. The player can only reset such a change here.
         simple = change is None or not isinstance(change, dict) or len(change) == 1
+        if mod_changes.is_formula(change) and not self._can_use_formula(row.path):
+            simple = False
         operation = self._operation(row.path)
         button_y = y + (self.ROW_HEIGHT - self.FIELD_H) // 2
         if row.is_flag:
@@ -1069,17 +1136,33 @@ class ModMakerScreen(ModalScreen):
                                        OPERATION_LABELS[operation] if simple else "...",
                                        lambda: self.next_operation(row.path), preset="tiny_square")
         operation_button.disabled = not simple
-        number = change.get(operation) if isinstance(change, dict) else change
-        field = TextField(rect.x + self.FIELD_X, button_y, self.FIELD_W, self.FIELD_H,
-                          "" if number is None or not simple else _number_text(number), numeric=True, decimal=True, max_length=12,
-                          on_change=lambda text: self.type_value(row.path, text))
-        field.disabled = not simple
+        if simple and operation == mod_changes.FORMULA:
+            operation_button.set_colors(*ACCENT_COLORS)
+        if simple and operation == mod_changes.FORMULA:
+            field = self._formula_button(row, rect.x + self.FIELD_X, button_y)
+        else:
+            number = change.get(operation) if isinstance(change, dict) else change
+            field = TextField(rect.x + self.FIELD_X, button_y, self.FIELD_W, self.FIELD_H,
+                              "" if number is None or not simple else _number_text(number), numeric=True, decimal=True, max_length=12,
+                              on_change=lambda text: self.type_value(row.path, text))
+            field.disabled = not simple
         reset = self.button(rect.right - self.SCROLLBAR_W - self.RESET_W - 10, button_y, self.RESET_W, "red", "Reset",
                             lambda: self.reset_value(row.path), preset="tiny_square")
         self._resets.append((row.path, field, reset))
         for element in (operation_button, field, reset):
             element.rect.height = self.FIELD_H
             self.add_pane_row("values", element)
+
+    def _formula_button(self, row, x, y):
+        """The button in the place of the number: the examples of the open formula, or a closed formula that opens again."""
+        if self._shows_formula(row):
+            label, callback = "Examples", self.formula.pick_example
+        else:
+            label = text_utils.fit_text(self.formula.text(row.path) or "Edit", fonts.get("button_small"), self.FIELD_W - 12)
+            callback = lambda: self.formula.open(row.path)
+        button = self.button(x, y, self.FIELD_W, "grey", label, callback, preset="tiny_square")
+        button.set_colors(*PLAIN_COLORS)
+        return button
 
     def _add_flag_row(self, row, rect, y):
         is_on = self.new_values(row)[0]
@@ -1213,7 +1296,16 @@ class ModMakerScreen(ModalScreen):
             return None
         if self.shows_research:
             return self.research_view.problem()
-        return self._levels_problem or self.addition and self.addition.problem
+        return self._levels_problem or self.addition and self.addition.problem or self._formula_problem()
+
+    def _formula_problem(self):
+        """The first mistake in a formula of the open unit or building, or None."""
+        for field, change in self.data.get(self.category, {}).get(self.item, {}).items():
+            if mod_changes.is_formula(change):
+                problem = next(iter(self._new_level_values(field)[1].values()), None)
+                if problem:
+                    return f"{mod_changes.field_label(field)}: {problem}."
+        return None
 
     def draw_separator(self, surface, x, y):
         """Draw a "|" between two buttons with the top edge y."""
@@ -1259,8 +1351,11 @@ class ModMakerScreen(ModalScreen):
         if self.page:
             self.page.draw_rows(surface)
             return
+        if self._formula_area:
+            self.formula.draw(surface, *self._formula_area)
         font = fonts.get("normal")
         x = self.values_rect.x
+        result_w = self.values_rect.width - self.SCROLLBAR_W - self.RESET_W - 20 - self.RESULT_X
         for row, y in self._rows:
             text_y = y + (self.ROW_HEIGHT - font.get_height()) // 2
             if isinstance(row, str):
@@ -1280,8 +1375,9 @@ class ModMakerScreen(ModalScreen):
                 result = _range_text(self.new_values(row))
                 color = c.COLOR_SUCCESS_GREEN
             except ValueError as error:
-                result, color = str(error), c.UI_COLORS["red"][1]
-            surface.blit(font.render(result, True, color), (x + self.RESULT_X, text_y))
+                # The status bar shows what is wrong with a formula.
+                result, color = "Mistake" if isinstance(error, formulas.FormulaError) else str(error), c.UI_COLORS["red"][1]
+            surface.blit(font.render(text_utils.fit_text(result, font, result_w), True, color), (x + self.RESULT_X, text_y))
 
 
 def _parse_number(text):

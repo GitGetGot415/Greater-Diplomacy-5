@@ -82,25 +82,32 @@ def _shipped(cache_key):
     return queries.read_shipped_json(cache_key)
 
 
+def research_level(stats):
+    """(research, its level, one-time research that comes first) that unlocks a unit or building. All are empty without research."""
+    import data.constants as c
+    details = stats.get("metadata", stats)
+    research = details.get("research")
+    if research is None:
+        return None, 0, None
+    tech = research["tech"]
+    gate = c.VEHICLE_INFANTRY_GATES.get(tech)
+    if gate:
+        # Vehicle infantry needs one research, and then follows the years of the infantry.
+        tech = "infantry_type"
+    if "level" in research:
+        return tech, research["level"], gate
+    # A mod can move the year of a unit, which then keeps the year of the game.
+    return tech, _shipped("tech_tree")[tech]["years"].index(details.get("own_year", research["year"])) + 1, gate
+
+
 @functools.cache
 def families(file_name):
     """{family: its _Levels in order} of the game's own units or buildings."""
-    import data.constants as c
     from data.mod_changes import content_family
     tree, cache_key, found = _shipped("tech_tree"), LIBRARIES[file_name], {}
     for name, stats in _shipped(cache_key).items():
-        research = stats["metadata"]["research"] if file_name == "units" else stats.get("research")
-        if research is None:
-            level = _Level(name, stats)
-        else:
-            tech = research["tech"]
-            gate = c.VEHICLE_INFANTRY_GATES.get(tech)
-            if gate:
-                # Vehicle infantry needs one research, and then follows the years of the infantry.
-                tech = "infantry_type"
-            years = tree[tech]["years"]
-            number = research["level"] if "level" in research else years.index(research["year"]) + 1
-            level = _Level(name, stats, tech, number, years[number - 1], gate)
+        tech, number, gate = research_level(stats)
+        level = _Level(name, stats, tech, number, tree[tech]["years"][number - 1], gate) if tech else _Level(name, stats)
         found.setdefault(content_family(cache_key, name, stats), []).append(level)
     if file_name == "units":
         for levels in found.values():

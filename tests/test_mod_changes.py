@@ -10,7 +10,7 @@ from tests import app_harness
 
 import data.constants as c
 import mod_loader
-from data import mod_changes, queries
+from data import mod_changes, mod_items, queries
 from data.runtime_rules import RuntimeRules
 from map_logic.ai import ai_tech_eval
 
@@ -60,6 +60,49 @@ class ContentChangeTests(unittest.TestCase):
         units = self.change("unit_library", self.units(), mod("a", units={"Tank": {"attack": {"multiply": 2}}}),
                             mod("b", units={"Tank": {"attack": {"add": 5}}}))
         self.assertEqual(units["Tank I"]["attack"], 25)
+
+    def test_a_formula_calculates_each_level_and_a_change_of_one_level_applies_last(self):
+        units = self.change("unit_library", self.units(), mod(units={"Tank II": {"attack": {"add": 1}},
+                                                                     "Tank": {"attack": {"formula": "first * 2 ^ level + levels"}}}))
+        self.assertEqual([stats["attack"] for stats in units.values()], [22, 43, 10])
+        # One level can have a formula too, with the same meaning of the words.
+        units = self.change("unit_library", self.units(), mod(units={"Tank II": {"attack": {"formula": "level * 100 + levels"}}}))
+        self.assertEqual([stats["attack"] for stats in units.values()], [10, 202, 10])
+
+    def test_a_formula_uses_the_value_after_earlier_mods_and_keeps_the_limits_of_a_value(self):
+        units = self.change("unit_library", self.units(), mod("a", units={"Tank": {"attack": {"multiply": 2}}}),
+                            mod("b", units={"Tank": {"attack": {"formula": "game + 0.6"}, "health": {"formula": "-level"}}}))
+        self.assertEqual([stats["attack"] for stats in units.values()], [21, 21, 10])
+        for name in ("Tank I", "Tank II"):
+            self.assertIsInstance(units[name]["attack"], int)
+            self.assertEqual(units[name]["health"], mod_changes.changed_value(100, -1, mod_changes.field_minimum(units[name], "health")))
+
+    def test_a_formula_with_a_mistake_changes_no_level_and_is_reported(self):
+        # The third one has a result for the first level only.
+        for change in ({"formula": "game *"}, {"formula": "speed"}, {"formula": "game / (2 - level)"}, {"formula": 5}, {"formula": "game", "add": 1}):
+            with self.subTest(change=change):
+                units = self.change("unit_library", self.units(), mod(units={"Tank": {"attack": change, "health": 7}}))
+                self.assertEqual([(stats["attack"], stats["health"]) for stats in units.values()], [(10, 7), (10, 7), (10, 100)])
+                self.assertEqual(len(mod_changes.problems("probe")), 1)
+
+    def test_a_formula_uses_the_year_of_the_research_after_the_changes_of_the_mod(self):
+        tree = queries.read_shipped_json("tech_tree")
+        for cache_key, file_name in (("unit_library", "units"), ("building_library", "buildings")):
+            for own_family, techs in mod_changes.research_items()[file_name].items():
+                library = queries.read_shipped_json(cache_key)
+                names = [name for name, entry in library.items() if mod_changes.content_family(cache_key, name, entry) == own_family]
+                if not names or not techs:
+                    continue
+                field = next(iter(mod_changes.number_fields(library[names[0]])))
+                with self.subTest(family=own_family):
+                    tech, level, _gate = mod_items.research_level(library[names[0]])
+                    changes = mod(**{file_name: {own_family: {field: {"formula": "year"}}}, "research": {tech: {"years": {"add": 1}}}})
+                    self.change(cache_key, library, changes)
+                    self.assertEqual(library[names[0]][field], tree[tech]["years"][level - 1] + 1)
+
+    def test_rules_and_research_refuse_a_formula(self):
+        with self.assertRaises(ValueError):
+            mod_changes.changed_value(10, {"formula": "game"})
 
     def test_a_dotted_field_reaches_nested_values(self):
         tree = {"training": {"cost": 5, "unit_training": {"health": 100}, "bonuses": [{"outputs": {"fuel": 1}}]}}

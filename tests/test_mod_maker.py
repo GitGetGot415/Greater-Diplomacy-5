@@ -14,7 +14,7 @@ import mod_loader
 import modding
 from data import mod_changes, mod_items, queries, research_display
 from data.session_state import REALTIME, TOURNAMENT
-from screens.editors import mod_maker, mod_maker_items, mod_maker_list
+from screens.editors import mod_maker, mod_maker_formula, mod_maker_items, mod_maker_list
 from ui import dialogs
 from ui.dialogs.file_browser_screen import FileBrowserScreen
 from ui.navigation import modal_stack
@@ -731,6 +731,181 @@ class NewItemEditorTests(ModMakerScreenTestCase):
         self.assertEqual(screen.new_values(health)[1], 9)
         self.assertTrue(screen.save())
         self.assertEqual(self.data_file("units"), {members[1]: {"health": {"set": 9}}})
+
+    def open_formula(self, category="units", field="health"):
+        """(screen, item, path) with the open, empty formula of an item with levels and research."""
+        screen = self.open(category=category)
+        item = next(name for name, levels in screen._members().items()
+                    if len(levels) > 2 and screen.content.techs(category, name) and field in queries.read_shipped_json(f"{category[:-1]}_library")[levels[0]])
+        screen.select_item(item)
+        path = category, item, field
+        while screen._operation(path) != mod_changes.FORMULA:
+            screen.next_operation(path)
+        return screen, item, path
+
+    @staticmethod
+    def value_row(screen, path):
+        return next(row for row in screen.value_rows() if row.path == path)
+
+    @staticmethod
+    def type_keys(screen, text="", key=0):
+        for letter in text or ("",):
+            screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=key, unicode=letter, mod=0)])
+
+    def test_a_typed_formula_shows_the_values_that_the_game_gets(self):
+        turn_on(self.mod_id)
+        for category, field in (("units", "health"), ("buildings", "cost_materials")):
+            with self.subTest(category=category):
+                screen, item, path = self.open_formula(category, field)
+                self.assertFalse(screen.has_change(self.value_row(screen, path)))
+                self.type_keys(screen, "first * 1.05 ^ level + year")
+                self.assertIsNone(screen.problem())
+                screen.draw(self.surface)
+                # One level can still have its own value.
+                level = screen.level_names()[1]
+                screen.show_level(level)
+                self.assertTrue(screen.has_change(self.value_row(screen, (category, level, field))))
+                screen.type_value((category, level, field), "7")
+                screen.show_level("")
+                shown = screen.new_values(self.value_row(screen, path))
+                self.assertTrue(screen.save())
+                self.assertEqual(self.data_file(category)[item], {field: {"formula": "first * 1.05 ^ level + year"}})
+                library = queries.get_unit_library() if category == "units" else queries.get_building_library()
+                self.assertEqual([library[name][field] for name in screen.level_names()], shown)
+                self.assertEqual(shown[1], 7)
+                self.assertEqual(mod_changes.problems(self.mod_id), [])
+
+    def test_every_example_works_for_every_value_with_levels(self):
+        screen = self.open()
+        for category in ("units", "buildings"):
+            screen.select_category(category)
+            item = max(screen._members(), key=lambda name: len(screen._members()[name]))
+            screen.select_item(item)
+            for row in screen.value_rows():
+                if row.is_flag or not row.names:
+                    continue
+                for name, text in mod_maker_formula.EXAMPLES:
+                    with self.subTest(item=item, row=row.label, example=name):
+                        screen.set_formula(row.path, text)
+                        self.assertEqual(len(screen.new_values(row)), len(row.values))
+        screen, _item, path = self.open_formula()
+        with mock.patch.object(mod_maker_formula.pickers, "open_listbox_selector") as picker:
+            self.press(screen, "Examples")
+        picker.call_args.args[4](mod_maker_formula.EXAMPLES[0][1])
+        self.assertEqual(screen.change_at(path), {"formula": mod_maker_formula.EXAMPLES[0][1]})
+        # The player continues in the field of the example.
+        self.type_keys(screen, " + 1")
+        self.assertEqual(screen.change_at(path), {"formula": mod_maker_formula.EXAMPLES[0][1] + " + 1"})
+
+    def test_a_mistake_in_a_formula_stays_in_the_draft_and_shows_until_it_is_right(self):
+        screen, _item, path = self.open_formula()
+        self.type_keys(screen, "(game")
+        self.assertIn(")", screen.problem())
+        with self.assertRaises(ValueError):
+            screen.new_values(self.value_row(screen, path))
+        screen.draw(self.surface)
+        self.assertEqual(screen.change_at(path), {"formula": "(game"})
+        self.type_keys(screen, ")")
+        self.assertIsNone(screen.problem())
+        self.assertEqual(screen.new_values(self.value_row(screen, path)), self.value_row(screen, path).values)
+
+    def test_a_number_and_a_formula_come_back_when_the_operation_changes(self):
+        screen, _item, path = self.open_formula()
+        screen.reset_value(path)
+        game = self.value_row(screen, path).values
+        for operation, number in (("set", "50"), ("multiply", "2"), ("add", "-3")):
+            with self.subTest(operation=operation):
+                screen.reset_value(path)
+                screen._operations[path] = operation
+                screen.type_value(path, number)
+                number_values = screen.new_values(self.value_row(screen, path))
+                while screen._operation(path) != mod_changes.FORMULA:
+                    screen.next_operation(path)
+                kept = screen.change_at(path)["formula"]
+                if operation == "add":
+                    # The formula starts with the same result as the number.
+                    self.assertEqual(screen.new_values(self.value_row(screen, path)), number_values)
+                screen.formula.type(kept + " + 1")
+                screen.next_operation(path)
+                self.assertEqual(screen.change_at(path), {mod_changes.OPERATIONS[0]: float(number)})
+                while screen._operation(path) != mod_changes.FORMULA:
+                    screen.next_operation(path)
+                self.assertEqual(screen.change_at(path), {"formula": kept + " + 1"})
+        screen.reset_value(path)
+        self.assertFalse(screen.has_unsaved_changes())
+        self.assertEqual(self.value_row(screen, path).values, game)
+
+    def test_the_formula_area_opens_and_closes_without_a_change_of_the_mod(self):
+        screen, item, path = self.open_formula()
+        self.type_keys(screen, "game + 1")
+        change = screen.change_at(path)
+
+        def fields():
+            return [element for element in screen.elements if isinstance(element, TextField) and element.text == "game + 1"]
+
+        for close in (lambda: self.type_keys(screen, key=pygame.K_RETURN), lambda: self.press(screen, "Done"),
+                      lambda: (screen.show("rules"), screen.show("units", item))):
+            self.assertEqual(len(fields()), 1)
+            self.assertTrue(fields()[0].active)
+            close()
+            screen.draw(self.surface)
+            self.assertEqual(fields(), [])
+            self.assertEqual(screen.change_at(path), change)
+            screen.formula.open(path)
+        # The page of the last value also has space for the area, and the page gets shorter again.
+        rows = [row for row in screen.value_rows() if row.names and not row.is_flag]
+        screen.formula.close()
+        limit = screen.pane("values").limit
+        while screen._operation(rows[-1].path) != mod_changes.FORMULA:
+            screen.next_operation(rows[-1].path)
+        self.assertTrue(screen.values_rect.contains(screen._formula_area[1]))
+        self.assertLess(screen.pane("values").limit, limit)
+        screen.pane("values").value = screen.pane("values").limit
+        screen.formula.close()
+        self.assertEqual(screen.pane("values").limit, limit)
+        self.assertGreaterEqual(screen.pane("values").value, limit)
+
+    def test_a_new_unit_with_its_own_research_can_use_a_formula(self):
+        turn_on(self.mod_id)
+        screen = self.open(category="units")
+        mod_maker_items.add_item(screen, "units", "Probe Tank", self.family("units", 3))
+        screen.type_levels("3")
+        path = "units", "Probe Tank", "health"
+        while screen._operation(path) != mod_changes.FORMULA:
+            screen.next_operation(path)
+        self.type_keys(screen, "level * 1000 + year")
+        shown = screen.new_values(self.value_row(screen, path))
+        self.assertTrue(screen.save())
+        library = queries.get_unit_library()
+        self.assertEqual([library[name]["health"] for name in screen.level_names()], shown)
+        self.assertEqual(mod_changes.problems(self.mod_id), [])
+        # One level needs no formula area, but the formula still gives its value.
+        screen.type_levels("1")
+        screen.draw(self.surface)
+        self.assertIsNone(screen._formula_area)
+        self.assertEqual(len(screen.new_values(self.value_row(screen, path))), 1)
+
+    def test_only_a_value_with_levels_gets_a_formula(self):
+        screen, _item, path = self.open_formula()
+        level = screen.level_names()[1]
+        cases = [(path[0], level, path[2])]
+        screen.show_level(level)
+        tech = screen.content.techs("units", screen.item)[0]
+        cases.append(("research", tech, "cost"))
+        for case in cases:
+            with self.subTest(path=case):
+                found = set()
+                for _step in range(5):
+                    screen.next_operation(case)
+                    found.add(screen._operation(case))
+                self.assertEqual(found, set(mod_changes.OPERATIONS))
+        # A mod made by hand can have a formula for one level. The page shows its result, and Reset removes it.
+        screen.set_change(cases[0], {"formula": "level * 100"})
+        screen.refresh_ui()
+        screen.draw(self.surface)
+        self.assertEqual(screen.new_values(self.value_row(screen, cases[0])), [200])
+        screen.reset_value(cases[0])
+        self.assertIsNone(screen.change_at(cases[0]))
 
     def test_the_list_of_levels_marks_each_one_with_its_own_change(self):
         screen = self.open(category="units")

@@ -11,6 +11,8 @@ A mod's data folder holds up to one file per kind of content. Each file names on
 
 In units and buildings, a name is a family or one exact entry. Exact entries apply after families.
 A dot reads a value inside another value. A plain value means "set". Multiply runs before add.
+{"formula": "first * 1.05 ^ (level - 1)"} calculates the value of every level of a unit or building. FORMULA_WORDS has
+its words, and data/formulas.py reads it.
 Changes run in mod order, so several mods can change the same value.
 
 A name with a based_on field is a new unit or building. data/mod_items.py makes it. All mods add their items before the
@@ -37,7 +39,7 @@ from typing import NamedTuple
 import mod_javascript
 import mod_loader
 import modding
-from data import mod_items
+from data import formulas, mod_items
 
 #: {JSON cache key: name of the mod file that changes it}
 CONTENT_FILES = {"unit_library": "units", "building_library": "buildings", "tech_tree": "research", "ai_responses": "text"}
@@ -45,6 +47,11 @@ RULES_FILE = "rules"
 RESEARCH_FILE = CONTENT_FILES["tech_tree"]
 DISPLAY_FILE = "research_display"
 OPERATIONS = ("set", "multiply", "add")
+#: The operation that calculates every level of a unit or building. It cannot be together with OPERATIONS.
+FORMULA = "formula"
+#: {word that a formula can use: its meaning}
+FORMULA_WORDS = {"level": "this level", "levels": "number of levels", "game": "the game's value", "first": "value at level 1",
+                 "year": "year of this level"}
 #: The years that a mod can type for a level. Every year has four digits.
 YEAR_LIMITS = (1000, 9999)
 
@@ -296,6 +303,54 @@ def changed_value(value, change, minimum=None, maximum=None):
     return result
 
 
+def is_formula(change):
+    return isinstance(change, dict) and FORMULA in change
+
+
+@functools.lru_cache(maxsize=256)
+def _read_formula(text):
+    return formulas.Formula(text, FORMULA_WORDS)
+
+
+def level_values(entries, field):
+    """{name: value} of one field in the levels that have it. `entries` has {name: stats} of all levels in order."""
+    values = {name: field_value(entry, field) for name, entry in entries.items()}
+    return {name: float(value) if field in DECIMAL_STATS else value for name, value in values.items() if value is not None}
+
+
+def formula_values(entries, values, field, change, read_tree):
+    """{name: new value} of one field in every level of a unit or building, after a change with a formula.
+
+    `values` are the level_values before the change. `read_tree` returns the tech tree for the years.
+    Raises FormulaError for a mistake in one level, so a change never reaches only some levels.
+    """
+    if len(change) > 1:
+        raise formulas.FormulaError("a formula must be the only change of a value")
+    formula = _read_formula(change[FORMULA])
+    if not all(map(_is_number, values.values())):
+        raise formulas.FormulaError("only a number can use a formula")
+    results = {}
+    for level, (name, value) in enumerate(values.items(), 1):
+        words = {"level": level, "levels": len(values), "game": value, "first": next(iter(values.values()))}
+        try:
+            if "year" in formula.words:
+                words["year"] = _level_year(entries[name], read_tree())
+            result = formula.value(words)
+        except formulas.FormulaError as problem:
+            raise formulas.FormulaError(f"level {level}: {problem}") from None
+        results[name] = changed_value(value, result, field_minimum(entries[name], field))
+    return results
+
+
+def _level_year(entry, tree):
+    """The year of the research that unlocks a unit or building."""
+    tech, level, _gate = mod_items.research_level(entry)
+    years = shown_years(tree[tech]) if tech else ()
+    if not 0 < level <= len(years):
+        raise formulas.FormulaError("there is no year without research")
+    return years[level - 1]
+
+
 def _changed_text(value, new):
     if isinstance(value, bool) or value is None:
         if type(new) is not type(value):
@@ -373,7 +428,16 @@ def apply_changes(cache_key, library, mods, report=lambda mod_id, file_name, mes
     mod_items.add_items(cache_key, library, [addition.item for addition in additions if addition.item])
     if cache_key == "unit_library":
         _move_unit_years(library, mods)
-    mods = [mod for mod in mods if file_name in mod.data]
+
+    @functools.cache
+    def read_tree():
+        """The tech tree after all mods, for the formulas that use years."""
+        from data import queries
+        tree = queries.read_shipped_json("tech_tree")
+        apply_changes("tech_tree", tree, all_mods)
+        return tree
+
+    all_mods, mods = mods, [mod for mod in mods if file_name in mod.data]
     if not mods:
         return
     families = {}
@@ -399,22 +463,32 @@ def apply_changes(cache_key, library, mods, report=lambda mod_id, file_name, mes
             elif cache_key == "tech_tree":
                 _change_research(library[name], name, fields, messages)
             else:
-                _change_fields(library, members, name, fields, file_name, messages)
+                family = families[content_family(cache_key, members[0], library[members[0]])]
+                _change_fields(library, members, family, name, fields, file_name, messages, read_tree)
         report(mod.id, file_name, messages)
     if cache_key == "tech_tree":
         _leave_out_late_levels(library)
 
 
-def _change_fields(library, members, name, fields, file_name, messages):
+def _change_fields(library, members, family, name, fields, file_name, messages, read_tree):
+    """Change some entries of a library. `family` has all levels, because a formula of one level also uses the others."""
     # A unit without a bombardment attack starts from its regular attack. That is the value before this list of changes,
     # as the Mod Maker shows it, so the order in the file makes no difference.
     for field, change in sorted(fields.items(), key=lambda item: item[0] != "bombard_attack"):
         if field in mod_items.ITEM_FIELDS and mod_items.is_new_item(fields):
             continue
         error, changed = f"there is no {field}", False
+        new_values = {}
+        if is_formula(change):
+            try:
+                entries = {level: library[level] for level in family}
+                new_values = formula_values(entries, level_values(entries, field), field, change, read_tree)
+            except ValueError as problem:
+                messages.append(f"{file_name}: {name}: {field}: {problem}")
+                continue
         for member in members:
             try:
-                changed |= change_field(library[member], field, change)
+                changed |= change_field(library[member], field, new_values.get(member, change))
             except ValueError as problem:
                 error = f"{field}: {problem}"
         if not changed:
