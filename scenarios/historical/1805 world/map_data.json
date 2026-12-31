@@ -52421,7 +52421,7 @@
     "orders": [],
     "buildings": ["Basic Factory", "Basic Recruitment Center"],
     "resources": {},
-    "cores": ["United Kingdom", "Aboriginals"],
+    "cores": ["Aboriginals"],
     "json_key": "(67, 8, 0)",
     "map_color": [67, 8, 0]
   },
@@ -53364,7 +53364,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["United Kingdom", "Aboriginals"],
+    "cores": ["Aboriginals"],
     "json_key": "(113, 8, 0)",
     "map_color": [113, 8, 0]
   },
@@ -53398,7 +53398,7 @@
     "orders": [],
     "buildings": [],
     "resources": {},
-    "cores": ["United Kingdom", "Aboriginals"],
+    "cores": ["Aboriginals"],
     "json_key": "(115, 8, 0)",
     "map_color": [115, 8, 0]
   },
