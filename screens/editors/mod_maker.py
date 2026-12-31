@@ -194,6 +194,7 @@ class ModMakerScreen(ModalScreen):
         self.name_edit = NameEdit(self)
         #: The open items, from left to right, and the one that the player sees. The details are not one of them.
         self.editor_tabs, self.active_tab = [], None
+        self._shows_research = False
         self.category = "details"
         self.manifest = dict.fromkeys((key for key, _label, _height in DETAILS), "")
         self.refresh_ui()

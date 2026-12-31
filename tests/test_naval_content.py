@@ -317,6 +317,12 @@ class NavalScreenTests(unittest.TestCase):
         finally:
             research.start_research(game)
 
+    @staticmethod
+    def purchase_button(production, name):
+        """The button that buys a ship. It shows the full name, or the short name when the full name does not fit."""
+        labels = {queries.get_unit_display_name(name), queries.get_condensed_unit_name(name)}
+        return next(button for button in production.elements if getattr(button, "text", "") in labels)
+
     def test_new_ship_levels_can_be_researched_and_purchased_through_screen_callbacks(self):
         from tests import app_harness
 
@@ -357,8 +363,7 @@ class NavalScreenTests(unittest.TestCase):
                     country["research"] = queries.edited_research_levels(country["research"], tech, level, True, tree)
                     country["research_queue"] = []
                     production.start_with_province(province, game)
-                    next(button for button in production.elements
-                         if getattr(button, "text", "") == queries.get_condensed_unit_name(name)).callback()
+                    self.purchase_button(production, name).callback()
                     self.assertEqual(province["unit_queue"][-1]["unit_type"], name)
         finally:
             research.start_research(game)
@@ -390,8 +395,7 @@ class NavalScreenTests(unittest.TestCase):
                     self.assertEqual([node["year"] for node in nodes], queries.get_tech_tree(game)[tech]["years"])
                     country["research"] = queries.edited_research_levels({}, tech, 1, True)
                     production.start_with_province(province, game)
-                    button = next(button for button in production.elements
-                                  if getattr(button, "text", "") == queries.get_condensed_unit_name(name))
+                    button = self.purchase_button(production, name)
                     before = copy.deepcopy(country)
                     button.callback()
                     self.assertEqual(province["unit_queue"][-1]["unit_type"], name)
