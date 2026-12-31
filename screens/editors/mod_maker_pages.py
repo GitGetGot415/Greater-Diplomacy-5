@@ -495,7 +495,7 @@ class CodePage(Page):
     #: The "|" between the search in the open file and the searches in the game's code.
     SEPARATOR_W = 6
     #: {language of the mod: the color of the Type button}
-    LANGUAGE_COLORS = {"python": "blue", "javascript": "yellow"}
+    LANGUAGE_COLORS = {"python": "blue", "javascript": "blue"}
     HELP_W, HELP_H = c.SIZES["scenario_setting_info"]
     #: The button that opens the search in the open file. The search takes its place.
     FIND_OPEN_W = 70
