@@ -1972,35 +1972,20 @@ def report_release_territory_losses(context):
         send_game_notice(context, receiver, content, action=RELEASE_LOST_TERRITORY_ACTION)
 
 
-def _process_scheduled_ai_attache_revocations(context):
-    """Apply the AI hosts' attaché revocations from the previous turn."""
-    world_state = world_for(context)
-    for sender, host in military_attaches.process_scheduled_revocations(
-            world_state.nation_data):
-        cause = "for supporting its enemy"
-        content = "Your military attaché has been revoked because you are supporting a country we are fighting."
-        reason = military_attaches.allied_conflict_reason(sender, host, world_state.nation_data)
-        if reason:
-            cause = "because their sides are at war"
-            content = ai_prompts.AI_FALLBACK_RESPONSES["ALLIED_CONFLICT_ATTACHE_REVOKED"].format(reason=reason)
-        log_global_event(world_state.nation_data, f"{host} has revoked {sender}'s military attaché {cause}.")
-        send_message(context, host, sender, content,
-                     "DIPLOMACY", extra={"action": military_attaches.REVOKE_ACTION})
-
-
-def _process_scheduled_ai_volunteer_send_homes(context):
-    """Apply the AI hosts' volunteer return orders from the previous turn."""
-    world_state = world_for(context)
-    for donor, host in volunteers.process_scheduled_send_homes(context):
-        cause = "for supporting its enemy"
-        content = "Your volunteer divisions are being sent home because you are supporting a country we are fighting."
-        reason = military_attaches.allied_conflict_reason(donor, host, world_state.nation_data)
-        if reason:
-            cause = "because their sides are at war"
-            content = ai_prompts.AI_FALLBACK_RESPONSES["ALLIED_CONFLICT_VOLUNTEERS_SENT_HOME"].format(reason=reason)
-        log_global_event(world_state.nation_data, f"{host} has sent {donor}'s volunteer divisions home {cause}.")
-        send_message(context, host, donor, content,
-                     "DIPLOMACY", extra={"action": volunteers.SEND_HOME_ACTION})
+def _end_conflicting_support(context):
+    """Apply the attaché revocations and volunteer returns that AI hosts scheduled on the previous turn."""
+    nation_data = world_for(context).nation_data
+    for ended, event, text_key, action in (
+            (military_attaches.process_scheduled_revocations(nation_data),
+             "{host} has revoked {sender}'s military attaché", "ATTACHE_REVOKED", military_attaches.REVOKE_ACTION),
+            (volunteers.process_scheduled_send_homes(context),
+             "{host} has sent {sender}'s volunteer divisions home", "VOLUNTEERS_SENT_HOME", volunteers.SEND_HOME_ACTION)):
+        for sender, host in ended:
+            reason = military_attaches.allied_conflict_reason(sender, host, nation_data)
+            cause = "because their sides are at war" if reason else "for supporting its enemy"
+            text = ai_prompts.AI_FALLBACK_RESPONSES[f"{'ALLIED_CONFLICT' if reason else 'ENEMY_SUPPORT'}_{text_key}"]
+            log_global_event(nation_data, f"{event.format(host=host, sender=sender)} {cause}.")
+            send_message(context, host, sender, text.format(reason=reason), "DIPLOMACY", extra={"action": action})
 
 
 def reconcile_ai_wartime_access(context):
@@ -2022,22 +2007,12 @@ def reconcile_ai_wartime_access(context):
                              "DIPLOMACY", extra={"action": "REVOKE_MILITARY_ACCESS"})
 
 
-def _schedule_conflicting_ai_attache_revocations(context):
-    """Record new AI attaché conflicts for processing on the next turn."""
-    world_state = world_for(context)
-    human_hosts = set(session_for(context).active_players)
-    human_hosts.add(session_for(context).player_country)
-    military_attaches.schedule_conflict_revocations_for_ai_hosts(
-        world_state.nation_data, human_hosts)
-
-
-def _schedule_conflicting_ai_volunteer_send_homes(context):
-    """Record AI volunteer conflicts for processing on the next turn."""
-    world_state = world_for(context)
-    human_hosts = set(session_for(context).active_players)
-    human_hosts.add(session_for(context).player_country)
-    volunteers.schedule_conflict_send_homes_for_ai_hosts(
-        world_state.nation_data, human_hosts)
+def _schedule_conflicting_support_ends(context):
+    """Record new AI attaché and volunteer conflicts for processing on the next turn."""
+    nation_data, session = world_for(context).nation_data, session_for(context)
+    human_hosts = {*session.active_players, session.player_country}
+    military_attaches.schedule_conflict_revocations_for_ai_hosts(nation_data, human_hosts)
+    volunteers.schedule_conflict_send_homes_for_ai_hosts(nation_data, human_hosts)
 
 
 async def process_diplomacy_turn(context):
@@ -2053,8 +2028,7 @@ async def _process_diplomacy_turn(context):
     _close_obsolete_requests(context)
     _decay_modifiers_and_truces(context)
     volunteers.tick(context)
-    _process_scheduled_ai_attache_revocations(context)
-    _process_scheduled_ai_volunteer_send_homes(context)
+    _end_conflicting_support(context)
     # Ages every faction member's claim on the leadership. Before anything acts,
     # so the button a player sees, the number an AI decides on and the state a
     # claim executes against are one measurement rather than three.
@@ -2108,5 +2082,4 @@ async def _process_diplomacy_turn(context):
     war_actions.reconcile_military_access(world_state.nation_data)
     reconcile_ai_wartime_access(context)
     military_attaches.reconcile(world_state.nation_data)
-    _schedule_conflicting_ai_attache_revocations(context)
-    _schedule_conflicting_ai_volunteer_send_homes(context)
+    _schedule_conflicting_support_ends(context)

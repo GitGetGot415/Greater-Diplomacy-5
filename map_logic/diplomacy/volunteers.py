@@ -51,11 +51,7 @@ def can_offer(context, donor, host, *, scripted=False):
 
 def ai_can_accept(donor, host, nation_data):
     """AI-only acceptance rule for a volunteer offer."""
-    legal, reason = is_eligible(donor, host, nation_data)
-    if not legal:
-        return False, reason
-    reason = military_attaches.conflict_reason(donor, host, nation_data)
-    return not reason, reason
+    return military_attaches.ai_can_accept(donor, host, nation_data, is_eligible)
 
 
 def _is_land(unit, context=None):
@@ -369,53 +365,16 @@ def send_home_by_host(context, host, donor):
 
 
 def schedule_conflict_send_homes_for_ai_hosts(nation_data, human_hosts=()):
-    """Schedule AI hosts to return volunteers of donors that aid their enemies or are on their side.
-
-    Decisions use the same snapshot for every host, then return orders resolve
-    on the following turn. That preserves simultaneous diplomacy: two hostile
-    hosts can both accept offers before either learns of the other mission.
-    """
-
-    human_hosts = set(human_hosts)
-    missions_snapshot = {
-        donor: dict(missions(nation_data, donor))
-        for donor in nation_data
-    }
-    to_send_home = [
-        (donor, host)
-        for donor, donor_missions in missions_snapshot.items()
-        for host, mission in donor_missions.items()
-        if isinstance(mission, dict)
-        and mission.get("state") in (OUTBOUND, DEPLOYED)
-        and host not in human_hosts
-        and military_attaches.conflict_reason(donor, host, nation_data)
-    ]
-    scheduled = []
-    for donor, host in to_send_home:
-        host_data = nation_data.get(host, {})
-        pending = host_data.setdefault(PENDING_SEND_HOME_KEY, [])
-        if not isinstance(pending, list):
-            pending = host_data[PENDING_SEND_HOME_KEY] = []
-        if donor not in pending:
-            pending.append(donor)
-            scheduled.append((donor, host))
-    return scheduled
+    """Schedule AI hosts to return volunteers of donors that aid their enemies or are on their side."""
+    supports = [(donor, host) for donor in nation_data for host, mission in missions(nation_data, donor).items()
+                if isinstance(mission, dict) and mission.get("state") in (OUTBOUND, DEPLOYED)]
+    return military_attaches.schedule_conflict_ends(nation_data, PENDING_SEND_HOME_KEY, supports, human_hosts)
 
 
 def process_scheduled_send_homes(context):
     """Begin returns that AI hosts scheduled on the previous turn."""
-    world_state = world_for(context)
-    sent_home = []
-    for host, host_data in world_state.nation_data.items():
-        if not isinstance(host_data, dict):
-            continue
-        pending = host_data.pop(PENDING_SEND_HOME_KEY, [])
-        if not isinstance(pending, list):
-            continue
-        for donor in dict.fromkeys(pending):
-            if send_home_by_host(context, host, donor):
-                sent_home.append((donor, host))
-    return sent_home
+    return military_attaches.process_scheduled_ends(world_for(context).nation_data, PENDING_SEND_HOME_KEY,
+                                                    lambda host, donor: send_home_by_host(context, host, donor))
 
 
 def _finish_return(context, donor, host, mission):
