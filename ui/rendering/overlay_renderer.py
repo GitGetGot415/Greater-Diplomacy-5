@@ -207,16 +207,9 @@ class _UnitRenderIndex:
 def _unit_render_index(map_screen):
     """Return the unit index for the current presentation revision."""
     revision = map_screen._presentation_cache_revision
-    # Compatibility for render tools and test doubles predating view filters.
     view_filter = map_screen.unit_view_filter
     player_country = map_screen.session.player_country
     viewing_ai_moves = map_screen.session.viewing_ai_moves
-    # A real Map owns explicit invalidation boundaries.  Small test/editor
-    # doubles do not, so rebuild for them and reflect direct list mutations
-    # rather than retaining stale unit references.
-    if revision is None:
-        return _UnitRenderIndex(map_screen.world.map_data, view_filter, player_country, viewing_ai_moves, map_screen.world.nation_data)
-
     cached = map_screen._unit_render_index_cache
     cache_key = (revision, view_filter, player_country, viewing_ai_moves)
     if cached is not None and cached[0] == cache_key:
@@ -312,12 +305,9 @@ def _combat_information_available(map_screen, province_id):
 
 def strategic_detail_markers_are_visible(map_screen):
     """Whether unit-level strategic markers belong at the current zoom."""
-    # Lightweight query/render doubles without a camera retain the ordinary
-    # detailed presentation.  A live strategic map instead replaces combat
-    # and movement detail with formation markers once it reaches army-group
-    # zoom.
-    return (map_screen.camera is None
-            or not uses_compact_army_icons(map_screen))
+    # The map replaces combat and movement detail with formation markers at
+    # army-group zoom.
+    return not uses_compact_army_icons(map_screen)
 
 
 def combat_bubbles_are_visible(map_screen):
@@ -330,8 +320,7 @@ def _combat_records_for_unit_view(map_screen, records):
     if map_screen.unit_view_filter == "ALL":
         return records
     index = _unit_render_index(map_screen)
-    # Optional only for older render tools/test doubles. Live maps own this
-    # presentation cache and invalidate its unit index at state boundaries.
+    # The map discards this cache with its unit index at state boundaries.
     cached = map_screen._combat_unit_view_cache
     if cached is not None and cached[0] is records and cached[1] is index:
         return cached[2]
@@ -355,19 +344,14 @@ def combat_bubble_records(map_screen):
     # A combat forecast can simulate up to 100 volleys for every visible
     # clash.  It is presentation data during a planning turn, not animation
     # work: Map.invalidate_map_presentation_cache() advances this revision at
-    # every local-order, fog, map-layer, snapshot and turn boundary.  Small
-    # isolated render doubles intentionally have no revision and keep the
-    # straightforward uncached behaviour those callers expect.
-    revision = map_screen._presentation_cache_revision
-    cache_key = None
-    if revision is not None:
-        cache_key = (revision, map_screen.session.player_country,
-                     id(map_screen.visible_provinces),
-                     id(map_screen.partial_visible_provinces),
-                     c.BATTLE_DISPLAY_MODE)
-        cached = map_screen._combat_bubble_records_cache
-        if cached is not None and cached[0] == cache_key:
-            return _combat_records_for_unit_view(map_screen, cached[1])
+    # every local-order, fog, map-layer, snapshot and turn boundary.
+    cache_key = (map_screen._presentation_cache_revision, map_screen.session.player_country,
+                 id(map_screen.visible_provinces),
+                 id(map_screen.partial_visible_provinces),
+                 c.BATTLE_DISPLAY_MODE)
+    cached = map_screen._combat_bubble_records_cache
+    if cached is not None and cached[0] == cache_key:
+        return _combat_records_for_unit_view(map_screen, cached[1])
 
     player = map_screen.session.player_country
     records = []
@@ -418,8 +402,7 @@ def combat_bubble_records(map_screen):
             "orders_province_id": province["id"],
         })
 
-    if cache_key is not None:
-        map_screen._combat_bubble_records_cache = (cache_key, records)
+    map_screen._combat_bubble_records_cache = (cache_key, records)
     return _combat_records_for_unit_view(map_screen, records)
 
 

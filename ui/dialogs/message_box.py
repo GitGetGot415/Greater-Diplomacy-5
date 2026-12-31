@@ -716,7 +716,7 @@ class _NavigationIntroPopup:
         queries.save_cached_json("settings", settings)
 
     def dismiss(self):
-        if getattr(self.map_screen, "navigation_intro_popup", None) is self:
+        if self.map_screen.navigation_intro_popup is self:
             self.map_screen.navigation_intro_popup = None
 
     def _move_to(self, x, y):
@@ -811,9 +811,8 @@ class _NavigationIntroPopup:
             buttons = getattr(event, "buttons", ())
             middle_or_right_held = ((len(buttons) > 1 and buttons[1])
                                     or (len(buttons) > 2 and buttons[2])
-                                    or getattr(self.map_screen, "unit_selection_drag", None)
-                                    or getattr(getattr(self.map_screen, "camera", None),
-                                               "_middle_drag_last_pos", None) is not None)
+                                    or self.map_screen.unit_selection_drag
+                                    or self.map_screen.camera._middle_drag_last_pos is not None)
             if middle_or_right_held:
                 return False
             return self.rect.collidepoint(event.pos)

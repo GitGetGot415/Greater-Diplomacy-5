@@ -872,7 +872,7 @@ class _ArmyEditorModal(ModalScreen):
 
 def _visible(map_screen, orders_screen=None):
     """Return whether the army tray may occupy the current map workspace."""
-    if orders_screen is not None and getattr(orders_screen, "battle_screen", None) is not None:
+    if orders_screen is not None and orders_screen.battle_screen is not None:
         return False
     # The turn loading screen covers the map, so the tray has nothing to act on.
     if map_screen.session.ai_is_thinking or map_screen.session.is_refreshing:
@@ -893,12 +893,7 @@ def prepare(map_screen):
 
 
 def _refresh_presentation(map_screen):
-    # Lightweight UI test doubles do not provide the full map cache owner.
-    invalidate = getattr(map_screen, "invalidate_map_presentation_cache", None)
-    if invalidate is not None:
-        invalidate(orders_only=True)
-    else:
-        prepare(map_screen)
+    map_screen.invalidate_map_presentation_cache(orders_only=True)
 
 
 def _armies(map_screen, orders_screen=None):
@@ -906,7 +901,6 @@ def _armies(map_screen, orders_screen=None):
         return []
     armies = queries.get_armies(map_screen.session.player_country, map_screen.world.nation_data,
                                map_screen.world.map_data)
-    # Test doubles may omit cached presentation data. Real maps prepare it at state changes.
     unassigned = map_screen.unassigned_army_card
     cache_country = map_screen.unassigned_army_country
     return ([unassigned] + armies
@@ -933,7 +927,7 @@ def _create_rect(tray, armies, scroll_y):
 
 
 def _orders_can_manage_armies(map_screen, orders_screen):
-    return (orders_screen is not None and not getattr(orders_screen, "read_only", False)
+    return (orders_screen is not None and not orders_screen.read_only
             and map_screen.can_select_map_units())
 
 
@@ -981,7 +975,7 @@ def handle_event(map_screen, event, orders_screen=None):
             and map_screen._army_tray_right_click_active):
         map_screen._army_tray_right_click_active = False
         return True
-    if orders_screen is not None and getattr(orders_screen, "battle_screen", None) is not None:
+    if orders_screen is not None and orders_screen.battle_screen is not None:
         return False
     show_create = orders_screen is not None
     tray, armies = _layout(map_screen, show_create=show_create, orders_screen=orders_screen)
@@ -1066,7 +1060,7 @@ def handle_event(map_screen, event, orders_screen=None):
 
 
 def draw(map_screen, surface, orders_screen=None, selected_ids=None):
-    if orders_screen is not None and getattr(orders_screen, "battle_screen", None) is not None:
+    if orders_screen is not None and orders_screen.battle_screen is not None:
         return
     show_create = orders_screen is not None
     tray, armies = _layout(map_screen, show_create=show_create, orders_screen=orders_screen)

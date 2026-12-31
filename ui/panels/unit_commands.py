@@ -512,18 +512,13 @@ class UnitCommandControls:
         foreign units are -- every order-issuing method needs this check, not
         just the buttons that call it.
         """
-        # Lightweight UI test doubles omit optional mode/controller hooks.
-        map_ref = self.map_screen
         if queries.unit_is_air_drop_recovering(unit):
             return True
         if self.read_only:
             return True
         if not self._has_unit_command(unit):
             return True
-        can_command = getattr(map_ref, "can_select_map_units", None)
-        if can_command and not can_command():
-            return True
-        return False
+        return not self.map_screen.can_select_map_units()
 
     def _command_blocked(self, unit):
         """Like _command_blocked_silent, but also surfaces feedback to the player."""
@@ -1294,10 +1289,8 @@ class UnitCommandControls:
         # Exclude Orders turns a map-pan binding into main-map-only panning,
         # leaving that button free for the normal Orders move gesture.
         pan_buttons = map_input.mouse_buttons_for_map_panning(in_orders=True)
-        # ``camera`` is optional only for lightweight Orders test doubles;
-        # every playable map supplies it.
         camera = self.map_screen.camera
-        if (camera is not None and not getattr(event, "mobile_touch", False)
+        if (not getattr(event, "mobile_touch", False)
                 and not (event.type == pygame.MOUSEWHEEL and on_ui)):
             camera.handle_input(event, self.map_screen, on_ui, pan_buttons=pan_buttons)
             if (event.type == pygame.MOUSEBUTTONUP
@@ -1305,8 +1298,7 @@ class UnitCommandControls:
                     and map_input.mouse_button_has_action(event, "issue_orders")):
                 return
 
-        if camera is not None and event.type in (
-                pygame.MOUSEMOTION, pygame.MOUSEWHEEL, pygame.MOUSEBUTTONUP):
+        if event.type in (pygame.MOUSEMOTION, pygame.MOUSEWHEEL, pygame.MOUSEBUTTONUP):
             self._refresh_air_range_hover(event_pos)
 
         # Targeting is a modal map action. It must run before the normal
@@ -1702,7 +1694,6 @@ class UnitCommandControls:
     def _current_presentation_state(self):
         """Track map state boundaries, including authoritative multiplayer snapshots."""
         map_ref = self.map_screen
-        # Lightweight UI test maps can omit the map's cache revision and selection IDs.
         state = (map_ref._presentation_cache_revision,
                  map_ref.session.player_country, map_ref.world.time_manager.total_turns,
                  map_ref.session.tactical_mode, frozenset(map_ref.selected_unit_ids))

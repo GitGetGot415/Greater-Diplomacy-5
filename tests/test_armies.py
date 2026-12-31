@@ -1121,6 +1121,7 @@ class ArmyControlTests(unittest.TestCase):
             overlay_renderer.army_group_presentation(map_screen, combined_group, set())
             overlay_renderer.army_group_presentation(map_screen, first_only_group, set())
             second_province["units"].remove(second)
+            map_screen._presentation_cache_revision += 1
             _groups, moving, _suppressed = overlay_renderer.army_group_presentation(
                 map_screen, first_only_group, set())
 
@@ -1258,7 +1259,7 @@ class ArmyControlTests(unittest.TestCase):
             army_panel.prepare(map_stub)
         map_stub.assign_selection_to_army = assign_selection
         army_panel.prepare(map_stub)
-        orders = SimpleNamespace(read_only=False, refresh_ui=Mock())
+        orders = SimpleNamespace(read_only=False, battle_screen=None, refresh_ui=Mock())
         tray, armies = army_panel._layout(map_stub, show_create=True)
         army_index = next(index for index, item in enumerate(armies) if item["id"] == army["id"])
         card = map_top_right_layout.card_rect(tray, army_index, map_stub.scroll_state("army_panel").value)
@@ -1344,7 +1345,7 @@ class UnassignedArmyPanelTests(unittest.TestCase):
         army_panel.prepare(self.map)
         cached = self.map.unassigned_army_card
         before = copy.deepcopy((self.nations, self.world))
-        orders = SimpleNamespace(read_only=False)
+        orders = SimpleNamespace(read_only=False, battle_screen=None)
         with patch.object(queries, "get_unassigned_army", side_effect=AssertionError("frame scan")):
             for context in (None, orders):
                 c.apply_runtime_settings({"show_unclaimed": False})
@@ -1439,7 +1440,7 @@ class UnassignedArmyPanelTests(unittest.TestCase):
         army_panel._open_target_area(self.map, self.map.unassigned_army_card)
         self.assertIsNone(self.map.army_editor_state)
 
-        orders = SimpleNamespace(read_only=False, refresh_ui=Mock())
+        orders = SimpleNamespace(read_only=False, battle_screen=None, refresh_ui=Mock())
         self.map.selected_map_unit_ids = lambda: self.ids
         self.assertTrue(army_panel.handle_event(self.map, pygame.event.Event(
             pygame.MOUSEBUTTONDOWN, button=3, pos=card.center), orders))

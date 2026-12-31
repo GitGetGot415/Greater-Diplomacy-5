@@ -23,6 +23,7 @@ import data.constants as c
 from data.game_state import WorldState
 from data.session_state import LOCAL_PLAY, SessionState
 from data.state_access import StateAccess
+from ui.camera.camera_handler import MapCamera
 from ui.widgets.scroll_state import ScrollPaneOwner
 
 
@@ -52,6 +53,11 @@ UI_STATE = {
     "_tooltip_conversions": (None, None), "ready_btn_rect": None, "force_skip_btn_rect": None,
     "multi_turn_abort_btn_rect": None, "confirm_rect": None, "cancel_rect": None,
     "map_mode": "POLITICAL", "secondary_mode": "BLANK",
+    "hide_top_info": False, "unit_view_bar_offset": 0, "btn_setup_ironman_mode": None,
+    "_relation_indicator_cache": None, "_tooltip_tile_yields": None, "_tooltip_tile_is_core": True,
+    "_tooltip_building_stamp": None, "country_economy_summaries": {}, "navigation_intro_popup": None,
+    "_tooltip_building_yields": (), "_tooltip_output_multiplier": 1.0, "hovered_province": None,
+    "unit_selection_drag": None, "unassigned_army_card": None, "unassigned_army_country": None,
 }
 
 
@@ -68,6 +74,9 @@ def fill_state_defaults(target):
     for name, value in UI_STATE.items():
         if not hasattr(target, name):
             setattr(target, name, value)
+    if target.camera is None:
+        # A live map always has a camera. This one shows single units, not army icons.
+        target.camera = MapCamera(c.MAX_CAMERA_ZOOM)
     return target
 
 
@@ -110,6 +119,16 @@ class MapDouble(ScrollPaneOwner, StateAccess):
         for name, value in attributes.items():
             setattr(state_owner(self, name), name, value)
 
+    def can_select_map_units(self):
+        return True
+
+    def invalidate_map_presentation_cache(self, *, orders_only=False):
+        """Prepare the army cards again, as the live Map does after a unit or roster change."""
+        # The panel loads pygame modules, which the other stand-ins here do not need.
+        from ui.panels import army_panel
+        self._presentation_cache_revision += 1
+        army_panel.prepare(self)
+
 
 def map_double(**attributes):
     """Return a map double with live Map field defaults."""
@@ -136,6 +155,9 @@ def bare_orders_screen():
     screen._consume_bombard_target_release = False
     screen._air_target_records = []
     screen._air_target_mission = None
+    screen._air_range_input_key = None
+    screen._air_range_records = []
+    screen.battle_screen = None
     return screen
 
 

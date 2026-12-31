@@ -170,11 +170,11 @@ def _province_tooltip_lines(map_screen, prov):
             output_multiplier = map_screen._tooltip_output_multiplier
             if output_multiplier != 1.0:
                 lines.append(f"{output_multiplier:.0%} output during battle")
-            tile_yields = getattr(map_screen, "_tooltip_tile_yields", None)
+            tile_yields = map_screen._tooltip_tile_yields
             if tile_yields is None:
                 is_core, _territory, tile_yields = queries.ProvinceProduction(map_screen.world.nation_data, map_screen).tile_yield(prov)
             else:
-                is_core = getattr(map_screen, "_tooltip_tile_is_core", queries.has_core(owner_id, prov))
+                is_core = map_screen._tooltip_tile_is_core
             lines.append(
                 f"Province Yield: +{queries.format_number(tile_yields['manpower'])} Manpower, "
                 f"+{queries.format_number(tile_yields['materials'])} Materials, "

@@ -118,6 +118,7 @@ class Map(StateAccess, Screen):
     unit_view_animation_from = 1.0
     slider_num_players = None
     btn_unit_view_toggle = None
+    btn_setup_ironman_mode = None
     _ignore_left_until_release = False
     _ignore_right_until_release = False
     _unit_roster_cache = None
@@ -949,9 +950,7 @@ class Map(StateAccess, Screen):
         """
         self._presentation_cache_revision = (
             self._presentation_cache_revision + 1)
-        # Lightweight map doubles may not initialize hover presentation state.
-        if hasattr(self, "_tooltip_building_stamp"):
-            tooltip.prepare_building_yields(self)
+        tooltip.prepare_building_yields(self)
         self._combat_bubble_records_cache = None
         self._combat_unit_view_cache = None
         self._unit_render_index_cache = None
@@ -1014,7 +1013,7 @@ class Map(StateAccess, Screen):
                 self.MAP_LAYER_REFRESHERS[layer](self)
             except KeyError as error:
                 raise ValueError(f"Unknown map layer: {layer!r}") from error
-        if "fog" in layers and hasattr(self, "_tooltip_building_stamp"):
+        if "fog" in layers:
             tooltip.prepare_building_yields(self)
 
     def shown_map_layers(self, layers):
@@ -1251,10 +1250,7 @@ class Map(StateAccess, Screen):
         return True
 
     def is_unit_selected(self, unit):
-        selected = self.selected_unit_ids
-        # ``id(unit)`` remains accepted for lightweight legacy test doubles,
-        # while live maps use the persistent identity introduced for armies.
-        return unit.get("unit_id") in selected or id(unit) in selected
+        return unit.get("unit_id") in self.selected_unit_ids
 
     def clear_map_unit_selection(self):
         self.selected_unit_ids.clear()
@@ -1264,7 +1260,6 @@ class Map(StateAccess, Screen):
         """Remove specific stacks without disturbing selections elsewhere."""
         for unit in units:
             self.selected_unit_ids.discard(unit.get("unit_id"))
-            self.selected_unit_ids.discard(id(unit))
 
     def select_map_units(self, units, additive=False, *, sound_kind="select_unit"):
         """Select commandable units represented by one or more visible stacks."""

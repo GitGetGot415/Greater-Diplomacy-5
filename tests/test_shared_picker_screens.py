@@ -175,7 +175,7 @@ class OptionalMapStateTests(unittest.TestCase):
         self.assertIsNone(state.realtime_server_map)
         self.assertIsNone(state.realtime_match_metadata)
         self.assertIsNone(state.unit_event_filter_turn)
-        self.assertIsNone(state._presentation_cache_revision)
+        self.assertEqual(state._presentation_cache_revision, 0)
         self.assertIsNone(state._bilateral_response_indicator_cache)
         self.assertFalse(state.presentation_enabled)
 

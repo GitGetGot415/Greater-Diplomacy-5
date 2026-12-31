@@ -70,6 +70,7 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
         for target_enemies, mark in ((["Enemy"], "YES"), ([], "NO")):
             with self.subTest(mark=mark):
                 nations["Target"]["at_war_with"] = target_enemies
+                screen._presentation_cache_revision += 1
                 verdict = ai_evaluation.evaluate_verdict(nations, {}, "Target", "Sender", action)
                 map_buttons.set_bilateral_response_indicator(screen, button, "Target", action)
                 self.assertIs(button.right_image, screen.ai_response_images[mark])

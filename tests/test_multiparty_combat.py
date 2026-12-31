@@ -606,6 +606,7 @@ class PredictionBubbleTests(unittest.TestCase):
             with self.subTest(resolved=resolved):
                 if not resolved:
                     province["units"][0]["attack"] = 0
+                    screen._presentation_cache_revision += 1
                 with (patch.object(queries, "get_combat_predictions", return_value=[prediction]),
                       patch.object(overlay_renderer, "_simulate_combat",
                                    wraps=overlay_renderer._simulate_combat) as simulate,

@@ -52,8 +52,8 @@ class MapOrderTests(unittest.TestCase):
     def make_map(self):
         game = object.__new__(Map)
         p1, p2, p3 = province(1, [2]), province(2, [1, 3]), province(3, [2])
-        slow = {"owner": "A", "type": "Infantry", "speed": 1}
-        fast = {"owner": "A", "type": "Infantry", "speed": 2}
+        slow = {"owner": "A", "type": "Infantry", "speed": 1, "unit_id": "slow"}
+        fast = {"owner": "A", "type": "Infantry", "speed": 2, "unit_id": "fast"}
         p1["units"] = [slow]
         p2["units"] = [fast]
         game.world.map_data = {"one": p1, "two": p2, "three": p3}
@@ -66,11 +66,13 @@ class MapOrderTests(unittest.TestCase):
         game.world.time_manager = TimeHandler()
         game.world.unit_event_log = {"turn": game.world.time_manager.total_turns, "events": []}
         game.session.unit_event_read_turns = {}
-        game.selected_unit_ids = {id(slow), id(fast)}
+        game.selected_unit_ids = {slow["unit_id"], fast["unit_id"]}
         game.unit_selection_drag = None
         game._presentation_cache_revision = 0
         game._supply_presentation_drops = None
-        game.selected_province = None
+        game.selected_province = game.hovered_province = None
+        game._tooltip_building_stamp = None
+        game.secondary_mode = "UNITS"
         game.show_feedback = lambda _text: None
         return game, slow, fast, p3
 
@@ -109,7 +111,7 @@ class MapOrderTests(unittest.TestCase):
         self.assertFalse(game.click_select_map_units([slow]))
         self.assertEqual(game.selected_unit_records(), [])
 
-        game.selected_unit_ids = {id(slow)}
+        game.selected_unit_ids = {slow["unit_id"]}
         self.assertTrue(game.click_select_map_units([fast], additive=True))
         self.assertEqual({id(unit) for unit, _province in game.selected_unit_records()},
                          {id(slow), id(fast)})

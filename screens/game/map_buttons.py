@@ -844,8 +844,6 @@ def bilateral_response_forecast(map_screen, target, action):
 def cached_bilateral_response_forecast(map_screen, target, action):
     """Reuse proposal availability and forecasts until input or world state changes."""
     revision = map_screen._presentation_cache_revision
-    if revision is None or not hasattr(map_screen, "world"):
-        return bilateral_response_forecast(map_screen, target, action)
     world = map_screen.world
     stamp = (revision, world.diplomacy_revision, world.runtime_rules.revision,
              world.time_manager.total_turns, map_screen.session.player_country, tuple(map_screen.session.active_players))

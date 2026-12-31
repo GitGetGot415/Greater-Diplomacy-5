@@ -41,7 +41,7 @@ class StateAccess:
     ai_world = None
     random_settings = None
     unit_event_filter_turn = None
-    _presentation_cache_revision = None
+    _presentation_cache_revision = 0
     _bilateral_response_indicator_cache = None
     _scripted_response_indicator_cache = None
 

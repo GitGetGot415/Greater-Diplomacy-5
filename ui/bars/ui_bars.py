@@ -509,7 +509,6 @@ def get_sheared_checkerboard(tile, size, shear):
 
 def map_unit_view_toggle_rect(map_screen):
     """Return the visible filter toggle's input area, including when collapsed."""
-    # Lightweight screens without filter controls do not construct this button.
     if (not map_screen.unit_view_buttons
             or map_screen.hide_raised_rect):
         return None
@@ -519,15 +518,12 @@ def map_unit_view_toggle_rect(map_screen):
 
 def map_unit_view_bar_rect(map_screen):
     """Return the live unit-filter bar for drawing, layout and input."""
-    # Older tools/test doubles do not construct the map's filter controls.
     buttons = map_screen.unit_view_buttons
     if (not any(button.visible for button in buttons.values())
             or map_screen.hide_raised_rect):
         return None
     rect = map_screen.unit_view_bar_rect
-    # Older lightweight screens do not have animation state.
-    offset = getattr(map_screen, "unit_view_bar_offset", 0)
-    visible = rect.clip(rect.move(0, offset))
+    visible = rect.clip(rect.move(0, map_screen.unit_view_bar_offset))
     return visible if visible.height else None
 
 
@@ -540,8 +536,7 @@ def _draw_map_bar(surface, rect, style_name):
 def map_ironman_panel_rect(map_screen):
     if not map_screen.session.selection_mode:
         return None
-    # Lightweight map screens can omit the setup controls.
-    checkbox = getattr(map_screen, "btn_setup_ironman_mode", None)
+    checkbox = map_screen.btn_setup_ironman_mode
     if checkbox is None or not checkbox.visible:
         return None
     panel = checkbox.rect.copy()
@@ -563,8 +558,7 @@ def draw_ui_bars(map_screen, surface):
     if unit_view_rect is not None:
         old_clip = surface.get_clip()
         surface.set_clip(old_clip.clip(unit_view_rect))
-        offset = getattr(map_screen, "unit_view_bar_offset", 0)
-        _draw_map_bar(surface, map_screen.unit_view_bar_rect.move(0, offset), "unit_filter")
+        _draw_map_bar(surface, map_screen.unit_view_bar_rect.move(0, map_screen.unit_view_bar_offset), "unit_filter")
         surface.set_clip(old_clip)
     
     if not map_screen.session.selection_mode and not map_screen.hide_raised_rect:
