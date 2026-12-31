@@ -56,6 +56,7 @@ NOTHING = {"manpower": 0, "materials": 0, "fuel": 0}
 class ConstructionTests(unittest.TestCase):
     def build(self, provinces, stock, state, library=LIBRARY, extra=None):
         screen = map_double()
+        screen.world.scenario_settings["fog_of_war"] = False
         for prov in provinces + list(extra or ()):
             screen.world.map_data[str(prov["id"])] = prov
             screen.world.id_to_province[prov["id"]] = prov

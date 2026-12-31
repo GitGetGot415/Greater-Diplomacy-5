@@ -212,13 +212,14 @@ def health_after_strikes(context, country, units_info):
     if not strikes:
         return {}
     world_state = world_for(context)
-    visible = ai_world.for_screen(context).visible_provinces(country)
+    world = ai_world.for_screen(context)
+    visible = world.visible_provinces(country)
     interceptors = defaultdict(list)
     range_cache = {}
     for base in world_state.map_data.values():
         if visible is not None and base["id"] not in visible:
             continue
-        for unit in queries.visible_hostile_units(context, country, base):
+        for unit in world.visible_hostile_units(country, base):
             if (queries.air_unit_can_patrol(unit, context=context)
                     and queries.unit_target_damage_multiplier(unit, unit, air_to_air=True, context=context) > 1):
                 for tile in queries.get_air_targets(context, unit, base, "AIR_PATROL", cache=range_cache,
@@ -228,7 +229,7 @@ def health_after_strikes(context, country, units_info):
     for tile, wings in strikes.items():
         target = world_state.id_to_province[tile]
         wings = _after_interception(context, interceptors[tile], wings)
-        hostiles = queries.visible_hostile_units(context, country, target)
+        hostiles = world.visible_hostile_units(country, target)
         if wings and hostiles:
             damage = _projected_air_damage(context, wings, hostiles, target=target)
             health.update((id(unit), max(1, unit["health"] - damage[id(unit)]))
@@ -419,7 +420,7 @@ def assign_air_orders(context, country, units_info, *, factories=None, known_sup
         wings = strike_cover.get(target_id, []) + list(wings)
         key = (wing_key(wings), target_id)
         if key not in strike_scores:
-            opponents = queries.visible_hostile_units(context, country, target)
+            opponents = world.visible_hostile_units(country, target)
             strike_scores[key] = _air_exchange_value(context, wings, opponents, target=target)
         return strike_scores[key]
 

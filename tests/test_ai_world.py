@@ -318,6 +318,15 @@ class PerceptionTests(unittest.TestCase):
         world = self.world()
         self.assertEqual(world.perceived_military("Avaria", "Borland"), world.military("Borland"))
 
+    def test_only_units_outside_the_fog_are_visible(self):
+        borland, carrow = self.id_to_province[4]["units"]
+        world = self.world(visible={4})
+        self.assertEqual(world.visible_units("Avaria", self.id_to_province[4]), [borland, carrow])
+        self.assertEqual(world.visible_hostile_units("Avaria", self.id_to_province[4]), [borland])
+        self.assertEqual(world.visible_units("Avaria", self.id_to_province[5]), [])
+        self.assertEqual(world.visible_units("Avaria", self.id_to_province[1]), self.id_to_province[1]["units"],
+                         "a country always knows its own units")
+
     def test_hidden_armies_do_not_leak_into_the_estimate(self):
         hidden = {1, 2, 3, 4}  # Borland's tiles 5 and 6 are out of view
         before = self.world(visible=hidden).perceived_military("Avaria", "Borland")

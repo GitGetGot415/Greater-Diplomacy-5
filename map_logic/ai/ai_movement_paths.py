@@ -295,11 +295,10 @@ def compute_unsafe_waters(context, ai_name):
     unsafe_waters = {}
     world = ai_world.for_screen(context)
     for p in world.water_provinces:
-        # Hidden enemy submarines don't make a water tile read as patrolled --
-        # an AI that routed convoys around them would be reacting to a fleet
-        # it has no way of knowing is there.
-        visible_units = queries.filter_visible_units(p.get("units", []), ai_name, p, world_state.nation_data)
-        enemy_str = sum(u.get("attack", c.DEFAULT_UNIT_ATK) + u.get("defense", 0) for u in visible_units
+        # Enemy ships under fog and hidden submarines don't make a water tile
+        # read as patrolled -- an AI that routed convoys around them would be
+        # reacting to a fleet it has no way of knowing is there.
+        enemy_str = sum(u.get("attack", c.DEFAULT_UNIT_ATK) + u.get("defense", 0) for u in world.visible_units(ai_name, p)
                         if queries.are_at_war(ai_name, u.get("owner"), world_state.nation_data)
                         and queries.is_naval_unit(u.get("type", ""), context=context))
         if enemy_str > 0:
@@ -326,13 +325,11 @@ def threatened_coasts(context, ai_name, prov_ids, enemies):
     if not enemies or not prov_ids:
         return {}
     enemies = set(enemies)
-    visible = world.visible_provinces(ai_name)
     approaches = {tile for tile in world.water_ids
                   if any(world_state.id_to_province[near].get("owner") in enemies
                          for near in world.neighbor_ids.get(tile, ()) if near not in world.water_ids)
-                  or ((visible is None or tile in visible)
-                      and any(unit.get("type", "").startswith("Convoy")
-                              for unit in queries.visible_hostile_units(context, ai_name, world_state.id_to_province[tile])))}
+                  or any(unit.get("type", "").startswith("Convoy")
+                         for unit in world.visible_hostile_units(ai_name, world_state.id_to_province[tile]))}
     distances = dict(queries.tiles_in_reach(approaches, world.neighbor_ids.get, c.AI_NEARBY_SEA_TILES - 1, world.water_ids.__contains__))
     return {beach: entries for beach in prov_ids
             if (entries := {tile: distances[tile] for tile in world.neighbor_ids.get(beach, ()) if tile in distances})}
@@ -376,10 +373,11 @@ def hostile_positions(context, ai_name, hostile):
     positions = [(forecast.fighting_unit, forecast.end) for forecast in hostile if not forecast.removed]
     # Read the enemies once, because this visits every unit on the map.
     enemies = set(queries.get_enemies(ai_name, world_state.nation_data))
+    visible = world.visible_provinces(ai_name)
     for units in world.units_by_owner.values() if enemies else ():
         for unit, prov in units:
             if (queries.get_unit_combat_owner(unit) in enemies and id(unit) not in known and unit.get("health", 0) > 0
-                    and queries.is_unit_visible_to(unit, ai_name, prov, world_state.nation_data)):
+                    and queries.is_unit_visible_on_map(unit, ai_name, prov, world_state.nation_data, visible)):
                 positions.append((unit, prov["id"]))
     return positions
 
@@ -397,12 +395,12 @@ def bombardment_target(context, ai_name, prov, bomb_range):
     best_id, best_value = None, 0.0
     in_range = queries.get_bombardment_targets(prov, world_state.id_to_province, bomb_range)
 
+    world = ai_world.for_screen(context)
     for target_id in sorted(in_range):
         target = world_state.id_to_province.get(target_id)
         if not target:
             continue
-        visible_units = queries.filter_visible_units(target.get("units", ()), ai_name, target, world_state.nation_data)
-        value = sum(queries.calculate_unit_strength(u) for u in visible_units
+        value = sum(queries.calculate_unit_strength(u) for u in world.visible_units(ai_name, target)
                     if queries.are_at_war(ai_name, u.get("owner"), world_state.nation_data))
         if value > best_value:
             best_id, best_value = target_id, value

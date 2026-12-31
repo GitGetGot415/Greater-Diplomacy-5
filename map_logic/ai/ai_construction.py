@@ -275,12 +275,12 @@ def _is_frontline(context, ai_name, prov):
     world_state = world_for(context)
     if queries.is_nation_in_combat_here(ai_name, prov, world_state.nation_data):
         return True
+    world = ai_world.for_screen(context)
     for n_id in prov.get("neighbors", []):
         n_prov = world_state.id_to_province.get(n_id)
         if not n_prov:
             continue
-        visible_units = queries.filter_visible_units(n_prov.get("units", []), ai_name, n_prov, world_state.nation_data)
-        for u in visible_units:
+        for u in world.visible_units(ai_name, n_prov):
             if queries.are_at_war(ai_name, u.get("owner"), world_state.nation_data):
                 return True
     return False
@@ -429,7 +429,7 @@ def _panic_build_and_tally_forces(context, ai_name, data, my_provs, unit_library
     type_counts = Counter()
     land_border_count = 0
     sea_border_count = 0
-    own_units = None
+    world = ai_world.for_screen(context)
 
     for prov in my_provs:
         in_combat = queries.is_nation_in_combat_here(ai_name, prov, world_state.nation_data)
@@ -443,10 +443,7 @@ def _panic_build_and_tally_forces(context, ai_name, data, my_provs, unit_library
         # reinforcements, so the two passes agree about which tiles are lost.
         if in_combat:
             friendly_nations = queries.get_all_friendly_nations(ai_name, world_state.nation_data)
-            if own_units is None:
-                # Looked up once: outside a turn for_screen builds a snapshot.
-                own_units = ai_world.for_screen(context).units_by_side.get(ai_name, ())
-            reinforcements = ai_retreat.available_reinforcements(context, ai_name, prov, own_units)
+            reinforcements = ai_retreat.available_reinforcements(context, ai_name, prov, world.units_by_side.get(ai_name, ()))
             if ai_retreat.tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements):
                 for queue in ("unit_queue", "building_queue"):
                     while prov.get(queue):
@@ -464,8 +461,7 @@ def _panic_build_and_tally_forces(context, ai_name, data, my_provs, unit_library
                 if not n_prov: continue
                 # Are there enemy units here that could come in? A convoy could,
                 # but no warship does, seen or hidden.
-                visible_units = queries.filter_visible_units(n_prov.get("units", []), ai_name, n_prov, world_state.nation_data)
-                for u in visible_units:
+                for u in world.visible_units(ai_name, n_prov):
                     if queries.are_at_war(ai_name, u.get("owner"), world_state.nation_data) and not queries.is_warship(u.get("type", ""), context=context):
                         enemy_adjacent = True
                         break

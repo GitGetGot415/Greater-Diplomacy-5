@@ -96,6 +96,7 @@ class _UnitRenderIndex:
         self.total_units = int(self.unit_counts.sum(dtype=np.int64))
         self._map_data = map_data
         self._all_provinces = None
+        self._army_unit_object_ids = None
 
     def culled_candidates(self, map_screen, surface):
         """Return unit or training provinces near this viewport, and carriers launching aircraft."""
@@ -129,6 +130,18 @@ class _UnitRenderIndex:
              float(screen_x[index]), float(screen_y[index]))
             for index in indexes
         )
+
+    def army_unit_object_ids(self, map_screen):
+        """Return the object IDs of the units in the player's armies. Army changes replace this index."""
+        if self._army_unit_object_ids is None:
+            player = map_screen.session.player_country
+            nation_data = map_screen.world.nation_data
+            unit_ids = {unit_id for army in queries.get_armies(player, nation_data, self._map_data)
+                        for unit_id in army.get("unit_ids", []) if isinstance(unit_id, str)}
+            self._army_unit_object_ids = frozenset(
+                id(unit) for unit, _province in self.records
+                if unit.get("unit_id") in unit_ids and queries.unit_command_country(unit, nation_data) == player)
+        return self._army_unit_object_ids
 
     def culled_provinces(self, map_screen, surface):
         """Return every province near this viewport, for views that draw more than units."""

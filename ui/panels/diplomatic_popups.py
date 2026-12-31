@@ -56,6 +56,8 @@ class DiplomaticPopup:
 
         self.font_title = fonts.get("heading2")
         self.font_body = fonts.get("small")
+        self._image = None
+        self._image_state = None
 
     def handle_event(self, event):
         """Returns action string if a state change is needed, otherwise handles internal dragging."""
@@ -81,27 +83,42 @@ class DiplomaticPopup:
         return None
 
     def draw(self, surface):
+        """Draw the kept pixels of this popup. Only the state of its close button changes them."""
+        hovered = self.x_rect.collidepoint(pygame.mouse.get_pos())
+        state = hovered, hovered and pygame.mouse.get_pressed()[0]
+        if state != self._image_state:
+            self._image = self._render(*state)
+            self._image_state = state
+        surface.blit(self._image, self.rect)
+
+    def _render(self, close_hovered, close_pressed):
+        """Return an opaque picture of the popup."""
+        # Explicit RGB storage: on macOS the display's own format includes pixel alpha.
+        image = pygame.Surface(self.rect.size, depth=32)
+
         # Draw background
-        ui_elements.draw_pixel_panel(surface, self.rect, (40, 40, 50), (200, 150, 50))
+        ui_elements.draw_pixel_panel(image, image.get_rect(), (40, 40, 50), (200, 150, 50))
 
         # Draw close button
-        ui_elements.draw_pixel_button(surface, self.x_rect, (150, 0, 0))
+        close_rect = self.x_rect.move(-self.rect.x, -self.rect.y)
+        ui_elements.draw_pixel_button(image, close_rect, (150, 0, 0), hovered=close_hovered, pressed=close_pressed)
         x_surf = self.font_body.render("X", True, c.COLOR_WHITE)
-        surface.blit(x_surf, (self.x_rect.x + 8, self.x_rect.y + 3))
+        image.blit(x_surf, (close_rect.x + 8, close_rect.y + 3))
 
         # Draw Title
         title_surf = self.font_title.render(f"Diplomatic Alert: {self.sender}", True, c.COLOR_GOLD_HIGHLIGHT)
-        surface.blit(title_surf, (self.rect.x + 10, self.rect.y + 10))
+        image.blit(title_surf, (10, 10))
 
         # Capped at 4 lines so a long message can't spill out of the popup.
         lines = text_utils.wrap_text(self.text, self.font_body, self.width - 20,
                                      max_lines=POPUP_MAX_LINES)
 
-        y_off = self.rect.y + 45
+        y_off = 45
         for line in lines:
             line_surf = self.font_body.render(line, True, c.UI_TEXT_BRIGHT)
-            surface.blit(line_surf, (self.rect.x + 10, y_off))
+            image.blit(line_surf, (10, y_off))
             y_off += 20
+        return image
 
 
 def _spawn_spectator_release_notices(map_screen):

@@ -17,6 +17,7 @@ def _new_fights(context, ai_name, ctx):
     tile_is_lost has already judged worth holding.
     """
     world_state = world_for(context)
+    world = ai_world.for_screen(context)
     fights = {}
     for tile in ctx["target_destinations"]:
         if tile not in ctx["enemy_targets"] and tile not in ctx["expedition_targets"]:
@@ -24,7 +25,7 @@ def _new_fights(context, ai_name, ctx):
         if tile in ctx["active_battles"] or tile in ctx["lost_battles"]:
             continue
         prov = world_state.id_to_province.get(tile)
-        hostiles = queries.visible_hostile_units(context, ai_name, prov) if prov else []
+        hostiles = world.visible_hostile_units(ai_name, prov) if prov else []
         if hostiles:
             fights[tile] = ai_movement_paths.at_health(hostiles, ctx.get("expected_health", {}))
     return fights
@@ -300,7 +301,7 @@ def _predicted_vacated_tiles(context, ai_name, ctx, hostile):
         if tile in entering or tile in ctx["active_battles"] or tile in ctx["lost_battles"]:
             continue
         prov = world_state.id_to_province.get(tile)
-        hostiles = queries.visible_hostile_units(context, ai_name, prov) if prov else []
+        hostiles = ai_world.for_screen(context).visible_hostile_units(ai_name, prov) if prov else []
         if hostiles and all(id(unit) in leaving[tile] for unit in hostiles):
             vacated.add(tile)
     return vacated

@@ -1,16 +1,18 @@
 from data.state_access import world_for, session_for
 import data.queries as queries
 from map_logic.actions import production_actions, unit_actions
-from map_logic.ai import ai_construction, ai_movement, ai_research
+from map_logic.ai import ai_construction, ai_movement, ai_research, ai_world
 from map_logic.system32 import research_processor
 
 # --- AUTOMATE THIS TURN ---
 
 def automate_player_construction(context):
-    ai_construction.process_ai_economy_decisions(context, countries=[session_for(context).player_country])
+    with ai_world.shared_snapshot(context):
+        ai_construction.process_ai_economy_decisions(context, countries=[session_for(context).player_country])
 
 def automate_player_movement(context):
-    ai_movement.process_ai_unit_orders(context, countries=[session_for(context).player_country])
+    with ai_world.shared_snapshot(context):
+        ai_movement.process_ai_unit_orders(context, countries=[session_for(context).player_country])
 
 def automate_player_research(context):
     ai_research.process_ai_research(context, countries=[session_for(context).player_country])

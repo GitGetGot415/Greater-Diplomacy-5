@@ -73,7 +73,7 @@ class Screen(MapDouble):
                   "is_coastal": False}
         self.world.map_data = {"1": home, "2": border}
         self.world.id_to_province = {1: home, 2: border}
-        self.world.scenario_settings = {}
+        self.world.scenario_settings = {"fog_of_war": False}
         self.world.nation_data = {
             "Avaria": {"at_war_with": ["Borland"], "puppets": [], "master": "", "faction": "",
                        "research": {}, "materials": 10000, "manpower": 10000, "fuel": 10000},
@@ -110,6 +110,14 @@ class PanicBuildTests(unittest.TestCase):
     def test_the_chosen_unit_is_what_gets_queued(self):
         self.run_pass("Militia", "Cavalry")
         self.assertEqual(self.queued(), ["Cavalry"])
+
+    def test_an_enemy_under_fog_does_not_set_it_off(self):
+        self.screen.world.scenario_settings["fog_of_war"] = True
+        self.run_pass("Militia")
+        self.assertEqual(self.queued(), [])
+        self.home["units"] = [{"type": "Rifles", "owner": "Avaria", "health": 100}]
+        self.run_pass("Militia")
+        self.assertEqual(self.queued(), ["Militia"], "a unit on the tile sees the enemy next to it")
 
     def test_the_unit_is_counted_once(self):
         counts = self.run_pass("Militia")

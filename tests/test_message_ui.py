@@ -112,6 +112,23 @@ class PopupLifetimeTests(unittest.TestCase):
         self.assertEqual(self.screen.diplomatic_popups, [])
         self.assertFalse(self.msg.get("read"), "dismissing must not mark it read")
 
+    def test_a_popup_is_drawn_again_only_when_its_close_button_changes(self):
+        popup = self.screen.diplomatic_popups[0]
+        surface = pygame.Surface(popup.rect.bottomright)
+
+        def pixels(mouse):
+            with mock.patch.object(pygame.mouse, "get_pos", return_value=mouse), \
+                    mock.patch.object(popup, "_render", wraps=popup._render) as render:
+                popup.draw(surface)
+            return render.called, pygame.image.tobytes(surface.subsurface(popup.rect), "RGB")
+
+        first, idle = pixels((0, 0))
+        self.assertTrue(first)
+        self.assertEqual(pixels((0, 0)), (False, idle))
+        drawn, hovered = pixels(popup.x_rect.center)
+        self.assertTrue(drawn)
+        self.assertNotEqual(hovered, idle)
+
     def test_a_spent_popup_does_not_swallow_the_click_underneath_it(self):
         self.msg["read"] = True
         popup = self.screen.diplomatic_popups[0]

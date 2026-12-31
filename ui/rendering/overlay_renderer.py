@@ -86,21 +86,8 @@ def draw_overlay_content(map_screen, surface, draw_combat=True):
     # pass even when the final map layer is not the unit layer.
     unit_index = unit_render_index.index_for(map_screen)
     army_groups = army_markers.compact_army_groups(map_screen, combat_unit_ids)
-    organized_unit_ids = {
-        unit_id
-        for army in queries.get_armies(
-            map_screen.session.player_country, map_screen.world.nation_data, map_screen.world.map_data)
-        for unit_id in army.get("unit_ids", [])
-        if isinstance(unit_id, str)
-    }
-    organized_unit_object_ids = {
-        id(unit)
-        for unit, _province in unit_index.records
-        if (queries.unit_command_country(unit, map_screen.world.nation_data) == map_screen.session.player_country
-            and unit.get("unit_id") in organized_unit_ids)
-    }
     area_groups = army_markers.compact_area_unit_groups(
-        map_screen, combat_unit_ids, organized_unit_object_ids)
+        map_screen, combat_unit_ids, unit_index.army_unit_object_ids(map_screen))
     desired_groups = [*army_groups, *area_groups]
     army_markers.space_compact_groups(desired_groups)
     compact_groups, transition_units, compact_unit_object_ids = army_markers.army_group_presentation(

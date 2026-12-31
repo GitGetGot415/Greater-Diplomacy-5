@@ -323,9 +323,10 @@ class AirMissionPlanningTests(unittest.TestCase):
         self.order_strike()
         expected = self.expected_health()[id(self.ground)]
         self.assertLess(expected, self.ground["health"])
-        fights = ai_strike_orders._new_fights(self.game, "A", {
-            "target_destinations": [self.enemy["id"]], "enemy_targets": {self.enemy["id"]}, "expedition_targets": set(),
-            "active_battles": set(), "lost_battles": set(), "expected_health": {id(self.ground): expected}})
+        with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}):
+            fights = ai_strike_orders._new_fights(self.game, "A", {
+                "target_destinations": [self.enemy["id"]], "enemy_targets": {self.enemy["id"]}, "expedition_targets": set(),
+                "active_battles": set(), "lost_battles": set(), "expected_health": {id(self.ground): expected}})
         self.assertEqual([unit["health"] for unit in fights[self.enemy["id"]]], [expected])
         air_processor.process_air_orders(self.game)
         self.assertAlmostEqual(self.ground["health"], expected)

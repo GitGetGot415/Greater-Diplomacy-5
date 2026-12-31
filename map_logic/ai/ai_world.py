@@ -37,6 +37,7 @@ it can see, and guesses the rest from public land. See perceived_military.
 from data.state_access import world_for, session_for
 from data.world_nations import WorldNations
 import collections
+import contextlib
 import dataclasses
 import heapq
 import random
@@ -377,6 +378,18 @@ class AIWorld:
             # This builds the same view a player's map uses, so the AI sees no more and no less.
             self._visible[viewer] = queries.viewer_visible_provinces(self, viewer)
         return self._visible[viewer]
+
+    def visible_units(self, viewer, province):
+        """The units on `province` that `viewer` sees on its own map: not under fog, and no hidden submarines."""
+        visible = self.visible_provinces(viewer)
+        return [unit for unit in province.get("units", ())
+                if queries.is_unit_visible_on_map(unit, viewer, province, self.nation_data, visible)]
+
+    def visible_hostile_units(self, viewer, province):
+        """Living units that `viewer` sees and is at war with."""
+        return [unit for unit in self.visible_units(viewer, province)
+                if unit.get("health", 0) > 0
+                and queries.are_at_war(viewer, queries.get_unit_combat_owner(unit), self.nation_data)]
 
     def predicted_order_index(self, viewer):
         """Player orders known in advance, indexed by the unit in the current view."""
@@ -1019,6 +1032,16 @@ def planning_countries(context, world, commanders):
             if unit.get("volunteer_host"):
                 countries.setdefault(queries.unit_planning_country(context, unit))
     return list(countries)
+
+
+@contextlib.contextmanager
+def shared_snapshot(context):
+    """Give every AI step of one pass outside a turn the same snapshot, as prepare_turn does in a turn."""
+    context.ai_world = build(context)
+    try:
+        yield
+    finally:
+        context.ai_world = None
 
 
 def for_screen(context):

@@ -93,6 +93,7 @@ class BombardmentScreen(MapDouble):
                     "units": list(far_units)},
         }
         self.world.id_to_province = {p["id"]: p for p in self.world.map_data.values()}
+        self.world.scenario_settings = {"fog_of_war": False}
         self.world.nation_data = {"Avaria": {"at_war_with": ["Bruland"]},
                             "Bruland": {"at_war_with": ["Avaria"]}}
 
@@ -319,7 +320,7 @@ def fixture_unit(owner="Avaria", attack=100, health=100, max_health=None, defens
 
 
 class GridScreen(MapDouble):
-    """Provinces from {id: (owner, neighbors)}; Avaria and Bruland at war."""
+    """Provinces from {id: (owner, neighbors)}; Avaria and Bruland at war, without fog unless a test asks for it."""
 
     def __init__(self, layout, scenario_settings=None):
         self.world.map_data = {}
@@ -332,7 +333,7 @@ class GridScreen(MapDouble):
         self.world.nation_data = {"Avaria": {"at_war_with": ["Bruland"]},
                             "Bruland": {"at_war_with": ["Avaria"]},
                             "Cirenia": {"at_war_with": []}}
-        self.world.scenario_settings = dict(scenario_settings or {})
+        self.world.scenario_settings = {"fog_of_war": False, **(scenario_settings or {})}
         fill_state_defaults(self)
 
     def place(self, pid, *units):
@@ -864,6 +865,14 @@ class FrontGuardTests(unittest.TestCase):
         ai_movement._assign_unit_orders(self.screen, "Avaria", self.units_info, ctx, set(self.layout), set(), neighbors)
         return ctx["front"]
 
+    def test_only_enemies_outside_the_fog_have_a_known_position(self):
+        seen, hidden = self.theirs(2), self.theirs(5)
+        self.ours(3)
+        for fog, expected in ((False, [(seen, 2), (hidden, 5)]), (True, [(seen, 2)])):
+            with self.subTest(fog=fog):
+                self.screen.world.scenario_settings["fog_of_war"] = fog
+                self.assertEqual(ai_movement_paths.hostile_positions(self.screen, "Avaria", ()), expected)
+
     def test_a_lone_guard_does_not_walk_off_a_threatened_tile(self):
         guard = self.ours(1, attack=100, health=1000)
         self.theirs(2, attack=100, health=1000)
@@ -1147,6 +1156,16 @@ class CoastThreatTests(unittest.TestCase):
     def ship(self, owner, kind="Fixture Warship"):
         return {"type": kind, "owner": owner, "attack": 500, "defense": 100,
                 "health": 2000, "max_health": 2000}
+
+    def test_a_fleet_under_fog_does_not_mark_its_waters_as_patrolled(self):
+        for fog in (False, True):
+            with self.subTest(fog=fog):
+                screen = self.screen(fog=fog)
+                screen.place(11, self.ship("Bruland"))
+                self.assertEqual(set(ai_movement_paths.compute_unsafe_waters(screen, "Avaria")), set() if fog else {11})
+                screen.place(10, self.ship("Avaria"))
+                self.assertEqual(set(ai_movement_paths.compute_unsafe_waters(screen, "Avaria")), {11},
+                                 "our ship next to it sees it")
 
     def test_an_enemy_shore_across_the_water_is_a_threat(self):
         self.assertEqual(self.threatened(self.screen()), {1})

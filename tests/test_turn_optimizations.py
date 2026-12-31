@@ -199,6 +199,7 @@ class AttackPreviewCacheTests(unittest.TestCase):
         self.fixture = test_ai_orders.ImmediateLossAttackTests()
         self.screen = self.fixture.screen(self.fixture.defender(attack=500, health=1000))
         # The unit next to the target is what lets Avaria see it.
+        self.screen.world.scenario_settings["fog_of_war"] = True
         self.screen.world.map_data["home"]["units"] = [self.fixture.attacker()]
 
     def check(self, unit, cache):

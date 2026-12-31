@@ -36,7 +36,7 @@ def tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements=(), in
     ours = ai_movement_paths.at_health((unit for unit in prov.get("units", ())
                                         if queries.get_unit_combat_owner(unit) in friendly_nations), health)
     ours = [unit for unit in ours if unit.get("health", 0) > 0]
-    theirs = ai_movement_paths.at_health(queries.visible_hostile_units(context, ai_name, prov), health) + list(incoming)
+    theirs = ai_movement_paths.at_health(ai_world.for_screen(context).visible_hostile_units(ai_name, prov), health) + list(incoming)
     if not ours or not theirs:
         return False
 
@@ -67,9 +67,10 @@ def available_reinforcements(context, ai_name, prov, units_info):
 
 def is_last_land(context, ai_name, tile, avoid=frozenset()):
     """Whether `tile` is this nation's own, and all its other land is fought over or in `avoid`."""
-    owned = ai_world.for_screen(context).provs_by_owner.get(ai_name, ())
+    world = ai_world.for_screen(context)
+    owned = world.provs_by_owner.get(ai_name, ())
     return any(prov["id"] == tile for prov in owned) and all(
-        prov["id"] == tile or prov["id"] in avoid or queries.visible_hostile_units(context, ai_name, prov) for prov in owned)
+        prov["id"] == tile or prov["id"] in avoid or world.visible_hostile_units(ai_name, prov) for prov in owned)
 
 
 def retreat_tile(context, ai_name, unit, prov, friendly_nations, unsafe_waters, havens, supply=None,
@@ -93,6 +94,7 @@ def retreat_tile(context, ai_name, unit, prov, friendly_nations, unsafe_waters, 
     holds_own_land = prov.get("owner") == ai_name and ai_movement_paths.holds_land(context, unit)
     if holds_own_land and is_last_land(context, ai_name, prov["id"], avoid):
         return None
+    world = ai_world.for_screen(context)
     choices = []
     for n_id in sorted(prov.get("neighbors", ())):
         n_prov = world_state.id_to_province.get(n_id)
@@ -105,13 +107,13 @@ def retreat_tile(context, ai_name, unit, prov, friendly_nations, unsafe_waters, 
             continue
         if not queries.can_unit_move_step(unit, prov, n_prov, nation_data, context=context):
             continue
-        if queries.visible_hostile_units(context, ai_name, n_prov):
+        if world.visible_hostile_units(ai_name, n_prov):
             continue
         danger = 0
         for far_id in n_prov.get("neighbors", ()):
             far = world_state.id_to_province.get(far_id)
             if far and far_id != prov["id"] and (
-                    queries.visible_hostile_units(context, ai_name, far)
+                    world.visible_hostile_units(ai_name, far)
                     or queries.are_at_war(ai_name, far.get("owner"), nation_data)):
                 danger += 1
         readiness, speed = supply.quality(unit, n_id) if supply else (1.0, 1)
@@ -130,9 +132,7 @@ def _shots_at_attacker(context, ai_name, target_prov, unit):
     Only defenders this nation can see count, by the rule its map uses.
     """
     nation_data = world_for(context).nation_data
-    visible = ai_world.for_screen(context).visible_provinces(ai_name)
-    defenders = [unit for unit in target_prov.get("units", ())
-                 if queries.is_unit_visible_on_map(unit, ai_name, target_prov, nation_data, visible)]
+    defenders = ai_world.for_screen(context).visible_units(ai_name, target_prov)
     if not any(queries.are_at_war(ai_name, defender.get("owner"), nation_data) for defender in defenders):
         return ()
     battle = combat_rules.build_battle([defenders, [unit]], nation_data,

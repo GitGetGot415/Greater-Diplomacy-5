@@ -602,8 +602,7 @@ def _enemy_fronts(world, nation):
             prov = world.id_to_province.get(prov_id)
             if not prov:
                 continue
-            visible_units = queries.filter_visible_units(prov.get("units", []), nation, prov, world.nation_data)
-            hostile = [u for u in visible_units if u.get("owner") == enemy]
+            hostile = [u for u in world.visible_units(nation, prov) if u.get("owner") == enemy]
             if hostile:
                 yield hostile, combat_rules.lane_slots(
                     1, combat_rules.combat_width_for_terrain(prov.get("terrain")))

@@ -571,7 +571,7 @@ def _assign_unit_orders(context, ai_name, units_info, ctx, allowed_prov_ids, wat
             # A convoy is a land unit mid-crossing with no business in a sea
             # fight, so it leaves any fight it is caught in. Warships decide
             # with the lane forecast above, like every other unit.
-            if is_convoy and queries.visible_hostile_units(context, ai_name, prov) and retreat(unit, prov):
+            if is_convoy and ai_world.for_screen(context).visible_hostile_units(ai_name, prov) and retreat(unit, prov):
                 continue
 
             # Holding the line does not preclude firing: a bombarding unit still

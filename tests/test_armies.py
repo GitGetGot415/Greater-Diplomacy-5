@@ -12,7 +12,7 @@ import pygame
 import data.constants as c
 from data import queries
 from data.queries import movement
-from ui.rendering import army_markers, combat_bubbles, overlay_renderer, unit_boxes
+from ui.rendering import army_markers, combat_bubbles, overlay_renderer, unit_boxes, unit_render_index
 from ui.rendering import country_names
 from ui.rendering import symbol_loader
 from ui.navigation import screen_runner
@@ -935,6 +935,8 @@ class ArmyControlTests(unittest.TestCase):
             map_data={"province": province, "nearby": nearby_province},
             map_w=100, loop_map=False,
             nation_colors={"A": (220, 60, 70), "B": (70, 120, 220)})
+
+        self.assertEqual(unit_render_index.index_for(map_screen).army_unit_object_ids(map_screen), {id(organized)})
 
         marker = pygame.Surface((20, 20), pygame.SRCALPHA)
         with patch.object(army_markers, "compact_army_group_icon", return_value=marker):

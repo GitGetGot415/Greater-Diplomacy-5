@@ -96,8 +96,12 @@ class PlayerAutomationTests(unittest.TestCase):
             self.assertEqual(countries, [context.session.player_country])
             self.assertIs(queries.get_active_ai_nations, original_roster)
 
+        def check_snapshot_turn(context, *, countries):
+            check_turn(context, countries=countries)
+            self.assertIsNotNone(context.ai_world, "every step of the pass shares one snapshot")
+
         for runner in (passes.construction, passes.movement, passes.research):
-            runner.side_effect = check_turn
+            runner.side_effect = check_turn if runner is passes.research else check_snapshot_turn
 
         with patch.object(automation_logic.ai_construction, "process_ai_economy_decisions", passes.construction), \
                 patch.object(automation_logic.ai_movement, "process_ai_unit_orders", passes.movement), \
@@ -112,6 +116,8 @@ class PlayerAutomationTests(unittest.TestCase):
             call.movement(server, countries=["B"]),
         ])
         self.assertEqual(server.session.player_country, "None")
+        self.assertIsNone(offline.ai_world)
+        self.assertIsNone(server.ai_world)
 
 
 class RuntimeOwnerTests(unittest.TestCase):

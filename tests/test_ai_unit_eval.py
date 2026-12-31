@@ -236,7 +236,8 @@ class AircraftValuationTests(unittest.TestCase):
                 dict(library[name], type=name, owner="B") for name in names]}
             world = SimpleNamespace(
                 nation_data={"A": {"at_war_with": ["B"]}, "B": {"at_war_with": ["A"]}},
-                border_tiles={frozenset(("A", "B")): [1]}, id_to_province={1: province})
+                border_tiles={frozenset(("A", "B")): [1]}, id_to_province={1: province},
+                visible_units=lambda _viewer, seen: seen["units"])
             return ue.air_return_fire(world, "A", library)
 
         self.assertEqual(fire("Light Tank I"), 0)
@@ -518,7 +519,8 @@ class ThreatProfileTests(unittest.TestCase):
         world = SimpleNamespace(
             nation_data=screen.world.nation_data,
             border_tiles={frozenset(("A", "B")): {"p1"}},
-            id_to_province=screen.world.id_to_province)
+            id_to_province=screen.world.id_to_province,
+            visible_units=lambda _viewer, seen: seen["units"])
         for terrain in ("mountain", "plains", "hills"):
             with self.subTest(terrain=terrain):
                 prov["terrain"] = terrain
