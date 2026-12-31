@@ -102,6 +102,8 @@ class EditorTab:
 class CrossRow(MenuRow):
     """A row with a cross that is a button of its own."""
     CROSS_W, CROSS = 20, 8
+    #: (normal, under the mouse) background of the cross. None shows no background.
+    CROSS_COLORS = None, PLAIN_COLORS[0]
 
     def __init__(self, rect, text, selected, on_open, on_cross, **options):
         super().__init__(rect, text, selected, self._activate, sound_kind="select_sub_category", **options)
@@ -130,8 +132,9 @@ class CrossRow(MenuRow):
         if not self.visible:
             return
         rect = self.cross_rect
-        if self._is_hovered(rect):
-            draw_pixel_panel(surface, rect, PLAIN_COLORS[0], None, gradient_strength=0.3, border_width=0)
+        color = self.CROSS_COLORS[self._is_hovered(rect)]
+        if color:
+            draw_pixel_panel(surface, rect, color, None, gradient_strength=0.3, border_width=0)
         x, y = rect.centerx - self.CROSS // 2, rect.centery - self.CROSS // 2
         for step in range(self.CROSS):
             for left in (step, self.CROSS - 1 - step):
@@ -141,6 +144,7 @@ class CrossRow(MenuRow):
 class FileRow(CrossRow):
     """A file or a folder in the list of code files. The cross deletes it, and a click on its name can rename it."""
     TEXT_X = 30
+    CROSS_COLORS = c.UI_COLORS["red"]
 
     def __init__(self, rect, text, selected, on_open, on_cross, on_name, **options):
         super().__init__(rect, text, selected, on_open, on_cross, **options)
