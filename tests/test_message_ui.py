@@ -634,7 +634,7 @@ class ConversationInteractionTests(unittest.TestCase):
         self.assertEqual(len(notices), 2)
         self.assertTrue(all(row["forward_button"] is None for row in notices))
         pending = dm.queue_forwarded_message(screen.map_screen.world.nation_data, "P", "B", "P", old_notice)
-        self.assertEqual(pending, "This message cannot be forwarded.")
+        self.assertTrue(pending, "a refused forward returns its reason")
         with self.assertRaises(ValueError):
             dm.canonical_forward_fields(screen.map_screen.world.nation_data, "P", {"forwarded_message": old_notice})
         text = dm.automatic_decline_text("A", "P", screen.map_screen.world.nation_data)

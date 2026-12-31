@@ -1694,8 +1694,7 @@ class ButtonSwapTests(BattleScreenTestCase):
         orders = Orders_Screen()
         orders.start_with_province(self.province, self.map)
 
-        labels = [getattr(el, "text", "") for el in orders.elements]
-        self.assertIn("Manage Battle", labels)
+        self.assertIn(orders.go_to_battle, [getattr(el, "callback", None) for el in orders.elements])
 
     def test_orders_opens_battle_beside_itself(self):
         from screens.game.orders import Orders_Screen
@@ -1831,7 +1830,7 @@ class TacticalOrdersScreenTests(BattleScreenTestCase):
 
         labels = {getattr(element, "text", "") for element in screen.elements}
         self.assertFalse(labels & self.GROUP_CONTROLS)
-        self.assertIn("Manage Battle", labels)
+        self.assertIn(screen.go_to_battle, [getattr(element, "callback", None) for element in screen.elements])
         self.assertTrue(screen.action_buttons)
         self.assertEqual({button.unit_index for button in screen.action_buttons},
                          {screen._player_row_key})

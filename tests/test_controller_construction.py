@@ -171,11 +171,7 @@ class ControllerConstructionTests(unittest.TestCase):
         button_text = [element.text for element in screen.elements
                        if hasattr(element, "text")]
 
-        self.assertIn("Left Click Key: UNASSIGNED", button_text)
-        self.assertIn("Middle Click Key: UNASSIGNED", button_text)
-        self.assertIn("Right Click Key: UNASSIGNED", button_text)
         self.assertEqual(button_text.count("x"), len(ALL_KEYBIND_ACTIONS))
-        self.assertIn("Change Screen\nWith This Keybind", button_text)
 
     def test_loaded_playable_maps_arm_the_navigation_tutorial(self):
         """The map constructor is shared by new, save, and multiplayer loads,

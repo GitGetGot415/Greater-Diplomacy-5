@@ -206,7 +206,7 @@ class ConscriptionSliderTests(unittest.TestCase):
 
     def test_fractional_bonus_is_shown_and_full_conscription_still_shows_zero(self):
         screen, _game = self.screen()
-        self.assertEqual(screen.conscription_damage_caption, "Damage Modifier: +0.00%")
+        self.assertEqual(screen.conscription_damage_caption, damage_caption(1))
         screen.set_conscription(0.375)
         self.assertEqual(screen.conscription_damage_caption, damage_caption(0.375))
 

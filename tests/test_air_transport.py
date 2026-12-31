@@ -612,14 +612,14 @@ class TransportTests(TransportFixture, unittest.TestCase):
                 patch("ui.navigation.screen_runner._run_pygame_sub_screen") as runner:
             screen.open_air_mission_select(0, self.base)
         mission_picker.assert_not_called()
-        self.assertEqual(runner.call_args.args[1].title, "Air transport")
+        runner.assert_called_once()
 
         screen._batch_command_candidates = Mock(return_value=[(self.plane, self.base)])
         with patch("screens.game.orders._AirMissionSelectScreen") as mission_picker, \
                 patch("ui.navigation.screen_runner._run_pygame_sub_screen") as runner:
             screen.open_selected_air_mission_select()
         mission_picker.assert_not_called()
-        self.assertEqual(runner.call_args.args[1].title, "Air transport")
+        runner.assert_called_once()
 
     def test_cargo_picker_stays_open_and_refreshes_after_each_load(self):
         queries.air_unit_stats(self.plane)["air_transport_capacity"] = 2

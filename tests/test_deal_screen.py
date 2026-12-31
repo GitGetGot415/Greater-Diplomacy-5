@@ -608,8 +608,11 @@ class IncomingTradeButtonTests(DealScreenTestCase):
         messages.start_messages(self.map)
         messages.select_recipient(self.enemy)
         # The reply buttons sit under the offer's message in the thread.
-        labels = [button.text for button in messages.offer_buttons]
-        self.assertIn("View Trade Deal", labels)
+        with patch.object(messages, "view_trade_deal") as view:
+            for button in messages.offer_buttons:
+                if "View" in button.text:
+                    button.callback()
+        view.assert_called_once()
 
     def test_peace_choice_shows_both_reviews_and_records_the_latest_selection(self):
         from map_logic.diplomacy import peace_scope

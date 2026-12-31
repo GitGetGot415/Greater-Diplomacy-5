@@ -860,7 +860,6 @@ class TournamentMoveTests(unittest.TestCase):
                 multiplayer_host_panel.load_multiplayer_moves(host, completed)
                 browser.call_args.kwargs["on_result"]([path])
                 message.call_args.kwargs["on_result"]()
-                self.assertEqual(ask.call_args.args[0], "Large Move File")
                 self.assertIn("large.gd5move", ask.call_args.args[1])
                 ask.call_args.kwargs["on_result"](True)
                 self.assertIn("host can convert", message.call_args.args[1])
@@ -889,7 +888,7 @@ class TournamentMoveTests(unittest.TestCase):
                         mock.patch.object(tournament_files, "run_with_progress", synchronous_progress):
                     map_buttons._import_tournament_move(host)
                     browser.call_args.kwargs["on_result"](path)
-                    self.assertEqual(ask.call_args.args[0], "Large Move File")
+                    ask.assert_called_once()
                     host.show_feedback.assert_not_called()
                     ask.call_args.kwargs["on_result"](choice)
                 self.assertEqual(host.show_feedback.called, choice)

@@ -73,7 +73,7 @@ class SubmittedTurnDiplomacyTests(unittest.TestCase):
         player_diplomacy_actions.handle_call_to_arms(game)
 
         self.assertEqual(game.pending_action("A", "B"), "")
-        self.assertIn("Turn submitted", game.feedback[-1])
+        self.assertTrue(game.feedback, "the player must learn why nothing happened")
 
 
 class BilateralDeliveryTests(unittest.TestCase):

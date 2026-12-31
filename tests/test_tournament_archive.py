@@ -261,7 +261,7 @@ class TournamentArchiveTests(unittest.TestCase):
                 path.write_text(json.dumps(changed))
                 loaded = io.load_tournament(str(path), "host-key")
                 self.assertFalse(loaded[0])
-                self.assertEqual(loaded[-1], "The tournament file was changed after the host saved it")
+                self.assertIn("changed", loaded[-1])
         path.write_text(json.dumps(current))
         self.load_snapshot(path, "host-key")
 

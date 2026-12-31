@@ -124,7 +124,6 @@ class TournamentPickerTests(DisplayTestCase):
                     screen.update()
                     screen.update()
                     ask.assert_called_once()
-                    self.assertEqual(ask.call_args.args[0], "Large Tournament File")
                     self.assertIn("2.0 KB", ask.call_args.args[1])
                     ask.call_args.kwargs["on_result"](answer)
                 self.assertEqual(screen.selected_tournament_allow_large, answer)

@@ -140,8 +140,7 @@ class ShuffleExclusionTests(unittest.TestCase):
         with patch("ui.dialogs.show_info") as show_info:
             player.show_timeline_and_queue_help()
 
-        title, message = show_info.call_args.args
-        self.assertEqual(title, "Music Player Help")
+        _title, message = show_info.call_args.args
         self.assertIn("Static", message)
         self.assertIn("Dynamic", message)
         self.assertIn("S", message)

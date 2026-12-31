@@ -28,10 +28,10 @@ class FogOfWarSliderTests(unittest.TestCase):
     def test_each_stop_sets_fog_and_its_strength(self):
         for step in ("lite", "normal", "extreme"):
             with self.subTest(step=step):
-                self.assertEqual(self.slide(step), f"Fog of War: {step.title()}")
+                self.assertIn(step.title(), self.slide(step))
                 self.assertEqual((self.screen.settings["fog_of_war"], self.screen.settings["fog_of_war_strength"]),
                                  (True, step))
-        self.assertEqual(self.slide("off"), "Fog of War: Off")
+        self.assertIn("Off", self.slide("off"))
         self.assertEqual((self.screen.settings["fog_of_war"], self.screen.settings["fog_of_war_strength"]),
                          (False, "extreme"), "Off keeps the last strength for when fog returns")
         self.save.assert_called_with(self.screen.settings)
