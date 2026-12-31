@@ -360,8 +360,19 @@ class PathField(TextField):
     """The path bar's text box. It stays empty until clicked, because the
     breadcrumb buttons show the path on top of it the rest of the time."""
 
+    def handle_event(self, event):
+        was_active = self.active
+        super().handle_event(event)
+        if self.active and not was_active:
+            # The player did not see the path yet, so the click does not mean a place in it.
+            self.cancel_pointer_input()
+            self._place_caret(len(self.text))
+
     def draw(self, surface):
-        ui_elements.draw_text_box(surface, self.rect, self.text if self.active else "", active=self.active,
+        if self.active and self.text:
+            super().draw(surface)
+            return
+        ui_elements.draw_text_box(surface, self.rect, "", active=self.active,
                                   pad_x=self.pad_x, placeholder=PATH_HINT if self.active else None)
 
 

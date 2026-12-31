@@ -3,7 +3,6 @@
 import keyword
 import re
 from bisect import bisect_left, bisect_right
-from collections import deque
 
 import pygame
 
@@ -13,7 +12,6 @@ from ui.widgets.scroll_state import ScrollState
 from ui.widgets.ui_elements import TextField, draw_text_input_background
 
 TAB_SPACES = 4
-UNDO_LIMIT = 200
 GUTTER_GAP = 10
 NUMBER_COLOR = c.UI_TEXT_MUTED
 #: The line that has the caret.
@@ -81,9 +79,6 @@ class CodeField(TextField):
         self._query = ""
         self._matches = None, []
         self._colors = None, [], []
-        self._undo, self._redo = deque(maxlen=UNDO_LIMIT), []
-        # Typed letters of one word are one step for undo.
-        self._step = self._last_step = None
         self._place_caret(0)
 
     @property
@@ -91,16 +86,6 @@ class CodeField(TextField):
         """(line, column) of the caret, counted from 1. A tab counts as its spaces."""
         before = self.text[:self._caret]
         return before.count("\n") + 1, len(before[before.rfind("\n") + 1:].expandtabs(TAB_SPACES)) + 1
-
-    @property
-    def selection(self):
-        """(start, end) of the selected text. Both are the place of the caret if the player selected nothing."""
-        return tuple(sorted((self._caret, self._anchor)))
-
-    @property
-    def selected_text(self):
-        start, end = self.selection
-        return self.text[start:end]
 
     # ---------------------------------------------------------------- #
     #                              SEARCH                              #
@@ -153,41 +138,7 @@ class CodeField(TextField):
 
     def set_text(self, text):
         super().set_text(text)
-        self._undo.clear()
-        self._redo.clear()
-        self._last_step = None
         self._place_caret(0)
-
-    def apply_edit(self, text, caret):
-        """Change the text as one step for undo, and scroll to the caret."""
-        self._last_step = None
-        self._set_text(text)
-        self._place_caret(caret)
-        _font, _view, line_height, lines = self._wrapped_layout()
-        self._text_scroll.value = -self._wrapped_row(lines) * line_height
-        self._text_scroll.scroll_by(0)
-
-    def _set_text(self, text):
-        if text != self.text:
-            if self._step is None or self._step != self._last_step:
-                self._undo.append((self.text, self._caret))
-            self._last_step = self._step
-            self._redo.clear()
-        super()._set_text(text)
-
-    def _travel(self, source, target):
-        """Undo or redo one step."""
-        if source:
-            target.append((self.text, self._caret))
-            text, caret = source.pop()
-            super()._set_text(text)
-            self._place_caret(caret)
-            self._reveal_caret()
-        self._last_step = None
-
-    def _reveal_caret(self):
-        _font, view, line_height, lines = self._wrapped_layout()
-        self._text_scroll.ensure_row_visible(self._wrapped_row(lines), line_height, view.height)
 
     def _replace(self, start, end, text):
         self._set_text(self.text[:start] + text + self.text[end:])
@@ -205,48 +156,36 @@ class CodeField(TextField):
         super().cancel_pointer_input()
         self._side_scroll.cancel()
 
-    def _handle_wrapped_pointer(self, event):
+    def _handle_pointer(self, event):
         side = self._side_scroll
-        if event.type == pygame.MOUSEBUTTONDOWN:
-            self._last_step = None
-            if event.button == 1 and side.press_scrollbar(event.pos):
-                return
-        elif event.type == pygame.MOUSEMOTION and side.bar_drag:
+        if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and side.press_scrollbar(event.pos):
+            return
+        if event.type == pygame.MOUSEMOTION and side.bar_drag:
             side.snap(event.pos)
             return
-        elif event.type == pygame.MOUSEWHEEL and self.rect.collidepoint(getattr(event, "pos", None) or pygame.mouse.get_pos()):
+        if event.type == pygame.MOUSEWHEEL and self.rect.collidepoint(getattr(event, "pos", None) or pygame.mouse.get_pos()):
             shift = pygame.key.get_mods() & pygame.KMOD_SHIFT
             side.scroll_by(SIDE_STEP * (event.y if shift else -event.x))
             if shift:
                 return
-        super()._handle_wrapped_pointer(event)
+        super()._handle_pointer(event)
 
-    def _edit_wrapped_text(self, event):
-        key, mods = event.key, getattr(event, "mod", 0)
-        shift = bool(mods & pygame.KMOD_SHIFT)
-        # AltGr reports Ctrl and Alt. Many keyboards need it to type brackets.
-        shortcut = bool(mods & (pygame.KMOD_CTRL | pygame.KMOD_GUI)) and not mods & pygame.KMOD_ALT
-        moves = key in (pygame.K_LEFT, pygame.K_RIGHT, pygame.K_UP, pygame.K_DOWN, pygame.K_HOME, pygame.K_END)
+    def _edit_text(self, event):
+        key, shortcut = event.key, self._is_shortcut(event)
+        shift = bool(getattr(event, "mod", 0) & pygame.KMOD_SHIFT)
         if key == pygame.K_ESCAPE:
             return "CANCEL"
         if key in (pygame.K_PAGEUP, pygame.K_PAGEDOWN):
             self._move_page(-1 if key == pygame.K_PAGEUP else 1, shift)
             return "TYPING"
-        if moves or shortcut and key in (pygame.K_a, pygame.K_c):
-            self._last_step = None
-            return super()._edit_wrapped_text(event)
+        if key in self.MOVE_KEYS or shortcut and key in (pygame.K_a, pygame.K_c):
+            return super()._edit_text(event)
         if self.read_only:
             return "TYPING"
-        if shortcut and key in (pygame.K_z, pygame.K_y):
-            if key == pygame.K_y or shift:
-                self._travel(self._redo, self._undo)
-            else:
-                self._travel(self._undo, self._redo)
-            return "TYPING"
-        if shortcut and key not in (pygame.K_x, pygame.K_v, pygame.K_BACKSPACE, pygame.K_DELETE):
-            return "TYPING"
+        if shortcut and key not in (pygame.K_BACKSPACE, pygame.K_DELETE):
+            return "TYPING" if key == pygame.K_RETURN else super()._edit_text(event)
 
-        start, end = sorted((self._caret, self._anchor))
+        start, end = self.selection
         line_start = self.text.rfind("\n", 0, start) + 1
         before = self.text[line_start:start]
         if key in (pygame.K_RETURN, pygame.K_KP_ENTER):
@@ -259,14 +198,7 @@ class CodeField(TextField):
         elif key == pygame.K_BACKSPACE and start == end and before and not before.strip(" ") and not len(before) % TAB_SPACES:
             self._replace(start - TAB_SPACES, end, "")
         else:
-            typed = getattr(event, "unicode", "")
-            if key in (pygame.K_BACKSPACE, pygame.K_DELETE):
-                self._step = key
-            elif not shortcut and start == end and (typed.isalnum() or typed == "_"):
-                self._step = "word"
-            status = super()._edit_wrapped_text(event)
-            self._step = None
-            return status
+            return super()._edit_text(event)
         return "TYPING"
 
     def _indent_unit(self):
@@ -379,13 +311,13 @@ class CodeField(TextField):
             yield start, stop, color
             start = stop
 
-    def _draw_wrapped_text(self, surface, text_color):
+    def _draw_text(self, surface, text_color):
         # A read-only field must not open the phone keyboard.
         draw_text_input_background(surface, self.rect, self.active and not self.read_only, style_name="code", border_color=BORDER_COLOR)
         font, view, line_height, lines = self._wrapped_layout()
         self._scroll_sideways(font, view)
         scroll, left = self._text_scroll, self._text_left(view)
-        selection_start, selection_end = sorted((self._caret, self._anchor))
+        selection_start, selection_end = self.selection
         caret_row = self._wrapped_row(lines)
         # A selection shows the place itself, as in other code editors.
         marks_row = not self.read_only and selection_start == selection_end

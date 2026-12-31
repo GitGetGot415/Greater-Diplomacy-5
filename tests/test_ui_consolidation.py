@@ -96,6 +96,104 @@ class TextFieldTests(SharedUiTestCase):
         field.handle_event(key(pygame.K_DELETE))
         self.assertEqual(field.text, "")
 
+    def press(self, field, code, mods=0, text=""):
+        field.handle_event(pygame.event.Event(pygame.KEYDOWN, key=code, unicode=text, mod=mods))
+
+    def test_a_single_line_field_edits_the_text_that_the_mouse_selects(self):
+        from ui.widgets import ui_elements
+
+        changes = []
+        field = ui_elements.TextField(20, 10, 300, 30, "Free Republic", on_change=changes.append)
+        x_of = lambda index: field._text_left(field._text_view()) + field._text_font().size(field.text[:index])[0]
+        field.draw(self.surface)
+        field.handle_event(click((x_of(5), 25)))
+        field.handle_event(pygame.event.Event(pygame.MOUSEMOTION, pos=(x_of(8), 25), rel=(9, 0), buttons=(1, 0, 0)))
+        field.handle_event(pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=(x_of(8), 25)))
+        field.handle_event(pygame.event.Event(pygame.MOUSEMOTION, pos=(x_of(1), 25), rel=(-9, 0), buttons=(0, 0, 0)))
+        self.assertEqual(field.selected_text, "Rep")
+        field.draw(self.surface)
+        with mock.patch.object(ui_elements, "_copy_to_clipboard", return_value=True) as copied:
+            self.press(field, pygame.K_c, pygame.KMOD_CTRL)
+            self.assertEqual((field.text, changes), ("Free Republic", []))
+            self.press(field, pygame.K_x, pygame.KMOD_CTRL)
+        self.assertEqual([call.args for call in copied.call_args_list], [("Rep",), ("Rep",)])
+        self.assertEqual(field.text, "Free ublic")
+        for letter in "St":
+            self.press(field, ord(letter.lower()), text=letter)
+        self.assertEqual(field.text, "Free Stublic")
+        for expected in ("Free ublic", "Free Republic", "Free Republic"):
+            self.press(field, pygame.K_z, pygame.KMOD_CTRL)
+            self.assertEqual(field.text, expected)
+        self.press(field, pygame.K_y, pygame.KMOD_CTRL)
+        self.press(field, pygame.K_z, pygame.KMOD_CTRL | pygame.KMOD_SHIFT)
+        self.assertEqual(field.text, "Free Stublic")
+        self.assertEqual(changes[-1], field.text)
+        self.assertTrue(field.active)
+
+    def test_every_field_undoes_and_a_new_text_from_the_screen_cannot_be_undone(self):
+        from ui.widgets.ui_elements import TextField
+
+        for wrap in (False, True):
+            with self.subTest(wrap=wrap):
+                field = TextField(0, 0, 200, 60, "one", wrap=wrap)
+                field.active = True
+                self.press(field, pygame.K_BACKSPACE)
+                self.press(field, pygame.K_z, pygame.KMOD_GUI)
+                self.assertEqual(field.text, "one")
+                field.text = "another"
+                self.press(field, pygame.K_z, pygame.KMOD_CTRL)
+                self.press(field, pygame.K_s, text="s")
+                self.assertEqual(field.text, "anothers")
+                # AltGr types characters. Other letters with Ctrl type nothing.
+                self.press(field, pygame.K_8, pygame.KMOD_LCTRL | pygame.KMOD_RALT, "[")
+                self.press(field, pygame.K_b, pygame.KMOD_CTRL, "b")
+                self.assertEqual(field.text, "anothers[")
+
+    def test_a_long_single_line_shows_the_caret_and_its_start_without_focus(self):
+        from ui.widgets.ui_elements import TextField
+
+        field = TextField(0, 0, 120, 30, "a long name for a country " * 4)
+        view = field._text_view()
+        caret_x = lambda: field._text_left(view) + field._text_font().size(field.text[:field._caret])[0]
+        field.active = True
+        for code in (pygame.K_END, pygame.K_HOME, pygame.K_END, *[pygame.K_LEFT] * 30):
+            self.press(field, code)
+            field.draw(self.surface)
+            self.assertTrue(view.x <= caret_x() <= view.right)
+        field.active = False
+        field.draw(self.surface)
+        self.assertEqual(field._text_left(view), view.x)
+
+    def test_a_number_stays_a_number_wherever_the_player_types(self):
+        from ui.widgets import ui_elements
+
+        for start, place, typed, decimal, expected in (
+                ("15", 1, "0", False, "105"), ("15", 0, "-", False, "-15"), ("15", 1, "-", False, "15"), ("-15", 0, "2", False, "-15"),
+                ("-15", 0, "-", False, "-15"), ("15", 1, ".", True, "1.5"), ("1.5", 0, ".", True, "1.5"), ("15", 1, ".", False, "15"),
+                ("", 0, "-1.2.3x", True, "-1.23")):
+            with self.subTest(start=start, place=place, typed=typed), mock.patch.object(ui_elements, "_clipboard_text", return_value=typed):
+                field = ui_elements.TextField(0, 0, 100, 30, start, numeric=True, decimal=decimal)
+                field.active = True
+                field._place_caret(place)
+                self.press(field, pygame.K_v, pygame.KMOD_CTRL)
+                self.assertEqual(field.text, expected)
+
+    def test_a_drag_from_a_field_selects_text_and_does_not_move_the_list(self):
+        from ui import mobile_keyboard
+        from ui.navigation.screen import Screen
+        from ui.widgets.ui_elements import TextField
+
+        for on_phone in (False, True):
+            with self.subTest(on_phone=on_phone), mock.patch.object(mobile_keyboard, "_phone_keyboard", on_phone):
+                screen = Screen()
+                field = TextField(0, 0, 200, 30, "Rome")
+                screen.elements = [field]
+                screen.scroll.content_rect, screen.scroll.limit = pygame.Rect(0, 0, 200, 200), -500
+                screen.additional_events = screen.handle_content_drag
+                screen.handle_events([click((10, 15)), pygame.event.Event(pygame.MOUSEMOTION, pos=(150, -30), rel=(140, -45), buttons=(1, 0, 0))])
+                self.assertEqual(screen.scroll.value == 0, not on_phone)
+                self.assertEqual(bool(field.selected_text), not on_phone)
+
     def test_wrapped_field_scrollbar_drag_keeps_the_caret_in_place(self):
         from ui.widgets.ui_elements import TextField
 
@@ -415,17 +513,26 @@ class EditCountryFieldTests(SharedUiTestCase):
         self.assertEqual(screen.adjective, "Oldx")
         self.assertEqual(screen.country_name, "")
 
-    def test_undo_shortcut_does_not_type_into_the_focused_field(self):
+    def test_undo_changes_the_focused_field_or_else_the_drawing(self):
         from screens.editors.edit_country import Edit_Country_Screen
 
         screen = Edit_Country_Screen()
         screen.elements = list(screen.fields.values())
-        screen.fields["NAME"].active = True
-        with mock.patch.object(screen, "undo") as undo, \
-                mock.patch("pygame.key.get_mods", return_value=pygame.KMOD_CTRL):
-            screen.handle_events([key(pygame.K_z, "z")])
+        field = screen.fields["NAME"]
+        field.active = True
+        before = field.text
+        undo_key = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_z, unicode="z", mod=pygame.KMOD_CTRL)
+        with mock.patch.object(screen, "undo") as undo:
+            screen.handle_events([key(pygame.K_b, "b")])
+            self.assertEqual(field.text, before + "b")
+            with mock.patch("pygame.key.get_mods", return_value=pygame.KMOD_CTRL):
+                screen.handle_events([undo_key])
+                self.assertEqual(field.text, before)
+                undo.assert_not_called()
+                field.active = False
+                screen.handle_events([undo_key])
         undo.assert_called_once()
-        self.assertEqual(screen.leader_name, "")
+        self.assertEqual(field.text, before)
 
 
 class DeclareIndependenceFieldTests(SharedUiTestCase):

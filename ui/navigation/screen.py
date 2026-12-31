@@ -7,6 +7,7 @@ import modding
 from data import queries
 from data.io import keybind_io
 from data.platform import sync_persisted_dir
+from ui import mobile_keyboard
 from ui.bars import ui_bars
 
 from ui.information import feedback_text
@@ -498,6 +499,13 @@ class Screen(ScrollPaneOwner, metaclass=_ScreenType):
         state = scroll.content_drag  # None, or [origin, armed]
 
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and rect.collidepoint(event.pos):
+            # A drag that starts in a text field selects its text. On a phone, a finger scrolls the list instead.
+            fields = [el for el in self.elements if getattr(el, "is_selecting", False)]
+            if fields and not mobile_keyboard.uses_phone_keyboard():
+                scroll.content_drag = None
+                return False
+            for field in fields:
+                field.cancel_pointer_input()
             scroll.content_drag = [event.pos[idx], False]
             return False
         if event.type == pygame.MOUSEBUTTONUP and event.button == 1 and state is not None:

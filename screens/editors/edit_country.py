@@ -428,9 +428,9 @@ class Edit_Country_Screen(Screen):
         return any(field.active for field in self.fields.values())
 
     def handle_events(self, events):
-        # Undo and redo go to the canvases and never reach a focused text field.
+        # Undo and redo go to the canvases, except while the player types in a text field.
         for event in events:
-            if event.type == pygame.KEYDOWN and pygame.key.get_mods() & (pygame.KMOD_CTRL | pygame.KMOD_GUI):
+            if event.type == pygame.KEYDOWN and not self.listening_for and pygame.key.get_mods() & (pygame.KMOD_CTRL | pygame.KMOD_GUI):
                 if event.key == pygame.K_z:
                     self.undo()
                     continue

@@ -186,6 +186,28 @@ class DialogTests(unittest.TestCase):
         self.settle()
         self.assertEqual(self.answers, ["r"])
 
+    def test_a_dialog_text_can_change_in_the_middle_and_undo_brings_back_a_cleared_text(self):
+        dialogs.ask_string("T", "Name?", self.answers.append, initial="Rme")
+        modal = self.dialog()
+        undo = pygame.event.Event(pygame.KEYDOWN, key=pygame.K_z, unicode="", mod=pygame.KMOD_CTRL)
+        modal.handle_events([key(pygame.K_HOME), key(pygame.K_RIGHT), typed("o"), *press(modal.clear_rect.center)])
+        modal.draw(self.surface)
+        self.assertEqual(modal.text, "")
+        modal.handle_events([undo, key(pygame.K_RETURN)])
+        self.settle()
+        self.assertEqual(self.answers, ["Rome"])
+
+    def test_ask_integer_refuses_other_characters_and_shows_the_limit(self):
+        dialogs.ask_integer("T", "How many?", self.answers.append, minvalue=1, maxvalue=20)
+        modal = self.dialog()
+        modal.handle_events([typed("5"), typed("x"), typed("-"), typed("0"), key(pygame.K_RETURN)])
+        self.assertFalse(modal.done)
+        self.assertNotEqual(modal.error_text, "")
+        modal.draw(self.surface)
+        modal.handle_events([key(pygame.K_BACKSPACE), key(pygame.K_RETURN)])
+        self.settle()
+        self.assertEqual(self.answers, [5])
+
     def test_ask_string_accepts_clipboard_paste(self):
         dialogs.ask_string("T", "Name?", self.answers.append)
         modal = self.dialog()
