@@ -29,7 +29,7 @@ import re
 import data.constants as c
 from data import queries
 from map_logic.ai import (ai_director, ai_evaluation, ai_handler, ai_llm_runner, ai_opinion, ai_personality,
-                          ai_prompts, ai_tuning, ai_world)
+                          ai_prompts, ai_settings, ai_tuning, ai_world)
 from map_logic.diplomacy import action_definitions, deal, diplomacy_messages, peace_scope
 
 
@@ -485,7 +485,7 @@ async def process_letters(context):
     # Answers left by a turn that failed before its send phase must not
     # suppress this turn's replies.
     session_state.letter_answers = []
-    mode = ai_handler.get_ai_mode()
+    mode = ai_settings.get_ai_mode()
     if mode == "OFF":
         return
 

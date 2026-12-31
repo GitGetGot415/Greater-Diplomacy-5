@@ -31,7 +31,7 @@ class StartupMusicTests(unittest.TestCase):
             draw=Mock(side_effect=lambda _surface: trace.append("draw")))
         controller = SimpleNamespace(
             clock=Mock(), target_fps=60, music=None,
-            touch_input=main.TouchInput(), control_mode=main.c.DEFAULT_CONTROL_MODE,
+            touch_input=main.TouchInput(), control_mode=main.c.CONTROL_MODE,
             now_playing=now_playing, _web_audio_unlocked=False, keybinds={},
             init_web_audio=Mock(), _shutdown_audio=Mock(), active_state=state,
             screen=object(), show_fps=False,

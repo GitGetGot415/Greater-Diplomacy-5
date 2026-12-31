@@ -44,18 +44,9 @@ class NoNetworkTestCase(unittest.TestCase):
         self.addCleanup(lambda: setattr(module, name, original))
 
     def set_mode(self, mode, immersion="LITE"):
-        """Both modules, deliberately.
-
-        ai_handler re-exports the settings getters by value -- `from ai_settings
-        import get_ai_mode` -- so the two names are separate bindings, and
-        patching one leaves the other answering from the developer's real
-        settings file. ai_diplomacy asks ai_handler; these tests used to patch
-        only ai_settings, so whether they tested anything depended on what the
-        machine running them had last saved in Settings.
-        """
-        for module in (ai_settings, ai_handler):
-            self.patch(module, "get_ai_mode", lambda m=mode: m)
-            self.patch(module, "get_ai_immersion_level", lambda i=immersion: i)
+        """Replace the saved settings, so the developer's own settings file does not affect the test."""
+        self.patch(ai_settings, "get_ai_mode", lambda m=mode: m)
+        self.patch(ai_settings, "get_ai_immersion_level", lambda i=immersion: i)
 
 
 class ValidationTests(NoNetworkTestCase):

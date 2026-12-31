@@ -7,7 +7,7 @@ from contextlib import contextmanager
 import modding
 from map_logic.diplomacy import diplomacy_processor, puppet_actions, treaty_effects
 from map_logic.ai import (ai_movement, ai_research, ai_construction, ai_diplomacy, ai_letters,
-                          scripted_events, ai_handler, ai_llm_runner, ai_world, automation_logic)
+                          scripted_events, ai_settings, ai_llm_runner, ai_world, automation_logic)
 from map_logic.system32 import (
     combat_processor,
     movement_processor,
@@ -40,7 +40,7 @@ def initialize_ai_progress(context, *, multi_turn=False):
     ai_total = len(queries.get_active_ai_nations(context, randomize=not multi_turn))
     if ai_disabled:
         ai_total = 0
-    model_total = -1 if ai_total and not multi_turn and ai_handler.get_ai_mode() != "OFF" else 0
+    model_total = -1 if ai_total and not multi_turn and ai_settings.get_ai_mode() != "OFF" else 0
     _reset_ai_progress(session_for(context), ai_total, model_total)
 
 

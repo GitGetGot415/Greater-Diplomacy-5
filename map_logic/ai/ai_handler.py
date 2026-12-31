@@ -7,12 +7,10 @@ which only ever rebinds the name in *this* module's namespace -- splitting
 them into a separate module and re-exporting the name here would leave two
 copies that drift the moment either side is written to.
 
-The read-only settings getters (map_logic/ai/ai_settings.py) and the
-proposal/message/proactive-text evaluation functions (ai_evaluation.py) don't
-have that problem -- callers only ever call them, never rebind them -- so they
-moved out and are re-exported below for every existing
-`ai_handler.get_ai_mode()` / `ai_handler.evaluate_diplomatic_proposal(...)`
-call site.
+The proposal/message/proactive-text evaluation functions (ai_evaluation.py)
+don't have that problem -- callers only ever call them, never rebind them -- so
+they moved out and are re-exported below for every existing
+`ai_handler.evaluate_diplomatic_proposal(...)` call site.
 
 Every provider call is a coroutine. On desktop the request blocks inside it,
 on a batch worker thread (see ai_llm_runner). On web and Android it goes out
@@ -30,16 +28,8 @@ import socket
 import weakref
 from data.platform import IS_WEB, browser_fetch_text
 
-# OpenAI-compatible chat completion endpoints for the hosted providers that
-# don't need a user-editable URL (unlike Ollama, which stores its URL in the
-# "api_key" field because it has no key of its own).
-CHATGPT_API_URL = "https://api.openai.com/v1/chat/completions"
-DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions"
-# Moonshot AI is the company; Kimi is the model line they ship under that API host.
-KIMI_API_URL = "https://api.moonshot.ai/v1/chat/completions"
-OPENROUTER_API_URL = "https://openrouter.ai/api/v1/chat/completions"
 # Anthropic's Messages API, used for Claude -- different auth/shape than the
-# OpenAI-compatible providers above, so it gets its own caller.
+# OpenAI-compatible providers in data/ai_providers.py, so it gets its own caller.
 CLAUDE_API_URL = "https://api.anthropic.com/v1/messages"
 CLAUDE_MODELS_URL = "https://api.anthropic.com/v1/models"
 CLAUDE_API_VERSION = "2023-06-01"
@@ -57,31 +47,9 @@ if not IS_WEB:
 else:
     requests = None
 import data.constants as c
-from map_logic.ai.ai_settings import (
-    get_gemini_api_key,
-    get_chatgpt_api_key,
-    get_claude_api_key,
-    get_deepseek_api_key,
-    get_kimi_api_key,
-    get_openrouter_api_key,
-    get_custom_api_key,
-    get_ai_mode,
-    get_ai_immersion_level,
-    get_prompt_injection_protection,
-    get_gemini_model,
-    get_chatgpt_model,
-    get_claude_model,
-    get_deepseek_model,
-    get_kimi_model,
-    get_openrouter_model,
-    get_custom_model,
-    get_custom_url,
-    get_ollama_model,
-    get_ollama_url,
-)
-
 from data.migrations import normalize_ai_mode
-from map_logic.ai import ai_activity, ai_prompts
+from data.ai_providers import PROVIDERS
+from map_logic.ai import ai_activity, ai_prompts, ai_settings
 # Re-exported so `ai_handler.evaluate_diplomatic_proposal(...)` etc. keep
 # working -- see this module's docstring for why these moved but FORCE_SKIP /
 # CURRENT_TURN_ID / ACTIVE_OLLAMA_CONNECTIONS did not.
@@ -235,9 +203,9 @@ def abort_ai_generation():
     abort_active_requests()
 
     # 2. Tell Ollama to abort and unload to free up the GPU immediately
-    if get_ai_mode() == "OLLAMA":
+    if ai_settings.get_ai_mode() == "OLLAMA":
         # A tiny 0.1s timeout so the Pygame UI doesn't hang if Ollama's HTTP queue is saturated
-        _unload_ollama_model(get_ollama_url(), get_ollama_model(), (0.1, 0.1))
+        _unload_ollama_model(ai_settings.get_ollama_url(), ai_settings.get_model("OLLAMA"), (0.1, 0.1))
 
 
 #: (chat URL, model) for every Ollama model this session has sent a request to.
@@ -431,18 +399,6 @@ async def _request_json(url, payload, headers, extract, turn_id=None, *, streami
         return _provider_error(f"API ERROR: {str(e)}", timed_out=_timed_out(e))
 
 
-#: These providers share the OpenAI-style chat completions API.
-#: Each entry supplies the endpoint, API-key getter, and model getter.
-#: CUSTOM is any server with that API at the player's own URL, such as a
-#: local llama-server, LM Studio, or a model app on a phone.
-OPENAI_COMPATIBLE_PROVIDERS = {
-    "CHATGPT": (lambda: CHATGPT_API_URL, get_chatgpt_api_key, get_chatgpt_model),
-    "DEEPSEEK": (lambda: DEEPSEEK_API_URL, get_deepseek_api_key, get_deepseek_model),
-    "KIMI": (lambda: KIMI_API_URL, get_kimi_api_key, get_kimi_model),
-    "OPENROUTER": (lambda: OPENROUTER_API_URL, get_openrouter_api_key, get_openrouter_model),
-    "CUSTOM": (get_custom_url, get_custom_api_key, get_custom_model),
-}
-
 def _combined_prompt(system_prompt, user_prompt):
     """The one prompt every provider receives: the world first, instructions last.
 
@@ -596,13 +552,13 @@ async def call_gemini(system_prompt, user_prompt, turn_id=None):
     Plain HTTP on every platform, because Google's Python library cannot run in
     the browser. This also lets abort_active_requests stop a Gemini request.
     """
-    model = urllib.parse.quote(get_gemini_model(), safe="")
+    model = urllib.parse.quote(ai_settings.get_model("GEMINI"), safe="")
     payload = {
         "contents": [{"role": "user",
                       "parts": [{"text": _combined_prompt(system_prompt, user_prompt)}]}],
         "generationConfig": {"responseMimeType": "application/json"},
     }
-    headers = {"Content-Type": "application/json", "x-goog-api-key": get_gemini_api_key()}
+    headers = {"Content-Type": "application/json", "x-goog-api-key": ai_settings.get_api_key("GEMINI")}
     return await _request_json(GEMINI_API_URL.format(model=model), payload, headers,
                                _gemini_text, turn_id)
 
@@ -675,16 +631,14 @@ async def _dispatch(mode, system_prompt, user_prompt, turn_id, schema=None):
     if mode == "OLLAMA":
         return await call_ollama(system_prompt, user_prompt, turn_id, schema=schema)
 
-    if mode in OPENAI_COMPATIBLE_PROVIDERS:
-        get_url, get_key, get_model = OPENAI_COMPATIBLE_PROVIDERS[mode]
-        return await call_openai_compatible(get_url(), get_key(), get_model(),
-                                            system_prompt, user_prompt, turn_id)
+    if mode == "GEMINI" or mode not in PROVIDERS:
+        return await call_gemini(system_prompt, user_prompt, turn_id)
 
+    key, model = ai_settings.get_api_key(mode), ai_settings.get_model(mode)
     if mode == "CLAUDE":
-        return await call_claude(get_claude_api_key(), get_claude_model(),
-                                 system_prompt, user_prompt, turn_id)
+        return await call_claude(key, model, system_prompt, user_prompt, turn_id)
 
-    return await call_gemini(system_prompt, user_prompt, turn_id)
+    return await call_openai_compatible(ai_settings.get_chat_url(mode), key, model, system_prompt, user_prompt, turn_id)
 
 
 async def _run_provider(mode, system_prompt, user_prompt, turn_id, canned, accepted=None, raw=False,
@@ -755,10 +709,10 @@ async def call_ollama(system_prompt, user_prompt, turn_id=None, schema=None):
     """
     if _aborted(turn_id): return None
 
-    url_str = get_ollama_url()
+    url_str = ai_settings.get_ollama_url()
     parsed_url = urllib.parse.urlparse(url_str)
 
-    model_name = get_ollama_model()
+    model_name = ai_settings.get_model("OLLAMA")
     _OLLAMA_MODELS_USED.add((url_str, model_name))
 
     # The world goes first and the instructions last, which is the whole reason

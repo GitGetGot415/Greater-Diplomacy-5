@@ -19,7 +19,9 @@ from unittest import mock
 
 import data.constants as c
 from data import queries
-from map_logic.ai import ai_evaluation, ai_handler, ai_prompts
+from data.ai_providers import PROVIDERS
+from data.io import settings_schema
+from map_logic.ai import ai_evaluation, ai_handler, ai_prompts, ai_settings
 
 
 class NoNetworkTestCase(unittest.TestCase):
@@ -132,7 +134,7 @@ class OpenRouterProviderTests(NoNetworkTestCase):
         self._patch(ai_handler, "FORCE_SKIP", False)
 
     def test_openrouter_request_uses_saved_key_and_editable_model(self):
-        for model in (c.DEFAULT_OPENROUTER_MODEL, "vendor/test-chat-model"):
+        for model in (settings_schema.defaults()["openrouter_model"], "vendor/test-chat-model"):
             with self.subTest(model=model):
                 session = mock.Mock()
                 session.post.return_value.status_code = 200
@@ -144,21 +146,20 @@ class OpenRouterProviderTests(NoNetworkTestCase):
                     result = asyncio.run(ai_handler._dispatch("OPENROUTER", "system", "world", None))
                 self.assertEqual(result, {"message": "We agree.", "accepted": True})
                 args, kwargs = session.post.call_args
-                self.assertEqual(args, (ai_handler.OPENROUTER_API_URL,))
+                self.assertEqual(args, (PROVIDERS["OPENROUTER"].chat_url,))
                 self.assertEqual(kwargs["headers"]["Authorization"], "Bearer test-key")
                 self.assertEqual(kwargs["json"]["model"], model)
                 self.assertEqual(kwargs["json"]["messages"], [
                     {"role": "user", "content": "world\n\nsystem"}])
 
     def test_legacy_provider_and_settings_dispatch_to_openrouter(self):
-        from map_logic.ai import ai_settings
         for mode in ("LING", "OPENROUTER"):
             with self.subTest(mode=mode), mock.patch.object(queries, "get_settings", return_value={
                     "ai_mode": "LING", "ling_api_key": "old-key", "ling_model": "vendor/old-model"}), \
                     mock.patch.object(ai_handler, "call_openai_compatible") as call:
                 self.assertEqual(ai_settings.get_ai_mode(), "OPENROUTER")
                 asyncio.run(ai_handler._dispatch(mode, "system", "world", None))
-                call.assert_called_once_with(ai_handler.OPENROUTER_API_URL, "old-key", "vendor/old-model",
+                call.assert_called_once_with(PROVIDERS["OPENROUTER"].chat_url, "old-key", "vendor/old-model",
                                              "system", "world", None)
 
     def test_current_provider_keys_win_over_legacy_values(self):
@@ -167,10 +168,9 @@ class OpenRouterProviderTests(NoNetworkTestCase):
                 "openrouter_api_key": "", "openrouter_model": "vendor/current-model"}), \
                 mock.patch.object(ai_handler, "call_openai_compatible") as call:
             asyncio.run(ai_handler._dispatch("OPENROUTER", "s", "u", None))
-        call.assert_called_once_with(ai_handler.OPENROUTER_API_URL, "", "vendor/current-model", "s", "u", None)
+        call.assert_called_once_with(PROVIDERS["OPENROUTER"].chat_url, "", "vendor/current-model", "s", "u", None)
 
     def test_ollama_reads_legacy_url_and_respects_current_empty_url(self):
-        from map_logic.ai import ai_settings
         with mock.patch.object(queries, "get_settings", return_value={"ollama_api_key": "http://old/api/chat"}):
             self.assertEqual(ai_settings.get_ollama_url(), "http://old/api/chat")
         with mock.patch.object(queries, "get_settings", return_value={
@@ -181,7 +181,7 @@ class OpenRouterProviderTests(NoNetworkTestCase):
         with mock.patch.object(queries, "get_settings", return_value={}), \
                 mock.patch.object(ai_handler, "call_openai_compatible") as call:
             asyncio.run(ai_handler._dispatch("OPENROUTER", "system", "world", None))
-        call.assert_called_once_with(ai_handler.OPENROUTER_API_URL, "", c.DEFAULT_OPENROUTER_MODEL,
+        call.assert_called_once_with(PROVIDERS["OPENROUTER"].chat_url, "", settings_schema.defaults()["openrouter_model"],
                                      "system", "world", None)
 
     def test_legacy_local_ling_url_cannot_redirect_hosted_requests(self):
@@ -189,7 +189,7 @@ class OpenRouterProviderTests(NoNetworkTestCase):
                 "ling_base_url": "http://localhost:11434/v1", "openrouter_api_key": "test-key"}), \
                 mock.patch.object(ai_handler, "call_openai_compatible") as call:
             asyncio.run(ai_handler._dispatch("OPENROUTER", "s", "u", None))
-        call.assert_called_once_with(ai_handler.OPENROUTER_API_URL, "test-key", c.DEFAULT_OPENROUTER_MODEL, "s", "u", None)
+        call.assert_called_once_with(PROVIDERS["OPENROUTER"].chat_url, "test-key", settings_schema.defaults()["openrouter_model"], "s", "u", None)
 
     def test_skip_and_stale_turn_prevent_openrouter_requests(self):
         self.assertIsNone(asyncio.run(ai_handler._dispatch("OPENROUTER", "s", "u", ai_handler.CURRENT_TURN_ID - 1)))
@@ -446,7 +446,7 @@ class OllamaTests(NoNetworkTestCase):
         """Ollama is its own program: closing the game alone leaves the model
         holding its memory until keep_alive runs out."""
         for model in ("model-one", "model-two"):
-            self._patch(ai_handler, "get_ollama_model", lambda m=model: m)
+            self._patch(ai_settings, "get_model", lambda mode, m=model: m)
             self.connect(lines=[self.chunk('{"message": "ok"}')])
             asyncio.run(ai_handler.call_ollama("s", "u"))
         with mock.patch.object(ai_handler.requests, "post") as post:
@@ -473,7 +473,7 @@ class OllamaTests(NoNetworkTestCase):
     def test_a_schema_becomes_the_format_of_a_listed_model(self):
         schema = {"type": "object", "properties": {"message": {"type": "string"}}}
         listed = c.OLLAMA_JSON_SUPPORTED_MODELS[0]
-        self._patch(ai_handler, "get_ollama_model", lambda: listed)
+        self._patch(ai_settings, "get_model", lambda mode: listed)
         for sent_schema, expected in ((schema, schema), (None, "json")):
             with self.subTest(schema=sent_schema):
                 self.connect(lines=[self.chunk('{"message": "ok"}')])
@@ -481,7 +481,7 @@ class OllamaTests(NoNetworkTestCase):
                 self.assertEqual(self.sent["payload"]["format"], expected)
 
     def test_an_unlisted_model_gets_no_format(self):
-        self._patch(ai_handler, "get_ollama_model", lambda: "unlisted-model")
+        self._patch(ai_settings, "get_model", lambda mode: "unlisted-model")
         self.connect(lines=[self.chunk('{"message": "ok"}')])
         asyncio.run(ai_handler.call_ollama("s", "u", schema={"type": "object"}))
         self.assertNotIn("format", self.sent["payload"])

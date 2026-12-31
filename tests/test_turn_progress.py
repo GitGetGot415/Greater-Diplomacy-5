@@ -13,7 +13,7 @@ from data import platform
 from data.session_state import REALTIME, TOURNAMENT
 from data.state_access import BackendState
 from map_logic.actions.player_actions import PlayerActionError
-from map_logic.ai import ai_air_orders, ai_letters, ai_movement
+from map_logic.ai import ai_air_orders, ai_letters, ai_movement, ai_settings
 from map_logic.system32 import turn_manager, turn_processor
 from screens.game import map_input
 from screens.game.map import Map
@@ -187,7 +187,7 @@ class TurnCounterTests(unittest.TestCase):
             context.session.progress[phase].total = 9
             context.session.progress[phase].completed = 8
         with mock.patch.object(turn_processor.queries, "get_active_ai_nations", return_value=list(countries)), \
-                mock.patch.object(turn_manager.ai_handler, "get_ai_mode", return_value=mode), \
+                mock.patch.object(ai_settings, "get_ai_mode", return_value=mode), \
                 mock.patch.object(turn_manager.ai_handler, "FORCE_SKIP", True), \
                 mock.patch.object(turn_manager.ai_handler, "CURRENT_TURN_ID", 0), \
                 mock.patch.object(turn_manager.pygame.display, "get_surface"), \
@@ -242,7 +242,7 @@ class TurnCounterTests(unittest.TestCase):
             context.world.nation_data[country] = {"is_playable": True}
             context.world.map_data[country] = {"owner": country}
         context.session.active_players = ["A"]
-        with mock.patch.object(turn_processor.ai_handler, "get_ai_mode", return_value="FIXTURE_PROVIDER"):
+        with mock.patch.object(ai_settings, "get_ai_mode", return_value="FIXTURE_PROVIDER"):
             for disabled, expected in ((False, 2), (True, 0)):
                 with self.subTest(disabled=disabled):
                     context.world.scenario_settings = {"ai_disabled": disabled}
@@ -275,14 +275,14 @@ class TurnCounterTests(unittest.TestCase):
     def test_model_off_letters_clear_previous_counts(self):
         context = BackendState()
         context.session.progress["letters"].total, context.session.progress["letters"].completed = 3, 2
-        with mock.patch.object(ai_letters.ai_handler, "get_ai_mode", return_value="OFF"):
+        with mock.patch.object(ai_settings, "get_ai_mode", return_value="OFF"):
             asyncio.run(ai_letters.process_letters(context))
         self.assertEqual((context.session.progress["letters"].completed, context.session.progress["letters"].total), (0, 0))
 
     def test_no_letter_writers_clear_the_pending_total(self):
         context = BackendState()
         context.session.progress["letters"].total = -1
-        with mock.patch.object(ai_letters.ai_handler, "get_ai_mode", return_value="FIXTURE_PROVIDER"), \
+        with mock.patch.object(ai_settings, "get_ai_mode", return_value="FIXTURE_PROVIDER"), \
                 mock.patch.object(ai_letters.ai_world, "for_screen"), \
                 mock.patch.object(ai_letters.queries, "get_living_nations", return_value={"A", "B"}), \
                 mock.patch.object(ai_letters.queries, "get_active_ai_nations", return_value=["A", "B"]), \
@@ -402,7 +402,7 @@ class MultiTurnProgressTests(unittest.TestCase):
 
                 with mock.patch.object(turn_processor, "prepare_turn"), \
                         mock.patch.object(turn_processor, "resolve_turn_logic", side_effect=resolve), \
-                        mock.patch.object(turn_processor.ai_handler, "FORCE_SKIP", False):
+                        mock.patch.object(turn_manager.ai_handler, "FORCE_SKIP", False):
                     asyncio.run(Map._run_multi_turn_thread(context, 3))
 
                 self.assertEqual(progress.completed, expected)
@@ -425,7 +425,7 @@ class MultiTurnProgressTests(unittest.TestCase):
                 mock.patch.object(turn_processor, "snapshot_history", side_effect=snapshot), \
                 mock.patch.object(turn_processor.c, "RECORD_HISTORY", True), \
                 mock.patch.object(turn_manager.save_map, "autosave") as autosave, \
-                mock.patch.object(turn_processor.ai_handler, "FORCE_SKIP", False):
+                mock.patch.object(turn_manager.ai_handler, "FORCE_SKIP", False):
             asyncio.run(Map._run_multi_turn_thread(context, 4))
         autosave.assert_awaited_once_with(context)
 

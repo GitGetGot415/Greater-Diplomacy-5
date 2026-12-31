@@ -175,9 +175,8 @@ class LetterSchedulingTests(Patcher):
     """Writers sit once per turn."""
 
     def setUp(self):
-        for module in (ai_settings, ai_handler):
-            self.patch(module, "get_ai_mode", lambda: "CLAUDE")
-            self.patch(module, "get_ai_immersion_level", lambda: "ABSOLUTE")
+        self.patch(ai_settings, "get_ai_mode", lambda: "CLAUDE")
+        self.patch(ai_settings, "get_ai_immersion_level", lambda: "ABSOLUTE")
 
         self.game = StubMapScreen(["A", "B", "C"], human_players=[])
         self.game.session.force_skip_llm = False
@@ -274,7 +273,7 @@ class HangUpTests(Patcher):
         self.patch(ai_handler, "requests",
                    type("R", (), {"post": staticmethod(lambda *a, **k: posted.append(a))})())
         self.patch(ai_handler, "ACTIVE_OLLAMA_CONNECTIONS", [])
-        self.patch(ai_handler, "get_ai_mode", lambda: "OLLAMA")
+        self.patch(ai_settings, "get_ai_mode", lambda: "OLLAMA")
         ai_handler.abort_ai_generation()
         self.assertTrue(posted, "Force Skip no longer frees the GPU")
 
@@ -441,12 +440,11 @@ class PlayerFirstTests(Patcher):
 
     def run_tasks(self, game, immersion="ABSOLUTE"):
         """(what went to the model, in order) for one response pass."""
-        from map_logic.ai import ai_handler, ai_settings
+        from map_logic.ai import ai_settings
         from map_logic.diplomacy import diplomacy_processor
 
-        for module in (ai_settings, ai_handler):
-            self.patch(module, "get_ai_mode", lambda: "CLAUDE")
-            self.patch(module, "get_ai_immersion_level", lambda i=immersion: i)
+        self.patch(ai_settings, "get_ai_mode", lambda: "CLAUDE")
+        self.patch(ai_settings, "get_ai_immersion_level", lambda i=immersion: i)
 
         captured = {"jobs": []}
 
@@ -485,9 +483,8 @@ class DiplomaticReplyRepairTests(Patcher):
     def execute_reply(self, response, repair_response=None, missed_reason=""):
         from map_logic.diplomacy import diplomacy_processor
 
-        for module in (ai_settings, ai_handler):
-            self.patch(module, "get_ai_mode", lambda: "OLLAMA")
-            self.patch(module, "get_ai_immersion_level", lambda: "ABSOLUTE")
+        self.patch(ai_settings, "get_ai_mode", lambda: "OLLAMA")
+        self.patch(ai_settings, "get_ai_immersion_level", lambda: "ABSOLUTE")
         self.patch(ai_handler, "_aborted", lambda _turn=None: False)
         calls = []
         deadlines = []
@@ -600,12 +597,11 @@ class ModelBudgetOnlyBoundsModelWorkTests(Patcher):
         """Sizing it from every gathered proposal instead of the queue would
         put a bar on screen that jumps most of the way in the first frame and
         then crawls -- the 192-against-15 gap, drawn."""
-        from map_logic.ai import ai_handler, ai_settings
+        from map_logic.ai import ai_settings
         from map_logic.diplomacy import diplomacy_processor
 
-        for module in (ai_settings, ai_handler):
-            self.patch(module, "get_ai_mode", lambda: "CLAUDE")
-            self.patch(module, "get_ai_immersion_level", lambda: "LITE")
+        self.patch(ai_settings, "get_ai_mode", lambda: "CLAUDE")
+        self.patch(ai_settings, "get_ai_immersion_level", lambda: "LITE")
 
         async def no_answers(jobs, *args, **kwargs):
             return ai_llm_runner.BatchOutcome(len(jobs), 0, 0, "")
@@ -625,12 +621,11 @@ class ModelBudgetOnlyBoundsModelWorkTests(Patcher):
         """LITE's whole rule is that a person's own message gets a written
         reply and AI-to-AI traffic does not, so which side of that line a task
         falls on has to be read the right way round."""
-        from map_logic.ai import ai_handler, ai_settings
+        from map_logic.ai import ai_settings
         from map_logic.diplomacy import diplomacy_processor
 
-        for module in (ai_settings, ai_handler):
-            self.patch(module, "get_ai_mode", lambda: "CLAUDE")
-            self.patch(module, "get_ai_immersion_level", lambda: "LITE")
+        self.patch(ai_settings, "get_ai_mode", lambda: "CLAUDE")
+        self.patch(ai_settings, "get_ai_immersion_level", lambda: "LITE")
 
         captured = {"jobs": []}
 
@@ -671,9 +666,8 @@ class ModelBudgetOnlyBoundsModelWorkTests(Patcher):
         from map_logic.ai import ai_handler, ai_settings
         from map_logic.diplomacy import diplomacy_processor
 
-        for module in (ai_settings, ai_handler):
-            self.patch(module, "get_ai_mode", lambda: "CLAUDE")
-            self.patch(module, "get_ai_immersion_level", lambda: "ABSOLUTE")
+        self.patch(ai_settings, "get_ai_mode", lambda: "CLAUDE")
+        self.patch(ai_settings, "get_ai_immersion_level", lambda: "ABSOLUTE")
         self.patch(ai_handler, "_run_provider", mock.AsyncMock(return_value=None))
 
         asyncio.run(diplomacy_processor._execute_ai_tasks(

@@ -197,9 +197,8 @@ class StampTests(unittest.TestCase):
         from map_logic.ai import ai_candidates as ac, ai_handler, ai_settings
         from tests.stub_map_screen import StubMapScreen
 
-        for module in (ai_settings, ai_handler):
-            self.patch(module, "get_ai_mode", lambda: "CLAUDE")
-            self.patch(module, "get_ai_immersion_level", lambda: "ABSOLUTE")
+        self.patch(ai_settings, "get_ai_mode", lambda: "CLAUDE")
+        self.patch(ai_settings, "get_ai_immersion_level", lambda: "ABSOLUTE")
         self.patch(ai_handler, "_run_provider", lambda *a, **k: reply)
 
         game = StubMapScreen(["A", "B", "C"], human_players=[])

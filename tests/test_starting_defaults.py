@@ -139,7 +139,7 @@ class StartingDefaultsTests(unittest.TestCase):
         config = self.defaults["settings_config.json"]
         config.update(num_players=3, sfx_pitch=0.27, music_pitch=0.83, show_strategic_intro_popup=False, show_tactical_intro_popup=True,
                       target_fps=37, ocean_light_color=[4, 5, 6])
-        self.assertEqual(set(config) - {"keybinds"}, {f.json_key for f in settings_schema.SETTINGS_FIELDS})
+        self.assertEqual(set(config) - {"keybinds"}, {f.name for f in settings_schema.SETTINGS_FIELDS})
         expected = settings_schema.defaults()
         for name, value in config.items():
             if name != "keybinds":

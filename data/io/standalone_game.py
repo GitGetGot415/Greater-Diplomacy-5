@@ -17,7 +17,7 @@ from data import queries
 from data.map import load_map
 from data.io.game_files import (ASSETS_ROOT_DIR, DESKTOP_SOURCE_FILES, EXPORTS_DIR, LICENSE_FILE, MUSIC_ASSET_DIR,
                                 NATIVE_BINARIES, SOURCE_PACKAGES, VIDEO_ENCODERS, asset_files, distribution_asset_path, package_files)
-from data.io.starting_defaults import write_preference_defaults
+from data.io.starting_defaults import get_starting_value, write_preference_defaults
 from data.io import standalone_music
 from data.platform import CHARACTERS_DIR, LoadingSteps
 
@@ -184,7 +184,7 @@ def export_steps(scenario_dir, name, settings):
         if settings["music"]["songs"] or settings["music"]["base_albums"]:
             standalone_music.write_music_defaults(destination, settings["music"], name)
         write_preference_defaults(os.path.join(destination, "data", "json"))
-        os.makedirs(os.path.join(destination, c.DEFAULT_SAVES_DIR), exist_ok=True)
+        os.makedirs(os.path.join(destination, get_starting_value("settings_config.json", "saves_dir")), exist_ok=True)
         with open(os.path.join(destination, GAME_FILE), "w", encoding="utf-8") as stream:
             json.dump({"title": name, "scenario": scenario_relative.replace(os.sep, "/"),
                        "standalone_export_settings": queries.normalized_standalone_export_settings(settings)},

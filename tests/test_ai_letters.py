@@ -44,10 +44,8 @@ class LetterTestCase(unittest.TestCase):
         self.addCleanup(lambda: setattr(module, name, original))
 
     def set_mode(self, mode, immersion):
-        """Both modules: ai_handler re-exports the settings getters by value."""
-        for module in (ai_settings, ai_handler):
-            self.patch(module, "get_ai_mode", lambda m=mode: m)
-            self.patch(module, "get_ai_immersion_level", lambda i=immersion: i)
+        self.patch(ai_settings, "get_ai_mode", lambda m=mode: m)
+        self.patch(ai_settings, "get_ai_immersion_level", lambda i=immersion: i)
 
     def set_friendly_relations(self, nation, other):
         world = self.game.world

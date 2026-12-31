@@ -11,7 +11,7 @@ from data.session_state import WRITING_EVENT_MESSAGES
 from data.state_access import world_for, session_for
 from map_logic import scenario_options, scenario_rules
 from map_logic.actions import unit_actions
-from map_logic.ai import ai_evaluation, ai_handler, ai_llm_runner, ai_opinion, ai_prompts
+from map_logic.ai import ai_evaluation, ai_handler, ai_llm_runner, ai_opinion, ai_prompts, ai_settings
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy import deal as deal_mod
 from map_logic.diplomacy import diplomacy_messages, global_rules, volunteers
@@ -627,8 +627,8 @@ async def write_event_messages(context):
     world_state = world_for(context)
     session_state = session_for(context)
     requests, session_state.scripted_messages = session_state.scripted_messages, []
-    mode = ai_handler.get_ai_mode()
-    immersion = ai_handler.get_ai_immersion_level()
+    mode = ai_settings.get_ai_mode()
+    immersion = ai_settings.get_ai_immersion_level()
 
     # Only the requests that will ask the model join the batch, as in the
     # proposal-response phase. generate_proactive_text applies the same rule.

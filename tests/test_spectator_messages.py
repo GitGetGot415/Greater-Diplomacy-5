@@ -451,10 +451,9 @@ class EndToEndMarkingTests(unittest.TestCase):
         self.addCleanup(lambda: setattr(module, name, original))
 
     def set_mode(self, mode, immersion="LITE"):
-        from map_logic.ai import ai_handler, ai_settings
-        for module in (ai_settings, ai_handler):
-            self.patch(module, "get_ai_mode", lambda m=mode: m)
-            self.patch(module, "get_ai_immersion_level", lambda i=immersion: i)
+        from map_logic.ai import ai_settings
+        self.patch(ai_settings, "get_ai_mode", lambda m=mode: m)
+        self.patch(ai_settings, "get_ai_immersion_level", lambda i=immersion: i)
 
     def run_turn(self):
         from map_logic.ai import ai_diplomacy

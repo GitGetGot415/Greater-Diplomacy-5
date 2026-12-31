@@ -29,7 +29,7 @@ from map_logic.diplomacy.faction_actions import (
 )
 
 from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, LITE_RESPONSE_KEYS, REFUSAL_RESPONSE_KEYS, UNILATERAL_ACTIONS, WAR_CANCELLED_ACTIONS, action_display_name, action_offer_name, availability, handlers_for
-from map_logic.ai import ai_handler, ai_opinion, ai_world
+from map_logic.ai import ai_handler, ai_opinion, ai_settings, ai_world
 from map_logic.diplomacy import deal as deal_mod, deal_effects
 from map_logic.territory import ownership
 from map_logic.diplomacy.puppet_actions import apply_puppet_release, plan_puppet_release
@@ -568,8 +568,8 @@ async def _execute_ai_tasks(context, ai_tasks, active_nations_list):
 
     human_players = session_state.active_players
 
-    mode = ai_handler.get_ai_mode()
-    immersion = ai_handler.get_ai_immersion_level()
+    mode = ai_settings.get_ai_mode()
+    immersion = ai_settings.get_ai_immersion_level()
 
     session_state.progress["responsive_tasks"].completed = 0
     my_turn_id = ai_handler.CURRENT_TURN_ID

@@ -359,35 +359,26 @@ CHECKERBOARD_WATER = get_starting_value("settings_config.json", "checkerboard_wa
 # their own explicit buttons. "PREEMPTIVE" is the newer behaviour: a click (or
 # a view-mode button) jumps straight into whatever screen the current view
 # mode implies. See screens/game/map_input.py's navigate_view_mode. Defaults to
-# CLASSIC -- it is the behaviour the game shipped with the longest. Split from
-# its default so Settings' "Reset
-# Defaults" has a fixed value to reset back to rather than whatever this is
-# currently set to.
-DEFAULT_MAP_NAVIGATION_MODE = get_starting_value("settings_config.json", "map_navigation_mode")
-MAP_NAVIGATION_MODE = DEFAULT_MAP_NAVIGATION_MODE
+# CLASSIC -- it is the behaviour the game shipped with the longest.
+MAP_NAVIGATION_MODE = get_starting_value("settings_config.json", "map_navigation_mode")
 
 CONTROL_MODES = ("AUTO", "MOBILE", "DESKTOP")
-DEFAULT_CONTROL_MODE = get_starting_value("settings_config.json", "control_mode")
-CONTROL_MODE = DEFAULT_CONTROL_MODE
+CONTROL_MODE = get_starting_value("settings_config.json", "control_mode")
 
 # How active battles are presented in the map's Units view.  COMPACT preserves
 # the original presentation, hiding units beneath an opaque combat bubble;
 # FULL leaves the units visible beneath a translucent bubble.
-DEFAULT_BATTLE_DISPLAY_MODE = get_starting_value("settings_config.json", "battle_display_mode")
-BATTLE_DISPLAY_MODE = DEFAULT_BATTLE_DISPLAY_MODE
+BATTLE_DISPLAY_MODE = get_starting_value("settings_config.json", "battle_display_mode")
 
 # Whether army markers animate while compacting or expanding on the strategic
 # map.  This is a presentation preference only; it never changes unit state.
-DEFAULT_ARMY_GROUP_ANIMATIONS = get_starting_value("settings_config.json", "army_group_animations")
-ARMY_GROUP_ANIMATIONS = DEFAULT_ARMY_GROUP_ANIMATIONS
-DEFAULT_COMPACT_UNIT_MARKERS = get_starting_value("settings_config.json", "compact_unit_markers")
-COMPACT_UNIT_MARKERS = DEFAULT_COMPACT_UNIT_MARKERS
+ARMY_GROUP_ANIMATIONS = get_starting_value("settings_config.json", "army_group_animations")
+COMPACT_UNIT_MARKERS = get_starting_value("settings_config.json", "compact_unit_markers")
 DEFAULT_COMPACT_UNIT_MARKER_ZOOM = get_starting_value("settings_config.json", "compact_unit_marker_zoom")
 COMPACT_UNIT_MARKER_ZOOM = DEFAULT_COMPACT_UNIT_MARKER_ZOOM
 
 # Show the fixed army card for owned units outside saved army groups.
-DEFAULT_SHOW_UNCLAIMED = get_starting_value("settings_config.json", "show_unclaimed")
-SHOW_UNCLAIMED = DEFAULT_SHOW_UNCLAIMED
+SHOW_UNCLAIMED = get_starting_value("settings_config.json", "show_unclaimed")
 
 # Show the thin lines between provinces on every map. Without them, neighbors with one owner look like one area.
 SHOW_PROVINCE_GAPS = get_starting_value("settings_config.json", "show_province_gaps")
@@ -405,8 +396,7 @@ DISABLE_POPUP_CONFIRMATIONS = get_starting_value("settings_config.json", "disabl
 # any other style (e.g. "hanskolmer") discovers unit art from filenames under
 # its own assets/<style> folder. Both fall back to "classic" when they do not
 # cover a request. See screens/menus/unit_art.py for the picker.
-DEFAULT_UNIT_ART_STYLE = get_starting_value("settings_config.json", "unit_art_style")
-UNIT_ART_STYLE = DEFAULT_UNIT_ART_STYLE
+UNIT_ART_STYLE = get_starting_value("settings_config.json", "unit_art_style")
 UNIT_ART_STYLES = ("classic", "hanskolmer")
 
 GAME_VERSION = "v57"
@@ -467,17 +457,6 @@ DEFAULT_FREE_REPAIRS = get_starting_value("scenario_settings.json", "free_repair
 MENU_BOTTOM_TEXT_LINK_COLOR = (150, 200, 255)
 
 
-# AI Default Models
-DEFAULT_GEMINI_MODEL = get_starting_value("settings_config.json", "gemini_model")
-DEFAULT_CHATGPT_MODEL = get_starting_value("settings_config.json", "chatgpt_model")
-DEFAULT_CLAUDE_MODEL = get_starting_value("settings_config.json", "claude_model")
-DEFAULT_OLLAMA_MODEL = get_starting_value("settings_config.json", "ollama_model")
-DEFAULT_DEEPSEEK_MODEL = get_starting_value("settings_config.json", "deepseek_model")
-DEFAULT_KIMI_MODEL = get_starting_value("settings_config.json", "kimi_model")
-DEFAULT_OPENROUTER_MODEL = get_starting_value("settings_config.json", "openrouter_model")
-DEFAULT_CUSTOM_MODEL = get_starting_value("settings_config.json", "custom_model")
-
-
 # Models that safely support Ollama's strict JSON grammar engine
 OLLAMA_JSON_SUPPORTED_MODELS = ["llama", "mistral", "phi", "gemma"]
 
@@ -515,7 +494,6 @@ DEFAULT_SFX_VOLUME = get_starting_value("settings_config.json", "sfx_volume")
 DEFAULT_MUSIC_VOLUME = get_starting_value("settings_config.json", "music_volume")
 MUSIC_PITCH_TIMELINE_STATIC = "STATIC"
 MUSIC_PITCH_TIMELINE_DYNAMIC = "DYNAMIC"
-DEFAULT_MUSIC_PITCH_TIMELINE = get_starting_value("settings_config.json", "music_pitch_timeline")
 
 # ==========================================
 # UI BARS
@@ -547,7 +525,6 @@ PROVINCE_UI = {
 # SETTINGS
 # ==========================================
 
-DEFAULT_AI_MODE = get_starting_value("settings_config.json", "ai_mode") # LLM AI is opt-in; off until the player picks a provider
 AI_MODE_REENABLE_FALLBACK = get_starting_value("ai_defaults", "reenable_mode") # Provider selected when re-enabling AI from OFF with no prior mode
 # How many LLM requests a turn's batch has in flight at once, when the player
 # hasn't moved the slider. A hosted provider answers concurrent requests
@@ -955,9 +932,6 @@ OCEAN_DARK_BLUE = tuple(get_starting_value("settings_config.json", "ocean_dark_c
 OCEAN_LIGHT_BLUE = tuple(get_starting_value("settings_config.json", "ocean_light_color"))
 # OCEAN_LIGHT_BLUE = (20, 40, 80)
 
-DEFAULT_OCEAN_DARK_BLUE = tuple(get_starting_value("settings_config.json", "ocean_dark_color"))
-DEFAULT_OCEAN_LIGHT_BLUE = tuple(get_starting_value("settings_config.json", "ocean_light_color"))
-
 # ==========================================
 # DEFAULT UNIT STATS (Fallbacks)
 # ==========================================
@@ -1339,18 +1313,12 @@ UNDELETABLE_ALBUMS = (
     "Greater Diplomacy 4", "Greater Diplomacy 5",
 )
 # These three are rebindable in Settings, so main.py overwrites them at startup
-# with whatever was persisted. The DEFAULT_ forms are the shipped values, and
-# are what settings loading falls back to -- reading the mutable name there
-# would hand back the last value loaded instead of the actual default.
-DEFAULT_SAVES_DIR = get_starting_value("settings_config.json", "saves_dir")
-DEFAULT_TOURNAMENT_SAVES_DIR = get_starting_value("settings_config.json", "tournament_saves_dir")
-DEFAULT_SCENARIOS_CUSTOM_DIR = get_starting_value("settings_config.json", "custom_scenarios_dir")
-
-SAVES_DIR = DEFAULT_SAVES_DIR
-TOURNAMENT_SAVES_DIR = DEFAULT_TOURNAMENT_SAVES_DIR
+# with whatever was persisted. settings_schema.defaults() has the shipped values.
+SAVES_DIR = get_starting_value("settings_config.json", "saves_dir")
+TOURNAMENT_SAVES_DIR = get_starting_value("settings_config.json", "tournament_saves_dir")
 SCENARIOS_HISTORICAL_DIR = "scenarios/historical"
 SCENARIOS_ALTERNATE_DIR = "scenarios/alternate"
-SCENARIOS_CUSTOM_DIR = DEFAULT_SCENARIOS_CUSTOM_DIR
+SCENARIOS_CUSTOM_DIR = get_starting_value("settings_config.json", "custom_scenarios_dir")
 BASE_MAPS_DIR = "base_maps"
 MODS_DIR = "mods"
 
@@ -1358,11 +1326,9 @@ MODS_DIR = "mods"
 DEFAULT_FLAG_PATH = f"{FLAGS_DIR}/default_flag.png"
 DEFAULT_PORTRAIT_PATH = f"{PORTRAITS_DIR}/default_portrait.png"
 
-DEFAULT_CHECKERBOARD_SCROLL_SPEED = get_starting_value("settings_config.json", "checkerboard_scroll_speed")  # pixels/sec
-CHECKERBOARD_SCROLL_SPEED = DEFAULT_CHECKERBOARD_SCROLL_SPEED
+CHECKERBOARD_SCROLL_SPEED = get_starting_value("settings_config.json", "checkerboard_scroll_speed")  # pixels/sec
 MAX_CHECKERBOARD_SCROLL_SPEED = 100
-DEFAULT_CHECKERBOARD_GRADIENT_STRENGTH = get_starting_value("settings_config.json", "checkerboard_gradient_strength")
-CHECKERBOARD_GRADIENT_STRENGTH = DEFAULT_CHECKERBOARD_GRADIENT_STRENGTH
+CHECKERBOARD_GRADIENT_STRENGTH = get_starting_value("settings_config.json", "checkerboard_gradient_strength")
 MAX_CHECKERBOARD_GRADIENT_STRENGTH = 2.0
 
 FLAG_SIZE = (60, 40)
@@ -1413,8 +1379,7 @@ DEFAULT_IRONMAN_MODE = get_starting_value("local_game_setup", "ironman_mode")
 AUTOSAVE_NAME = "Autosave"
 # Dot folders stay hidden in the Load Game screen.
 AUTOSAVE_WORK_DIR = ".autosave"
-DEFAULT_AUTOSAVE_INTERVAL_TURNS = get_starting_value("settings_config.json", "autosave_interval_turns")
-AUTOSAVE_INTERVAL_TURNS = DEFAULT_AUTOSAVE_INTERVAL_TURNS
+AUTOSAVE_INTERVAL_TURNS = get_starting_value("settings_config.json", "autosave_interval_turns")
 MIN_AUTOSAVE_INTERVAL_TURNS = 1
 MAX_AUTOSAVE_INTERVAL_TURNS = 12
 # Plain history exports use indentation. Compressed history uses compact JSON.

@@ -5,6 +5,7 @@ from ui.widgets.ui_elements import Button, Slider, TextField, make_info_button, 
 from ui.navigation.screen import Screen
 import data.constants as c
 from data import queries
+from data.ai_providers import PROVIDERS
 from data.io import settings_schema, standalone_game
 from data.number_utils import count_label
 from ui.dialogs import pickers
@@ -312,7 +313,7 @@ def render_settings_buttons(settings_screen):
             ai_info_button(SETTINGS_AI_INFO_TITLE, SETTINGS_AI_INFO_TEXT, SETTINGS_INFO_X, SETTINGS_AI_TOGGLE_Y, SETTINGS_OPTION_SIZE[1]),
         ])
         if ai_is_on:
-            screen.elements.extend(make_option_buttons([(SETTINGS_X + index * SETTINGS_AI_PROVIDER_STEP_X, SETTINGS_AI_PROVIDER_Y, mode, screen.AI_PROVIDER_LABELS.get(mode, mode)) for index, mode in enumerate(screen.ai_modes[1:])], screen.set_ai_mode, screen.ai_mode))
+            screen.elements.extend(make_option_buttons([(SETTINGS_X + index * SETTINGS_AI_PROVIDER_STEP_X, SETTINGS_AI_PROVIDER_Y, mode, PROVIDERS[mode].label) for index, mode in enumerate(screen.ai_modes[1:])], screen.set_ai_mode, screen.ai_mode))
             for box_type, box_x, box_y, _label in screen.ai_field_rows():
                 clear_x = box_x + SETTINGS_BOX_W + SETTINGS_CLEAR_BTN_GAP_X
                 default_x = clear_x + c.SIZES["small_square"][0] + SETTINGS_CLEAR_BTN_GAP_X
@@ -359,23 +360,18 @@ class Settings(Screen):
     #: The active provider's TextField per box type, rebuilt with the buttons.
     ai_fields = {}
 
-    # Hosted providers use API keys and model names. Ollama uses a base URL.
-    # Custom uses a base URL, a model name and an optional API key.
-    AI_MODES = ["OFF", "OLLAMA", "GEMINI", "CHATGPT", "CLAUDE", "DEEPSEEK", "KIMI", "OPENROUTER", "CUSTOM"]
-    # Preserve service-name capitalization in the UI.
-    AI_PROVIDER_LABELS = {"OPENROUTER": "OpenRouter"}
-    AI_FIELD_SUFFIX = {"KEY": "api_key", "MOD": "model", "URL": "base_url"}
+    AI_MODES = ["OFF", *PROVIDERS]
 
-    # key -> (constants attribute to keep in sync, default value, picker title)
+    # key -> (constants attribute to keep in sync, picker title)
     DIR_FIELDS = {
-        "saves_dir":            ("SAVES_DIR",            c.DEFAULT_SAVES_DIR,     "Select Saves Directory"),
-        "custom_scenarios_dir": ("SCENARIOS_CUSTOM_DIR", c.DEFAULT_SCENARIOS_CUSTOM_DIR, "Select Custom Scenarios Directory"),
-        "tournament_saves_dir": ("TOURNAMENT_SAVES_DIR", c.DEFAULT_TOURNAMENT_SAVES_DIR, "Select Tournament Saves Directory"),
+        "saves_dir":            ("SAVES_DIR",            "Select Saves Directory"),
+        "custom_scenarios_dir": ("SCENARIOS_CUSTOM_DIR", "Select Custom Scenarios Directory"),
+        "tournament_saves_dir": ("TOURNAMENT_SAVES_DIR", "Select Tournament Saves Directory"),
     }
-    # key -> (constants attribute, constants attribute holding the default, picker title)
+    # key -> (constants attribute to keep in sync, picker title)
     COLOR_FIELDS = {
-        "ocean_light_color": ("OCEAN_LIGHT_BLUE", "DEFAULT_OCEAN_LIGHT_BLUE", "Select Zoom-In Water Color"),
-        "ocean_dark_color":  ("OCEAN_DARK_BLUE",  "DEFAULT_OCEAN_DARK_BLUE",  "Select Zoom-Out Water Color"),
+        "ocean_light_color": ("OCEAN_LIGHT_BLUE", "Select Zoom-In Water Color"),
+        "ocean_dark_color":  ("OCEAN_DARK_BLUE",  "Select Zoom-Out Water Color"),
     }
 
     # Category resets retain credentials, models, URLs, audio, and Unit Art.
@@ -492,24 +488,10 @@ class Settings(Screen):
     #                       AI PROVIDER TEXT FIELDS                      #
     # ------------------------------------------------------------------ #
 
-    @classmethod
-    def provider_boxes(cls, mode):
-        """The text boxes a provider's settings use."""
-        return ("URL", "MOD", "KEY") if mode == "CUSTOM" else ("KEY", "MOD")
-
-    @classmethod
-    def editable_attrs(cls):
+    @staticmethod
+    def editable_attrs():
         """Controller attributes for provider credentials and models."""
-        return [cls.provider_field_attr(mode, box_type)
-                for mode in cls.AI_MODES if mode != "OFF"
-                for box_type in cls.provider_boxes(mode)]
-
-    @classmethod
-    def provider_field_attr(cls, mode, box_type):
-        """Use a URL field for Ollama and API-key fields for hosted providers."""
-        if mode == "OLLAMA" and box_type == "KEY":
-            return "ollama_base_url"
-        return f"{mode.lower()}_{cls.AI_FIELD_SUFFIX[box_type]}"
+        return [name for provider in PROVIDERS.values() for name in provider.setting_names]
 
     def ai_field_rows(self):
         """Share field positions and labels across rendering and input handling.
@@ -517,23 +499,24 @@ class Settings(Screen):
         Each row is (box type, x, y, label). Custom's optional key box is in
         the second column, beside its URL box.
         """
-        provider_name = self.AI_PROVIDER_LABELS.get(self.ai_mode, self.ai_mode.capitalize())
+        provider_name = PROVIDERS[self.ai_mode].label
         if self.ai_mode == "CUSTOM":
             return [
                 ("URL", SETTINGS_BOX_X, SETTINGS_KEY_BOX_Y, "Custom Base URL:"),
                 ("MOD", SETTINGS_BOX_X, SETTINGS_MOD_BOX_Y, "Custom Model Name:"),
                 ("KEY", SETTINGS_SECOND_X, SETTINGS_KEY_BOX_Y, "Paste Custom API Key (optional):"),
             ]
+        first_box = (("URL", SETTINGS_BOX_X, SETTINGS_KEY_BOX_Y, "Ollama Base URL (blank = localhost):") if self.ai_mode == "OLLAMA"
+                     else ("KEY", SETTINGS_BOX_X, SETTINGS_KEY_BOX_Y, f"Paste {provider_name} API Key:"))
         return [
-            ("KEY", SETTINGS_BOX_X, SETTINGS_KEY_BOX_Y,
-             "Ollama Base URL (blank = localhost):" if self.ai_mode == "OLLAMA"
-             else f"Paste {provider_name} API Key:"),
+            first_box,
             ("MOD", SETTINGS_BOX_X, SETTINGS_MOD_BOX_Y, f"{provider_name} Model Name:"),
         ]
 
     def field_attr(self, box_type):
         """Controller attribute for an editable field in the active mode."""
-        return self.provider_field_attr(self.ai_mode, box_type)
+        provider = PROVIDERS[self.ai_mode]
+        return {"KEY": provider.key_setting, "MOD": provider.model_setting, "URL": provider.url_setting}[box_type]
 
     @property
     def active_input(self):
@@ -815,10 +798,10 @@ class Settings(Screen):
                 self.apply_setting(key, chosen)
 
         if key in self.DIR_FIELDS:
-            _const, _default, title = self.DIR_FIELDS[key]
+            _const, title = self.DIR_FIELDS[key]
             pickers.ask_directory(self, title, current, on_chosen)
         else:
-            _const, _default_attr, title = self.COLOR_FIELDS[key]
+            _const, title = self.COLOR_FIELDS[key]
             pickers.ask_color(self, title, current, on_chosen)
 
     def reset_setting(self, key, refresh=True):

@@ -11,6 +11,7 @@ from data.world_nations import WorldNations
 from data.migrations import (convert_historical_leader_images, convert_scenario_settings,
                              normalize_cached_json_names, remove_legacy_game_setup_preferences)
 from data.runtime_rules import ActiveLibrary, for_world
+from data.ai_providers import LOCAL_PROVIDERS
 from data.io import settings_schema, starting_defaults
 from data.mod_changes import change_content
 from data import queries
@@ -309,7 +310,7 @@ def get_ai_threads():
 
     # Local import: avoids a circular import with map_logic.ai.ai_settings.
     from map_logic.ai import ai_settings
-    return (c.DEFAULT_AI_THREADS_LOCAL if ai_settings.get_ai_mode() in ("OLLAMA", "CUSTOM")
+    return (c.DEFAULT_AI_THREADS_LOCAL if ai_settings.get_ai_mode() in LOCAL_PROVIDERS
             else c.DEFAULT_AI_THREADS)
 
 

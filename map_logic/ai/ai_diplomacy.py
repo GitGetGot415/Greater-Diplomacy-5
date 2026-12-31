@@ -4,7 +4,7 @@ from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from collections import namedtuple
 from map_logic.ai import (ai_candidates, ai_director, ai_evaluation,
                           ai_handler, ai_letters, ai_llm_runner, ai_opinion,
-                          ai_personality, ai_politics, ai_prompts, ai_unit_eval, ai_world)
+                          ai_personality, ai_politics, ai_prompts, ai_settings, ai_unit_eval, ai_world)
 from map_logic import scenario_options
 from map_logic.diplomacy import diplomacy_events, faction_leadership, war_actions, war_calls
 from data import queries
@@ -70,7 +70,7 @@ def start_proactive_llm_tasks(context):
         return None
 
     world = ai_world.for_screen(context)
-    mode = ai_handler.get_ai_mode()
+    mode = ai_settings.get_ai_mode()
 
     def consulted(choice):
         # The immersion question comes first now: it is what decides whether
@@ -79,7 +79,7 @@ def start_proactive_llm_tasks(context):
         if mode == "OFF":
             return False
         wants_prose = not ai_evaluation._use_canned_reply(
-            mode, ai_handler.get_ai_immersion_level(), is_ai_to_ai=True,
+            mode, ai_settings.get_ai_immersion_level(), is_ai_to_ai=True,
             has_custom_msg=False, nation=choice["nation"], world=world)
         return wants_prose and ai_director.should_consult(choice["candidates"], wants_prose)
 
@@ -987,7 +987,7 @@ def _claim_faction_leadership(bag, context, ai_name, world, scenario_settings=No
 
 def _plans_for_itself(ai_name, world):
     """Whether a leader, not only its staff, chooses this nation's proposals."""
-    return (ai_handler.get_ai_mode() != "OFF"
+    return (ai_settings.get_ai_mode() != "OFF"
             and ai_evaluation.llm_enabled_for(ai_name, world) is True)
 
 
