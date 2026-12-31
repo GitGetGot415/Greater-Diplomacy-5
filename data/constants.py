@@ -681,7 +681,6 @@ PUPPET_RELEASE_TYPES = (PUPPET_TYPE_INTEGRATED, PUPPET_TYPE_AUTONOMOUS, PUPPET_R
 # ==========================================
 
 OBSOLESCENCE_RULES = {
-    "Cavalry": ["trucks"],
     "WW1 Armored Car": ["armored_car"],
     "WW1 Tank": ["medium_tank", "heavy_tank"],
     "Medium Tank": ["main_battle_tank"],
