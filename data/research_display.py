@@ -11,8 +11,6 @@ from functools import cache, lru_cache
 import json
 import math
 
-import pygame
-
 import mod_loader
 from data import mod_changes, mod_items
 
@@ -227,6 +225,8 @@ def _place(tech_key, tree, settings):
 
 def _boxes(tech_key, tree, changes):
     """The rectangle of each level's button, without the scale of an art style. Year 0 is at the left edge."""
+    # Local import: data.constants loads this module, and the translation checks load data.constants without pygame.
+    import pygame
     entry, layout = tree[tech_key], get_config()["layout"]
     center_y = row_y(technology_row(tech_key, changes)) + layout["row_center_offset"]
     boxes = []
