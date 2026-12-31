@@ -24,8 +24,36 @@ FUNCTIONS = {
     "round": (round, 1, 1), "floor": (math.floor, 1, 1), "ceil": (math.ceil, 1, 1),
     "sqrt": (math.sqrt, 1, 1), "log": (math.log, 1, 2), "exp": (math.exp, 1, 1), "sin": (math.sin, 1, 1),
 }
+#: piecewise((1, 50, 2), (18, 84, 3)) starts at 50 on level 1 and adds 2 for each level. From level 18 it is 84 and adds 3.
+#: data/generators/recipes.py makes the values of the game in the same way, but it counts the levels from zero.
+PIECEWISE = "piecewise"
 _SIGNS = {"+": operator.add, "-": operator.sub, "*": operator.mul, "/": operator.truediv}
 _TOKEN = re.compile(r"\s*(?:(?P<number>(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|(?P<word>[A-Za-z_]\w*)|(?P<sign>.))", re.DOTALL)
+
+
+def game_formula(values):
+    """The formula that gives these values from level 1 on: one number, one straight line, or a line for each stage of a unit."""
+    steps = [round(after - before, 10) for before, after in zip(values, values[1:])]
+    parts, start = [], 0
+    while start < len(values):
+        step = steps[start] if start < len(steps) else 0
+        end = start
+        while end < len(steps) and steps[end] == step:
+            end += 1
+        parts.append((start + 1, values[start], step))
+        if end >= len(steps):
+            break
+        # The next line starts at the end of this one. After a jump, it starts one level later.
+        start = end if steps[end:end + 2] == [steps[end]] * 2 else end + 1
+    if len(parts) > 1:
+        return f"{PIECEWISE}({', '.join(f'({level}, {_number_text(value)}, {_number_text(step)})' for level, value, step in parts)})"
+    _level, value, step = parts[0]
+    sign = "-" if step < 0 else "+"
+    return f"{_number_text(value)} {sign} {_number_text(abs(step))} * (level - 1)" if step else _number_text(value)
+
+
+def _number_text(value):
+    return str(int(value)) if value == int(value) else str(value)
 
 
 class FormulaError(ValueError):
@@ -126,6 +154,8 @@ class Formula:
         if kind == "number":
             return _number(float(token))
         word = token.lower()
+        if word == PIECEWISE:
+            return self._piecewise()
         if word in FUNCTIONS:
             return self._function(word)
         if word not in self._known_words:
@@ -133,14 +163,31 @@ class Formula:
         self.words.add(word)
         return lambda words: float(words[word])
 
-    def _function(self, name):
-        function, fewest, most = FUNCTIONS[name]
+    def _values(self, name, read):
+        """The values between the brackets after the name of a function."""
         if not self._take("("):
             raise FormulaError(f'{name} needs a "(" after it')
-        parts = [self._sum()]
+        values = [read()]
         while self._take(","):
-            parts.append(self._sum())
+            values.append(read())
         self._close()
+        return values
+
+    def _piecewise(self):
+        parts = self._values(PIECEWISE, lambda: self._values("each part of piecewise", self._sum))
+        if any(len(part) != 3 for part in parts):
+            raise FormulaError("each part of piecewise needs a level, a value, and what each level adds")
+        self.words.add("level")
+
+        def result(words):
+            lines = sorted((tuple(number(words) for number in part) for part in parts), key=operator.itemgetter(0))
+            start, value, step = next((line for line in reversed(lines) if line[0] <= words["level"]), lines[0])
+            return value + step * (words["level"] - start)
+        return result
+
+    def _function(self, name):
+        function, fewest, most = FUNCTIONS[name]
+        parts = self._values(name, self._sum)
         if len(parts) < fewest or most is not None and len(parts) > most:
             raise FormulaError(f"{name} cannot use {count_label(len(parts), 'value')}")
         return lambda words: function(*(part(words) for part in parts))

@@ -12,7 +12,7 @@ from tests.temp_mods import turn_on, use_temp_mods, write_mod_file
 
 import mod_loader
 import modding
-from data import mod_changes, mod_items, queries, research_display
+from data import formulas, mod_changes, mod_items, queries, research_display
 from data.session_state import REALTIME, TOURNAMENT
 from screens.editors import mod_maker, mod_maker_formula, mod_maker_items, mod_maker_list
 from ui import dialogs
@@ -744,6 +744,11 @@ class NewItemEditorTests(ModMakerScreenTestCase):
         return screen, item, path
 
     @staticmethod
+    def clear_formula(screen):
+        """Remove the formula of the game that the player starts from."""
+        screen.formula._field.set_text("")
+
+    @staticmethod
     def value_row(screen, path):
         return next(row for row in screen.value_rows() if row.path == path)
 
@@ -758,6 +763,7 @@ class NewItemEditorTests(ModMakerScreenTestCase):
             with self.subTest(category=category):
                 screen, item, path = self.open_formula(category, field)
                 self.assertFalse(screen.has_change(self.value_row(screen, path)))
+                self.clear_formula(screen)
                 self.type_keys(screen, "first * 1.05 ^ level + year")
                 self.assertIsNone(screen.problem())
                 screen.draw(self.surface)
@@ -797,8 +803,36 @@ class NewItemEditorTests(ModMakerScreenTestCase):
         self.type_keys(screen, " + 1")
         self.assertEqual(screen.change_at(path), {"formula": mod_maker_formula.EXAMPLES[0][1] + " + 1"})
 
+    def test_a_formula_starts_with_the_one_that_the_game_uses(self):
+        """data/generators/recipes.py makes each value from a start and a growth for each stage."""
+        for category in ("units", "buildings"):
+            screen = self.open(category=category)
+            for item, levels in screen._members().items():
+                if len(levels) < 2:
+                    continue
+                screen.select_item(item)
+                for row in screen.value_rows():
+                    if row.names and not row.is_flag:
+                        with self.subTest(item=item, row=row.label):
+                            screen.set_formula(row.path, formulas.game_formula(row.values))
+                            self.assertEqual(screen.new_values(row), row.values)
+
+        # It is not a change until the player edits it.
+        screen, _item, path = self.open_formula()
+        start = screen.formula._field.text
+        self.assertEqual(start, formulas.game_formula(self.value_row(screen, path).values))
+        self.assertFalse(screen.has_unsaved_changes())
+        screen.draw(self.surface)
+        self.type_keys(screen, " + 1")
+        self.assertEqual(screen.change_at(path), {"formula": start + " + 1"})
+        for _letter in " + 1":
+            self.type_keys(screen, key=pygame.K_BACKSPACE)
+        self.assertEqual(screen.formula._field.text, start)
+        self.assertFalse(screen.has_unsaved_changes())
+
     def test_a_mistake_in_a_formula_stays_in_the_draft_and_shows_until_it_is_right(self):
         screen, _item, path = self.open_formula()
+        self.clear_formula(screen)
         self.type_keys(screen, "(game")
         self.assertIn(")", screen.problem())
         with self.assertRaises(ValueError):
@@ -837,6 +871,7 @@ class NewItemEditorTests(ModMakerScreenTestCase):
 
     def test_the_formula_area_opens_and_closes_without_a_change_of_the_mod(self):
         screen, item, path = self.open_formula()
+        self.clear_formula(screen)
         self.type_keys(screen, "game + 1")
         change = screen.change_at(path)
 
@@ -873,6 +908,7 @@ class NewItemEditorTests(ModMakerScreenTestCase):
         path = "units", "Probe Tank", "health"
         while screen._operation(path) != mod_changes.FORMULA:
             screen.next_operation(path)
+        self.clear_formula(screen)
         self.type_keys(screen, "level * 1000 + year")
         shown = screen.new_values(self.value_row(screen, path))
         self.assertTrue(screen.save())

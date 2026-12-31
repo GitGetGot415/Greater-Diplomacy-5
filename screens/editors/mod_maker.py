@@ -1009,7 +1009,7 @@ class ModMakerScreen(ModalScreen):
                 if self._formula_area is None:
                     area = pygame.Rect(rect.x, y - row.index * self.ROW_HEIGHT, rect.width - self.SCROLLBAR_W, self.formula.ROWS * self.ROW_HEIGHT)
                     self._formula_area = row.row, area
-                    self.formula.build(area)
+                    self.formula.build(row.row, area)
                 continue
             self._rows.append((row, y))
             if isinstance(row, ValueRow):

@@ -24,6 +24,27 @@ class FormulaTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertAlmostEqual(value(text), result)
 
+    def test_piecewise_uses_the_last_part_that_starts_at_or_before_the_level(self):
+        text = "piecewise((4, 100, -1), (1, 10, 2))"
+        formula = formulas.Formula(text, WORDS)
+        self.assertEqual([formula.value({**WORDS, "level": level}) for level in range(1, 7)], [10, 12, 14, 100, 99, 98])
+        self.assertEqual(formula.words, {"level"})
+        self.assertEqual(value("2 * Piecewise((1, game, level + 1)) + 1"), 217)
+        for text in ("piecewise", "piecewise(1, 2, 3)", "piecewise((1, 2))", "piecewise((1, 2, 3)", "piecewise()"):
+            with self.subTest(text=text), self.assertRaises(formulas.FormulaError):
+                value(text)
+
+    def test_the_formula_of_the_game_gives_its_values(self):
+        for values, text in (([7, 7, 7], "7"), ([5, 8, 11], "5 + 3 * (level - 1)"), ([5, 4, 3], "5 - 1 * (level - 1)"), ([1.5, 2, 2.5], "1.5 + 0.5 * (level - 1)"),
+                             ([2, 2, 3, 3], "piecewise((1, 2, 0), (3, 3, 0))"), ([1, 2, 3, 5, 7, 9], "piecewise((1, 1, 1), (3, 3, 2))"),
+                             ([4], None), ([4, 9], None), ([1, 5, 2, 9, 9, 0], None), ([0.1, 0.4, 0.7, 5], None)):
+            with self.subTest(values=values):
+                found = formulas.game_formula(values)
+                self.assertEqual(found, text or found)
+                formula = formulas.Formula(found, WORDS)
+                for level, expected in enumerate(values, 1):
+                    self.assertAlmostEqual(formula.value({**WORDS, "level": level}), expected)
+
     def test_a_formula_knows_the_words_that_it_uses(self):
         self.assertEqual(formulas.Formula("Level + 1", WORDS).words, {"level"})
 

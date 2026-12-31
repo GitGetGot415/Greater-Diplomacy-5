@@ -37,6 +37,8 @@ class FormulaEditor:
         #: The path of the value whose formula is open, or None.
         self.path = None
         self._field = None
+        #: The formula of the game for the open value. The player starts from it.
+        self._game_formula = ""
         #: {path: the formula, or the change with a number, that the player left for the other kind of change}
         self._formulas, self._numbers = {}, {}
 
@@ -65,7 +67,8 @@ class FormulaEditor:
         self._numbers.pop(path, None)
 
     def type(self, text):
-        self.maker.set_formula(self.path, text)
+        """The formula of the game itself is not a change."""
+        self.maker.set_formula(self.path, "" if text == self._game_formula else text)
 
     def pick_example(self):
         def picked(text):
@@ -90,11 +93,12 @@ class FormulaEditor:
         self.path = None
         self.maker.refresh_ui()
 
-    def build(self, area):
+    def build(self, row, area):
         """Add the controls. The area is part of the values, and scrolls with them."""
         maker, right = self.maker, area.right - 10
-        self._field = TextField(area.x, area.y + 2, right - area.x, self.FIELD_H, self.text(self.path), max_length=formulas.MAX_LENGTH,
-                                placeholder=EXAMPLES[1][1], on_change=self.type, on_submit=self.close)
+        self._game_formula = formulas.game_formula(row.values)
+        self._field = TextField(area.x, area.y + 2, right - area.x, self.FIELD_H, self.text(self.path) or self._game_formula,
+                                max_length=formulas.MAX_LENGTH, placeholder=self._game_formula, on_change=self.type, on_submit=self.close)
         done = maker.button(right - maker.RESET_W, self._graph_rect(area).bottom - maker.FIELD_H, maker.RESET_W, "light_blue", "Done", self.close,
                             preset="tiny_square")
         done.rect.height = maker.FIELD_H
@@ -121,6 +125,8 @@ class FormulaEditor:
             surface.blit(font.render(word, True, self.WORD_COLOR), (x, y))
             surface.blit(font.render(meaning, True, self.GAME_COLOR), (x + self.WORD_W, y))
             y += self.WORD_H
+        name = surface.blit(font.render(formulas.PIECEWISE, True, self.WORD_COLOR), (x, y))
+        surface.blit(font.render("(level, value, added per level)", True, self.GAME_COLOR), (name.right + 6, y))
         y = graph.bottom - self.WORD_H
         for color, text in ((self.GAME_COLOR, "Game"), (self.NEW_COLOR, "New")):
             surface.fill(color, (x, y + font.get_height() // 2, self.LINE_W, 3))
