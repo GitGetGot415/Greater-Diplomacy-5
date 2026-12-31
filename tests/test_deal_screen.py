@@ -605,10 +605,10 @@ class IncomingTradeButtonTests(DealScreenTestCase):
             "action": "TRADE", "turns": 1, "parameters": agreement}
 
         messages = Messages_Screen()
-        messages.start_messages(self.map)
-        messages.select_recipient(self.enemy)
         # The reply buttons sit under the offer's message in the thread.
         with patch.object(messages, "view_trade_deal") as view:
+            messages.start_messages(self.map)
+            messages.select_recipient(self.enemy)
             for button in messages.offer_buttons:
                 if "View" in button.text:
                     button.callback()
