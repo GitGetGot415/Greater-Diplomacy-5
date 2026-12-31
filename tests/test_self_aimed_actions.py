@@ -12,8 +12,9 @@ from unittest.mock import patch
 
 from data import queries
 from map_logic.ai import ai_prompts
-from map_logic.diplomacy import diplomacy_messages, diplomacy_processor
+from map_logic.diplomacy import ai_reply_handling, diplomacy_processor
 from tests.stub_map_screen import StubMapScreen
+from tests.test_ai_responses import lines_for
 
 
 class SelfAimedActionTests(unittest.TestCase):
@@ -28,7 +29,7 @@ class SelfAimedActionTests(unittest.TestCase):
 
     def tasks(self):
         return [(task["sender"], task["target"], task["action"])
-                for task in diplomacy_processor._gather_ai_tasks(self.game)]
+                for task in ai_reply_handling.gather_ai_tasks(self.game)]
 
     def test_a_leadership_claim_asks_nobody_to_answer_it(self):
         self.queue_self_action("CLAIM_FACTION_LEADERSHIP")
@@ -49,9 +50,10 @@ class SelfAimedActionTests(unittest.TestCase):
         self.assertNotIn("FACTION_BETRAYED", [call.args[0] for call in fallback.call_args_list])
 
         self.assertFalse(queries.get_country_faction("TUR", self.game.world.nation_data))
-        departure = diplomacy_messages.announcement_for("LEAVE_FACTION")
+        departures = lines_for("FACTION_DEPARTURE_NOTICE")
         for member in ("ROM", "EST"):
-            self.assertEqual(self.game.inbound(member, "TUR"), [departure])
+            [notice] = self.game.inbound(member, "TUR")
+            self.assertIn(notice, departures)
             self.assertEqual(self.game.inbound("TUR", member), [])
 
         reply = "This betrayal will be remembered."

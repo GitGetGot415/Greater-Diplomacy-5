@@ -21,7 +21,7 @@ from data.multiplayer.tournament import files as tournament_files
 from map_logic import politics
 from map_logic.actions import production_actions
 from map_logic.ai import ai_personality
-from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, faction_actions, faction_records, puppet_actions
+from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, faction_actions, faction_records, proposal_sending, puppet_actions
 from data.session_state import REALTIME, TOURNAMENT
 
 
@@ -1106,8 +1106,8 @@ class TournamentMoveTests(unittest.TestCase):
         unit = authority.world.id_to_province[1]["units"][0]
         self.assertEqual(queries.unit_command_country(unit, authority.world.nation_data), "Subject")
         draft = diplomacy_messages.get_pending(authority.world.nation_data, "Leader", "Subject")
-        with mock.patch.object(diplomacy_processor, "_announce"):
-            self.assertTrue(diplomacy_processor._send_diplomatic_request(authority, "Leader", "Subject", draft, {}))
+        with mock.patch.object(proposal_sending, "_announce"):
+            self.assertTrue(proposal_sending.send_diplomatic_request(authority, "Leader", "Subject", draft, {}))
         self.assertEqual(queries.unit_command_country(unit, authority.world.nation_data), "Leader")
 
     def test_commanded_puppet_army_roster_round_trips_in_a_tournament_move(self):

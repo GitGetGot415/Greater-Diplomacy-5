@@ -5,7 +5,7 @@ import gc
 from contextlib import contextmanager
 
 import modding
-from map_logic.diplomacy import diplomacy_processor, puppet_actions, treaty_effects
+from map_logic.diplomacy import diplomacy_processor, diplomacy_upkeep, puppet_actions, treaty_effects
 from map_logic.ai import (ai_movement, ai_research, ai_construction, ai_diplomacy, ai_letters,
                           scripted_events, ai_settings, ai_llm_runner, ai_world, automation_logic)
 from map_logic.system32 import (
@@ -338,7 +338,7 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
     modding.emit("economy_ended", context)
     await turn_checkpoint(context)
 
-    diplomacy_processor.report_release_territory_losses(context)
+    diplomacy_upkeep.report_release_territory_losses(context)
     modding.emit("turn_ended", context)
 
     if c.RECORD_HISTORY:

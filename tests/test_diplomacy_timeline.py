@@ -29,7 +29,16 @@ from data import queries
 
 from map_logic.ai import ai_evaluation
 from map_logic.actions.player_actions import PlayerActions, PlayerActionError, collect_map_commands
-from map_logic.diplomacy import deal, diplomacy_lifecycle, diplomacy_messages, diplomacy_processor, peace_scope, treaty_effects, volunteers
+from map_logic.diplomacy import (
+    ai_reply_handling,
+    deal,
+    diplomacy_lifecycle,
+    diplomacy_messages,
+    peace_offer_choices,
+    peace_scope,
+    treaty_effects,
+    volunteers,
+)
 from map_logic.diplomacy.war_actions import finalize_neutral
 from map_logic.diplomacy import player_diplomacy_actions
 from data.session_state import REALTIME
@@ -278,7 +287,7 @@ class PeaceCounterofferTests(unittest.TestCase):
         game.run_turn()
         diplomacy_lifecycle.put_request(game.world.nation_data, "B", "A", "PEACE_TREATY", parameters=self.terms("B", "A"))
         ai_replies = {("A", "B", "PEACE_TREATY"): {"accepted": True, "message": "We accept."}}
-        with patch.object(diplomacy_processor, "_execute_ai_tasks", return_value=ai_replies):
+        with patch.object(ai_reply_handling, "execute_ai_tasks", return_value=ai_replies):
             game.run_turn()
 
         self.assertEqual(game.inbound("A", "B"), ["We accept."])
@@ -346,13 +355,13 @@ class PeaceCounterofferTests(unittest.TestCase):
         game = self.crossed_offers(players=("A",))
         game.answer("A", "B", ACCEPT, "PEACE_TREATY")
         ai_replies = {("A", "B", "PEACE_TREATY"): {"accepted": True, "message": "We accept."}}
-        with patch.object(diplomacy_processor, "_execute_ai_tasks", return_value=ai_replies):
+        with patch.object(ai_reply_handling, "execute_ai_tasks", return_value=ai_replies):
             game.run_turn()
 
         choice = peace_scope.pending_choice(game.world.nation_data, "A", "B")
         self.assertTrue(choice)
         peace_scope.choose_offer(game.world.nation_data, "A", "B", choice["round_id"], "A")
-        with patch.object(diplomacy_processor.ai_opinion, "peace_verdict",
+        with patch.object(peace_offer_choices.ai_opinion, "peace_verdict",
                           side_effect=lambda _world, _nation, proposer, *_: SimpleNamespace(accepted=True, slack=int(proposer == "A"))):
             game.run_turn()
         self.assertEqual(game.world.nation_data["B"]["restrictions"]["demilitarized"], 6)

@@ -396,11 +396,11 @@ class RetaliationTests(unittest.TestCase):
     """The bypass that let a model start a war the rules forbade."""
 
     def test_a_war_demand_is_filed_rather_than_declared(self):
-        from map_logic.diplomacy import diplomacy_processor
+        from map_logic.diplomacy import ai_reply_handling
 
         game = StubMapScreen(["A", "B"], human_players=[])
         delayed = []
-        diplomacy_processor._process_ai_retaliation(
+        ai_reply_handling.process_ai_retaliation(
             game, ["A", "B"], delayed, "A",
             {"action": "WAR_DECLARATION", "action_target": "B", "message": "they insult us"})
 
@@ -409,11 +409,11 @@ class RetaliationTests(unittest.TestCase):
 
     def test_a_follow_up_war_is_filed_rather_than_queued(self):
         """A queued follow-up skipped the border, wargoal and waiting period checks."""
-        from map_logic.diplomacy import diplomacy_processor
+        from map_logic.diplomacy import ai_reply_handling
 
         game = StubMapScreen(["A", "B"], human_players=[])
         delayed = []
-        diplomacy_processor._process_ai_retaliation(
+        ai_reply_handling.process_ai_retaliation(
             game, ["A", "B"], delayed, "A",
             {"action": "NONE", "action_target": "NONE", "message": "they insult us",
              "follow_up_action": "WAR_DECLARATION", "follow_up_target": "B"})
@@ -429,14 +429,14 @@ class RetaliationTests(unittest.TestCase):
 
         from data import queries
         from map_logic.ai import ai_opinion
-        from map_logic.diplomacy import diplomacy_processor
+        from map_logic.diplomacy import ai_reply_handling
 
         world = SimpleNamespace(war_targets=lambda nation: {"B"})
         for action_field, target_field in (("action", "action_target"), ("follow_up_action", "follow_up_target")):
             with self.subTest(field=action_field):
                 game = StubMapScreen(["A", "B"], human_players=[])
                 game.world.scenario_settings["turns_to_wait_before_war"] = 0
-                diplomacy_processor._process_ai_retaliation(
+                ai_reply_handling.process_ai_retaliation(
                     game, ["A", "B"], [], "A",
                     {action_field: "WAR_DECLARATION", target_field: "B", "message": "they insult us"})
                 data = game.world.nation_data["A"]

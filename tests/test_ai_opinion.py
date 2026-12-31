@@ -135,13 +135,13 @@ class ModifierStorageTests(unittest.TestCase):
 
 class ModifierDecayTests(unittest.TestCase):
     def decay_once(self, mods):
-        from map_logic.diplomacy import diplomacy_processor
+        from map_logic.diplomacy import diplomacy_upkeep
 
         class Screen(MapDouble):
             nation_data = {"A": {"temp_modifiers": {"B": mods}, "truces": {},
                                  "war_durations": {}}}
         screen = Screen()
-        diplomacy_processor._decay_modifiers_and_truces(screen)
+        diplomacy_upkeep.decay_modifiers_and_truces(screen)
         return screen.world.nation_data["A"]["temp_modifiers"]["B"]
 
     def test_an_old_style_int_still_fades_by_exactly_one_a_turn(self):

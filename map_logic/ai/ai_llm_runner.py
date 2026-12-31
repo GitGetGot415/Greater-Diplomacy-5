@@ -3,7 +3,7 @@
 Three turn phases fan a list of prompts out to the model and collect the
 answers: the letter sitting in map_logic/ai/ai_letters.py, the proactive-message
 pass in map_logic/ai/ai_diplomacy.py, and the proposal-response pass in
-map_logic/diplomacy/diplomacy_processor.py. The original two had their own
+map_logic/diplomacy/ai_reply_handling.py. The original two had their own
 copy of the same ~60 lines -- the ThreadPoolExecutor, the
 `wait(timeout=0.1, FIRST_COMPLETED)` drain loop, the Force Skip cancel path,
 the `shutdown(cancel_futures=)` fallback for older Pythons, and the sequential

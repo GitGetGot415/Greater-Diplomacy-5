@@ -20,7 +20,7 @@ import unittest
 
 import data.constants as c
 from map_logic.ai import ai_evaluation, ai_opinion, ai_world
-from map_logic.diplomacy import deal as deal_mod, diplomacy_messages, diplomacy_processor
+from map_logic.diplomacy import deal as deal_mod, diplomacy_messages, peace_offer_choices
 from tests.stub_map_screen import StubMapScreen
 
 
@@ -182,9 +182,9 @@ class ComicallyNaiveAiTests(Fixture):
         offers = {"A": {"deal": self.peace()}, "B": {"deal": self.peace()}}
         self.game.session.active_players = ["A"]
         self.settings["comically_naive_ai"] = True
-        self.assertEqual(diplomacy_processor._ai_peace_choice(self.game, "B", offers), "A")
+        self.assertEqual(peace_offer_choices._ai_peace_choice(self.game, "B", offers), "A")
         self.game.session.active_players = []
-        self.assertEqual(diplomacy_processor._ai_peace_choice(self.game, "B", offers),
+        self.assertEqual(peace_offer_choices._ai_peace_choice(self.game, "B", offers),
                          max(sorted(offers), key=lambda proposer: ai_opinion.peace_verdict(
                              self.world, "B", proposer, offers[proposer]["deal"], self.settings)[:2]),
                          "two AIs keep scoring both offers")

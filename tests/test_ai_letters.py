@@ -188,8 +188,8 @@ class PlayerMessageTests(LetterTestCase):
         self.game.session.force_skip_llm = False
 
     def custom_tasks(self):
-        from map_logic.diplomacy import diplomacy_processor
-        return [t for t in diplomacy_processor._gather_ai_tasks(self.game)
+        from map_logic.diplomacy import ai_reply_handling
+        return [t for t in ai_reply_handling.gather_ai_tasks(self.game)
                 if t["action"] == "CUSTOM_MSG"]
 
     def test_the_sitting_reads_it_and_the_response_phase_does_not_reply(self):

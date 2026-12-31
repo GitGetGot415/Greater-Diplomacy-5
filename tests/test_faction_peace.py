@@ -20,7 +20,17 @@ from unittest import mock
 import data.constants as c
 from map_logic.ai import ai_tuning
 from data import queries
-from map_logic.diplomacy import (deal, diplomacy_messages, diplomacy_processor, peace_scope, player_diplomacy_actions, puppet_actions, ratification, treaty_effects)
+from map_logic.diplomacy import (
+    ai_reply_handling,
+    deal,
+    diplomacy_messages,
+    diplomacy_processor,
+    peace_scope,
+    player_diplomacy_actions,
+    puppet_actions,
+    ratification,
+    treaty_effects,
+)
 from tests.stub_map_screen import StubMapScreen
 
 
@@ -594,7 +604,7 @@ class FactionMateCeasefireTests(unittest.TestCase):
         `default_target` is the nation whose proposal the sender is answering --
         which is what an unresolvable target silently became.
         """
-        diplomacy_processor._process_ai_retaliation(
+        ai_reply_handling.process_ai_retaliation(
             self.game, sorted(self.game.world.nation_data), self.delayed, sender,
             {"action": "CEASEFIRE", "action_target": target, "message": ""},
             default_target=default_target)

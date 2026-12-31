@@ -210,7 +210,7 @@ def finalize_faction_join(map_data, nation_data, host, joiner):
     # A puppet has no alignment of its own; it follows its master in through
     # pull_puppets_into_faction below, which sets `faction` directly and so does
     # not come back through here. Guarded at this level rather than only at the
-    # treaty layer because crossed invitations in diplomacy_processor call
+    # treaty layer because crossed invitations in order_clashes call
     # straight in, and had no check of any kind.
     if not queries.can_choose_own_faction(joiner, nation_data):
         return False

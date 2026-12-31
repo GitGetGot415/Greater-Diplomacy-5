@@ -6,14 +6,14 @@ from unittest.mock import patch
 
 from data import queries
 from map_logic.ai import ai_movement
-from map_logic.diplomacy import action_definitions, diplomacy_messages, diplomacy_processor
+from map_logic.diplomacy import action_definitions, ai_reply_handling, diplomacy_messages, proposal_sending
 from tests.stub_map_screen import mock_map, map_double
 
 
 class DiplomaticActionTableTests(unittest.TestCase):
     def test_every_unilateral_action_has_a_send_handler(self):
         # A bilateral action can use the shared announcement. A unilateral action would do nothing.
-        self.assertTrue(set(action_definitions.UNILATERAL_ACTIONS) <= set(diplomacy_processor._SEND_HANDLERS))
+        self.assertTrue(set(action_definitions.UNILATERAL_ACTIONS) <= set(proposal_sending._SEND_HANDLERS))
 
     def test_derived_lists_read_the_definition_fields(self):
         fixture = action_definitions.ActionDefinition("bilateral", "reply", None, announcement="Hello.",
@@ -27,8 +27,8 @@ class DiplomaticActionTableTests(unittest.TestCase):
 
     def test_an_unhandled_bilateral_action_uses_the_shared_announcement(self):
         send = SimpleNamespace(context=None, country="A", target="B", action="FIXTURE", custom_msg="", wrote_it=False)
-        with patch.object(diplomacy_processor, "send_treaty_message") as announce:
-            self.assertFalse(diplomacy_processor._send_announcement(send))
+        with patch.object(proposal_sending, "send_treaty_message") as announce:
+            self.assertFalse(proposal_sending._send_announcement(send))
         announce.assert_called_once_with(None, "A", "B", "FIXTURE", "", llm=False)
 
 
@@ -38,7 +38,7 @@ class ActionTableTests(unittest.TestCase):
         self.assertLessEqual(set(treaty_effects._ACCEPTANCE_EFFECTS), set(action_definitions.BILATERAL_ACTIONS))
 
     def test_every_retaliation_handler_belongs_to_a_defined_action(self):
-        self.assertLessEqual(set(diplomacy_processor._RETALIATION_HANDLERS), set(action_definitions.ACTION_DEFINITIONS))
+        self.assertLessEqual(set(ai_reply_handling._RETALIATION_HANDLERS), set(action_definitions.ACTION_DEFINITIONS))
 
     def test_only_proposals_have_a_proposal_notice(self):
         for action, definition in action_definitions.ACTION_DEFINITIONS.items():

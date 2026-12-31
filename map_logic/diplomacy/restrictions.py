@@ -66,7 +66,7 @@ def tick(data):
     """Ages one nation's restrictions down a turn, clearing the spent ones.
 
     Takes the nation's own dict rather than the whole map, to sit alongside the
-    truce and modifier decay in diplomacy_processor that does the same.
+    truce and modifier decay in diplomacy_upkeep that does the same.
     """
     entry = data.get("restrictions")
     if not isinstance(entry, dict):

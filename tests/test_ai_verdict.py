@@ -529,7 +529,7 @@ class GivingUpOnTheModelTests(PeaceTestCase):
 
     Two paths give up on an LLM call -- Force Skip / the turn moving on
     (ai_handler._aborted) and a batch abandoning its jobs
-    (diplomacy_processor._get_fallback_ai_result) -- and both used to answer
+    (ai_reply_handling._get_fallback_ai_result) -- and both used to answer
     every proposal with a flat `accepted=True`. saves/oh my god germany italy
     wtf is one turn of that: six treaties signed, every one of which the rules
     below had already refused. Germany gave away Finnish provinces while
@@ -556,11 +556,11 @@ class GivingUpOnTheModelTests(PeaceTestCase):
             ai_handler.FORCE_SKIP = original
 
     def abandoned_reply(self, action="PEACE_TREATY"):
-        from map_logic.diplomacy import diplomacy_processor
+        from map_logic.diplomacy import ai_reply_handling
 
         task = {"sender": "Borland", "target": "Avaria", "action": action,
                 "content": ""}
-        return diplomacy_processor._get_fallback_ai_result(
+        return ai_reply_handling._get_fallback_ai_result(
             task, self.nation_data, None, self.map_data)
 
     def test_a_skipped_turn_refuses_what_the_rules_refuse(self):

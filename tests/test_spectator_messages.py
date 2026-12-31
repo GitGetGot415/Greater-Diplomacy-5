@@ -182,7 +182,7 @@ class TextFollowupTests(unittest.TestCase):
                 self.assertEqual(game.pending("A", "B"), {})
 
     def test_successive_turn_messages_each_receive_their_own_reply(self):
-        from map_logic.diplomacy import diplomacy_processor
+        from map_logic.diplomacy import ai_reply_handling
 
         game = StubMapScreen(["A", "B"], human_players=["A"])
         evaluated = []
@@ -196,7 +196,7 @@ class TextFollowupTests(unittest.TestCase):
                     "message": f"Reply to {task['content']}", "action": "NONE", "opinion_change": 0}
             return replies
 
-        with mock.patch.object(diplomacy_processor, "_execute_ai_tasks", side_effect=answers):
+        with mock.patch.object(ai_reply_handling, "execute_ai_tasks", side_effect=answers):
             for content in ("First", "Second", "Third"):
                 dm.save_text_drafts(game.world.nation_data, "A", "B", [content])
                 game.run_turn()

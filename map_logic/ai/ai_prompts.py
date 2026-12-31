@@ -405,7 +405,7 @@ def usable_message_text(text):
 
 
 #: The actions a reply may take, in the order action_rules_and_schema lists
-#: them. diplomacy_processor._RETALIATION_HANDLERS performs all but NONE.
+#: them. ai_reply_handling._RETALIATION_HANDLERS performs all but NONE.
 #:
 #: NONE comes first. With WAR_DECLARATION first, a small model answering a
 #: friendly invitation picked it: Spain and the German Reich each pressed for

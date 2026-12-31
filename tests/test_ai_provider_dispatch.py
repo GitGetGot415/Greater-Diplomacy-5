@@ -506,9 +506,9 @@ class ReplySchemaTests(NoNetworkTestCase):
     """The schemas Ollama enforces must agree with what the game can perform."""
 
     def test_reply_actions_are_the_actions_the_game_performs(self):
-        from map_logic.diplomacy import diplomacy_processor
+        from map_logic.diplomacy import ai_reply_handling
         self.assertEqual(set(ai_prompts.REPLY_ACTIONS) - {"NONE"},
-                         set(diplomacy_processor._RETALIATION_HANDLERS))
+                         set(ai_reply_handling._RETALIATION_HANDLERS))
         rules = ai_prompts.action_rules_and_schema("proposal", "hint")
         for action in ai_prompts.REPLY_ACTIONS:
             self.assertIn(f"'{action}'", rules)

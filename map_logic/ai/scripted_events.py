@@ -17,7 +17,8 @@ from map_logic.ai import ai_evaluation, ai_handler, ai_llm_runner, ai_opinion, a
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy import deal as deal_mod
 from map_logic.diplomacy import diplomacy_messages, global_rules, volunteers
-from map_logic.diplomacy.diplomacy_processor import _withdraw_offer, action_is_legal
+from map_logic.diplomacy.diplomacy_processor import action_is_legal
+from map_logic.diplomacy.proposal_sending import withdraw_offer as _withdraw_offer
 from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, authored_war_target
 
 

@@ -4,7 +4,7 @@ Until now the model wrote prose. Every decision -- accept or reject, declare war
 or not, who to ally with -- was made in Python before it was ever called, and
 the prompt then told it what had been decided so it could phrase it. The one
 lever it had was a follow-up action applied afterwards, which bypassed the war
-prerequisites entirely (see the note in diplomacy_processor).
+prerequisites entirely (see the note in ai_reply_handling).
 
 Here it chooses. The heuristic layer builds the menu -- scored, with reasons,
 and every entry already checked against cooldowns, truces, wargoals and puppet

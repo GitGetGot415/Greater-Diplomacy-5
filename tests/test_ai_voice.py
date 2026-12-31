@@ -23,6 +23,7 @@ import unittest
 
 
 from map_logic.ai import ai_director, ai_prompts
+from map_logic.diplomacy import ai_reply_handling
 from tests.stub_map_screen import MapDouble
 from tests.test_ai_responses import lines_for
 
@@ -90,8 +91,6 @@ class ProactiveWordingTests(unittest.TestCase):
     """The reply was in hand and every branch threw it away for a constant."""
 
     def setUp(self):
-        from map_logic.diplomacy import diplomacy_processor
-        self.dp = diplomacy_processor
         self.nation_data = {
             "Switzerland": {"at_war_with": ["Austria"], "faction": "", "puppets": [],
                             "master": "", "diplo_cooldowns": {}, "truces": {},
@@ -116,7 +115,7 @@ class ProactiveWordingTests(unittest.TestCase):
         A reply whose words failed the voice check carries its canned verdict
         line with llm False, and that line suits no other move."""
         out = []
-        self.dp._process_ai_retaliation(
+        ai_reply_handling.process_ai_retaliation(
             self.Screen(self.nation_data), ["Switzerland", "Austria"], out,
             "Switzerland",
             {"action": action, "action_target": "Austria", "message": message,

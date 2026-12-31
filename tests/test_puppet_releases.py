@@ -19,7 +19,15 @@ from data.queries import images
 from ui.dialogs import pickers
 from map_logic.actions import unit_actions
 from map_logic.actions.player_actions import PlayerActionError, PlayerActions, collect_map_commands
-from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, puppet_actions, treaty_effects, war_actions
+from map_logic.diplomacy import (
+    diplomacy_messages,
+    diplomacy_processor,
+    diplomacy_upkeep,
+    proposal_sending,
+    puppet_actions,
+    treaty_effects,
+    war_actions,
+)
 from map_logic.territory import ownership
 from screens.game import puppets_screen
 from tests import app_harness
@@ -85,8 +93,8 @@ class PuppetDivisionCommandTests(unittest.TestCase):
 
     def send(self):
         draft = diplomacy_messages.get_pending(self.map.world.nation_data, "Master", "Core")
-        with mock.patch.object(diplomacy_processor, "_announce") as announce:
-            self.assertTrue(diplomacy_processor._send_diplomatic_request(self.map, "Master", "Core", draft, {}))
+        with mock.patch.object(proposal_sending, "_announce") as announce:
+            self.assertTrue(proposal_sending.send_diplomatic_request(self.map, "Master", "Core", draft, {}))
             announce.assert_called_once()
         self.map.world.nation_data["Master"]["pending_diplomacy"].pop("Core")
 
@@ -162,8 +170,8 @@ class PuppetTerritoryTests(unittest.TestCase):
 
     def send(self):
         draft = diplomacy_messages.get_pending(self.map.world.nation_data, "Master", "Core")
-        with mock.patch.object(diplomacy_processor, "_announce") as announce:
-            self.assertTrue(diplomacy_processor._send_diplomatic_request(self.map, "Master", "Core", draft, {}))
+        with mock.patch.object(proposal_sending, "_announce") as announce:
+            self.assertTrue(proposal_sending.send_diplomatic_request(self.map, "Master", "Core", draft, {}))
         self.map.world.nation_data["Master"]["pending_diplomacy"].pop("Core")
         return announce
 
@@ -249,7 +257,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
         order = {"core_nation": "Core", "release_type": c.PUPPET_TYPE_INTEGRATED,
                  "destination": {"action": puppet_actions.RELEASE_CREATE, "country": None}}
         nations["Master"]["release_puppet_queue"] = self.canonical([order])
-        diplomacy_processor._process_claim_queues(self.map)
+        diplomacy_upkeep.process_claim_queues(self.map)
         subject = self.map.world.map_data["1"]["owner"]
         self.assertEqual(nations[subject]["master"], "Master")
         self.assertTrue(queries.are_at_war(subject, "Enemy", nations))
@@ -264,7 +272,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
         self.assertEqual(nations["Other"]["truces"][subject], remaining)
 
         for _ in range(remaining):
-            diplomacy_processor._decay_modifiers_and_truces(self.map)
+            diplomacy_upkeep.decay_modifiers_and_truces(self.map)
         outcome = treaty_effects.apply_treaty_effect(self.map, "CALL_TO_ARMS", "Enemy", "Other")
 
         self.assertEqual(outcome.status, "applied")
@@ -333,9 +341,9 @@ class PuppetReleaseRuleTests(unittest.TestCase):
         self.assertEqual(canonical[0]["release_type"], c.PUPPET_TYPE_INTEGRATED)
         self.assertEqual(canonical[0]["turns_left"], 2)
         self.map.world.nation_data["Master"]["release_puppet_queue"] = old
-        diplomacy_processor._process_claim_queues(self.map)
+        diplomacy_upkeep.process_claim_queues(self.map)
         self.assertEqual(self.map.world.map_data["1"]["owner"], "Master")
-        diplomacy_processor._process_claim_queues(self.map)
+        diplomacy_upkeep.process_claim_queues(self.map)
         created = self.map.world.map_data["1"]["owner"]
         self.assertEqual(self.map.world.nation_data[created]["puppet_type"], c.PUPPET_TYPE_INTEGRATED)
 
@@ -346,7 +354,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
             expected_color = self.map.world.nation_data[appearance_source]["color"][:]
             self.map.world.nation_data["Master"]["release_puppet_queue"] = self.canonical(
                 [{"core_nation": "Core", "release_type": release_type}])
-            diplomacy_processor._process_claim_queues(self.map)
+            diplomacy_upkeep.process_claim_queues(self.map)
             created = self.map.world.map_data["1"]["owner"]
             self.assertEqual(self.map.world.nation_data[created]["puppet_type"],
                              "" if release_type == c.PUPPET_RELEASE_INDEPENDENT else release_type)
@@ -357,7 +365,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
         entries = self.canonical([{"core_nation": "Core", "release_type": c.PUPPET_RELEASE_INDEPENDENT},
                                   {"core_nation": "Second", "release_type": c.PUPPET_TYPE_AUTONOMOUS}])
         self.map.world.nation_data["Master"]["release_puppet_queue"] = entries
-        diplomacy_processor._process_claim_queues(self.map)
+        diplomacy_upkeep.process_claim_queues(self.map)
         first, second = self.map.world.map_data["1"]["owner"], self.map.world.map_data["3"]["owner"]
         self.assertNotEqual(first, second)
         self.assertEqual(self.map.world.map_data["2"]["owner"], first)
@@ -370,8 +378,8 @@ class PuppetReleaseRuleTests(unittest.TestCase):
         self.map.world.map_data["1"]["owner"] = "Other"
         self.map.world.map_data["2"]["owner"] = "Other"
 
-        diplomacy_processor._process_claim_queues(self.map)
-        diplomacy_processor._process_claim_queues(self.map)
+        diplomacy_upkeep.process_claim_queues(self.map)
+        diplomacy_upkeep.process_claim_queues(self.map)
 
         self.assertEqual(nations["Master"]["release_puppet_queue"], [])
         notice, = nations["Master"]["inbox"]
@@ -390,7 +398,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
                 nations = self.map.world.nation_data
                 queries.set_country_faction(nations, 'Master', '')
                 nations["Master"]["release_puppet_queue"] = self.canonical([{"core_nation": "Core"}])
-                diplomacy_processor._process_claim_queues(self.map)
+                diplomacy_upkeep.process_claim_queues(self.map)
                 first = self.map.world.map_data["1"]
                 created = first["owner"]
                 ownership.conquer_province(self.map, first, "Other")
@@ -399,8 +407,8 @@ class PuppetReleaseRuleTests(unittest.TestCase):
                 self.assertIn("Core", self.map.world.map_data["1"]["cores"])
                 self.assertFalse(nations["Master"].get("inbox"))
 
-                diplomacy_processor.report_release_territory_losses(self.map)
-                diplomacy_processor.report_release_territory_losses(self.map)
+                diplomacy_upkeep.report_release_territory_losses(self.map)
+                diplomacy_upkeep.report_release_territory_losses(self.map)
 
                 notice, = nations["Master"]["inbox"]
                 self.assertEqual(notice["action"], diplomacy_messages.RELEASE_LOST_TERRITORY_ACTION)
@@ -415,16 +423,16 @@ class PuppetReleaseRuleTests(unittest.TestCase):
         self.map.world.time_manager = StubTimeManager()
         nations = self.map.world.nation_data
         nations["Master"]["release_puppet_queue"] = self.canonical([{"core_nation": "Core"}])
-        diplomacy_processor._process_claim_queues(self.map)
+        diplomacy_upkeep.process_claim_queues(self.map)
         first, second = (self.map.world.map_data[pid] for pid in ("1", "2"))
         self.assertEqual(first["owner"], second["owner"])
         ownership.conquer_province(self.map, first, "Other")
-        diplomacy_processor.report_release_territory_losses(self.map)
+        diplomacy_upkeep.report_release_territory_losses(self.map)
         self.assertFalse(nations["Master"].get("inbox"))
 
         ownership.conquer_province(self.map, second, "Other")
         self.map.world.time_manager.total_turns += 1
-        diplomacy_processor.report_release_territory_losses(self.map)
+        diplomacy_upkeep.report_release_territory_losses(self.map)
         self.assertFalse(nations["Master"].get("inbox"))
 
     def test_old_release_notices_keep_their_contents_on_save_and_history_load(self):
@@ -463,7 +471,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
             self.canonical([{"core_nation": "Core"}])
         order = {"core_nation": "Core", "destination": {"action": puppet_actions.RELEASE_CREATE, "country": None}}
         nations["Master"]["release_puppet_queue"] = self.canonical([order])
-        diplomacy_processor._process_claim_queues(self.map)
+        diplomacy_upkeep.process_claim_queues(self.map)
 
         subject = provinces["1"]["owner"]
         self.assertNotEqual(subject, "Core")
@@ -485,7 +493,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
         additional = self.canonical([{"core_nation": "Core"}])
         self.assertEqual(additional[0]["destination"], {"action": puppet_actions.RELEASE_ADD_LAND, "country": subject})
         nations["Master"]["release_puppet_queue"] = additional
-        diplomacy_processor._process_claim_queues(self.map)
+        diplomacy_upkeep.process_claim_queues(self.map)
         self.assertEqual(provinces["4"]["owner"], subject)
         self.assertEqual(nations["Master"]["puppets"], [subject])
         self.assertIn(4, data["spawned_territories"])
@@ -520,7 +528,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
                 destination = {"action": puppet_actions.RELEASE_ADD_LAND, "country": second}
                 order = {"core_nation": "Core", "release_type": release_type, "destination": destination}
                 world.nation_data["Master"]["release_puppet_queue"] = self.canonical([order])
-                diplomacy_processor._process_claim_queues(self.map)
+                diplomacy_upkeep.process_claim_queues(self.map)
                 self.assertEqual(world.map_data["4"]["owner"], second)
 
                 world.map_data["5"]["cores"].append("Core")
@@ -540,7 +548,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
         entry = self.canonical([{"core_nation": "Core", "release_type": c.PUPPET_RELEASE_INDEPENDENT}])[0]
         self.assertEqual(entry["destination"], {"action": puppet_actions.RELEASE_RETURN_LAND, "country": "Core"})
         world.nation_data["Master"]["release_puppet_queue"] = [entry]
-        diplomacy_processor._process_claim_queues(self.map)
+        diplomacy_upkeep.process_claim_queues(self.map)
         self.assertEqual(world.map_data["1"]["owner"], "Core")
         self.assertEqual(queries.get_country_faction("Core", world.nation_data), "Exiles")
         self.assertEqual(world.nation_data["Core"]["research"], {"existing": 1})
@@ -553,7 +561,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
         world.map_data["4"]["owner"] = "Master"
         world.nation_data["Master"]["release_puppet_queue"] = self.canonical([{"core_nation": "Core"}])
         puppet_actions.finalize_release(world.map_data, world.nation_data, "Master", "Core", self.map)
-        diplomacy_processor._process_claim_queues(self.map)
+        diplomacy_upkeep.process_claim_queues(self.map)
         self.assertEqual(world.map_data["4"]["owner"], "Master")
         notice, = world.nation_data["Master"]["inbox"]
         self.assertEqual(notice["sender"], diplomacy_messages.GAME_NOTICE_CONTACT)
@@ -563,7 +571,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
         world = self.map.world
         world.nation_data["Master"]["release_puppet_queue"] = self.canonical([{"core_nation": "Core"}])
         world.map_data["2"]["owner"] = "Other"
-        diplomacy_processor._process_claim_queues(self.map)
+        diplomacy_upkeep.process_claim_queues(self.map)
         self.assertEqual(world.map_data["1"]["owner"], "Core")
         self.assertEqual(world.map_data["2"]["owner"], "Other")
         self.assertFalse(world.nation_data["Master"].get("inbox"))
@@ -619,7 +627,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
             queries.merge_country_templates(loaded.world.nation_data)
             loaded.world.map_data = queries.map_data_with_saved_provinces(loaded.world.map_data, payload["provinces"])
             loaded.world.id_to_province = {p["id"]: p for p in loaded.world.map_data.values()}
-            diplomacy_processor._process_claim_queues(loaded)
+            diplomacy_upkeep.process_claim_queues(loaded)
             created = loaded.world.map_data["1"]["owner"]
             self.assertEqual(loaded.world.nation_data[created]["puppet_type"],
                              "" if release_type == c.PUPPET_RELEASE_INDEPENDENT else release_type)
@@ -643,7 +651,7 @@ class PuppetFlagInheritanceTests(unittest.TestCase):
         world.world.nation_data["Master"]["release_puppet_queue"] = puppet_actions.canonical_puppet_release_queue(
             world.world.map_data, world.world.nation_data, "Master",
             [{"core_nation": "Core", "release_type": kind, "destination": destination}])
-        diplomacy_processor._process_claim_queues(world)
+        diplomacy_upkeep.process_claim_queues(world)
         return world.world.map_data["1"]["owner"]
 
     def test_default_flag_follows_core_country_through_creation_save_and_independence(self):
@@ -1193,7 +1201,7 @@ class PuppetReleaseControlTests(unittest.TestCase):
         screen = puppets_screen.Create_Puppet_Screen(self.map)
         separate = next(item for item in screen.elements if item.text == "Create\nSeperate")
         self.click_button(screen, separate)
-        diplomacy_processor._process_claim_queues(self.map)
+        diplomacy_upkeep.process_claim_queues(self.map)
         second = world.id_to_province[2]["owner"]
         world.id_to_province[4]["owner"] = "Master"
         screen.refresh_ui()

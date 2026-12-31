@@ -17,7 +17,7 @@ from tests.stub_map_screen import StubMapScreen
 from tests.test_ai_responses import lines_for
 
 from map_logic.ai import ai_evaluation, ai_opinion, ai_prompts
-from map_logic.diplomacy import action_definitions, diplomacy_messages, diplomacy_processor, treaty_effects, volunteers
+from map_logic.diplomacy import action_definitions, diplomacy_messages, diplomacy_processor, diplomacy_upkeep, treaty_effects, volunteers
 
 
 class TreatyEffectTests(unittest.TestCase):
@@ -98,7 +98,7 @@ class TreatyEffectTests(unittest.TestCase):
         for _ in range(c.REL_MOD_MAX_TRADE_GAIN // c.REL_MOD_TRADE_GAIN + 1):
             self.apply(host, "TRADE", params=trade_terms("A", "B", give_materials=1000, give_fuel=1000))
         self.assertEqual(self.goodwill(host, "B", "A"), c.REL_MOD_MAX_TRADE_GAIN)
-        diplomacy_processor._decay_modifiers_and_truces(host)
+        diplomacy_upkeep.decay_modifiers_and_truces(host)
         self.assertEqual(self.goodwill(host, "B", "A"), c.REL_MOD_MAX_TRADE_GAIN - 1)
 
     def test_goodwill_counts_only_what_can_be_delivered(self):
@@ -272,7 +272,7 @@ class TreatyEffectTests(unittest.TestCase):
         host.set_war("Germany", "Greece")
         self.assertEqual(self.apply(host, "REQ_MILITARY_ACCESS", "Germany", "UK").status, "applied")
         host.set_war("Germany", "France")
-        diplomacy_processor.reconcile_ai_wartime_access(host)
+        diplomacy_upkeep.reconcile_ai_wartime_access(host)
         self.assertNotIn("Germany", host.world.nation_data["UK"]["military_access"])
         self.assertEqual(self.apply(host, "REQ_MILITARY_ACCESS", "Germany", "UK").status, "blocked")
 
@@ -281,7 +281,7 @@ class TreatyEffectTests(unittest.TestCase):
         host.set_faction("Allies", "UK", "France")
         host.set_war("Germany", "France")
         outcome = treaty_effects.apply_treaty_effect(host, "REQ_MILITARY_ACCESS", "Germany", "UK", scripted=True)
-        diplomacy_processor.reconcile_ai_wartime_access(host)
+        diplomacy_upkeep.reconcile_ai_wartime_access(host)
         self.assertEqual(outcome.status, "applied")
         self.assertIn("Germany", host.world.nation_data["UK"]["military_access"])
 
