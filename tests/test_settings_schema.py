@@ -1063,15 +1063,15 @@ class NavigationIntroPopupTests(unittest.TestCase):
     def test_intro_popup_handles_drag_navigation_and_persists_preferences(self):
         """The tutorial is a live map popup, not a snapshot modal screen."""
         import pygame
-        from ui.dialogs import message_box
+        from ui.dialogs import help_window
 
         pygame.init()
         pygame.display.set_mode((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
-        self.addCleanup(setattr, message_box._NavigationIntroPopup, "last_topic_index",
-                        message_box._NavigationIntroPopup.last_topic_index)
+        self.addCleanup(setattr, help_window._NavigationIntroPopup, "last_topic_index",
+                        help_window._NavigationIntroPopup.last_topic_index)
         map_stub = type("MapStub", (MapDouble,), {"navigation_intro_popup": None, "tactical_mode": False})()
-        with mock.patch.object(message_box.queries, "get_settings", return_value={"show_strategic_intro_popup": True}):
-            popup = message_box._NavigationIntroPopup(map_stub)
+        with mock.patch.object(help_window.queries, "get_settings", return_value={"show_strategic_intro_popup": True}):
+            popup = help_window._NavigationIntroPopup(map_stub)
         surface = pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
         map_stub.navigation_intro_popup = popup
         # Unit selection and map panning pass through the panel while active.
@@ -1097,13 +1097,13 @@ class NavigationIntroPopupTests(unittest.TestCase):
             pygame.KEYDOWN, key=pygame.K_ESCAPE)))
         self.assertIs(map_stub.navigation_intro_popup, popup)
 
-        with mock.patch.object(message_box.queries, "get_settings", return_value={}), \
-             mock.patch.object(message_box.queries, "save_cached_json") as save:
+        with mock.patch.object(help_window.queries, "get_settings", return_value={}), \
+             mock.patch.object(help_window.queries, "save_cached_json") as save:
             popup.handle_event(pygame.event.Event(
                 pygame.MOUSEBUTTONDOWN, pos=popup.checkbox_rect.center, button=1))
         save.assert_called_once_with("settings", {"show_strategic_intro_popup": False})
 
-        with mock.patch.object(message_box.sound_effects, "play_ui_sound") as sound:
+        with mock.patch.object(help_window.sound_effects, "play_ui_sound") as sound:
             popup.handle_event(pygame.event.Event(
                 pygame.MOUSEBUTTONDOWN, pos=popup.prev_rect.center, button=1))
             sound.assert_not_called()
@@ -1119,11 +1119,11 @@ class NavigationIntroPopupTests(unittest.TestCase):
                 pygame.MOUSEBUTTONDOWN, pos=popup.next_rect.center, button=1))
             self.assertEqual(popup.topic_index, topic)
             with mock.patch.object(popup, "_prepare_topic", side_effect=AssertionError("Frame prepared help")), \
-                    mock.patch.object(message_box, "render_inline_text",
+                    mock.patch.object(help_window, "render_inline_text",
                                       side_effect=AssertionError("Frame wrapped help")):
                 popup.draw(surface)
         self.assertEqual(popup.topic_index, len(popup.topics) - 1)
-        with mock.patch.object(message_box.sound_effects, "play_ui_sound") as sound:
+        with mock.patch.object(help_window.sound_effects, "play_ui_sound") as sound:
             popup.handle_event(pygame.event.Event(
                 pygame.MOUSEBUTTONDOWN, pos=popup.next_rect.center, button=1))
             sound.assert_not_called()

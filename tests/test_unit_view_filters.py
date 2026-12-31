@@ -16,7 +16,7 @@ from screens.game.map_buttons import update_button_states
 from tests import app_harness
 from screens.game import map_input
 from ui.bars import ui_bars
-from ui.dialogs.message_box import _NavigationIntroPopup
+from ui.dialogs.help_window import _NavigationIntroPopup
 from ui.information import tooltip
 from tests.stub_map_screen import map_double
 from data.session_state import MAP_EDITOR, TOURNAMENT
@@ -859,7 +859,7 @@ class UnitViewControlTests(unittest.TestCase):
         self.fail("No Help text shows inline icons.")
 
     def test_tutorial_shows_every_filter_icon_and_caches_it_before_drawing(self):
-        from ui.dialogs import message_box
+        from ui.dialogs import help_window
         icons = {}
         for index, view_filter in enumerate(queries.UNIT_VIEW_FILTERS):
             color = (40 + index * 30, 20, 70)
@@ -868,20 +868,20 @@ class UnitViewControlTests(unittest.TestCase):
             icons[view_filter.lower()] = icon
         self.addCleanup(setattr, _NavigationIntroPopup, "last_topic_index",
                         _NavigationIntroPopup.last_topic_index)
-        with patch.dict(message_box.ui_elements.UI_ICONS, icons):
+        with patch.dict(help_window.ui_elements.UI_ICONS, icons):
             popup = _NavigationIntroPopup(map_double(tactical_mode=False))
             topic, text = self._help_topic_with_inline_icons(popup)
             self.assertLessEqual(set(icons), set(re.findall(r"\[icon:([a-z_]+)", text)))
             popup.select_topic(topic)
-        with patch.object(message_box, "render_inline_text", side_effect=AssertionError("Frame prepared tutorial")):
+        with patch.object(help_window, "render_inline_text", side_effect=AssertionError("Frame prepared tutorial")):
             popup.draw(pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT)))
 
     def test_tutorial_image_markers_preserve_text_and_image_order(self):
-        from ui.dialogs import message_box
+        from ui.dialogs import help_window
         icon = pygame.Surface((20, 10))
         icon.fill((17, 83, 121))
         note = "[icon:air:32] first\nChanged [icon:naval:12] repeated [icon:air] end"
-        with patch.dict(message_box.ui_elements.UI_ICONS, {"air": icon, "naval": icon}):
+        with patch.dict(help_window.ui_elements.UI_ICONS, {"air": icon, "naval": icon}):
             popup = _NavigationIntroPopup(map_double(tactical_mode=False))
             parts = popup._inline_parts(note, (225, 225, 225))
         groups = [image for text, image in parts if image is not None]

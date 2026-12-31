@@ -192,7 +192,7 @@ Keep settings in `data/json/unit_data.json`, `data/json/building_data.json`, and
 
 - Point readers to [tuning data](#tuning-data) in examples, comments, docstrings, tutorials, and prose. Avoid copying current values or claiming fixed relationships. Explain mechanics, fields, sources, and data use. The game may show current values from authoritative data or rules. Preserve save formats, migrations, permissions, and controls.
 - In UI, comments, and replies, name the subject if a pronoun is ambiguous, such as the rule-based AI or the LLM.
-- The fresh-game map tutorial is the Help window. `ui/dialogs/message_box.py` draws it from `data/json/tutorial.json`. Update the tutorial and behavior tests for changes to covered map navigation, unit selection, orders, or controls.
+- The fresh-game map tutorial is the Help window. `ui/dialogs/help_window.py` draws it from `data/json/tutorial.json`. Update the tutorial and behavior tests for changes to covered map navigation, unit selection, orders, or controls.
 - Update all affected comments, examples, tests, schemas, UI text, descriptions, and previews. Follow the restriction on editing `documentation/`.
 
 ### Handoff
