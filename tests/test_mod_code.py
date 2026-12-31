@@ -1,6 +1,7 @@
 """The code that the Mod Maker writes must load in the game, and the function search must show the game's real functions."""
 
 import ast
+import types
 import unittest
 from unittest import mock
 
@@ -11,7 +12,7 @@ from tests.temp_mods import use_temp_mods
 
 import mod_loader
 import modding
-from data import mod_code
+from data import mod_changes, mod_code
 from screens.editors.function_browser import FunctionBrowser
 from ui.widgets import ui_elements
 from ui.widgets.code_field import CodeField
@@ -49,6 +50,88 @@ class SnippetTests(unittest.TestCase):
                     source, caret = mod_code.add_snippet(source, item, kind)
                     self.assertIsNone(mod_loader.code_problem(source))
                     self.assertTrue(source[caret:].startswith(("@", "from ")))
+
+    def test_the_code_for_a_new_value_gives_the_value_of_the_game(self):
+        source = ('import math\nBASE = 3\nTABLE = {"a": [BASE, 5], "b": {"c": -1.5}}  # é\nLONG = (BASE\n        + 2)\nPAIR, OTHER = ("é", BASE), math.pi\n'
+                  'MADE = {name: [step + BASE for step in range(size)] for name, size in (("x", 2), ("y", BASE))}\nTEXT = f"{TABLE} and {LONG}"\n'
+                  "PICK = max((1, 2), key=lambda size: -size * TABLE['a'][0])\nNOTED: int = 4\n")
+        game = types.ModuleType("game.fixture")
+        exec(source, vars(game))
+        item = lambda name, *keys: mod_code.CodeItem(".".join(("game.fixture", name, *keys)), name + "".join(f"[{key}]" for key in keys), "", "game.fixture", True)
+        self.addCleanup(mod_code._read_module.cache_clear)
+        with mock.patch.object(mod_loader, "module_file", return_value="game/fixture.py"), \
+                mock.patch.object(mod_loader, "read_source", return_value=source):
+            mod_code._read_module.cache_clear()
+            for picked, expected in ((item("BASE"), 3), (item("TABLE"), game.TABLE), (item("TABLE", "a", "1"), 5), (item("TABLE", "a", "0"), 3),
+                                     (item("TABLE", "b", "c"), -1.5), (item("LONG"), 5), (item("PAIR"), game.PAIR), (item("OTHER"), game.OTHER),
+                                     (item("MADE"), game.MADE), (item("TEXT"), game.TEXT), (item("PICK"), 1), (item("NOTED"), 4)):
+                with self.subTest(constant=picked.target):
+                    code, caret = mod_code.add_constant("", picked, "change", (0, 0))
+                    self.assertEqual(eval(code[caret:].strip(), {"fixture": game}), expected)
+
+    def test_every_rule_is_a_constant_that_the_search_finds(self):
+        self.assertEqual(len(mod_code.useful_constants()), len(mod_changes.RULES))
+        self.assertTrue(set(mod_code.useful_constants()) < set(mod_code.all_constants()))
+
+    def test_the_code_for_every_constant_has_no_mistake(self):
+        # By file, because mod_code keeps only the last file that it read.
+        for item in sorted(mod_code.all_constants(), key=lambda item: item.module):
+            with self.subTest(constant=item.target):
+                source, _caret = mod_code.add_constant("", item, "change", (0, 0))
+                self.assertIsNone(mod_loader.code_problem(source))
+                text, place = mod_code.constant_source(item)
+                self.assertLess(place, len(text))
+
+    def test_an_inserted_constant_replaces_the_selection_and_keeps_the_names_of_the_file(self):
+        item = lambda name: next(item for item in mod_code.all_constants() if item.name == name)
+        width, manpower = item("COMBAT_WIDTH"), item('BASE_YIELDS["manpower"]')
+        for source, picked, expected in (
+                ('"""A mod."""\nx = |\n', width, '"""A mod."""\n\nimport data.constants as c\nx = c.COMBAT_WIDTH|\n'),
+                ("import data.constants as k\nx = |5| + 1", manpower, 'import data.constants as k\nx = k.BASE_YIELDS["manpower"]| + 1'),
+                ("from data import queries, constants\nx = |", width, "from data import queries, constants\nx = constants.COMBAT_WIDTH|"),
+                # The file uses the name c for something else.
+                ("for c in 'ab':\n    x = |", width, "import data.constants as constants\nfor c in 'ab':\n    x = constants.COMBAT_WIDTH|"),
+                ("|\ndef (", width, "import data.constants as c\nc.COMBAT_WIDTH|\ndef (")):
+            with self.subTest(source=source):
+                start = source.index("|")
+                end = max(start, source.rindex("|") - 1)
+                text, caret = mod_code.add_constant(source.replace("|", ""), picked, "insert", (start, end))
+                self.assertEqual(text[:caret] + "|" + text[caret:], expected)
+
+    def test_a_changed_constant_goes_below_the_other_code(self):
+        items = {item.name: item for item in mod_code.useful_constants()}
+        source, first = mod_code.add_constant(mod_loader.STARTER_CODE, items["COMBAT_WIDTH"], "change", (0, 0))
+        self.assertTrue(source[:first].endswith("\n\n\nc.COMBAT_WIDTH = "))
+        source, second = mod_code.add_constant(source, items["CONVOY_ATK"], "change", (0, 0))
+        self.assertRegex(source[:second], r"\nc\.COMBAT_WIDTH = .+\nc\.CONVOY_ATK = \Z")
+        self.assertEqual(source.count("import data.constants as c"), 1)
+
+    def test_a_game_file_with_the_name_of_a_mod_file_gets_another_name(self):
+        item = next(item for item in mod_code.all_constants() if item.module == "map_logic.ai.ai_tuning")
+        source, _caret = mod_code.add_constant("from . import ai_tuning\n", item, "change", (0, 0))
+        self.assertIn("from map_logic.ai import ai_tuning as game_ai_tuning\n", source)
+        self.assertIn(f"\ngame_ai_tuning.{item.name} = ", source)
+
+    def test_the_readers_of_a_constant_come_from_the_code_of_the_game(self):
+        files = {"game/a.py": "import game.b as b\nfrom game.b import SPEED\nFAST = b.LIMIT * 2\ndef f(size=b.SIZE):\n    return b.RATE, FAST\n",
+                 "game/b.py": "SPEED, LIMIT = 1, 2\nRATE = 3  # Each turn.\n# How large\n# it is.\nSIZE = (LIMIT\n        + SPEED)\n"}
+        # These hold what the search shows, so the fixture must not stay in them.
+        for kept in (mod_code._functions, mod_code._callers, mod_code._rules, mod_code._constants, mod_code._readers, mod_code._early_readers):
+            self.addCleanup(lambda kept=kept, old=kept.copy(): (kept.clear(), kept.extend(old) if isinstance(old, list) else kept.update(old)))
+        self.enterContext(mock.patch.object(mod_loader, "game_files", return_value=[("game.a", "game/a.py"), ("game.b", "game/b.py")]))
+        self.enterContext(mock.patch.object(mod_loader, "module_file", lambda module: module.replace(".", "/") + ".py"))
+        self.enterContext(mock.patch.object(mod_loader, "read_source", files.get))
+        self.enterContext(mock.patch.object(mod_changes, "RULES", {}))
+        list(mod_code.function_steps())
+        items = {item.name: item for item in mod_code.all_constants()}
+        self.assertEqual({name: item.description for name, item in items.items()},
+                         {"FAST": "", "SPEED": "", "LIMIT": "", "RATE": "Each turn.", "SIZE": "How large it is."})
+        self.assertEqual({name: mod_code.readers(item) for name, item in items.items()},
+                         {"FAST": ["game.a.f"], "SPEED": [], "LIMIT": [], "RATE": ["game.a.f"], "SIZE": ["game.a.f"]})
+        early = {name: [part for part in ("game/a.py", "game/b.py") if part in mod_code._early_readers_note(item)] for name, item in items.items()}
+        self.assertEqual(early, {"FAST": [], "SPEED": ["game/a.py", "game/b.py"], "LIMIT": ["game/a.py", "game/b.py"], "RATE": [], "SIZE": ["game/a.py"]})
+        source, caret = mod_code.add_constant("", items["SIZE"], "change", (0, 0))
+        self.assertEqual(source[caret:], "(b.LIMIT\n        + b.SPEED)\n")
 
     def test_a_replacement_works_like_the_original(self):
         item = next(item for item in mod_code.useful_functions() if item.name == "get_military_strength")
@@ -176,6 +259,27 @@ class FunctionBrowserTests(unittest.TestCase):
         self.screen._list_items()
         self.screen.draw(self.surface)
         self.assertIsNone(self.screen.item)
+
+    def test_the_constant_search_lists_the_rules_and_then_every_constant(self):
+        self.screen = FunctionBrowser(self.controller.states["MODS"], lambda *picked: self.picked.append(picked), constants=True)
+        self.assertEqual(self.screen._items, mod_code.useful_constants())
+        for item in list(self.screen._items):
+            with self.subTest(item=item.target):
+                self.screen.select(item)
+                self.screen.draw(self.surface)
+                self.assertTrue(self.screen.code.text)
+        # The label of a rule finds it.
+        rule = mod_code.useful_constants()[-1]
+        self.screen.search.set_text(mod_changes.RULES[rule.target.removeprefix(f"{mod_code.CONSTANTS_MODULE}.")].label)
+        self.screen._list_items()
+        self.assertIn(rule, self.screen._items)
+        self.screen.search.set_text("")
+        self.press("Show All")
+        self.assertEqual(self.screen._items, mod_code.all_constants())
+        self.screen.select(rule)
+        self.press("Insert")
+        self.assertEqual(self.picked, [(rule, "insert")])
+        self.assertTrue(self.screen.done)
 
     def test_a_change_goes_to_the_editor_and_closes_the_search(self):
         item = mod_code.useful_functions()[0]

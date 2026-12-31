@@ -93,8 +93,13 @@ class CodeField(TextField):
         return before.count("\n") + 1, len(before[before.rfind("\n") + 1:].expandtabs(TAB_SPACES)) + 1
 
     @property
+    def selection(self):
+        """(start, end) of the selected text. Both are the place of the caret if the player selected nothing."""
+        return tuple(sorted((self._caret, self._anchor)))
+
+    @property
     def selected_text(self):
-        start, end = sorted((self._caret, self._anchor))
+        start, end = self.selection
         return self.text[start:end]
 
     # ---------------------------------------------------------------- #

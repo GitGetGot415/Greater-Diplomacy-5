@@ -719,10 +719,10 @@ class CodePageTests(PageCase):
             screen.draw(self.surface)
         # Only Python files run, so only they get an import and can use the game's functions.
         self.assertEqual(screen.code.texts[screen.code.main], "from . import war, sea\n")
-        find = lambda: next(el for el in screen.elements if getattr(el, "text", None) == "Find Function")
-        self.assertFalse(find().disabled)
+        find = lambda: [el.disabled for el in screen.elements if getattr(el, "text", None) in ("Find Function", "Find Constant")]
+        self.assertEqual(find(), [False, False])
         screen.select_item(screen.code.path("README.md"))
-        self.assertTrue(find().disabled)
+        self.assertEqual(find(), [True, True])
         screen.page.field.apply_edit("def broken(:", 0)
         screen.page._check()
         self.assertIsNone(screen.page.problem())
@@ -872,6 +872,22 @@ class CodePageTests(PageCase):
         screen.page.new_file("war")
         self.assertTrue(screen.save())
         self.assertEqual(self.read(paths["war.py"]), mod_code.NEW_FILE_CODE)
+
+    def test_a_picked_constant_goes_to_the_caret_or_below_the_code(self):
+        for _step in mod_code.function_steps() if not mod_code.all_constants() else ():
+            pass
+        screen = self.open("code")
+        screen.page.create()
+        item = next(item for item in mod_code.useful_constants() if item.name == "COMBAT_WIDTH")
+        field = screen.page.field
+        field.apply_edit("x = 5\n", 5)
+        screen.page.add_code(item, "insert")
+        self.assertEqual(self.shown(screen), "import data.constants as c\nx = 5c.COMBAT_WIDTH\n")
+        field.apply_edit("x = 5\n", 0)
+        screen.page.add_code(item, "change")
+        start, end = field.selection
+        self.assertEqual((start, field.text[:start].rpartition("\n")[2]), (end, "c.COMBAT_WIDTH = "))
+        self.assertIsNone(mod_loader.code_problem(field.text))
 
     def test_a_picked_function_goes_into_the_open_file_as_one_undo_step(self):
         screen = self.open("code")

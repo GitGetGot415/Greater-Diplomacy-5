@@ -566,7 +566,7 @@ class CodePage(Page):
 
     @property
     def header_buttons_w(self):
-        return self.BUTTON_W + 2 * self.BUTTON_GAP + (self.FIND_ROW_W if self._find else self.FIND_OPEN_W)
+        return 2 * self.BUTTON_W + 3 * self.BUTTON_GAP + (self.FIND_ROW_W if self._find else self.FIND_OPEN_W)
 
     def _use_find_key(self, event):
         """Use a key for the search. Returns whether the elements of the screen must not get it."""
@@ -604,7 +604,7 @@ class CodePage(Page):
         self.field.go_to_match(0)
 
     def _build_find(self):
-        """Add the search, or the button that opens it, to the left of Find Function, so that it hides no code."""
+        """Add the search, or the button that opens it, to the left of Find Constant, so that it hides no code."""
         maker, find = self.maker, self._find
         self.field.set_query(find.text if find else "")
         self._find_buttons = []
@@ -742,10 +742,10 @@ class CodePage(Page):
         self.maker.read_state()
         self.maker.select_item(None)
 
-    def find_function(self):
-        """Open the function search. The first time, it reads the game's functions."""
+    def find_function(self, *, constants=False):
+        """Open the search for functions or constants. The first time, it reads the game's code."""
         def show(_result=None):
-            screen_runner.run_screen(lambda: FunctionBrowser(self.maker, self.add_code))
+            screen_runner.run_screen(lambda: FunctionBrowser(self.maker, self.add_code, constants=constants))
 
         if mod_code.all_functions():
             show()
@@ -753,9 +753,10 @@ class CodePage(Page):
             screen_runner.run_loading(mod_code.function_steps(), on_done=show)
 
     def add_code(self, item, kind):
-        """Add the code for an event or a function to the open file."""
+        """Add the code for an event, a function, or a constant to the open file."""
         field = self.field
-        text, caret = mod_code.add_snippet(field.text, item, kind)
+        text, caret = (mod_code.add_constant(field.text, item, kind, field.selection) if item.is_constant
+                       else mod_code.add_snippet(field.text, item, kind))
         field.apply_edit(text, caret)
         field.active = True
 
@@ -788,11 +789,14 @@ class CodePage(Page):
             maker.elements.append(maker.button(rect.x, rect.y + 34, 200, "green", "Create Code", self.create, preset="small"))
             return
         text = maker.code.texts.get(self.item)
-        button = maker.button(maker.content_rect.right - self.BUTTON_W, maker.content_rect.y, self.BUTTON_W, "blue", "Find Function",
-                              self.find_function, preset="small")
         is_code = self.item.endswith(".py")
-        button.disabled = text is None or not is_code
-        maker.elements.append(button)
+        x = maker.content_rect.right
+        for label, callback in (("Find Function", self.find_function), ("Find Constant", lambda: self.find_function(constants=True))):
+            x -= self.BUTTON_W
+            button = maker.button(x, maker.content_rect.y, self.BUTTON_W, "blue", label, callback, preset="small")
+            button.disabled = text is None or not is_code
+            maker.elements.append(button)
+            x -= self.BUTTON_GAP
         if text is None:
             self._find_buttons = []
             return

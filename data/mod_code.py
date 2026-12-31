@@ -1,11 +1,12 @@
 """Helps a player write the Python code of a mod.
 
-It lists the events and functions that a mod can use, writes the code that changes one of them, and holds the code
+It lists the events, functions, and constants that a mod can use, writes the code that uses one of them, and holds the code
 that the player edits until the Mod Maker saves it. mod_loader.py finds and checks the functions, so the editor and
 the game use the same rules. This module never runs a mod's code.
 """
 
 import ast
+import functools
 import keyword
 import os
 import re
@@ -15,6 +16,7 @@ from typing import NamedTuple
 
 import mod_loader
 import modding
+from data import mod_changes
 from data.platform import LoadingSteps
 
 MAIN_FILE = f"{mod_loader.CODE_START}.py"
@@ -69,15 +71,23 @@ USEFUL_FUNCTIONS = {
 }
 
 
+#: The module that a mod's code imports as `c`, as the game does.
+CONSTANTS_MODULE = "data.constants"
+_CONSTANT_NAME = re.compile(r"_?[A-Z][A-Z0-9_]*")
+#: The most files that the comment about copies of a constant names.
+_MAX_NAMED_FILES = 5
+
+
 class CodeItem(NamedTuple):
-    """An event or a game function that a mod's code can use."""
-    #: The text in the decorator.
+    """An event, a function, or a constant of the game that a mod's code can use."""
+    #: The text in the decorator, or the place of a constant.
     target: str
-    #: The function's name, with its class. An event uses its own name.
+    #: The function's name, with its class. An event uses its own name. A constant in a table has its keys: TABLE["key"].
     name: str
     description: str
-    #: The game module that has the function, or "" for an event.
+    #: The game module that has the function or the constant, or "" for an event.
     module: str = ""
+    is_constant: bool = False
 
     @property
     def is_event(self):
@@ -87,6 +97,11 @@ class CodeItem(NamedTuple):
 #: [CodeItem] of every game function, and {bare name of a function: targets of the functions that call it}. The
 #: game's files do not change while it runs, so the list is made one time.
 _functions, _callers = [], {}
+#: [CodeItem] of the rules in data/mod_changes.py, and of every game constant.
+_rules, _constants = [], []
+#: {target of a constant: targets of the functions that read it}, and {target of a constant: modules that read it while
+#: they load}. A mod's code runs later, so such a module keeps the old value.
+_readers, _early_readers = {}, {}
 
 
 def events():
@@ -104,15 +119,33 @@ def all_functions():
     return _functions
 
 
+def useful_constants():
+    """The rules, which are the constants that every reader takes from their module, after function_steps finished."""
+    return _rules
+
+
+def all_constants():
+    """Every game constant, after function_steps finished."""
+    return _constants
+
+
 def function_steps():
-    """Read every game function. Each stage is one file."""
+    """Read every game function and constant. Each stage is one file."""
     files = list(mod_loader.game_files())
 
     def steps():
-        found, callers = {}, {}
+        found, callers, constants, readers, early_readers = {}, {}, {}, {}, {}
         for module, path in files:
-            yield "Reading Functions..."
-            for name, node in mod_loader.functions(ast.parse(mod_loader.read_source(path)).body):
+            yield "Reading Code..."
+            source = mod_loader.read_source(path)
+            tree = ast.parse(source)
+            for name, statement, _value in _constant_nodes(tree):
+                target = f"{module}.{name}"
+                constants.setdefault(target, CodeItem(target, name, _comment(source, statement), module, True))
+            imports = _imported_targets(tree)
+            for target in _constants_read(_nodes_at_load(tree), module, imports):
+                early_readers.setdefault(target, {})[module] = True
+            for name, node in mod_loader.functions(tree.body):
                 target = f"{module}.{name}"
                 description = USEFUL_FUNCTIONS.get(target) or " ".join((ast.get_docstring(node) or "").split("\n\n")[0].split())
                 found.setdefault(target, CodeItem(target, name, description, module))
@@ -120,10 +153,93 @@ def function_steps():
                     if isinstance(call, ast.Call):
                         called = getattr(call.func, "attr", getattr(call.func, "id", None))
                         callers.setdefault(called, {})[target] = True
+                for constant in _constants_read(ast.walk(node), module, imports):
+                    readers.setdefault(constant, {})[target] = True
         _functions[:] = sorted(found.values(), key=lambda item: (item.name.lstrip("_").casefold(), item.module))
-        _callers.clear()
-        _callers.update(callers)
+        _rules[:] = [_rule_item(name, rule, constants) for name, rule in mod_changes.RULES.items()]
+        constants.update((item.target, item) for item in _rules)
+        _constants[:] = sorted(constants.values(), key=lambda item: (item.name.lstrip("_").casefold(), item.module))
+        for kept, new in ((_callers, callers), (_readers, readers), (_early_readers, early_readers)):
+            kept.clear()
+            kept.update(new)
     return LoadingSteps(steps(), len(files))
+
+
+def _constant_nodes(tree):
+    """(name, statement, value) of every constant that a module defines."""
+    for statement in tree.body:
+        if not isinstance(statement, (ast.Assign, ast.AnnAssign)) or statement.value is None:
+            continue
+        for target in statement.targets if isinstance(statement, ast.Assign) else [statement.target]:
+            pairs = [(target, statement.value)]
+            if isinstance(target, ast.Tuple) and isinstance(statement.value, ast.Tuple) and len(target.elts) == len(statement.value.elts):
+                pairs = zip(target.elts, statement.value.elts)
+            for name, value in pairs:
+                if isinstance(name, ast.Name) and _CONSTANT_NAME.fullmatch(name.id):
+                    yield name.id, statement, value
+
+
+def _comment(source, statement):
+    """The comment above a statement and the one after it on its line, as one text."""
+    lines, comments = source.split("\n"), []
+    for line in reversed(lines[:statement.lineno - 1]):
+        text = line.lstrip("#: ").rstrip()
+        # A line of a heading is not part of the comment.
+        if not line.startswith("#") or text.startswith(("---", "===")):
+            break
+        comments.insert(0, text)
+    # Python counts the columns of a line in bytes.
+    after = lines[statement.end_lineno - 1].encode("utf-8")[statement.end_col_offset:].decode("utf-8").strip()
+    if statement.lineno == statement.end_lineno and after.startswith("#"):
+        comments.append(after.lstrip("#: "))
+    return " ".join(filter(None, comments))
+
+
+def _rule_item(name, rule, constants):
+    constant, *keys = name.split(".")
+    comment = constants[f"{CONSTANTS_MODULE}.{constant}"].description
+    keys = "".join(f"[{key}]" if key.isdigit() else f'["{key}"]' for key in keys)
+    return CodeItem(f"{CONSTANTS_MODULE}.{name}", constant + keys, f"{rule.category}: {rule.label}. {comment}".rstrip(), CONSTANTS_MODULE, True)
+
+
+def _imported_targets(tree):
+    """{name in this file: the module or the constant that it imports}"""
+    return {alias.asname or alias.name: alias.name if isinstance(node, ast.Import) else f"{node.module}.{alias.name}"
+            for node in ast.walk(tree) if isinstance(node, (ast.Import, ast.ImportFrom)) for alias in node.names}
+
+
+def _nodes_at_load(node):
+    """Every part of a module that runs when the module loads, so not the body of a function."""
+    for child in ast.iter_child_nodes(node):
+        if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            for part in (*getattr(child, "decorator_list", ()), *child.args.defaults, *filter(None, child.args.kw_defaults)):
+                yield part
+                yield from _nodes_at_load(part)
+        else:
+            yield child
+            yield from _nodes_at_load(child)
+
+
+def _constants_read(nodes, module, imports):
+    """The targets of the constants that this code reads or imports."""
+    for node in nodes:
+        if isinstance(node, ast.ImportFrom):
+            yield from (f"{node.module}.{alias.name}" for alias in node.names if _CONSTANT_NAME.fullmatch(alias.name))
+        elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and _CONSTANT_NAME.fullmatch(node.attr):
+            if isinstance(node.ctx, ast.Load) and node.value.id in imports:
+                yield f"{imports[node.value.id]}.{node.attr}"
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and _CONSTANT_NAME.fullmatch(node.id):
+            yield imports.get(node.id, f"{module}.{node.id}")
+
+
+def _constant_target(item):
+    """The target of a constant without the keys of a table."""
+    return f"{item.module}.{item.name.partition('[')[0]}"
+
+
+def readers(item):
+    """The functions that read this constant."""
+    return list(_readers.get(_constant_target(item), ()))
 
 
 def callers(item):
@@ -181,6 +297,56 @@ def _own_source(source, node):
 
 def _docstring_node(node):
     return node.body[0].value if ast.get_docstring(node) is not None else None
+
+
+@functools.lru_cache(maxsize=1)
+def _read_module(module):
+    """(source of the module, {constant: (statement, value)}, every name of the module)"""
+    source = mod_loader.read_source(mod_loader.module_file(module))
+    constants = {}
+    for name, statement, value in _constant_nodes(ast.parse(source)):
+        constants.setdefault(name, (statement, value))
+    return source, constants, _module_names(source, module)
+
+
+def _read_constant(item):
+    """(source of the module, statement that defines the constant, its value or the value under its keys)"""
+    source, constants, _names = _read_module(item.module)
+    statement, value = constants[item.name.partition("[")[0]]
+    for key in item.target.removeprefix(_constant_target(item)).split(".")[1:]:
+        value = (next(entry for name, entry in zip(value.keys, value.values) if name.value == key) if isinstance(value, ast.Dict)
+                 else value.elts[int(key)])
+    return source, statement, value
+
+
+def constant_source(item):
+    """The game's code of a constant, and the place of its value there."""
+    source, statement, value = _read_constant(item)
+    lines = source.split("\n")[statement.lineno - 1:statement.end_lineno]
+    line = value.lineno - statement.lineno
+    return "\n".join(lines), sum(len(text) + 1 for text in lines[:line]) + len(lines[line].encode("utf-8")[:value.col_offset].decode("utf-8"))
+
+
+def _value_code(item, module_name):
+    """The code of a constant's value. The names from its file get the name of the module in front of them."""
+    source, _statement, value = _read_constant(item)
+    module_names = _read_module(item.module)[2] | {"__file__", "__name__"}
+    own_names = {part.id for part in ast.walk(value) if isinstance(part, ast.Name) and isinstance(part.ctx, ast.Store)}
+    own_names |= {part.arg for part in ast.walk(value) if isinstance(part, ast.arg)}
+    lines = [line.encode("utf-8") for line in source.split("\n")]
+    place = lambda line, column: sum(len(text) + 1 for text in lines[:line - 1]) + column
+    start, code = place(value.lineno, value.col_offset), b"\n".join(lines)[:place(value.end_lineno, value.end_col_offset)]
+    names = {place(part.lineno, part.col_offset) for part in ast.walk(value)
+             if isinstance(part, ast.Name) and part.id in module_names - own_names}
+    for position in sorted(names, reverse=True):
+        code = code[:position] + f"{module_name}.".encode("utf-8") + code[position:]
+    text = code[start:].decode("utf-8")
+    try:
+        ast.parse(text, mode="eval")
+    except SyntaxError:
+        # The value continues on another line inside brackets that are not part of it.
+        return f"({text})"
+    return text
 
 
 def can_replace(item):
@@ -263,8 +429,7 @@ def _replacement(item, decorator, name):
     """A copy of the function. It imports the names of the original file in its body, so two copies cannot mix them up."""
     source, node = _read_function(item)
     copy = _own_source(source, node)
-    module_names = {symbol.get_name() for symbol in symtable.symtable(source, item.module, "exec").get_symbols()
-                    if symbol.is_assigned() or symbol.is_imported() or symbol.is_namespace()}
+    module_names = _module_names(source, item.module)
     node = ast.parse(copy).body[0]
     outer = symtable.symtable(copy, item.module, "exec")
     used = _global_names(next(table for table in outer.get_children() if table.get_name() == node.name)) & module_names
@@ -288,6 +453,11 @@ def _replacement(item, decorator, name):
     return f"{header}{decorator}{copy}\n"
 
 
+def _module_names(source, module):
+    return {symbol.get_name() for symbol in symtable.symtable(source, module, "exec").get_symbols()
+            if symbol.is_assigned() or symbol.is_imported() or symbol.is_namespace()}
+
+
 def _global_names(table):
     return ({symbol.get_name() for symbol in table.get_symbols() if symbol.is_global()}
             | {name for child in table.get_children() for name in _global_names(child)})
@@ -301,14 +471,74 @@ def add_snippet(source, item, kind):
     return start + code, len(start)
 
 
+def add_constant(source, item, kind, selection):
+    """Use a constant in a file. Returns the new text and the place of the caret.
+
+    "insert" puts its name in the place of the selection (start, end). "change" adds a line that sets its value to the
+    end of the file, and the caret goes to the value.
+    """
+    module_name = _imported_name(source, item.module)
+    package, _dot, stem = item.module.rpartition(".")
+    imported = ()
+    if module_name is None:
+        is_constants = item.module == CONSTANTS_MODULE
+        choices = ("c", "constants", "game_constants") if is_constants else (stem, f"game_{stem}")
+        module_name = next((name for name in choices if not re.search(rf"\b{name}\b", source)), choices[-1])
+        imported = ("", f"{item.module} as {module_name}") if is_constants else (package, stem if module_name == stem else f"{stem} as {module_name}")
+    code = f"{module_name}.{item.name}"
+    if kind == "insert":
+        start, end = selection
+        source, caret = source[:start] + code + source[end:], start + len(code)
+        if not imported:
+            return source, caret
+        position, text = _import_edit(source, *imported)
+        return source[:position] + text + source[position:], caret + len(text) if position <= start else caret
+    if imported:
+        source = _add_import(source, *imported)
+    source = source.rstrip()
+    last_line = source.rpartition("\n")[2]
+    gap = "" if not source else "\n\n\n" if last_line[:1].isspace() else "\n\n" if last_line.startswith(("import ", "from ", '"""')) else "\n"
+    start = f"{source}{gap}{_early_readers_note(item)}{code} = "
+    return f"{start}{_value_code(item, module_name)}\n", len(start)
+
+
+def _early_readers_note(item):
+    # Every reader of a rule takes it from its module, which a test of mod_changes.RULES checks.
+    files = [] if item in _rules else [f"{module.replace('.', '/')}.py" for module in _early_readers.get(_constant_target(item), ())]
+    if not files:
+        return ""
+    more = f", and {len(files) - _MAX_NAMED_FILES} more" if len(files) > _MAX_NAMED_FILES else ""
+    return f"# These files read this value before the code of a mod runs, so they can keep the old value: {', '.join(files[:_MAX_NAMED_FILES])}{more}\n"
+
+
+def _imported_name(source, module):
+    """The name that a file already uses for a game module, or None. Other parts of the file can be incomplete."""
+    for line in source.split("\n"):
+        if not line.startswith(("import ", "from ")):
+            continue
+        try:
+            node = ast.parse(line).body[0]
+        except SyntaxError:
+            continue
+        prefix = f"{node.module}." if isinstance(node, ast.ImportFrom) and not node.level else ""
+        for alias in node.names:
+            if f"{prefix}{alias.name}" == module:
+                return alias.asname or alias.name
+    return None
+
+
 def _add_import(source, module, name):
     """Import a name from the modding module, or from a folder such as "." for another file of the mod."""
-    line = re.search(rf"^from {re.escape(module)} import ([\w ,]+)$", source, re.MULTILINE)
+    position, text = _import_edit(source, module, name)
+    return source[:position] + text + source[position:]
+
+
+def _import_edit(source, module, name):
+    """(place, text) of the change that imports a name from a module, or a whole module if `module` is ""."""
+    line = module and re.search(rf"^from {re.escape(module)} import ([\w ,]+)$", source, re.MULTILINE)
     if line:
         names = [part.strip() for part in line[1].split(",")]
-        if name in names:
-            return source
-        return f"{source[:line.end()].rstrip()}, {name}{source[line.end():]}"
+        return line.start() + len(line[0].rstrip()), "" if name in names else f", {name}"
     # The import goes below the description of the file and its first imports.
     last_line, gap = 0, []
     try:
@@ -320,8 +550,9 @@ def _add_import(source, module, name):
     except (SyntaxError, ValueError):
         # The player can add code while another part of the file is not complete.
         pass
-    lines = source.split("\n")
-    return "\n".join([*lines[:last_line], *gap, f"from {module} import {name}", *lines[last_line:]])
+    text = "\n".join([*gap, f"from {module} import {name}" if module else f"import {name}"])
+    position = sum(len(line) + 1 for line in source.split("\n")[:last_line])
+    return (position, f"{text}\n") if position <= len(source) else (len(source), f"\n{text}")
 
 
 def _remove_file_import(source, module, name):
