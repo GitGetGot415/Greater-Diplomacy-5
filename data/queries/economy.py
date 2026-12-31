@@ -615,6 +615,19 @@ def get_trained_unit_stats(name, unit_library, training, *, context=None):
             "health": stats.get("health", c.DEFAULT_UNIT_HP) + effect["health"]}
 
 
+def get_rushed_health_fraction(order):
+    """Return the share of maximum health that a completed unit order spawns with.
+
+    A rushed order records its normal and shortened training turns. The unit has the
+    share of training that it received, less a penalty on the share that it skipped.
+    """
+    normal, rushed = order.get("normal_turns"), order.get("rushed_turns")
+    if not normal or not rushed:
+        return 1.0
+    trained = rushed / normal
+    return trained - (1.0 - trained) * c.RUSHED_TRAINING_HEALTH_PENALTY
+
+
 def get_unit_research_turn_library():
     """Supply editor rows for each technology that sets a production time."""
     return {tech: {"time": data["unit_training"]["turns"]}

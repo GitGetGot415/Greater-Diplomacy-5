@@ -8,6 +8,7 @@ from dataclasses import dataclass
 import data.constants as c
 from data import queries
 from data.state_access import world_for, session_for
+from map_logic import politics
 from map_logic.diplomacy import restrictions
 
 
@@ -36,12 +37,20 @@ def production_permission(context, country_id, province, *, authority="player"):
             (session.player_country == "Spectator" and c.SPECTATOR_CAN_EDIT_PRODUCTION))
 
 
-def canonical_queue_entry(queue, *, name, cost, order_type="BUILDING", group=None):
-    """Record the actual payment for future refunds and preserve queue schemas."""
+def canonical_queue_entry(queue, *, name, cost, order_type="BUILDING", group=None, training_turns=0):
+    """Record the actual payment for future refunds and preserve queue schemas.
+
+    `training_turns` is the country's change to unit training. An order that it shortens
+    also records both times, which set the health of the new unit.
+    """
     refund = {key: cost.get(key, 0) for key in COST_KEYS}
     if queue == "unit_queue":
-        return {"unit_type": name, "turns_remaining": max(1, cost.get("production_time", 1)),
-                "refund": refund}
+        normal = max(1, cost.get("production_time", 1))
+        turns = max(1, normal + training_turns)
+        order = {"unit_type": name, "turns_remaining": turns, "refund": refund}
+        if turns < normal:
+            order.update(normal_turns=normal, rushed_turns=turns)
+        return order
     # Every order takes at least the turn it is processed in.
     turns = max(1, cost.get("time", 1))
     return {"order_type": order_type, "item_name": name, "turns_remaining": turns,
@@ -97,7 +106,8 @@ def preview_production(context, country_id, province, queue, intent, *,
             blocker = ("restriction", reason)
         trained = queries.get_unit_training(research, context=context)
         order = canonical_queue_entry(
-            queue, name=name, cost=queries.get_trained_unit_stats(name, library, trained, context=context))
+            queue, name=name, cost=queries.get_trained_unit_stats(name, library, trained, context=context),
+            training_turns=politics.effect_bonus(world.nation_data, country_id, "training_turns"))
         return ProductionResult(queue, order, order["refund"], "recruited", province_id=province.get("id"), blocker=blocker)
 
     if queue != "building_queue":
@@ -211,7 +221,9 @@ def advance_building(country_id, province, building, turns):
 def lost_progress_turns(context, country_id, province, queue, item):
     """Return the turns of progress that cancelling a queued order throws away."""
     new_order = preview_production(context, country_id, province, queue, item).order
-    return max(0, new_order["turns_remaining"] - item["turns_remaining"])
+    # Count from the time this order started with, even if a policy changed training since then.
+    started_turns = item.get("rushed_turns") or new_order.get("normal_turns", new_order["turns_remaining"])
+    return max(0, started_turns - item["turns_remaining"])
 
 
 def cancel_production(context, country_id, province, queue, index, *, authority="player",
