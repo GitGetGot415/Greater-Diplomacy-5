@@ -52,6 +52,7 @@ class SupplyFixture(TestCase):
         }
         self.enterContext(patch.object(queries, "get_unit_library", return_value=self.library))
         self.enterContext(patch.object(c, "UPKEEP_MODIFIERS", dict.fromkeys(c.ECON_RESOURCE_KEYS, 1)))
+        self.enterContext(patch.object(c, "SUPPLY_ATTRITION_RATE", 0.10))
         axis_effect = politics.axis_effect
         self.enterContext(patch.object(politics, "axis_effect", side_effect=lambda nations, owner, effect:
                                        1.0 if effect == "unit_upkeep" else axis_effect(nations, owner, effect)))
