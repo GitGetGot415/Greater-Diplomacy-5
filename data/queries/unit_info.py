@@ -687,6 +687,11 @@ def get_bombardment_attack(stats):
     return stats.get("bombard_attack", stats.get("attack", 0))
 
 
+def with_library_stats(unit, unit_library):
+    """A copy of a unit with every stat of its type. A unit record holds only some stats, and those have priority."""
+    return {**unit_library.get(unit.get("type", ""), {}), **unit}
+
+
 def get_bombardment_stats(stats):
     """(attack, range) for the display of a unit's stats, or None for a unit without bombardment."""
     if "bombard_attack" not in stats and not stats.get("bombard_range"):

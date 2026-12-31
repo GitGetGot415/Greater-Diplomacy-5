@@ -67,10 +67,13 @@ def fire_barrage(target_prov, guns, targets, nation_data):
     Every gun that aimed here contributes; unlike a stack fight this isn't
     capped by combat width, since each shot was ordered by hand.
     "bombard_attack" is a separate stat from melee "attack" (falls back to
-    attack for any family that doesn't define it).
+    attack for any family that doesn't define it). Unit records do not hold it,
+    so it comes from the library.
     """
+    library = queries.get_unit_library(nation_data)
+    profiles = {id(gun): queries.with_library_stats(gun, library) for gun in guns}
     for hit_targets, total_atk, sources in combat_rules.damage_shots(
-            guns, targets, nation_data=nation_data, attack_field="bombard_attack",
+            guns, targets, nation_data=nation_data, attack_field="bombard_attack", profiles=profiles,
             with_sources=True, province=target_prov):
         apply_group_damage(
             total_atk, hit_targets,

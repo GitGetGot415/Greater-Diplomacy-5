@@ -17,9 +17,7 @@ import mod_loader
 from data import migrations, mod_changes, mod_items, queries, research_display
 from data.map import load_map
 from data.runtime_rules import RuntimeRules
-from map_logic.system32 import combat_rules
 from screens.editors import mod_maker_items
-from ui.panels.sidebar_info import unit_roster_row
 from ui.rendering import symbol_loader
 
 
@@ -530,18 +528,6 @@ class SpecialStatTests(unittest.TestCase):
         mods = [mod(field, units={name: {field: change}}) for field, change in fields.items()]
         mod_changes.apply_changes("unit_library", library, mods)
         self.assertEqual(queries.get_bombardment_stats(library[name]), (3 * attack, 2))
-
-    def test_a_unit_without_its_own_bombardment_attack_shows_the_damage_that_it_does(self):
-        library = {"Gun": {"attack": 80, "defense": 0, "health": 1000, "bombard_range": 1}}
-        with mock.patch.object(queries, "get_unit_library", return_value=library):
-            gun, target = (queries.create_unit_dict("Gun", owner, library) for owner in "AB")
-            # The attack of the unit can differ from the library, for example after training.
-            gun["attack"] = 90
-            nations = {"A": {}, "B": {}}
-            shown, distance = unit_roster_row(gun, {}, nations, False)["bombard"]
-            [(_targets, damage)] = combat_rules.damage_shots([gun], [target], nation_data=nations, attack_field="bombard_attack")
-        self.assertEqual((shown, distance), (damage, 1))
-        self.assertGreater(shown, 0)
 
     def test_an_air_multiplier_keeps_its_fraction(self):
         name = next(name for name, stats in self.library.items() if stats.get("air_role"))

@@ -150,18 +150,28 @@ class ConscriptionCombatTests(unittest.TestCase):
                     + second["attack"])
         self.assertAlmostEqual(combat_rules.volley([first, second], nation_data=game.world.nation_data), expected)
 
-    def test_bombardment_and_its_unit_panel_apply_the_same_bonus(self):
-        game = self.game()
-        gun, defender = fixture_unit("A"), fixture_unit("B")
-        gun["order"] = {"type": "BOMBARD", "target_id": "p2"}
-        origin = game.add_province("p1", "A", units=[gun])
-        target = game.add_province("p2", "B", units=[defender])
-        origin["neighbors"], target["neighbors"] = ["p2"], ["p1"]
-        expected = unit_roster_row(gun, origin, game.world.nation_data, False)["bombard"][0]
-        with patch.dict(c.BOMBARDMENT_UNITS, {"Conscription fixture": 1}, clear=True):
-            combat_processor.process_bombardments(game)
-        self.assertGreater(expected, gun["bombard_attack"])
-        self.assertAlmostEqual(defender["max_health"] - defender["health"], expected)
+    def test_bombardment_and_its_unit_panel_use_the_same_attack_and_bonus(self):
+        library = queries.get_unit_library()
+        name, stats = next(iter(library.items()))
+        # The bombardment attack is in the library only. A type without one uses its regular attack.
+        for own in ({"bombard_attack": 60}, {"bombard_attack": 0}, {}):
+            stats.pop("bombard_attack", None)
+            stats.update(own)
+            game = self.game()
+            nations = game.world.nation_data
+            gun, defender = (queries.create_unit_dict(name, owner, library) for owner in "AB")
+            gun["order"] = {"type": "BOMBARD", "target_id": "p2"}
+            origin = game.add_province("p1", "A", units=[gun])
+            target = game.add_province("p2", "B", units=[defender])
+            origin["neighbors"], target["neighbors"] = ["p2"], ["p1"]
+            attack = own.get("bombard_attack", stats["attack"])
+            expected = attack * (1.0 + queries.get_conscription_damage_bonus(nations["A"]))
+            with self.subTest(own=own):
+                self.assertAlmostEqual(unit_roster_row(gun, origin, nations, False)["bombard"][0], expected)
+                forecast = combat_processor.forecast_barrages(target, {"A": [gun]}, nations)
+                combat_processor.process_bombardments(game)
+                self.assertAlmostEqual(defender["max_health"] - defender["health"], expected)
+                self.assertAlmostEqual(forecast[id(defender)], defender["health"])
 
 
 class ConscriptionSliderTests(unittest.TestCase):
