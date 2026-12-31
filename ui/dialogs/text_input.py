@@ -84,15 +84,19 @@ class _TextInputModal(_BaseTextInputModal):
     BOX_MAX_W = 480
     BOX_MIN_H = 230
     BOX_CHROME_H = 210   # 120 of chrome plus the 90 the input row occupies
+    #: The row of ready answers between the input row and OK.
+    CHOICES_H, CHOICE_W, CHOICE_GAP = 50, 110, 8
 
-    def __init__(self, surface, title, message, initial_text, is_valid_char, max_length, validate, numeric=False):
-        super().__init__(surface, title, message, initial_text, validate)
+    def __init__(self, surface, title, message, initial_text, is_valid_char, max_length, validate, numeric=False, choices_label="", choices=()):
+        choices_h = self.CHOICES_H if choices else 0
+        super().__init__(surface, title, message, initial_text, validate, extra_h=choices_h)
+        self.choices_label = choices_label
 
         # Keep Clear in the input row, but outside the black text box: it is
         # easy to find without covering the value being entered.
-        self.clear_rect = pygame.Rect(self.panel_rect.x + 40, self.panel_rect.bottom - 107, 64, 34)
+        self.clear_rect = pygame.Rect(self.panel_rect.x + 40, self.panel_rect.bottom - 107 - choices_h, 64, 34)
         field_x = self.clear_rect.right + 8
-        self._add_field(_DialogField(field_x, self.panel_rect.bottom - 110, self.panel_rect.right - field_x - 40, 40, self.text,
+        self._add_field(_DialogField(field_x, self.panel_rect.bottom - 110 - choices_h, self.panel_rect.right - field_x - 40, 40, self.text,
                                      numeric=numeric, max_length=max_length, on_change=self._set_text, on_submit=self._submit, pad_x=6),
                         is_valid_char)
         self.ok_rect = pygame.Rect(self.panel_rect.centerx - 140, self.panel_rect.bottom - 55, 120, 40)
@@ -101,10 +105,20 @@ class _TextInputModal(_BaseTextInputModal):
         self.clear_button = self.add_button(self.clear_rect, "Clear", *CLEAR_COLORS[False], self._clear)
         self.add_button(self.ok_rect, "OK", (0, 150, 0), (0, 190, 0), self._submit)
         self.add_button(self.cancel_rect, "Cancel", (150, 0, 0), (190, 0, 0), self.cancel)
+        #: The place of the row, from its label to its last button.
+        self.choices_rect = pygame.Rect(self.clear_rect.x, self.panel_rect.bottom - 107, self.field.rect.right - self.clear_rect.x, 34)
+        x = self.choices_rect.right - len(choices) * (self.CHOICE_W + self.CHOICE_GAP) + self.CHOICE_GAP
+        for text, enabled in choices:
+            button = self.add_button(pygame.Rect(x, self.choices_rect.y, self.CHOICE_W, self.choices_rect.height), text,
+                                     *c.UI_COLORS["light_blue"], lambda text=text: self.answer(text))
+            button.disabled = not enabled
+            x += self.CHOICE_W + self.CHOICE_GAP
         self._set_text(self.text)
 
     def draw_body(self, surface):
         self.draw_body_lines(surface)
+        label = self.msg_font.render(self.choices_label, True, c.UI_TEXT_LIGHT)
+        surface.blit(label, label.get_rect(midleft=self.choices_rect.midleft))
         self.field.background = {"style_name": "dialog",
                                  "border_color": (220, 80, 80) if self.error_text else c.COLOR_GOLD_HIGHLIGHT}
         self._draw_error(surface, self.field.rect.y - 14)
@@ -172,14 +186,15 @@ def _string_validator(allow_empty):
 
 
 def ask_string(title, message, on_result, initial="", allow_empty=True, is_valid_char=None,
-               max_length=None):
+               max_length=None, choices_label="", choices=()):
     """Answers on_result(str) once confirmed, or on_result(None) if cancelled.
 
     is_valid_char(char) limits the typed and pasted characters. The default accepts printable characters.
     max_length stops new characters when the text reaches that length.
+    choices has (text, enabled) of the buttons that answer with their own text, and choices_label is the text in front of them.
     """
     open_dialog(lambda surface: _TextInputModal(surface, title, message, initial, is_valid_char, max_length,
-                                                _string_validator(allow_empty)), on_result)
+                                                _string_validator(allow_empty), choices_label=choices_label, choices=choices), on_result)
 
 
 def ask_multiline_string(title, message, on_result, initial="", allow_empty=True, is_valid_char=None,

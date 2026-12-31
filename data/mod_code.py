@@ -26,7 +26,7 @@ MAIN_FILE = mod_loader.START_FILES["python"]
 SCRIPT_CHECK_SECONDS = 0.3
 #: The game does not run a larger file of another type, so the player does not need it in the editor.
 MAX_TEXT_BYTES = 1_000_000
-#: {name of a file that starts a mod: what a new one contains}
+#: {template for a new file: its text}. A new file with this name has this text in every folder.
 STARTER_FILES = {MAIN_FILE: mod_loader.STARTER_CODE, mod_loader.SCRIPT_FILE: mod_loader.STARTER_SCRIPT}
 NEW_FILE_CODE = f'"""Code of this mod. {MAIN_FILE} imports this file."""\n'
 
@@ -854,7 +854,8 @@ class CodeDraft:
     def new_file(self, name, folder=""):
         """Add a file. main.py imports a new Python file, because the game starts only main.py. Returns its path."""
         name = _join(folder, self._new_file_name(name))
-        self._place(self.path(name), STARTER_FILES.get(name) or (NEW_FILE_CODE if self._import_in_main(name) else ""))
+        text = NEW_FILE_CODE if self._import_in_main(name) else ""
+        self._place(self.path(name), STARTER_FILES.get(_base(name), text))
         return self.path(name)
 
     def _import_in_main(self, name):

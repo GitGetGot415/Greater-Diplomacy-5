@@ -717,17 +717,18 @@ class CodePage(Page):
     def is_typing(self):
         return self.field is not None and self.field.active
 
-    def _ask_name(self, title, on_name, initial="", folder=""):
+    def _ask_name(self, title, on_name, initial="", folder="", **options):
         """Ask for the name of a file or a folder."""
         def is_valid_char(char):
             return char.isprintable() and not mod_loader.ILLEGAL_FILE_NAME_CHARS.search(char)
 
         dialogs.ask_string(title, f"Name, in {folder}:" if folder else "Name:", lambda name: on_name(name.strip()) if name and name.strip() else None,
-                           initial=initial, allow_empty=False, is_valid_char=is_valid_char, max_length=self.MAX_NAME_LENGTH)
+                           initial=initial, allow_empty=False, is_valid_char=is_valid_char, max_length=self.MAX_NAME_LENGTH, **options)
 
     def start_new_file(self):
-        """Ask for the name of a new file."""
-        self._ask_name("New File", self.new_file, folder=self.folder)
+        """Ask for the name of a new file, or for a template."""
+        templates = [(name, self.maker.code.new_file_error(name, self.folder) is None) for name in mod_code.STARTER_FILES]
+        self._ask_name("New File", self.new_file, folder=self.folder, choices_label="Templates:", choices=templates)
 
     def new_file(self, name):
         code, folder = self.maker.code, self.folder

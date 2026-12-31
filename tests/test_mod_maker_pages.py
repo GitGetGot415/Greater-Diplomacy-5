@@ -165,6 +165,27 @@ class CodePageTests(PageCase):
         self.assertTrue(screen.save())
         self.assertIsNone(mod_loader.read_mod(screen.mod.path).error)
 
+    def test_a_new_file_can_come_from_a_template(self):
+        screen = self.make_files("main.py", "more/notes.txt")
+        def pick(template):
+            next(el for el in screen.elements if getattr(el, "text", None) == "New File").callback()
+            popup = modal_stack.active()
+            popup.screen.draw(self.surface)
+            buttons = {el.text: el for el in popup.screen.elements if getattr(el, "text", None) in mod_code.STARTER_FILES}
+            disabled = [name for name, button in buttons.items() if button.disabled]
+            buttons[template].callback()
+            popup.update()
+            self.assertIsNone(modal_stack.active())
+            return disabled
+
+        self.assertEqual(pick("main.js"), ["main.py"])
+        self.assertEqual((screen.code.name(screen.item), self.shown(screen)), ("main.js", mod_loader.STARTER_SCRIPT))
+        # A folder can have its own copy, and main.py imports it.
+        screen.select_item(screen.code.path("more/notes.txt"))
+        self.assertEqual(pick("main.py"), [])
+        self.assertEqual((screen.code.name(screen.item), self.shown(screen)), ("more/main.py", mod_loader.STARTER_CODE))
+        self.assertEqual(screen.code.texts[screen.code.path("main.py")], "from .more import main\n")
+
     def press_delete(self, screen, *answers):
         """Press Delete Code and give one answer to each popup."""
         # The player's own setting can turn popups off.
