@@ -13,7 +13,7 @@ from unittest.mock import Mock, patch
 import data.constants as c
 import mod_loader
 from data import mod_changes, queries
-from map_logic.ai import ai_movement, ai_order_workers, ai_tuning, ai_world
+from map_logic.ai import ai_movement, ai_order_workers, ai_retreat, ai_tuning, ai_world
 from map_logic.system32 import combat_rules
 from tests import app_harness
 from tests.air_fixtures import TransportFixture
@@ -72,7 +72,7 @@ class IsolatedPlanTests(unittest.TestCase):
         # One seat for each opponent, so each country has someone to rotate out.
         self.enterContext(patch.object(combat_rules, "lane_slots", side_effect=lambda lanes, width=None: int(lanes > 0)))
         # Every country stays and fights, whatever the balance is.
-        self.enterContext(patch.object(ai_movement, "tile_is_lost", return_value=False))
+        self.enterContext(patch.object(ai_retreat, "tile_is_lost", return_value=False))
         self.addCleanup(setattr, combat_rules, "before_battle", None)
         self.screen = GridScreen({1: ("Bruland", [2, 4]), 2: ("Avaria", [1, 3, 4]), 3: ("Avaria", [2]), 4: ("Cirenia", [1, 2])},
                                  scenario_settings={"fog_of_war": False})

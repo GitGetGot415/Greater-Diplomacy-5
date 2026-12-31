@@ -7,7 +7,7 @@ from data import queries
 import data.constants as c
 from map_logic.ai import ai_tuning
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
-from map_logic.ai import ai_air_orders, ai_movement, ai_unit_eval, ai_world
+from map_logic.ai import ai_air_orders, ai_retreat, ai_strike_orders, ai_unit_eval, ai_world
 from map_logic.system32 import air_processor, combat_rules, movement_processor, unit_events
 from screens.game.map import Map
 from tests.air_fixtures import controlled_air_library, tile, wing, world
@@ -323,7 +323,7 @@ class AirMissionPlanningTests(unittest.TestCase):
         self.order_strike()
         expected = self.expected_health()[id(self.ground)]
         self.assertLess(expected, self.ground["health"])
-        fights = ai_movement._new_fights(self.game, "A", {
+        fights = ai_strike_orders._new_fights(self.game, "A", {
             "target_destinations": [self.enemy["id"]], "enemy_targets": {self.enemy["id"]}, "expedition_targets": set(),
             "active_battles": set(), "lost_battles": set(), "expected_health": {id(self.ground): expected}})
         self.assertEqual([unit["health"] for unit in fights[self.enemy["id"]]], [expected])
@@ -352,8 +352,8 @@ class AirMissionPlanningTests(unittest.TestCase):
         ours = wing(self.enemy, "Ground Target")
         ours.update(attack=500)
         with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}):
-            self.assertTrue(ai_movement.tile_is_lost(self.game, "A", self.enemy, {"A"}))
-            self.assertFalse(ai_movement.tile_is_lost(self.game, "A", self.enemy, {"A"}, health={id(self.ground): 1}))
+            self.assertTrue(ai_retreat.tile_is_lost(self.game, "A", self.enemy, {"A"}))
+            self.assertFalse(ai_retreat.tile_is_lost(self.game, "A", self.enemy, {"A"}, health={id(self.ground): 1}))
 
     def test_strikes_go_first_to_land_our_ground_units_can_attack(self):
         self.enemy["units"] = [self.ground]

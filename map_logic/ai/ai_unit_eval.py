@@ -442,7 +442,7 @@ def purchasable(values):
 
     Transport aircraft are left out. The AI seldom finds a safe air drop, so
     one mostly stands idle. Transports it already owns still fly
-    (ai_movement._assign_air_transport).
+    (ai_air_orders._assign_air_transport).
     """
     return {name: value for name, value in values.items() if value.role != ROLE_TRANSPORT}
 

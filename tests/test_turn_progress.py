@@ -13,7 +13,8 @@ from data import platform
 from data.session_state import REALTIME, TOURNAMENT
 from data.state_access import BackendState
 from map_logic.actions.player_actions import PlayerActionError
-from map_logic.ai import ai_air_orders, ai_letters, ai_movement, ai_settings
+from map_logic.ai import (
+    ai_air_orders, ai_front_guard, ai_letters, ai_movement, ai_movement_paths, ai_redeployment, ai_settings, ai_unit_maintenance)
 from map_logic.system32 import turn_manager, turn_processor
 from screens.game import map as map_module, map_input
 from screens.game.map import Map
@@ -448,20 +449,23 @@ class MovementCounterTests(unittest.TestCase):
                 raise ValueError("Fixture planning failure")
 
         replacements = {
-            "_build_shared_pathing_caches": (set(), set(), {}),
-            "_reset_orders_and_collect_units": (units, provinces),
-            "_gather_enemies": [], "_compute_unsafe_waters": {},
-            "_discover_borders_and_targets": {"all_enemy_coasts": [], "enemy_coastal_waters": [],
-                                               "enemy_targets": set(), "unclaimed_targets": set(), "coastal_approaches": {}, "naval_approaches": {}},
-            "_track_battles_and_convoys": {"active_battles": set(), "lost_battles": set()},
-            "_build_target_assignments": {"target_destinations": [], "naval_destinations": []}, "_repair_havens": {},
+            (ai_movement_paths, "build_shared_pathing_caches"): (set(), set(), {}),
+            (ai_movement, "_reset_orders_and_collect_units"): (units, provinces),
+            (ai_movement, "_gather_enemies"): [], (ai_movement_paths, "compute_unsafe_waters"): {},
+            (ai_movement, "_discover_borders_and_targets"): {"all_enemy_coasts": [], "enemy_coastal_waters": [],
+                                                             "enemy_targets": set(), "unclaimed_targets": set(), "coastal_approaches": {}, "naval_approaches": {}},
+            (ai_movement, "_track_battles_and_convoys"): {"active_battles": set(), "lost_battles": set()},
+            (ai_movement, "_build_target_assignments"): {"target_destinations": [], "naval_destinations": []},
+            (ai_unit_maintenance, "repair_havens"): {},
         }
         with ExitStack() as patches:
-            for name, value in replacements.items():
-                patches.enter_context(mock.patch.object(ai_movement, name, return_value=value))
+            for (module, name), value in replacements.items():
+                patches.enter_context(mock.patch.object(module, name, return_value=value))
             patches.enter_context(mock.patch.object(ai_air_orders, "assign_air_orders", side_effect=assign_air))
-            for step in ("_assign_maintenance_orders", "_FrontGuard", "_fall_back", "_request_front_guards", "_Crossings", "_Redeployment"):
-                patches.enter_context(mock.patch.object(ai_movement, step))
+            for module, step in ((ai_unit_maintenance, "assign_maintenance_orders"), (ai_front_guard, "FrontGuard"),
+                                 (ai_front_guard, "fall_back"), (ai_front_guard, "request_front_guards"),
+                                 (ai_redeployment, "Crossings"), (ai_redeployment, "Redeployment")):
+                patches.enter_context(mock.patch.object(module, step))
             patches.enter_context(mock.patch.object(ai_movement, "_cancel_opposing_transitions",
                 side_effect=lambda *args: cleanup.append(context.session.progress["movement_tasks"].completed)))
             patches.enter_context(mock.patch.object(ai_movement.queries, "get_active_ai_nations", return_value=list(countries)))

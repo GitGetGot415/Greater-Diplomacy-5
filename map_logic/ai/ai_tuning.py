@@ -377,7 +377,7 @@ AI_CLAIM_LEADERSHIP_AMBITION = 0.45
 # ==========================================
 # Same "wounded" line, spent on repairing instead of rotating: below this share
 # of health and out of combat, the AI sends a unit to repair -- see
-# ai_movement._assign_maintenance_orders. Matches AI_ROTATE_HEALTH_FRACTION by
+# ai_unit_maintenance.assign_maintenance_orders. Matches AI_ROTATE_HEALTH_FRACTION by
 # default since it is the same judgement (a unit this hurt deals reduced
 # damage -- see combat_rules.health_damage_multiplier -- and is worth less in a
 # fight than it would be back at full health), kept as its own constant so the
@@ -400,15 +400,15 @@ AI_REPAIR_ON_SITE_FRACTION = 0.8
 AI_MAX_REPAIR_TRIP_SHARE = 0.15
 
 # How many exchanges ahead the AI looks when deciding a battle is lost (see
-# ai_movement.tile_is_lost), and so whether a new fight is worth starting: the
+# ai_retreat.tile_is_lost), and so whether a new fight is worth starting: the
 # strike planner only starts one this check would not call lost next turn
-# (ai_movement.strike_forecast_turns). The forecast is the shared one Manage Battle
+# (ai_movement_paths.strike_forecast_turns). The forecast is the shared one Manage Battle
 # shows. Longer sees a slow defeat sooner but also gives up fights a
 # reinforcement could still have turned, and starts fewer.
 AI_RETREAT_FORECAST_TURNS = 3
 
 # A front tile is left before the fight for it starts only when it must fall
-# (ai_movement._FrontGuard.hopeless_tiles). One of the bars: the visible enemies
+# (ai_front_guard.FrontGuard.hopeless_tiles). One of the bars: the visible enemies
 # near it, over the friendly units near it, in strength. Outnumbered armies
 # often hold, so this stays well above 1. A factory is worth a longer stand.
 AI_RETREAT_ODDS = 2.5
@@ -417,7 +417,7 @@ AI_FACTORY_RETREAT_ODDS = 4.0
 AI_RETREAT_NEARBY_TURNS = 2
 
 # How strong a front should be against the visible enemies that could reach it
-# (ai_movement._Redeployment). Well above 1, because what the AI cannot see and
+# (ai_redeployment.Redeployment). Well above 1, because what the AI cannot see and
 # the fire support that is not counted also fight. Units elsewhere fill what is missing.
 AI_FRONT_STRENGTH_MARGIN = 2.0
 # How many turns' march away an enemy still counts against a front.
@@ -430,7 +430,7 @@ AI_THREAT_HOSTILE_RATIO = 0.8
 AI_THREAT_BAD_RELATION = -50
 
 # How long a base must stay out of the visible enemy ground units' reach when an
-# aircraft chooses a new one (ai_movement._best_air_base). A flight costs the
+# aircraft chooses a new one (ai_air_orders._best_air_base). A flight costs the
 # turn's mission, so a base that is safe only this turn costs another one soon.
 # Safe for the first number of turns comes before everything else. Safe for the
 # second only decides between bases that are otherwise as useful, because a

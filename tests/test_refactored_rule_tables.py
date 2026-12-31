@@ -5,7 +5,7 @@ import unittest
 from unittest.mock import patch
 
 from data import queries
-from map_logic.ai import ai_movement
+from map_logic.ai import ai_movement_paths
 from map_logic.diplomacy import action_definitions, ai_reply_handling, diplomacy_messages, proposal_sending
 from tests.stub_map_screen import mock_map, map_double
 
@@ -60,7 +60,7 @@ class FastUnitPathTests(unittest.TestCase):
     def extend(self, speed, can_push, can_step=True):
         unit = {"speed": speed}
         with patch.object(queries, "is_water_province", return_value=False),                 patch.object(queries, "can_unit_move_step", return_value=can_step):
-            return [2] + ai_movement._extend_fast_unit_path(
+            return [2] + ai_movement_paths.extend_fast_unit_path(
                 self.game, unit, 2, 1, False, set(), lambda tile: tile, can_push)
 
     def test_slow_units_keep_their_first_step(self):

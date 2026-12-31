@@ -25,7 +25,7 @@ import unittest
 import data.constants as c
 from data.state_access import BackendState
 from map_logic.ai import ai_tuning
-from map_logic.ai import ai_movement
+from map_logic.ai import ai_movement, ai_movement_paths
 
 
 class WidthTestCase(unittest.TestCase):
@@ -43,8 +43,8 @@ class TilePressureTests(WidthTestCase):
     """The one function in ai_movement that reads the width."""
 
     def pressure(self, stack, weight=0, tile=1, slots=5):
-        return ai_movement._tile_pressure({tile: weight}, {tile: stack}, tile,
-                                          {tile: slots})
+        return ai_movement_paths.tile_pressure({tile: weight}, {tile: stack}, tile,
+                                               {tile: slots})
 
     def test_a_tile_with_room_sorts_ahead_of_a_full_one(self):
         full = self.saturates_at(5)
@@ -55,17 +55,17 @@ class TilePressureTests(WidthTestCase):
         front and its relief that pull is buying nothing: the next body cannot
         reach a slot before the tile resolves, and absorbs nothing waiting."""
         cap = {1: 5, 2: 5}
-        full_battle = ai_movement._tile_pressure(
+        full_battle = ai_movement_paths.tile_pressure(
             {1: -ai_tuning.AI_REINFORCE_COMBAT_WEIGHT}, {1: self.saturates_at(5)}, 1, cap)
-        empty_border = ai_movement._tile_pressure({2: 0}, {2: 0}, 2, cap)
+        empty_border = ai_movement_paths.tile_pressure({2: 0}, {2: 0}, 2, cap)
         self.assertLess(empty_border, full_battle)
 
     def test_below_the_cap_the_weights_still_decide(self):
         """The saturation tier is added in front of the old ordering, not
         instead of it, so a battle still outranks a quiet border."""
         cap = {1: 5, 2: 5}
-        battle = ai_movement._tile_pressure({1: -ai_tuning.AI_REINFORCE_COMBAT_WEIGHT}, {1: 3}, 1, cap)
-        border = ai_movement._tile_pressure({2: 0}, {2: 0}, 2, cap)
+        battle = ai_movement_paths.tile_pressure({1: -ai_tuning.AI_REINFORCE_COMBAT_WEIGHT}, {1: 3}, 1, cap)
+        border = ai_movement_paths.tile_pressure({2: 0}, {2: 0}, 2, cap)
         self.assertLess(battle, border)
 
     def test_the_cap_moves_with_the_tile_s_own_slots(self):
@@ -81,11 +81,11 @@ class TilePressureTests(WidthTestCase):
         """A quiet border has no fight to measure, so it is worth the fight that
         would open there if one started."""
         typical = queries.typical_lane_slots() * c.AI_RESERVE_DEPTH
-        self.assertEqual(ai_movement._tile_pressure({}, {99: typical - 1}, 99)[0], 0)
-        self.assertEqual(ai_movement._tile_pressure({}, {99: typical}, 99)[0], 1)
+        self.assertEqual(ai_movement_paths.tile_pressure({}, {99: typical - 1}, 99)[0], 0)
+        self.assertEqual(ai_movement_paths.tile_pressure({}, {99: typical}, 99)[0], 1)
 
     def test_a_tile_nobody_has_counted_is_empty_not_full(self):
-        self.assertEqual(ai_movement._tile_pressure({}, {}, 99)[0], 0)
+        self.assertEqual(ai_movement_paths.tile_pressure({}, {}, 99)[0], 0)
 
 
 class BuilderTests(WidthTestCase):
@@ -174,7 +174,7 @@ class RoutingTests(WidthTestCase):
         context = BackendState()
         context.world.id_to_province = provinces
         context.world.nation_data = {"Avaria": {}}
-        return ai_movement._bfs_nearest_target(
+        return ai_movement_paths.bfs_nearest_target(
             context, {"type": "GroundFixture", "owner": "Avaria", "speed": 1},
             1, {2, 3}, {1, 2, 3},
             target_assignments={2: weight_on_2, 3: 0},
@@ -266,7 +266,7 @@ class CapacityIsRoomNotGarrisonTests(unittest.TestCase):
                 capacity = combat_rules.nation_front_capacity(
                     "A", prov, screen.world.nation_data)
                 self.assertEqual(capacity, slots)
-                self.assertEqual(ai_movement._tile_depth({"p1": capacity}, "p1"),
+                self.assertEqual(ai_movement_paths.tile_depth({"p1": capacity}, "p1"),
                                  slots * c.AI_RESERVE_DEPTH)
 
     def test_the_answer_does_not_depend_on_how_many_we_brought(self):
@@ -277,7 +277,7 @@ class CapacityIsRoomNotGarrisonTests(unittest.TestCase):
     def test_a_battle_tile_is_not_saturated_by_its_own_garrison(self):
         """_tile_depth is capacity x AI_RESERVE_DEPTH, and a one-man tile used
         to saturate at two -- so one reserve joined and the rest walked away."""
-        depth = ai_movement._tile_depth({1: self.capacity(1, 8)}, 1)
+        depth = ai_movement_paths.tile_depth({1: self.capacity(1, 8)}, 1)
         self.assertGreater(depth, 2)
         self.assertEqual(depth, queries.typical_lane_slots() * c.AI_RESERVE_DEPTH)
 
@@ -378,9 +378,9 @@ class NavalTests(WidthTestCase):
         """Naval stacks fight in lanes too, and used to be balanced by the same
         blind count."""
         cap = {1: 3, 2: 3}
-        full = ai_movement._tile_pressure(
+        full = ai_movement_paths.tile_pressure(
             {1: -ai_tuning.AI_CONVOY_ESCORT_WEIGHT}, {1: self.saturates_at(3)}, 1, cap)
-        empty = ai_movement._tile_pressure({2: 0}, {2: 0}, 2, cap)
+        empty = ai_movement_paths.tile_pressure({2: 0}, {2: 0}, 2, cap)
         self.assertLess(empty, full)
 
 

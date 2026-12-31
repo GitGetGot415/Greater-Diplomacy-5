@@ -16,7 +16,7 @@ import data.constants as c
 from data import queries
 from map_logic.ai import ai_tuning
 from tests.stub_map_screen import MapDouble, fill_state_defaults
-from map_logic.ai import ai_air_orders, ai_movement, ai_world
+from map_logic.ai import ai_air_orders, ai_front_guard, ai_movement, ai_movement_paths, ai_retreat, ai_strike_orders, ai_world
 from map_logic.system32 import combat_forecast
 
 
@@ -257,7 +257,7 @@ def plan_and_assign(screen, units_info, ctx, neighbor_ids):
     reserved = set()
     ctx["reserved_units"] = reserved
     ground = set(neighbor_ids)
-    ai_movement._reserve_strike_orders(screen, "Avaria", units_info, ctx, reserved, ground)
+    ai_strike_orders.reserve_strike_orders(screen, "Avaria", units_info, ctx, reserved, ground)
     ai_movement._assign_unit_orders(screen, "Avaria", units_info, ctx, ground, set(), neighbor_ids)
 
 
@@ -371,7 +371,7 @@ class NavalReinforcementTests(unittest.TestCase):
         screen.place(2, self.ship(), self.ship("Bruland"))
         reinforcement += screen.place(3, convoy)
 
-        self.assertEqual(ai_movement.available_reinforcements(screen, "Avaria", screen.world.id_to_province[2], reinforcement), [reserve])
+        self.assertEqual(ai_retreat.available_reinforcements(screen, "Avaria", screen.world.id_to_province[2], reinforcement), [reserve])
 
         self.plan(screen)
 
@@ -448,7 +448,7 @@ class NavalReinforcementTests(unittest.TestCase):
                 convoy["order"]["path"] = [blocked, 6]
                 screen.place(2, convoy)
                 screen.place(blocked, self.ship("Bruland"))
-                with patch.object(ai_movement, "_compute_unsafe_waters", return_value={blocked}):
+                with patch.object(ai_movement_paths, "compute_unsafe_waters", return_value={blocked}):
                     self.plan(screen)
                 self.assertEqual(convoy["order"]["path"], [clear, 6])
 
@@ -693,7 +693,7 @@ class ForecastRetreatTests(unittest.TestCase):
     def test_a_hopeless_fight_is_lost(self):
         screen, prov = self.tile([fixture_unit(attack=1)],
                                  [fixture_unit("Bruland", attack=1000, health=1000)])
-        self.assertTrue(ai_movement.tile_is_lost(screen, "Avaria", prov, {"Avaria"}))
+        self.assertTrue(ai_retreat.tile_is_lost(screen, "Avaria", prov, {"Avaria"}))
 
     def test_a_slow_defeat_counts_before_the_last_turn(self):
         """The old check read one exchange: a stack that would die over a few
@@ -702,18 +702,18 @@ class ForecastRetreatTests(unittest.TestCase):
         health = enemy_attack * (ai_tuning.AI_RETREAT_FORECAST_TURNS - 0.5)
         screen, prov = self.tile([fixture_unit(attack=1, health=health)],
                                  [fixture_unit("Bruland", attack=enemy_attack, health=100000)])
-        self.assertTrue(ai_movement.tile_is_lost(screen, "Avaria", prov, {"Avaria"}))
+        self.assertTrue(ai_retreat.tile_is_lost(screen, "Avaria", prov, {"Avaria"}))
 
     def test_a_winning_fight_is_not(self):
         screen, prov = self.tile([fixture_unit(attack=1000, health=1000)],
                                  [fixture_unit("Bruland", attack=1)])
-        self.assertFalse(ai_movement.tile_is_lost(screen, "Avaria", prov, {"Avaria"}))
+        self.assertFalse(ai_retreat.tile_is_lost(screen, "Avaria", prov, {"Avaria"}))
 
     def test_reinforcements_that_turn_it_keep_the_tile(self):
         help_ = [fixture_unit(attack=5000, health=5000)]
         screen, prov = self.tile([fixture_unit(attack=1)],
                                  [fixture_unit("Bruland", attack=1000, health=1000)], help_)
-        self.assertFalse(ai_movement.tile_is_lost(screen, "Avaria", prov, {"Avaria"}, help_))
+        self.assertFalse(ai_retreat.tile_is_lost(screen, "Avaria", prov, {"Avaria"}, help_))
 
 
 class StrikePlannerTests(unittest.TestCase):
@@ -754,7 +754,7 @@ class StrikePlannerTests(unittest.TestCase):
             [[fixture_unit(**self.ATTACKER) for _ in range(attackers)],
              [fixture_unit("Bruland", **self.DEFENDER)]],
             screen.world.nation_data, province=screen.world.id_to_province[2],
-            max_turns=ai_movement.strike_forecast_turns())
+            max_turns=ai_movement_paths.strike_forecast_turns())
 
     def test_premise_one_attacker_loses_but_survives_the_first_exchange(self):
         self.assertEqual(self.outcome(1)["winner_side"], 1)
@@ -792,7 +792,7 @@ class StrikePlannerTests(unittest.TestCase):
             else:
                 high = middle
         health = low
-        self.assertTrue(lost_within(health, ai_movement.strike_forecast_turns()),
+        self.assertTrue(lost_within(health, ai_movement_paths.strike_forecast_turns()),
                         "premise: it falls on the exchange after the horizon")
         attacker = fixture_unit(attack=1, health=health)
         paths = self.run_turn({1: ("Avaria", [2]), 2: ("Bruland", [1])}, {1: [attacker]}, {2: [defender]})
@@ -855,18 +855,18 @@ class FrontGuardTests(unittest.TestCase):
         borders = {tile for tile, (owner, near) in self.layout.items() if owner == "Avaria" and targets.intersection(near)}
         ctx = empty_ctx(enemy_targets=targets, target_destinations=sorted(targets), target_assignments=dict.fromkeys(targets, 0),
                         target_stacks=dict.fromkeys(targets, 0), expedition_targets=set(), war_borders=borders, reserved_units=set())
-        ctx["front"] = ai_movement._FrontGuard(self.screen, "Avaria", self.units_info, ctx, set(self.layout))
+        ctx["front"] = ai_front_guard.FrontGuard(self.screen, "Avaria", self.units_info, ctx, set(self.layout))
         neighbors = {tile: list(near) for tile, (_, near) in self.layout.items()}
-        ai_movement._reserve_strike_orders(self.screen, "Avaria", self.units_info, ctx, ctx["reserved_units"], set(self.layout))
-        ai_movement._fall_back(self.screen, "Avaria", self.units_info, ctx, ctx["reserved_units"])
-        ai_movement._request_front_guards(self.screen, ctx)
+        ai_strike_orders.reserve_strike_orders(self.screen, "Avaria", self.units_info, ctx, ctx["reserved_units"], set(self.layout))
+        ai_front_guard.fall_back(self.screen, "Avaria", self.units_info, ctx, ctx["reserved_units"])
+        ai_front_guard.request_front_guards(self.screen, ctx)
         ai_movement._assign_unit_orders(self.screen, "Avaria", self.units_info, ctx, set(self.layout), set(), neighbors)
         return ctx["front"]
 
     def test_a_lone_guard_does_not_walk_off_a_threatened_tile(self):
         guard = self.ours(1, attack=100, health=1000)
         self.theirs(2, attack=100, health=1000)
-        with patch.object(ai_movement, "_strike_group", return_value=None):
+        with patch.object(ai_strike_orders, "_strike_group", return_value=None):
             self.plan()
         self.assertEqual(guard["order"]["path"], [], "empty enemy land next door is no reason to leave")
 
@@ -880,7 +880,7 @@ class FrontGuardTests(unittest.TestCase):
         weak = self.ours(1, attack=1, health=10 ** 6)
         strong = self.ours(1, attack=2, health=10 ** 6)
         self.theirs(2, attack=1, health=10 ** 9)
-        with patch.object(ai_movement, "_strike_group", return_value=None):
+        with patch.object(ai_strike_orders, "_strike_group", return_value=None):
             front = self.plan()
         self.assertEqual(front.guards(1), {id(weak)})
         self.assertEqual((weak["order"]["path"], strong["order"]["path"]), ([], [5]))
@@ -897,7 +897,7 @@ class FrontGuardTests(unittest.TestCase):
         self.ours(1, attack=100, health=1000)
         for _ in range(2):
             self.theirs(2, attack=100, health=1000)
-        with patch.object(ai_movement, "_strike_group", return_value=None):
+        with patch.object(ai_strike_orders, "_strike_group", return_value=None):
             front = self.plan()
         self.assertEqual({tile: len(units) for tile, units in front.threats.items()}, {1: 1, 3: 1}, "each enemy counts once")
         self.assertEqual(reserve["order"]["path"], [3])
@@ -910,11 +910,11 @@ class FrontGuardTests(unittest.TestCase):
         self.assertIsNone(front.shortfall(1))
 
     def test_the_more_valuable_of_two_empty_tiles_is_filled_first(self):
-        with patch.object(ai_movement.deal_mod, "tile_value", side_effect=lambda prov: 5 if prov["id"] == 3 else 1):
+        with patch.object(ai_front_guard.deal_mod, "tile_value", side_effect=lambda prov: 5 if prov["id"] == 3 else 1):
             reserve = self.ours(4, attack=100, health=1000)
             for _ in range(2):
                 self.theirs(2, attack=100, health=1000)
-            with patch.object(ai_movement, "_strike_group", return_value=None):
+            with patch.object(ai_strike_orders, "_strike_group", return_value=None):
                 self.plan()
         self.assertEqual(reserve["order"]["path"], [3])
 
@@ -946,7 +946,7 @@ class FrontGuardTests(unittest.TestCase):
     def test_an_even_fight_is_not_left(self):
         unit = self.ours(1, attack=100, health=1000)
         self.theirs(5, attack=100, health=1000)
-        with patch.object(ai_movement, "_strike_group", return_value=None):
+        with patch.object(ai_strike_orders, "_strike_group", return_value=None):
             front = self.plan()
         self.assertEqual((front.given_up, unit["order"]["path"]), (set(), []))
 
@@ -964,7 +964,7 @@ class FrontGuardTests(unittest.TestCase):
         weak = self.ours(1, attack=1, health=1)
         self.theirs(5, attack=100, health=1000)
         self.ours(4, attack=1000, health=10 ** 6)
-        with patch.object(ai_movement, "_strike_group", return_value=None):
+        with patch.object(ai_strike_orders, "_strike_group", return_value=None):
             front = self.plan()
         self.assertEqual((front.given_up, weak["order"]["path"]), (set(), []))
 
@@ -1021,7 +1021,7 @@ class FrontGuardTests(unittest.TestCase):
                 self.use_with_ally({1: ("Avaria", [2, 6]), 2: ("Bruland", [1]), 6: ("Cirenia", [1]), **({7: ("Avaria", [])} if more_land else {})})
                 unit = self.ours(1, attack=100, health=1000)
                 self.theirs(1, **self.OVERWHELMING)
-                tile = ai_movement._retreat_tile(self.screen, "Avaria", unit, self.screen.world.id_to_province[1], {"Avaria", "Cirenia"}, set(), set())
+                tile = ai_retreat.retreat_tile(self.screen, "Avaria", unit, self.screen.world.id_to_province[1], {"Avaria", "Cirenia"}, set(), set())
                 self.assertEqual(tile, 6 if more_land else None)
 
     def test_units_fall_back_to_their_own_land_before_an_ally_s(self):
@@ -1031,7 +1031,7 @@ class FrontGuardTests(unittest.TestCase):
         province = self.screen.world.id_to_province[1]
         for avoid, expected in ((set(), 7), ({7}, 6)):
             with self.subTest(avoid=avoid):
-                self.assertEqual(ai_movement._retreat_tile(self.screen, "Avaria", unit, province, {"Avaria", "Cirenia"}, set(), {6}, avoid=avoid), expected)
+                self.assertEqual(ai_retreat.retreat_tile(self.screen, "Avaria", unit, province, {"Avaria", "Cirenia"}, set(), {6}, avoid=avoid), expected)
 
     def test_units_with_no_way_out_stand_and_keep_their_tile(self):
         self.use({1: ("Avaria", [2]), 2: ("Bruland", [1])})
@@ -1099,9 +1099,9 @@ class RetreatTileTests(unittest.TestCase):
         self.screen.place(1, self.unit)
 
     def pick(self, havens):
-        return ai_movement._retreat_tile(self.screen, "Avaria", self.unit,
-                                         self.screen.world.id_to_province[1], {"Avaria"},
-                                         set(), havens)
+        return ai_retreat.retreat_tile(self.screen, "Avaria", self.unit,
+                                       self.screen.world.id_to_province[1], {"Avaria"},
+                                       set(), havens)
 
     def test_a_repair_haven_comes_first(self):
         self.assertEqual(self.pick({4}), 4)
@@ -1141,7 +1141,7 @@ class CoastThreatTests(unittest.TestCase):
         return screen
 
     def threatened(self, screen, enemies=("Bruland",)):
-        return set(ai_movement._threatened_coasts(screen, "Avaria", {1}, list(enemies)))
+        return set(ai_movement_paths.threatened_coasts(screen, "Avaria", {1}, list(enemies)))
 
     def ship(self, owner, kind="Fixture Warship"):
         return {"type": kind, "owner": owner, "attack": 500, "defense": 100,

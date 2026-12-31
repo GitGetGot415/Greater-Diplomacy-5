@@ -4,7 +4,7 @@ from unittest.mock import patch
 
 import data.constants as c
 from data import queries
-from map_logic.ai import ai_movement, ai_supply
+from map_logic.ai import ai_movement, ai_naval_orders, ai_supply
 from map_logic.system32 import movement_processor
 from tests.test_supply import SupplyFixture, division, game, province
 
@@ -242,7 +242,7 @@ class AISupplyTests(SupplyFixture):
         convoy = division(approach, "B", kind="Convoy (Supply Test Division)", speed=1, attack=1)
         world = game(beach, approach, station)
 
-        self.assertFalse(ai_movement._naval_exchange_favors(world, ship, [escort, convoy], approach))
+        self.assertFalse(ai_naval_orders._naval_exchange_favors(world, ship, [escort, convoy], approach))
         ai_movement.process_ai_unit_orders(world, countries=["A"])
         self.assertEqual(ship["order"]["path"], [2])
 

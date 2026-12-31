@@ -16,7 +16,7 @@ from map_logic.system32 import combat_processor
 from tests.stub_map_screen import StubMapScreen
 from tests.test_supply import SupplyFixture, division, game, province
 from tests.air_fixtures import controlled_air_library, tile as air_tile, wing, world as air_world
-from map_logic.ai import ai_air_orders, ai_movement, ai_world
+from map_logic.ai import ai_air_orders, ai_movement, ai_movement_paths, ai_retreat, ai_strike_orders, ai_world
 
 
 def fixture_unit(owner, unit_id, path=None, speed=1):
@@ -244,7 +244,7 @@ class DefenseTests(PredictiveFixture):
         self.attack_home(attack=500, health=2000)
         self.place(flank_a, fighter("P", "flanker", [self.a_rear], attack=500, health=2000))
         prov = self.game.world.id_to_province[self.a_home]
-        self.assertEqual(ai_movement._retreat_tile(self.game, "A", self.defender, prov, {"A"}, set(), set()),
+        self.assertEqual(ai_retreat.retreat_tile(self.game, "A", self.defender, prov, {"A"}, set(), set()),
                          self.a_rear)
         self.plan()
         self.assertEqual(planned_path(self.defender), [other_rear])
@@ -411,7 +411,7 @@ class FleetRouteTests(PredictiveFixture):
         self.ship["type"] = "Convoy (Fixture)"  # any naval type; a convoy is naval by name
 
     def unsafe(self):
-        return ai_movement._compute_unsafe_waters(self.game, "A")
+        return ai_movement_paths.compute_unsafe_waters(self.game, "A")
 
     def test_the_water_a_known_fleet_enters_is_unsafe(self):
         self.assertEqual(self.unsafe(), {self.harbor: 50, self.lane: 50})
@@ -456,7 +456,7 @@ class EncirclementTests(SupplyFixture):
 
     def test_it_never_reaches_the_start_tile_soon_enough_to_meet_the_advance_there(self):
         """Arriving at step 0 would meet the stack before it left (and pin it); only later arrivals are behind it."""
-        earliest = ai_movement._tiles_behind_advances([queries.OrderForecast({}, 3, (4, 5), False)])
+        earliest = ai_strike_orders._tiles_behind_advances([queries.OrderForecast({}, 3, (4, 5), False)])
         self.assertEqual(earliest, {3: 1, 4: 2})
 
     def test_a_cut_the_advance_can_turn_back_on_is_refused(self):

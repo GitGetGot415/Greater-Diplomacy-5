@@ -837,7 +837,7 @@ class LaneOrderLifetimeTests(unittest.TestCase):
 
 class AiRotationTests(unittest.TestCase):
     def test_the_ai_pulls_a_shot_up_unit_out_when_a_fresh_one_can_take_the_slot(self):
-        from map_logic.ai import ai_movement
+        from map_logic.ai import ai_unit_maintenance
 
         screen = StubBattleMap()
         screen.add_nation("A", at_war_with=["B"])
@@ -850,7 +850,7 @@ class AiRotationTests(unittest.TestCase):
             u["max_health"] = 100
         prov = tile(screen, {"A": [hurt] + fresh, "B": [unit("B", attack=10)]})
 
-        ai_movement._rotate_damaged_units(screen, "A", {prov["id"]})
+        ai_unit_maintenance.rotate_damaged_units(screen, "A", {prov["id"]})
 
         self.assertEqual(hurt.get("combat_stance"), "RESERVE")
         self.assertNotIn(id(hurt),
@@ -860,7 +860,7 @@ class AiRotationTests(unittest.TestCase):
 
     def test_a_hurt_unit_holds_its_slot_when_nobody_can_replace_it(self):
         """An empty slot dissolves the lane, which is worse than a hurt unit in it."""
-        from map_logic.ai import ai_movement
+        from map_logic.ai import ai_unit_maintenance
 
         screen = StubBattleMap()
         screen.add_nation("A", at_war_with=["B"])
@@ -871,7 +871,7 @@ class AiRotationTests(unittest.TestCase):
             u["max_health"] = 100
         prov = tile(screen, {"A": hurt, "B": [unit("B", attack=10)]})
 
-        ai_movement._rotate_damaged_units(screen, "A", {prov["id"]})
+        ai_unit_maintenance.rotate_damaged_units(screen, "A", {prov["id"]})
 
         for u in hurt:
             self.assertNotIn("combat_stance", u)
