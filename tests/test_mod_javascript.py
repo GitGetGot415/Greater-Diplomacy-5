@@ -4,6 +4,7 @@ import importlib
 import importlib.util
 import inspect
 import os
+import re
 import subprocess
 import sys
 import textwrap
@@ -402,12 +403,24 @@ class EditorTests(unittest.TestCase):
         self.assertIn("missing", screen.page.problem())
 
     @unittest.skipUnless(HAS_ENGINE, "QuickJS is not installed")
-    def test_the_template_runs_and_changes_nothing_until_the_player_edits_it(self):
-        full, half, unknown = {"health": 80, "max_health": 80}, {"health": 40, "max_health": 80}, {}
-        for source, damages in ((mod_loader.STARTER_SCRIPT, [100, 100, 100]), (mod_loader.STARTER_SCRIPT.replace("- 0 *", "- 20 *"), [100, 90, 100])):
-            engine = mod_javascript.Engine(source, mod_changes.base_rules())
-            self.assertEqual((engine.changed_constants, list(engine.functions)), ({}, ["damage_after_defense"]))
-            self.assertEqual([engine.call("damage_after_defense", 100, [unit, 150]) for unit in (full, half, unknown)], damages)
+    def test_the_template_shows_every_function_and_changes_nothing_until_the_player_edits_it(self):
+        edited = mod_loader.STARTER_SCRIPT.replace("* 1", "* 0.5").replace("*= 1;", "*= 0.5;").replace("+ 0", "+ 5").replace("- 0 *", "- 5 *")
+        template, changed = (mod_javascript.Engine(source, mod_changes.base_rules()) for source in (mod_loader.STARTER_SCRIPT, edited))
+        self.assertEqual((template.changed_constants, template.functions), ({}, mod_javascript.FUNCTIONS.keys()))
+        country = re.search('MY_COUNTRY = "(.+)"', mod_loader.STARTER_SCRIPT)[1]
+        unit = {"type": "Medium Tank I", "name": "Medium Tank I", "country": country, "health": 40, "max_health": 40, "attack": 5, "defense": 5, "speed": 2}
+        matching = {
+            "get_building_cost": ["Fort Lvl 1", country], "get_building_output": ["Factory Lvl 1"], "get_unit_upkeep": [unit, country], "get_core_cost": [country],
+            "get_base_research_points": [country], "terrain_damage_multiplier": [unit, "forest"], "damage_after_defense": [{**unit, "health": 10}, 50],
+            "combat_width_for_terrain": ["swamp"], "get_fort_defense_bonus": [unit, "hills"], "unit_movement_speed": [unit], "war_desire": ["A", country],
+            "peace_appetite": ["A", country]}
+        for name, function in mod_javascript.FUNCTIONS.items():
+            result = 40 if isinstance(function.result, mod_javascript.Number) else dict.fromkeys(function.result, 40)
+            with self.subTest(name=name):
+                self.assertEqual(template.call(name, result, matching[name]), result)
+                self.assertNotEqual(changed.call(name, result, matching[name]), result)
+                # The game can also leave out a value or a part of a unit.
+                self.assertEqual(template.call(name, result, [{} if isinstance(value, dict) else None for value in matching[name]]), result)
 
     @unittest.skipUnless(HAS_ENGINE, "QuickJS is not installed")
     def test_the_code_for_every_function_and_constant_changes_nothing_and_has_no_mistake(self):

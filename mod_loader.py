@@ -489,11 +489,105 @@ def hello(controller):
 
 STARTER_SCRIPT = '''// Code of this mod. The game runs it after you turn the mod on and restart the game.
 
-// Damaged units block more damage. The number is the extra damage that a unit blocks when it has almost no health left.
-// 0 changes nothing.
+// This file shows every function of the game that JavaScript can change.
+// "result" is the answer of the game, and your code returns the answer to use.
+// Each example has a number that changes nothing: * 1, + 0, or - 0. Change it to use the example.
+// Delete the examples that you do not use. Find Constant shows the rules that you can change too.
+
+// The ID of the country in the examples. Edit Country shows the ID of each country.
+const MY_COUNTRY = "Germany";
+
+// ---- Economy ----
+
+// The price of a building. result has manpower, materials, and fuel.
+// building is a name such as "Fort Lvl 1". Here: the price of forts for one country.
+after("get_building_cost", (result, building, country) => {
+    if (country === MY_COUNTRY && building?.startsWith("Fort")) {
+        result.materials *= 1;
+    }
+    return result;
+});
+
+// What a building produces. result has manpower, materials, and fuel.
+// Here: the fuel from every factory.
+after("get_building_output", (result, building) => {
+    if (building?.includes("Factory")) {
+        result.fuel *= 1;
+    }
+    return result;
+});
+
+// What a unit costs its country each turn. result has manpower, materials, and fuel.
+// This unit has only name, health, attack, defense, and speed. Here: the fuel of fast units.
+after("get_unit_upkeep", (result, unit, country) => {
+    if (unit.speed > 1) {
+        result.fuel *= 1;
+    }
+    return result;
+});
+
+// The price of making a province a core. result has manpower, materials, fuel, and turns.
+// Here: the time that one country needs.
+after("get_core_cost", (result, country) => {
+    if (country === MY_COUNTRY) {
+        result.turns *= 1;
+    }
+    return result;
+});
+
+// Research points for each slot. Here: the research of one country.
+after("get_base_research_points", (result, country) => {
+    return country === MY_COUNTRY ? result * 1 : result;
+});
+
+// ---- Combat ----
+
+// In these functions, unit has type, country, health, max_health, attack, defense, and speed.
+// type is a name such as "Medium Tank I".
+// terrain is plains, forest, hills, mountain, desert, jungle, swamp, ocean, coastal_sea,
+// inland_sea, or lakes.
+
+// The number that multiplies a unit's damage on a terrain. Here: tanks in a forest.
+after("terrain_damage_multiplier", (result, unit, terrain) => {
+    return terrain === "forest" && unit.type?.includes("Tank") ? result * 1 : result;
+});
+
+// The damage that is left after a unit's defense. attack is the damage before it.
+// Here: a unit blocks more damage as it loses health. The number is the extra damage that it
+// blocks with almost no health left.
 after("damage_after_defense", (result, unit, attack) => {
     const lost = unit.max_health ? 1 - unit.health / unit.max_health : 0;
     return result - 0 * lost;
+});
+
+// How many units can fight at the same time. Here: more units in a swamp or a jungle.
+after("combat_width_for_terrain", (result, terrain) => {
+    return ["swamp", "jungle"].includes(terrain) ? result + 0 : result;
+});
+
+// The defense that a fort gives to a unit. It is 0 without a fort.
+// Here: forts on hills and mountains.
+after("get_fort_defense_bonus", (result, unit, terrain) => {
+    return ["hills", "mountain"].includes(terrain) ? result * 1 : result;
+});
+
+// How many provinces a unit can move in one turn. Here: units without damage.
+after("unit_movement_speed", (result, unit) => {
+    return result > 0 && unit.health === unit.max_health ? result + 0 : result;
+});
+
+// ---- AI countries ----
+
+// How much an AI country wants a war with a target, from 0 to 1.
+// Here: wars against one country.
+after("war_desire", (result, country, target) => {
+    return target === MY_COUNTRY ? result * 1 : result;
+});
+
+// How much an AI country wants peace with an enemy, from 0 to 1.
+// Here: peace with one country.
+after("peace_appetite", (result, country, enemy) => {
+    return enemy === MY_COUNTRY ? result * 1 : result;
 });
 '''
 
