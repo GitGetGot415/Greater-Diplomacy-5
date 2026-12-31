@@ -27,6 +27,7 @@ MESSAGE_CATEGORIES = {
     SCENARIO_NOTICE_ACTION: "EVENT",
 }
 
+ALREADY_PENDING = "A diplomatic action is already pending with this country."
 SYSTEM_NOTICE_AUTHOR = "Game"
 GAME_NOTICE_CONTACT = "GLOBAL_EVENTS"
 SHARED_OUTCOME_ACTION = "SHARED_DIPLOMATIC_OUTCOME"
@@ -374,7 +375,7 @@ def queue_forwarded_message(nation_data, player_name, target_name, source_owner,
         if existing_turns > 0:
             return "A diplomatic action is already in transit to this country."
         if not is_text or existing.get("timer", 0) > 0:
-            return "A diplomatic action is already pending with this country."
+            return ALREADY_PENDING
         # Text can travel beside the forward through the existing draft channel.
         # Copy a text-only pending entry there before replacing its action.
         draft = queries.get_message_draft(player_name, target_name, nation_data)

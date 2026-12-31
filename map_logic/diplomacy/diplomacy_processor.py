@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from data.session_state import ANSWERING_PROPOSALS, REWRITING_REPLIES
 from data.state_access import world_for, session_for
 from map_logic.ai import ai_evaluation, ai_letters, ai_llm_runner, ai_prompts
 import data.constants as c
@@ -76,7 +77,7 @@ def _submit_diplomacy_action(context, player_name, target_name, action_type, cus
     pending = nation_data[player_name].get("pending_diplomacy", {})
     current_action = get_pending_action(nation_data, player_name, target_name)
     if current_action == action_type:
-        return "This diplomatic action is already pending with this country."
+        return diplomacy_messages.ALREADY_PENDING
     if current_action is not None:
         # NEW: Allow upgrading a drafted text message into a formal diplomatic action
         info = pending.get(target_name, {})
@@ -90,7 +91,7 @@ def _submit_diplomacy_action(context, player_name, target_name, action_type, cus
             pass # Safe to overwrite an executed unilateral action
         else:
             # Prevents declaring war while an alliance request is pending, etc.
-            return "A diplomatic action is already pending with this country!"
+            return diplomacy_messages.ALREADY_PENDING
 
     available = availability(context, player_name, target_name, action_type, phase="send" if send_now else "draft",
                              allow_member_disband=allow_member_disband)
@@ -612,8 +613,7 @@ async def _execute_ai_tasks(context, ai_tasks, active_nations_list):
     # MAJOR branch at all, so the whole phase ran with the bar reading 0/0 at the
     # level the game recommends. The queue below is now the same list the bar is
     # sized from, so there is nothing left to keep in step.
-    count = ai_llm_runner.make_progress_counter(
-        context, "Processing Global Responses", "responsive_tasks")
+    count = ai_llm_runner.make_progress_counter(context, "responsive_tasks")
 
     # Filtered once, up front. The three paths used to disagree about an
     # action that is neither a known proposal nor a custom message: two
@@ -659,7 +659,7 @@ async def _execute_ai_tasks(context, ai_tasks, active_nations_list):
     # Sized from the queue itself, so the bar counts the work the player is
     # actually waiting on rather than a separately-maintained guess at it.
     session_state.progress["responsive_tasks"].total = len(asking)
-    session_state.loading_status_text = f"Processing Global Responses (0/{len(asking)})..."
+    ai_llm_runner.show_progress(session_state, "responsive_tasks")
 
     for task in [t for t in answerable if not _needs_model(t)]:
         record(task, await call(task))
@@ -669,11 +669,11 @@ async def _execute_ai_tasks(context, ai_tasks, active_nations_list):
         on_progress=count,
         should_abort=lambda: session_state.force_skip_llm,
         max_workers=queries.get_ai_threads(),
-        phase="Answering proposals",
+        phase=ANSWERING_PROPOSALS,
         describe=lambda task: (
             f"{queries.get_country_display_name(task['target'], world_state.nation_data)} "
             f"answering {queries.get_country_display_name(task['sender'], world_state.nation_data)}"))
-    ai_llm_runner.report_unserved(context, outcome, "Answering proposals")
+    ai_llm_runner.report_unserved(context, outcome, ANSWERING_PROPOSALS)
 
     for task in unanswered:
         ai_results[key_of(task)]["llm_diagnostic"] = _llm_reply_batch_reason(outcome)
@@ -684,8 +684,8 @@ async def _execute_ai_tasks(context, ai_tasks, active_nations_list):
         missed = []
         progress = session_state.progress["responsive_tasks"]
         progress.total += len(repairs)
-        session_state.loading_status_text = f"Rewriting AI Replies ({progress.completed}/{progress.total})..."
-        count_repair = ai_llm_runner.make_progress_counter(context, "Rewriting AI Replies", "responsive_tasks")
+        ai_llm_runner.show_progress(session_state, "responsive_tasks", REWRITING_REPLIES)
+        count_repair = ai_llm_runner.make_progress_counter(context, "responsive_tasks", REWRITING_REPLIES)
 
         def record_repair(job, result):
             reply, _ = job
@@ -700,7 +700,7 @@ async def _execute_ai_tasks(context, ai_tasks, active_nations_list):
         repair_outcome = await ai_llm_runner.run_llm_batch(
             repairs, lambda job: job[1](), record_repair, missed.append,
             should_abort=lambda: session_state.force_skip_llm or ai_handler._aborted(my_turn_id),
-            max_workers=queries.get_ai_threads(), phase="Rewriting AI replies")
+            max_workers=queries.get_ai_threads(), phase=REWRITING_REPLIES)
         for reply, _ in missed:
             reply["llm_diagnostic"] += " Rewrite unavailable. " + _llm_reply_batch_reason(repair_outcome)
 

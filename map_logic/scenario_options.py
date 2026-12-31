@@ -250,7 +250,7 @@ def _release_country(context, actor, released_country):
     """Give a country all of its cores that the actor owns, also when it has no land yet."""
     world = context.world
     if released_country not in world.nation_data:
-        return "That country is unavailable."
+        return "This country is unavailable."
     release_type = c.PUPPET_RELEASE_INDEPENDENT
     plan = puppet_actions.plan_puppet_release(world.map_data, world.nation_data, actor, released_country, release_type)
     if not plan.action:

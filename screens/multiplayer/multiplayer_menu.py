@@ -34,7 +34,7 @@ class Real_Time_Multiplayer(ButtonMenuScreen):
     title = "Real Time Multiplayer"
     bg_color = (10, 10, 40)
     caption = ("Desktop-only: host directly over LAN or a forwarded WAN port."
-               if not IS_WEB else "Real-time multiplayer is available in desktop builds only.")
+               if not IS_WEB else "Real-time multiplayer is available on desktop builds only.")
 
     def on_enter(self, app, previous):
         # A cross-play match is joined from here; coming back to this menu means it is over.

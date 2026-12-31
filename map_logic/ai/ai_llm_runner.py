@@ -23,6 +23,7 @@ Kept a leaf (stdlib plus data.platform) so it can be imported from anywhere in
 the AI package without closing a cycle.
 """
 
+from data.session_state import TURN_PHASES
 from data.state_access import session_for
 import asyncio
 import concurrent.futures
@@ -42,20 +43,22 @@ from map_logic.ai import ai_activity, ai_handler
 BatchOutcome = namedtuple("BatchOutcome", "total served abandoned reason")
 
 
-def make_progress_counter(context, label, phase):
-    """An `on_progress` callback that ticks one loading bar and retitles it.
+def show_progress(session_state, phase, label=None):
+    """Show "Label (done/total)..." for one phase. Give a label for work that shares the phase's bar."""
+    progress = session_state.progress[phase]
+    session_state.loading_status_text = f"{label or TURN_PHASES[phase]} ({progress.completed}/{progress.total})..."
 
-    All three phases wrote the same closure: bump the phase's completed count,
-    then format "Label (done/total)...".
+
+def make_progress_counter(context, phase, label=None):
+    """An `on_progress` callback that ticks one loading bar and retitles it.
 
     The returned callable takes (and ignores) the job, which is the shape
     run_llm_batch hands its on_progress.
     """
     session_state = session_for(context)
     def count(_job=None):
-        progress = session_state.progress[phase]
-        progress.completed += 1
-        session_state.loading_status_text = f"{label} ({progress.completed}/{progress.total})..."
+        session_state.progress[phase].completed += 1
+        show_progress(session_state, phase, label)
 
     return count
 

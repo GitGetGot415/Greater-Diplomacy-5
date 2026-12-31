@@ -312,7 +312,7 @@ class Realtime_Host_Setup(_RealtimeScreen):
 
     def open_lobby(self):
         if IS_WEB:
-            dialogs.show_error("Desktop Only", "Real-time multiplayer is available in desktop builds only.")
+            dialogs.show_error("Desktop Only", "Real-time multiplayer is available on desktop builds only.")
             return
         server = advertiser = mapping = None
         try:
@@ -1076,13 +1076,13 @@ class Realtime_Join(_RealtimeScreen):
 
     def find_lan_matches(self):
         if IS_WEB:
-            dialogs.show_error("Desktop Only", "Real-time multiplayer is available in desktop builds only.")
+            dialogs.show_error("Desktop Only", "Real-time multiplayer is available on desktop builds only.")
             return
         self.go_to("REALTIME_LAN_BROWSER")
 
     def connect(self, reconnect=False):
         if IS_WEB:
-            dialogs.show_error("Desktop Only", "Real-time multiplayer is available in desktop builds only.")
+            dialogs.show_error("Desktop Only", "Real-time multiplayer is available on desktop builds only.")
             return
         if reconnect and not self.reconnect_token:
             dialogs.show_error("Reconnect Code Required", "Enter the reconnect code for this match first.")

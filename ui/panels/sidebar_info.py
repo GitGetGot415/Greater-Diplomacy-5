@@ -403,7 +403,7 @@ def prepare_province_sidebar(map_screen, province):
 
     y += 10
     scroll_rect = pygame.Rect(info_rect.x, y, info_rect.width, info_rect.bottom - y)
-    rows.blit(map_screen.font.render("--- BUILDINGS ---", True, c.COLOR_WHITE), (x, y))
+    rows.blit(map_screen.font.render("--- Buildings ---", True, c.COLOR_WHITE), (x, y))
     y += 25
     buildings = province.get("buildings", ())
     if visible and buildings:

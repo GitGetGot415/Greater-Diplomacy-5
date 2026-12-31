@@ -21,6 +21,7 @@ to it (answered_by_letter).
 """
 
 from collections import namedtuple
+from data.session_state import TURN_PHASES
 from data.state_access import world_for, session_for
 import json
 import re
@@ -521,7 +522,7 @@ async def process_letters(context):
         return
 
     session_state.progress["letters"].total = len(jobs)
-    session_state.loading_status_text = f"Writing Letters (0/{len(jobs)})..."
+    ai_llm_runner.show_progress(session_state, "letters")
 
     def call(job):
         return ai_handler._run_provider(mode, job["system"], job["user"],
@@ -537,11 +538,10 @@ async def process_letters(context):
 
     outcome = await ai_llm_runner.run_llm_batch(
         jobs, call, record, record_fallback,
-        on_progress=ai_llm_runner.make_progress_counter(
-            context, "Writing Letters", "letters"),
+        on_progress=ai_llm_runner.make_progress_counter(context, "letters"),
         should_abort=lambda: session_state.force_skip_llm,
         max_workers=queries.get_ai_threads(),
-        phase="Writing letters",
+        phase=TURN_PHASES["letters"],
         describe=lambda job: queries.get_country_display_name(job["nation"], nation_data))
-    ai_llm_runner.report_unserved(context, outcome, "Writing letters",
+    ai_llm_runner.report_unserved(context, outcome, TURN_PHASES["letters"],
                                   fallback="read their letters next turn")

@@ -1,3 +1,4 @@
+from data.session_state import TURN_PHASES
 from data.state_access import world_for, session_for
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from collections import namedtuple
@@ -87,7 +88,7 @@ def start_proactive_llm_tasks(context):
 
     session_state.progress["proactive_llm_tasks"].total = len(jobs)
     session_state.progress["proactive_llm_tasks"].completed = 0
-    session_state.loading_status_text = f"Directing AI Countries (0/{len(jobs)})..."
+    ai_llm_runner.show_progress(session_state, "proactive_llm_tasks")
 
     my_turn_id = ai_handler.CURRENT_TURN_ID
     active_nations = set(queries.get_living_nations(world_state.map_data))
@@ -135,8 +136,7 @@ def start_proactive_llm_tasks(context):
     def record_fallback(choice):
         pass    # already holds the heuristic's own pick
 
-    count = ai_llm_runner.make_progress_counter(
-        context, "Directing AI Countries", "proactive_llm_tasks")
+    count = ai_llm_runner.make_progress_counter(context, "proactive_llm_tasks")
 
     if not jobs:
         return None
@@ -145,7 +145,7 @@ def start_proactive_llm_tasks(context):
         on_progress=count,
         should_abort=lambda: session_state.force_skip_llm,
         max_workers=queries.get_ai_threads(),
-        phase="Directing AI countries",
+        phase=TURN_PHASES["proactive_llm_tasks"],
         describe=lambda choice: queries.get_country_display_name(
             choice["nation"], world_state.nation_data))
 
@@ -160,11 +160,9 @@ async def finish_proactive_llm_tasks(context, batch):
     pending_choices = session_state.proactive_choices or []
 
     if batch is not None:
-        session_state.loading_status_text = (
-            f"Directing AI Countries ({session_state.progress['proactive_llm_tasks'].completed}/"
-            f"{session_state.progress['proactive_llm_tasks'].total})...")
+        ai_llm_runner.show_progress(session_state, "proactive_llm_tasks")
         outcome = await batch.collect()
-        ai_llm_runner.report_unserved(context, outcome, "Directing AI countries")
+        ai_llm_runner.report_unserved(context, outcome, TURN_PHASES["proactive_llm_tasks"])
 
     for choice in pending_choices:
         _execute_candidates(context, choice["nation"], choice["pending"],
@@ -1192,7 +1190,7 @@ def _run_basic_proactive_ai(context):
     # --- Trigger the UI Progress Bar ---
     session_state.progress["proactive_tasks"].total = len(ai_nations)
     session_state.progress["proactive_tasks"].completed = 0
-    session_state.loading_status_text = "Evaluating AI Grand Strategy..."
+    ai_llm_runner.show_progress(session_state, "proactive_tasks")
 
     # Nothing below redraws the map, so every border, strength and relation
     # this pass asks about is the same for every nation in it. The snapshot
@@ -1303,4 +1301,4 @@ def _run_basic_proactive_ai(context):
 
         # --- Update Progress Bar ---
         session_state.progress["proactive_tasks"].completed += 1
-        session_state.loading_status_text = f"Evaluating AI Grand Strategy ({session_state.progress['proactive_tasks'].completed}/{session_state.progress['proactive_tasks'].total})..."
+        ai_llm_runner.show_progress(session_state, "proactive_tasks")

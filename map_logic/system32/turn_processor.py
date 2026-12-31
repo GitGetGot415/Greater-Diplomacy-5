@@ -1,3 +1,4 @@
+from data.session_state import TURN_PHASES
 from data.state_access import world_for, session_for
 import asyncio
 import gc
@@ -116,7 +117,7 @@ async def _prepare_turn(context):
             # --- Letters ---
             # Before the proactive pass, so each nation decides what to propose
             # with this turn's letters read and its notebook up to date.
-            session_state.loading_status_text = "Writing Letters..."
+            session_state.loading_status_text = f"{TURN_PHASES['letters']}..."
             await ai_letters.process_letters(context)
             await turn_checkpoint(context)
 
@@ -141,13 +142,13 @@ async def _prepare_turn(context):
             ai_construction.process_ai_economy_decisions(context, prioritize_naval_repairs=True)
             await turn_checkpoint(context)
 
-            session_state.loading_status_text = "Generating AI Movement Orders..."
+            session_state.loading_status_text = f"{TURN_PHASES['movement_tasks']}..."
             print("[SYSTEM] Generating AI Movement Orders...")
 
             ai_movement.process_ai_unit_orders(context)
             await turn_checkpoint(context)
 
-            session_state.loading_status_text = "Directing AI Countries..."
+            session_state.loading_status_text = f"{TURN_PHASES['proactive_llm_tasks']}..."
             print("[SYSTEM] Drafting Proactive Responses...")
             await ai_diplomacy.finish_proactive_llm_tasks(context, director)
             director = None

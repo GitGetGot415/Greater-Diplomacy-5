@@ -886,7 +886,7 @@ class UnitCommandControls:
         # water by design.
         if (queries.is_water_province(province)
                 and not (unit.get("naval_unit") or queries.is_naval_unit(u_type, context=self.map_screen))):
-            self.map_screen.show_feedback("This unit cannot bombard from the water.")
+            self.map_screen.show_feedback("This unit cannot bombard from water.")
             self.cancel_bombard_targeting(refresh=False)
             self.refresh_ui()
             return

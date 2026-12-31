@@ -41,10 +41,10 @@ AIR_RULES_BTN_GAP = 10
 RESEARCH_BREAKDOWN_PADDING = 8
 RESEARCH_BREAKDOWN_GAP = 14
 RESEARCH_BREAKDOWN_LABELS = {
-    "base": "Base research",
-    "politics": "Political system",
-    "policies": "Domestic policies",
-    "funding": "Research funding",
+    "base": "Base Research",
+    "politics": "Political System",
+    "policies": "Domestic Policies",
+    "funding": "Research Funding",
 }
 
 TIMELINE_AXIS_Y = 180

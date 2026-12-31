@@ -36,7 +36,7 @@ MENU_VERSION_ACCEPT = "application/vnd.github.v3.raw"
 # The first item will be placed at the bottom, and subsequent items will stack upwards.
 MENU_BOTTOM_TEXTS = [
     {"main_text": "Discord - ", "link_text": "https://discord.gg/f5Jugz9SKa", "url": "https://discord.gg/f5Jugz9SKa/"},
-    {"main_text": "Github - ", "link_text": "https://github.com/GitGetGot415/Greater-Diplomacy-5", "url": "https://github.com/GitGetGot415/Greater-Diplomacy-5/"}
+    {"main_text": "GitHub - ", "link_text": "https://github.com/GitGetGot415/Greater-Diplomacy-5", "url": "https://github.com/GitGetGot415/Greater-Diplomacy-5/"}
 ]
 MENU_BOTTOM_TEXT_START_X = 20
 MENU_BOTTOM_TEXT_START_Y = c.SCREEN_HEIGHT - 40

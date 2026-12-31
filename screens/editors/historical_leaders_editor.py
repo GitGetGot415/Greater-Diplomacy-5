@@ -498,7 +498,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
                   "+ Add Country", self.add_country, sound_kind=None),
             Button(700, c.SCREEN_HEIGHT - 60, "small", "blue", "Export", self.export_timeline),
             Button(810, c.SCREEN_HEIGHT - 60, "small", "purple", "Import", self.import_timeline),
-            Button(920, c.SCREEN_HEIGHT - 60, "small", "orange", "Reset", self.reset_timeline),
+            Button(920, c.SCREEN_HEIGHT - 60, "small", "red", "Reset", self.reset_timeline),
             Button(c.SCREEN_WIDTH - 240, c.SCREEN_HEIGHT - 60, "medium", "green",
                   "Save Timeline", self.save),
         ]

@@ -7,6 +7,7 @@ import random
 
 import data.constants as c
 from data import queries
+from data.session_state import WRITING_EVENT_MESSAGES
 from data.state_access import world_for, session_for
 from map_logic import scenario_options, scenario_rules
 from map_logic.actions import unit_actions
@@ -656,9 +657,9 @@ async def write_event_messages(context):
         jobs, call, record, lambda job: None,
         should_abort=lambda: session_state.force_skip_llm,
         max_workers=queries.get_ai_threads(),
-        phase="Writing event messages",
+        phase=WRITING_EVENT_MESSAGES,
         describe=lambda job: queries.get_country_display_name(job["nation"], world_state.nation_data))
-    ai_llm_runner.report_unserved(context, outcome, "Writing event messages",
+    ai_llm_runner.report_unserved(context, outcome, WRITING_EVENT_MESSAGES,
                                   fallback="sent their event's own message")
 
 

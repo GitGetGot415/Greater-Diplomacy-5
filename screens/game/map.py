@@ -1774,7 +1774,7 @@ class Map(StateAccess, Screen):
                         if session.sync_draft(self.realtime_player_id, turn, commands) is not False:
                             self._realtime_draft_fingerprint = fingerprint
                     except RealtimeError as error:
-                        self.show_feedback(f"Order update rejected: {error}")
+                        self.show_feedback(f"Order Update Rejected: {error}")
                 self._realtime_draft_dirty = False
         if self.session.is_realtime and self.realtime_client:
             # Local import: desktop-only real-time networking stays off web code paths.
@@ -1807,7 +1807,7 @@ class Map(StateAccess, Screen):
                             self.realtime_client.close()
                         self.realtime_client = None
                         self.show_feedback(
-                            f"Match ended by host: {message} Multiplayer actions are disabled."
+                            f"Match Ended by Host: {message} Multiplayer actions are disabled."
                             if event.get("type") == "shutdown" else
                             "Connection lost. Multiplayer actions are disabled; rejoin from the menu.")
                     else:

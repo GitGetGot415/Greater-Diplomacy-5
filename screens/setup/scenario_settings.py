@@ -286,7 +286,7 @@ class Scenario_Settings(Screen):
             stats_editor_btn.notification_text = "!"
 
         self.elements.extend([
-            Button("centered", RESET_ROW_Y, "scenario_setting_button", "grey", "Reset to Defaults",
+            Button("centered", RESET_ROW_Y, "scenario_setting_button", "red", "Reset to Defaults",
                    self.reset_defaults, font_preset="button_small"),
             stats_editor_btn,
         ])
