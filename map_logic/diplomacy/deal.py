@@ -485,7 +485,10 @@ def tile_value_between(prov, giver, receiver, nation_data, perspective=RECEIVER)
 
 
 def prewar_index(nation_data):
-    """The shared province ownership baseline for occupation and negotiation."""
+    """The shared province ownership baseline for occupation and negotiation. Do not change the result."""
+    index = _DEAL_LAND_INDEX.get()
+    if index is not None and index.nation_data is nation_data:
+        return index.prewar
     return faction_records.pre_war_index(nation_data)
 
 
@@ -510,11 +513,31 @@ def _province_owners(map_data, prewar):
         yield province, province.get("owner"), original_owner(province, prewar)
 
 
+class Homelands:
+    """The pre-war land of every country, grouped by its present holder."""
+
+    def __init__(self, rows):
+        #: {pre-war owner: {holder: [province]}}
+        self.provinces = {}
+        for province, holder, original in rows:
+            self.provinces.setdefault(original, {}).setdefault(holder, []).append(province)
+        self._values = {}
+
+    def values(self, country):
+        """{holder: the tile_value of all of `country`'s pre-war land that it holds}"""
+        if country not in self._values:
+            self._values[country] = {holder: sum(map(tile_value, provinces))
+                                     for holder, provinces in self.provinces.get(country, {}).items()}
+        return self._values[country]
+
+
 class _DealLandIndex:
     def __init__(self, map_data, nation_data):
         self.map_data = map_data
         self.nation_data = nation_data
-        self.rows = list(_province_owners(map_data, prewar_index(nation_data)))
+        self.prewar = faction_records.pre_war_index(nation_data)
+        self.rows = list(_province_owners(map_data, self.prewar))
+        self.homelands = Homelands(self.rows)
         self.current_owners = {}
         self.occupations = []
         self.provinces_by_country = defaultdict(list)
@@ -545,6 +568,12 @@ def _active_land_index(map_data, nation_data):
     if index is not None and index.map_data is map_data and index.nation_data is nation_data:
         return index
     return None
+
+
+def homelands(map_data, nation_data):
+    """The Homelands of this map. index_deal_land keeps one for a whole pass."""
+    index = _active_land_index(map_data, nation_data)
+    return index.homelands if index is not None else Homelands(_province_owners(map_data, prewar_index(nation_data)))
 
 
 def baseline_owners(deal, map_data, nation_data, prewar=None):

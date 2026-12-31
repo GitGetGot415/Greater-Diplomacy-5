@@ -1,8 +1,10 @@
 import pygame
+import io
 import os
 import asyncio
 import shutil
 import traceback
+import weakref
 from datetime import datetime
 import data.constants as c
 import modding
@@ -19,6 +21,23 @@ from data.state_access import session_for
 HISTORY_SCRUBBED_KEY = "_scrubbed"
 
 
+#: {map surface: its PNG file} for autosaves. An entry goes when its surface does.
+_AUTOSAVE_PICTURES = weakref.WeakKeyDictionary()
+
+
+def _save_picture(surface, path, *, autosave):
+    """Write a map picture. Local play never paints on it, so autosaves encode it only once."""
+    if not autosave:
+        pygame.image.save(surface, path)
+        return
+    if surface not in _AUTOSAVE_PICTURES:
+        encoded = io.BytesIO()
+        pygame.image.save(surface, encoded, path)
+        _AUTOSAVE_PICTURES[surface] = encoded.getvalue()
+    with open(path, "wb") as f:
+        f.write(_AUTOSAVE_PICTURES[surface])
+
+
 def editor_save_path(name):
     """Resolve a scenario folder inside the configured custom scenario directory."""
     name = queries.validated_scenario_name(name)
@@ -31,7 +50,7 @@ def editor_save_path(name):
     return path
 
 
-async def _write_save_files(self, save_path):
+async def _write_save_files(self, save_path, *, autosave=False):
     """Write every file of a save or scenario into an existing folder."""
     queries.scrub_default_images(self.world.nation_data)
 
@@ -45,14 +64,16 @@ async def _write_save_files(self, save_path):
 
     # Indented JSON makes saves and scenario exports easy to inspect and
     # diff. Short lists and objects stay on one line to keep files smaller.
+    # Autosaves run between turns, so they use the faster compact JSON.
+    dump_text = history_io.dump_compact_text if autosave else history_io.dump_save_text
     with open(os.path.join(save_path, "meta.json"), "w") as f:
-        f.write(history_io.dump_save_text(save_dict))
+        f.write(dump_text(save_dict))
     self.session.progress["save"].completed = 2
     await asyncio.sleep(0)
 
     # Structural map and current province state, so the save is self-contained.
     with open(os.path.join(save_path, "map_data.json"), "w") as f:
-        f.write(history_io.dump_save_text(queries.build_map_data_save(self)))
+        f.write(dump_text(queries.build_map_data_save(self)))
     self.session.progress["save"].completed = 3
     await asyncio.sleep(0)
 
@@ -75,8 +96,8 @@ async def _write_save_files(self, save_path):
     # regenerated during Map initialization. Remove stale cache files when
     # overwriting an older save, and persist only the required map images.
     remove_optional_layer_files(save_path)
-    pygame.image.save(self.terrain_map, os.path.join(save_path, "terrain.png"))
-    pygame.image.save(self.id_map, os.path.join(save_path, "id_map.png"))
+    _save_picture(self.terrain_map, os.path.join(save_path, "terrain.png"), autosave=autosave)
+    _save_picture(self.id_map, os.path.join(save_path, "id_map.png"), autosave=autosave)
     self.session.progress["save"].completed = 5
 
 
@@ -160,7 +181,7 @@ async def autosave(self):
         if os.path.exists(work_path):
             shutil.rmtree(work_path)
         os.makedirs(new_path)
-        await _write_save_files(self, new_path)
+        await _write_save_files(self, new_path, autosave=True)
         _publish_autosave(new_path, os.path.join(work_path, "old"))
         session.last_autosave_turn = turn
         modding.emit("game_saved", self, os.path.join(c.SAVES_DIR, c.AUTOSAVE_NAME))

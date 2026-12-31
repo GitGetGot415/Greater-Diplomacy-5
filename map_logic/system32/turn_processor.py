@@ -58,6 +58,11 @@ def _paused_garbage_collection():
     A phase allocates enough to start many sweeps over the whole world, and each
     one finds almost nothing to free. Collection resumes after every phase, so a
     batch of turns does not keep adding memory.
+
+    One sweep over a long game's history stops the game for most of a second.
+    So each phase ends with a sweep, and then later sweeps skip the objects that
+    are left. Reference counting still frees those objects. Only a cycle that
+    breaks away later stays in memory, until Controller.release_map.
     """
     was_enabled = gc.isenabled()
     gc.disable()
@@ -65,6 +70,8 @@ def _paused_garbage_collection():
         yield
     finally:
         if was_enabled:
+            gc.collect()
+            gc.freeze()
             gc.enable()
 
 

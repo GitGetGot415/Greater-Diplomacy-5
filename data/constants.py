@@ -1340,7 +1340,7 @@ HISTORY_INDENT = 4
 LIBRARY_JSON_INDENT = 4
 # Save and map JSON (meta.json, map_data.json) indents nested dicts and
 # non-flat lists by SAVE_INDENT spaces and keeps flat primitive lists on one
-# line. See history_io.dump_save_text.
+# line. See history_io.dump_save_text. Autosaves use compact JSON.
 SAVE_INDENT = 2
 # Level 6 makes history files about a quarter smaller than level 1. The extra
 # compression time is small next to serializing the snapshots.

@@ -483,6 +483,8 @@ class Controller:
             if screen is not None and screen.map_screen is old_map:
                 screen.map_screen = None
         del old_map
+        # Turn processing excludes the map's objects from collection.
+        gc.unfreeze()
         gc.collect()
 
     def flip_state(self):

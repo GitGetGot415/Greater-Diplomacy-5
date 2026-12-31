@@ -28,7 +28,8 @@ class AutosaveTests(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
 
-    async def write_files(self, game, path):
+    async def write_files(self, game, path, *, autosave):
+        self.assertTrue(autosave)
         self.assertTrue(game.session.is_saving)
         with open(os.path.join(path, "turn.txt"), "w") as handle:
             handle.write(str(game.world.time_manager.total_turns))

@@ -9,6 +9,7 @@ import unittest
 import zipfile
 from unittest import mock
 
+import pygame
 from data import migrations, queries
 from ui.dialogs import file_exchange
 from data.map import history_io, load_map, save_map
@@ -590,6 +591,41 @@ class MapSaveFormatTests(unittest.TestCase):
             "resources": {"Oil": 20},
             "buildings": ["Factory"],
         })
+
+    def test_autosaves_hold_the_same_data_as_a_save_and_encode_each_map_picture_once(self):
+        map_screen = sample_map_screen()
+        map_screen.session.mode = LOCAL_PLAY
+        map_screen.world.history = {"1": {"nation_data": {}, "provinces": {}}}
+        map_screen.terrain_map = pygame.Surface((3, 2))
+        map_screen.id_map = pygame.Surface((3, 2))
+        map_screen.id_map.set_at((1, 1), (7, 0, 0))
+
+        def written(**options):
+            with tempfile.TemporaryDirectory() as directory:
+                asyncio.run(save_map._write_save_files(map_screen, directory, **options))
+                contents = {}
+                for name in sorted(os.listdir(directory)):
+                    path = os.path.join(directory, name)
+                    if name.endswith(".png"):
+                        contents[name] = pygame.image.tobytes(pygame.image.load(path), "RGB")
+                    elif name == history_io.GZ_NAME:
+                        contents[name] = history_io.read(directory)
+                    else:
+                        with open(path, encoding="utf-8") as handle:
+                            contents[name] = json.load(handle)
+                # Each save records its own time.
+                del contents["meta.json"]["generated_at"]
+                return contents
+
+        manual = written()
+        self.assertEqual(set(manual), {"meta.json", "map_data.json", history_io.GZ_NAME, "terrain.png", "id_map.png"})
+        with mock.patch.object(save_map.pygame.image, "save", wraps=pygame.image.save) as encode:
+            self.assertEqual(written(autosave=True), manual)
+            self.assertEqual(written(autosave=True), manual)
+            self.assertEqual(encode.call_count, 2)
+            # Another map has its own pictures.
+            map_screen.id_map = pygame.Surface((3, 2))
+            self.assertNotEqual(written(autosave=True)["id_map.png"], manual["id_map.png"])
 
     def test_disk_save_writes_current_state_readably_without_meta_overlay(self):
         map_screen = sample_map_screen()

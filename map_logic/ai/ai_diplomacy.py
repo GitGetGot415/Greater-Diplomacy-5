@@ -389,17 +389,10 @@ def _peace_deal(context, ai_name, enemy, clauses):
 def _held_provinces(context, holder_side, original_side):
     """{(pre-war owner, holder): [province]} for land `holder_side` holds of `original_side`."""
     world_state = world_for(context)
-    prewar = war_score.prewar_index(world_state.nation_data)
-    holders, originals = set(holder_side), set(original_side)
-    held = {}
-    for prov in world_state.map_data.values():
-        holder = prov.get("owner")
-        if holder not in holders:
-            continue
-        was = war_score.original_owner(prov, prewar)
-        if was in originals:
-            held.setdefault((was, holder), []).append(prov)
-    return held
+    homelands = deal_mod.homelands(world_state.map_data, world_state.nation_data).provinces
+    holders = set(holder_side)
+    return {(was, holder): provinces for was in original_side
+            for holder, provinces in homelands.get(was, {}).items() if holder in holders}
 
 
 def _victors_clauses(context, ai_name, enemy, leverage):

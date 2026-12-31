@@ -77,24 +77,18 @@ def occupation(context, side_a, side_b):
     stops a side that has overrun a wasteland from reading as the winner.
     """
     world_state = _map_and_countries(context)
-    prewar = prewar_index(world_state.nation_data)
+    homelands = deal_mod.homelands(world_state.map_data, world_state.nation_data)
     a, b = set(side_a), set(side_b)
 
     homeland = {"a": 0.0, "b": 0.0}
     lost = {"a": 0.0, "b": 0.0}
 
-    for prov in world_state.map_data.values():
-        was = original_owner(prov, prewar)
-        side = "a" if was in a else ("b" if was in b else None)
-        if side is None:
-            continue
-
-        value = deal_mod.tile_value(prov)
-        homeland[side] += value
-
-        holder = prov.get("owner")
-        if holder != was and holder in (b if side == "a" else a):
-            lost[side] += value
+    for side, countries, foes in (("a", a, b), ("b", b - a, a)):
+        for country in countries:
+            for holder, value in homelands.values(country).items():
+                homeland[side] += value
+                if holder != country and holder in foes:
+                    lost[side] += value
 
     # "a" holds what side b lost, and vice versa.
     return (clamp01(lost["b"] / homeland["b"]) if homeland["b"] else 0.0,

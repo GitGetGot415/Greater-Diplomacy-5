@@ -27,9 +27,9 @@ import unittest
 
 import data.constants as c
 from map_logic.ai import ai_tuning
-from map_logic.ai import ai_opinion, ai_world
+from map_logic.ai import ai_diplomacy, ai_opinion, ai_world
 from map_logic.diplomacy import deal as deal_mod
-from map_logic.diplomacy import deal_effects, war_actions
+from map_logic.diplomacy import deal_effects, war_actions, war_score
 from tests.stub_map_screen import StubMapScreen
 
 
@@ -84,9 +84,14 @@ class BaselineTests(unittest.TestCase):
                       deal_mod.side_worth(agreement, nation, map_data, nation_data),
                       deal_mod.occupied_fraction(agreement, nation, map_data, nation_data),
                       deal_mod.occupied_fraction(agreement, nation, map_data, nation_data, prewar_only=True))
-                     for nation in ("A", "B")])
+                     for nation in ("A", "B")],
+                    war_score.occupation(self.game, ["A"], ["B"]),
+                    war_score.occupation(self.game, ["B", "C"], ["A"]),
+                    ai_diplomacy._held_provinces(self.game, ["A"], ["B", "C"]))
 
         expected = evaluation()
+        self.assertEqual({key: [province["id"] for province in provinces] for key, provinces in expected[-1].items()},
+                         {("B", "A"): [self.theirs["id"], self.also_theirs["id"]], ("C", "A"): [self.neutrals["id"]]})
         occupation_before = deal_mod.occupied_fraction(agreement, "B", map_data, nation_data)
         with deal_mod.index_deal_land(map_data, nation_data):
             self.assertEqual(evaluation(), expected)

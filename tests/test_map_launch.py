@@ -262,6 +262,7 @@ class ScreenHookTests(unittest.TestCase):
         target.on_enter.assert_called_once_with(app, source)
 
     def test_releasing_the_map_frees_it_before_another_map_loads(self):
+        import gc
         import weakref
         import main
 
@@ -277,6 +278,9 @@ class ScreenHookTests(unittest.TestCase):
         unrelated = SimpleNamespace(map_screen=unrelated_map)
         app = SimpleNamespace(states={"MAP": old_map, "PRODUCTION": layered, "OTHER": unrelated, "UNBUILT": None})
         del old_map
+        # A processed turn excludes the map from garbage collection.
+        self.addCleanup(gc.unfreeze)
+        gc.freeze()
         main.Controller.release_map(app)
         self.assertIsNone(app.states["MAP"])
         self.assertIsNone(layered.map_screen)

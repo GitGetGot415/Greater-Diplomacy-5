@@ -8,6 +8,7 @@ import threading
 from types import SimpleNamespace
 import unittest
 from unittest import mock
+import weakref
 
 from data import platform
 from data.session_state import REALTIME, TOURNAMENT
@@ -366,6 +367,7 @@ class TurnExitTests(unittest.IsolatedAsyncioTestCase):
 
 class GarbageCollectionPauseTests(unittest.TestCase):
     def test_collection_resumes_after_success_failure_and_cancellation(self):
+        self.addCleanup(gc.unfreeze)
         self.assertTrue(gc.isenabled())
         for phase, body in (("prepare_turn", "_prepare_turn"), ("resolve_turn_logic", "_resolve_turn_logic")):
             for error in (None, ValueError("fixture error"), asyncio.CancelledError()):
@@ -382,6 +384,27 @@ class GarbageCollectionPauseTests(unittest.TestCase):
                             asyncio.run(getattr(turn_processor, phase)(BackendState()))
                     self.assertEqual(enabled, [False])
                     self.assertTrue(gc.isenabled())
+
+    def test_later_sweeps_skip_what_a_phase_leaves_but_not_its_garbage(self):
+        class Node:
+            pass
+
+        self.addCleanup(gc.unfreeze)
+        kept = Node()
+        kept.itself = kept
+        dropped = []
+
+        async def work(_context):
+            node = Node()
+            node.itself = node
+            dropped.append(weakref.ref(node))
+
+        with mock.patch.object(turn_processor, "_prepare_turn", new=work):
+            asyncio.run(turn_processor.prepare_turn(BackendState()))
+        self.assertIsNone(dropped[0]())
+        self.assertFalse(any(item is kept for item in gc.get_objects()))
+        gc.unfreeze()
+        self.assertTrue(any(item is kept for item in gc.get_objects()))
 
 
 class MultiTurnProgressTests(unittest.TestCase):
