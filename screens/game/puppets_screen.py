@@ -389,8 +389,8 @@ class Puppets_Screen(Screen):
 
 
 class Edit_All_Puppets_Screen(ModalScreen):
-    """Siphon rates for every Integrated puppet, and for the ones created later."""
-    PANEL_SIZE = (440, 580)
+    """Draft siphon rates for every Integrated puppet, and for the ones created later. Save applies them."""
+    PANEL_SIZE = (440, 640)
     PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_INFO
     PANEL_STYLE = PUPPET_PANEL_STYLES["subjects"]
     PADDING = 24
@@ -403,26 +403,48 @@ class Edit_All_Puppets_Screen(ModalScreen):
     def __init__(self, puppets_screen):
         super().__init__(puppets_screen.map_screen, "Edit All")
         self.puppets_screen = puppets_screen
+        # One {resource: rate} per group. It holds only the sliders that the player moved.
+        self.drafts = ({}, {})
         self.refresh_ui()
 
-    def refresh_ui(self):
+    def _saved_rates(self, group):
         puppets = self.puppets_screen
         nations = self.map_screen.world.nation_data
-        self.elements = [make_back_button(self.exit_screen, pos=(self.panel_rect.left + self.PADDING,
-                                                                 self.panel_rect.top + puppets.TITLE_Y_OFFSET))]
-        current = [queries.get_siphon_rates(nations[subject]) for subject in puppets.integrated_subjects()]
-        starting = queries.get_new_puppet_siphon_rates(nations[puppets.player])
-        for index, resource in enumerate(c.ECON_RESOURCE_KEYS):
-            self._add_slider(0, index, resource, [rates.get(resource, 0) for rates in current], puppets.set_all_siphons)
-            self._add_slider(1, index, resource, [starting[resource]], puppets.set_new_puppet_siphon)
+        if group == 0:
+            return [queries.get_siphon_rates(nations[subject]) for subject in puppets.integrated_subjects()]
+        return [queries.get_new_puppet_siphon_rates(nations[puppets.player])]
 
-    def _add_slider(self, group, index, resource, values, store):
+    def has_unsaved_changes(self):
+        return any(rates.get(resource, 0) != value for group, draft in enumerate(self.drafts)
+                   for rates in self._saved_rates(group) for resource, value in draft.items())
+
+    def save(self):
+        puppets = self.puppets_screen
+        if not puppets.can_edit_realtime():
+            return
+        for draft, store in zip(self.drafts, (puppets.set_all_siphons, puppets.set_new_puppet_siphon)):
+            for resource, value in draft.items():
+                store(resource, value)
+        self.finish_exit()
+
+    def refresh_ui(self):
+        self.elements = [make_back_button(self.exit_screen, pos=(self.panel_rect.left + self.PADDING,
+                                                                 self.panel_rect.top + self.puppets_screen.TITLE_Y_OFFSET))]
+        for group, draft in enumerate(self.drafts):
+            saved = self._saved_rates(group)
+            for index, resource in enumerate(c.ECON_RESOURCE_KEYS):
+                self._add_slider(group, index, resource, [draft.get(resource, rates.get(resource, 0)) for rates in saved])
+        width, height = c.SIZES["medium"]
+        self.elements.append(Button(self.panel_rect.centerx - width // 2, self.panel_rect.bottom - self.PADDING - height,
+                                    "medium", "green", "Save Changes", self.save))
+
+    def _add_slider(self, group, index, resource, values):
         rates = [min(value, c.MAX_PUPPET_SIPHON) for value in values]
         label = resource.title()
 
         def changed(value):
             slider.text = label
-            store(resource, value)
+            self.drafts[group][resource] = value
 
         slider = Slider(self.panel_rect.left + self.PADDING,
                         self.panel_rect.top + self.GROUP_TOPS[group] + self.SLIDER_TOP + index * self.SLIDER_ROW_HEIGHT,

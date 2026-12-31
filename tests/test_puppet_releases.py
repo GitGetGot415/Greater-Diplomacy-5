@@ -994,6 +994,10 @@ class PuppetManagementControlTests(unittest.TestCase):
         current.set_value(0)
         self.drag_to_middle(modal, current)
         self.assertNotIn("Mixed", current.get_display_string())
+        self.assertEqual((nations["Core"]["siphon_rates"][resource], nations["Other"]["siphon_rates"][resource]),
+                         (0, c.MAX_PUPPET_SIPHON))
+        modal.save()
+        self.assertTrue(modal.done)
         for subject, others in (("Core", 0), ("Other", c.MAX_PUPPET_SIPHON)):
             self.assertEqual(nations[subject]["siphon_rates"][resource], c.MAX_PUPPET_SIPHON / 2)
             self.assertTrue(all(nations[subject]["siphon_rates"][key] == others for key in c.ECON_RESOURCE_KEYS if key != resource))
@@ -1012,12 +1016,44 @@ class PuppetManagementControlTests(unittest.TestCase):
         enabled = [slider for slider in sliders if not slider.disabled]
         self.assertEqual(len(enabled), len(c.ECON_RESOURCE_KEYS))
         self.drag_to_middle(modal, enabled[0])
+        self.assertNotIn("new_puppet_siphon_rates", nations["Master"])
+        modal.save()
         expected = dict.fromkeys(c.ECON_RESOURCE_KEYS, 0)
         expected[c.ECON_RESOURCE_KEYS[0]] = c.MAX_PUPPET_SIPHON / 2
         self.assertEqual(nations["Master"]["new_puppet_siphon_rates"], expected)
         self.assertEqual(nations["Core"]["siphon_rates"], dict.fromkeys(c.ECON_RESOURCE_KEYS, 0))
 
+    def test_leaving_edit_all_asks_only_when_a_slider_moved(self):
+        nations = self.map.world.nation_data
+        unchanged = self.open_edit_all()
+        with mock.patch("ui.dialogs.ask_yes_no") as ask:
+            unchanged.exit_screen()
+        ask.assert_not_called()
+        self.assertTrue(unchanged.done)
+
+        for group in (0, 1):
+            with self.subTest(group=group), mock.patch("ui.dialogs.ask_yes_no") as ask:
+                modal = self.open_edit_all()
+                sliders = [element for element in modal.elements if isinstance(element, puppets_screen.Slider)]
+                self.drag_to_middle(modal, sliders[group * len(c.ECON_RESOURCE_KEYS)])
+                # Cancel keeps the panel open with its draft.
+                modal.exit_screen()
+                answer = ask.call_args.args[2]
+                answer(False)
+                self.assertFalse(modal.done)
+                self.assertTrue(modal.has_unsaved_changes())
+                # A rebuild also keeps the draft.
+                modal.refresh_ui()
+                self.assertTrue(modal.has_unsaved_changes())
+                answer(True)
+                self.assertTrue(modal.done)
+                self.assertEqual(nations["Core"]["siphon_rates"], dict.fromkeys(c.ECON_RESOURCE_KEYS, 0))
+                self.assertNotIn("new_puppet_siphon_rates", nations["Master"])
+
     def test_submitted_realtime_player_cannot_use_an_open_edit_all(self):
+        modal = self.open_edit_all()
+        for draft in modal.drafts:
+            draft.update(dict.fromkeys(c.ECON_RESOURCE_KEYS, c.MAX_PUPPET_SIPHON))
         self.map.session.mode = REALTIME
         self.map.realtime_player_id = "fixture_player"
         self.map.realtime_session = SimpleNamespace(phase="TURN", players={
@@ -1025,6 +1061,8 @@ class PuppetManagementControlTests(unittest.TestCase):
         for resource in c.ECON_RESOURCE_KEYS:
             self.screen.set_all_siphons(resource, c.MAX_PUPPET_SIPHON)
             self.screen.set_new_puppet_siphon(resource, c.MAX_PUPPET_SIPHON)
+        modal.save()
+        self.assertFalse(modal.done)
         self.screen.refresh_ui()
         self.assertTrue(self.button("Edit All").disabled)
         self.assertEqual(self.map.world.nation_data["Core"]["siphon_rates"], dict.fromkeys(c.ECON_RESOURCE_KEYS, 0))
