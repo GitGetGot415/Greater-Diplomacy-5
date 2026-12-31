@@ -55,22 +55,9 @@ def eligible(nation, nation_data):
     return queries.can_choose_own_faction(nation, nation_data)
 
 
-def outweighs(context, nation, world=None):
-    """Whether `nation` is far enough ahead of its leader to be gaining ground.
-
-    False for anyone with no leader to be ahead of, so a caller can ask this of
-    any nation without checking first.
-    """
-    world_state = world_for(context)
-    leader = _leader_of(nation, world_state.nation_data)
-    if not leader:
-        return False
-
-    mine = power_of(context, nation, world)
-    theirs = power_of(context, leader, world)
-    if mine <= 0:
-        return False
-    return mine >= theirs * c.FACTION_CHALLENGE_MARGIN
+def clears_bar(power, leader_power):
+    """Whether a member's power is far enough ahead of its leader's to be gaining ground."""
+    return power > 0 and power >= leader_power * c.FACTION_CHALLENGE_MARGIN
 
 
 def turns_held(nation, nation_data):
@@ -110,35 +97,34 @@ def strongest_claimants(context, nations, world=None):
     return winners
 
 
-def standing(context, nation, world=None):
-    """(turns held, turns needed, ahead right now) for a member, or None.
+def member_strengths(context, faction):
+    """Every member's strength, share and claim for the faction screen, strongest first.
 
-    What the faction screen prints. None when the question does not apply --
-    no faction, already leading it, or a puppet.
+    Each row holds the nation, its public nation_power parts, its share of the
+    faction's combined strength, and its claim on the leadership. The claim is
+    None when the question does not apply: the leader, a puppet, or a faction
+    with no leader. Its `held` count is from the last turn processing, and
+    `ahead` is now.
+
+    Call this when the screen opens, never each frame: it reads the whole map.
     """
-    world_state = world_for(context)
-    if not eligible(nation, world_state.nation_data):
-        return None
-    return (turns_held(nation, world_state.nation_data), c.FACTION_CHALLENGE_TURNS,
-            outweighs(context, nation, world))
-
-
-def strength_comparison(context, nation):
-    """Both power breakdowns and the bar for the faction screen's help popup.
-
-    None when `nation` has no leader to measure against. The totals are the
-    public nation_power reading that tick() compares.
-    """
-    world_state = world_for(context)
-    leader = _leader_of(nation, world_state.nation_data)
-    if not leader:
-        return None
-    mine = war_score.nation_power_breakdown(context, nation)
-    theirs = war_score.nation_power_breakdown(context, leader)
-    return {"leader": leader, "mine": mine, "theirs": theirs,
-            "margin": c.FACTION_CHALLENGE_MARGIN, "bar": theirs["total"] * c.FACTION_CHALLENGE_MARGIN,
-            "turns_held": turns_held(nation, world_state.nation_data),
-            "turns_needed": c.FACTION_CHALLENGE_TURNS}
+    nation_data = world_for(context).nation_data
+    leader = queries.get_faction_leader(faction, nation_data)
+    powers = war_score.nation_power_breakdowns(context, queries.get_faction_members(faction, nation_data))
+    combined = sum(power["total"] for power in powers.values())
+    rows = []
+    for nation, power in powers.items():
+        claim = None
+        if eligible(nation, nation_data):
+            leader_power = powers[leader]["total"]
+            claim = {"held": turns_held(nation, nation_data), "needed": c.FACTION_CHALLENGE_TURNS,
+                     "ahead": clears_bar(power["total"], leader_power), "margin": c.FACTION_CHALLENGE_MARGIN,
+                     "leader_power": leader_power, "bar": leader_power * c.FACTION_CHALLENGE_MARGIN}
+        rows.append({"nation": nation, "power": power, "claim": claim,
+                     "share": power["total"] / combined if combined > 0 else 0.0})
+    rows.sort(key=lambda row: (-row["power"]["total"],
+                               queries.get_country_display_name(row["nation"], nation_data).casefold(), row["nation"]))
+    return rows
 
 
 def contenders(nation_data, faction):
@@ -146,8 +132,8 @@ def contenders(nation_data, faction):
 
     [(nation, turns held, turns needed), ...] for every member with a live
     claim. Reads the counter `tick` already wrote rather than re-weighing
-    anybody, because the faction screen and the notification badge both ask this
-    every frame and nation_power walks the whole map.
+    anybody, because the notification badge asks this every frame and
+    nation_power walks the whole map.
     """
     out = []
     for nation in queries.get_faction_members(faction, nation_data):
@@ -272,15 +258,14 @@ def tick(context, world=None):
             if not leader:
                 continue
 
-        bar = power_of(context, leader, world) * c.FACTION_CHALLENGE_MARGIN
+        leader_power = power_of(context, leader, world)
         for nation in roster:
             data = nation_data[nation]
             if nation == leader or not queries.can_choose_own_faction(nation, nation_data):
                 data.pop("faction_pressure", None)
                 continue
 
-            mine = power_of(context, nation, world)
-            if mine > 0 and mine >= bar:
+            if clears_bar(power_of(context, nation, world), leader_power):
                 data["faction_pressure"] = turns_held(nation, nation_data) + 1
             else:
                 data.pop("faction_pressure", None)

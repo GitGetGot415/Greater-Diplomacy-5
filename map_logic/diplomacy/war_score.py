@@ -66,7 +66,7 @@ def _economies(context):
     # Local import: deal_effects imports ownership, which imports this module
     # through faction_leadership while it is still loading.
     from map_logic.diplomacy import deal_effects
-    return deal_effects.economies_for(context) or {}
+    return queries.with_shared_country_income(context, deal_effects.economies_for(context) or {})
 
 
 def occupation(context, side_a, side_b):
@@ -121,14 +121,21 @@ def nation_power(context, nation, world=None, viewer=None):
             + queries.get_economic_power(nation, _economies(context)) / c.ECONOMY_POWER_DIVISOR)
 
 
-def nation_power_breakdown(context, nation):
-    """The parts of the public nation_power reading, for a screen that shows the sum."""
+def nation_power_breakdowns(context, nations):
+    """The parts of each nation's public nation_power reading, for a screen that shows the sums.
+
+    Every nation reads the same economy sweep.
+    """
     world_state = _map_and_countries(context)
-    military = queries.get_military_strength_breakdown(nation, world_state.map_data)
-    economy = queries.get_economic_power_breakdown(nation, _economies(context))
-    economy_power = economy["total"] / c.ECONOMY_POWER_DIVISOR
-    return {"military": military, "economy": economy, "economy_divisor": c.ECONOMY_POWER_DIVISOR,
-            "economy_power": economy_power, "total": military["total"] + economy_power}
+    economies = _economies(context)
+    breakdowns = {}
+    for nation in nations:
+        military = queries.get_military_strength_breakdown(nation, world_state.map_data)
+        economy = queries.get_economic_power_breakdown(nation, economies)
+        economy_power = economy["total"] / c.ECONOMY_POWER_DIVISOR
+        breakdowns[nation] = {"military": military, "economy": economy, "economy_divisor": c.ECONOMY_POWER_DIVISOR,
+                              "economy_power": economy_power, "total": military["total"] + economy_power}
+    return breakdowns
 
 
 def _bloc_power(context, members, world=None, viewer=None):

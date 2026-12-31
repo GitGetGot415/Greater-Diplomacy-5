@@ -80,6 +80,21 @@ def get_shared_country_economy_summaries(viewer, map_data, nation_data, *, conte
     return summaries
 
 
+def with_shared_country_income(context, economies):
+    """Replace the income of countries that share their totals with a network player.
+
+    A network player's copy of the world has no foreign research, so a local
+    calculation gives those countries the wrong income. The host sends the
+    correct totals. The host's own world has no shared totals and stays as it is.
+    """
+    if not session_for(context).is_networked or not context.country_economy_summaries:
+        return economies
+    shared = {country_id: {**economies.get(country_id, {}),
+                           "total_inc": {row["resource"]: row["income"] for row in summary["resources"]}}
+              for country_id, summary in context.country_economy_summaries.items()}
+    return {**economies, **shared}
+
+
 def can_view_country_economy(context, country_id):
     """Permit shared economics and unrestricted local inspection."""
     world_state = world_for(context)

@@ -19,6 +19,7 @@ import unittest
 
 import data.constants as c
 from data import queries
+from data.session_state import REALTIME, TOURNAMENT
 from map_logic.diplomacy import faction_leadership, war_score
 from tests.stub_map_screen import StubMapScreen
 
@@ -128,14 +129,21 @@ class ClaimTests(Bloc):
         self.qualify()
         self.assertTrue(faction_leadership.can_claim(self.game, "Rival"))
 
+    def claims(self):
+        return {row["nation"]: row["claim"] for row in faction_leadership.member_strengths(self.game, "The Pact")}
+
     def test_the_screen_can_say_how_far_along_it_is(self):
         self.qualify(turns=3)
-        self.assertEqual(faction_leadership.standing(self.game, "Rival"),
-                         (3, c.FACTION_CHALLENGE_TURNS, True))
+        claim = self.claims()["Rival"]
+        self.assertEqual((claim["held"], claim["needed"], claim["ahead"]), (3, c.FACTION_CHALLENGE_TURNS, True))
 
-    def test_and_says_nothing_at_all_to_the_leader(self):
-        self.assertIsNone(faction_leadership.standing(self.game, "Leader"))
-        self.assertIsNone(faction_leadership.standing(self.game, "Outsider"))
+    def test_only_members_free_to_challenge_have_a_claim(self):
+        self.game.world.nation_data["Loyal"]["master"] = "Leader"
+        claims = self.claims()
+        self.assertEqual(set(claims), {"Leader", "Rival", "Loyal"})
+        self.assertIsNone(claims["Leader"])
+        self.assertIsNone(claims["Loyal"])
+        self.assertIsNotNone(claims["Rival"])
 
 
 class TransferTests(Bloc):
@@ -417,6 +425,41 @@ class StrengthTests(unittest.TestCase):
         game = StubMapScreen(["A"])
         self.assertEqual(faction_leadership.power_of(game, "A"),
                          war_score.nation_power(game, "A"))
+
+    def test_the_member_list_uses_that_scale_and_ranks_by_it(self):
+        game = StubMapScreen(["A", "B", "C"])
+        game.set_faction("The Pact", "A", "B", "C")
+        for nation, materials in (("A", 2000), ("B", 5000), ("C", 1000)):
+            game.set_income(nation, materials=materials)
+        rows = faction_leadership.member_strengths(game, "The Pact")
+        self.assertEqual([row["nation"] for row in rows], ["B", "A", "C"])
+        for row in rows:
+            self.assertAlmostEqual(row["power"]["total"], faction_leadership.power_of(game, row["nation"]))
+        self.assertAlmostEqual(sum(row["share"] for row in rows), 1.0)
+
+    def test_a_faction_without_strength_has_no_shares(self):
+        game = StubMapScreen(["A", "B"])
+        game.set_faction("The Pact", "A", "B")
+        for nation in ("A", "B"):
+            game.set_income(nation, materials=0, fuel=0, manpower=0)
+        rows = faction_leadership.member_strengths(game, "The Pact")
+        self.assertEqual([row["share"] for row in rows], [0.0, 0.0])
+        self.assertFalse(any(row["claim"] and row["claim"]["ahead"] for row in rows))
+
+    def test_a_network_player_reads_the_income_that_the_host_sent(self):
+        """The player's copy has no foreign research, so a local income sum is wrong."""
+        game = StubMapScreen(["A", "B"])
+        game.set_faction("The Pact", "A", "B")
+        game.set_income("B", materials=1000, fuel=0, manpower=0)
+        game.country_economy_summaries = {"B": {"resources": [
+            {"resource": resource, "income": income}
+            for resource, income in (("materials", 4000), ("fuel", 0), ("manpower", 0))]}}
+        local = war_score.nation_power(game, "B")
+        own = war_score.nation_power(game, "A")
+        for mode in (TOURNAMENT, REALTIME):
+            game.session.mode = mode
+            self.assertAlmostEqual(war_score.nation_power(game, "B"), local * 4)
+            self.assertEqual(war_score.nation_power(game, "A"), own)
 
     def test_spending_a_stockpile_does_not_change_strength(self):
         """Economic strength is income only. Queuing production spends the

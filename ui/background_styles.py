@@ -60,6 +60,10 @@ COUNTRY_SUMMARY_STYLES = {
     "card": {"color": (35, 41, 53), "gradient_strength": 1.0},
 }
 
+FACTION_PANEL_STYLES = {
+    "main": {"color": c.PANEL_THEME_INFO[0], "gradient_strength": 0.5},
+}
+
 PRODUCTION_QUEUE_STYLES = {
     "production": {"color": c.HUD_PANEL_BG, "gradient_strength": 1.0},
     "map": {"color": (*c.HUD_PANEL_BG, 200), "gradient_strength": 1.0},

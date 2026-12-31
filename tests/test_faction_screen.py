@@ -61,8 +61,12 @@ class FactionScreenTests(unittest.TestCase):
         self.assertTrue(button.disabled)
         self.assertEqual(button.text, f"Need {c.FACTION_CHALLENGE_MARGIN}x The Leader")
 
+        self.assertEqual(screen._member_status(screen._member(member)), "You")
+
         game.set_income(member, materials=1000 * c.FACTION_CHALLENGE_MARGIN * 2, fuel=0, manpower=0)
+        screen.start_faction(game)
         self.assertFalse(screen._claim_button("").disabled)
+        self.assertIn("Can claim now", screen._member_status(screen._member(member)))
 
     def open_rename(self, screen):
         with patch("ui.dialogs.ask_string") as ask:
@@ -124,13 +128,50 @@ class FactionScreenTests(unittest.TestCase):
         self.assertIsNone(self.rename_button(screen))
 
     def kick_buttons(self, screen):
-        """Return the Kick buttons by the country that each one acts on."""
+        """Select each other member in turn. Return its Kick button by the country that the button acts on."""
         found = {}
-        for button in [el for el in screen.elements if el.text in ("Kick", "Undo Kick")]:
-            with patch.object(screen, "kick_member") as kick:
-                button.callback()
-            found[kick.call_args.args[0]] = button
+        for row in screen.members:
+            screen.select_member(row["nation"])
+            for button in [el for el in screen.elements if el.text in ("Kick", "Undo Kick")]:
+                with patch.object(screen, "kick_member") as kick:
+                    button.callback()
+                found[kick.call_args.args[0]] = button
         return found
+
+    def test_every_other_member_can_be_compared_by_leader_and_member(self):
+        game, nations = self.make_game()
+        leader, member, other = nations
+        for nation, materials in ((leader, 3000), (member, 1000), (other, 2000)):
+            game.set_income(nation, materials=materials, fuel=0, manpower=0)
+        # The first comparison is with the leader, or with the strongest other member.
+        for player, first in ((leader, other), (member, leader)):
+            game.session.player_country = player
+            screen = Faction_Screen()
+            screen.start_faction(game)
+            self.assertEqual(screen.selected_member, first)
+            screen.select_member(player)
+            self.assertEqual(screen.selected_member, first)
+            for target in set(nations) - {player}:
+                screen.select_member(target)
+                with patch("screens.game.faction.dialogs.show_comparison_table") as table:
+                    next(el for el in screen.elements if el.text == "Full Breakdown").callback()
+                _title, headings, rows, footer = table.call_args.args
+                self.assertTrue(headings[0].startswith(player))
+                self.assertTrue(headings[1].startswith(target))
+                self.assertEqual((rows[-1][0], rows[-1][2]),
+                                 tuple(f"{faction_leadership.power_of(game, nation):,.1f}" for nation in (player, target)))
+                # Only a leader and one of its possible challengers have a bar between them.
+                self.assertEqual(any("Needed to claim" in line for line in footer), leader in (player, target))
+
+    def test_a_faction_of_one_has_nobody_to_compare(self):
+        game, _nations = self.make_game(1)
+        screen = Faction_Screen()
+        screen.start_faction(game)
+        self.assertIsNone(screen.selected_member)
+        self.assertNotIn("Full Breakdown", [el.text for el in screen.elements])
+        surface = pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
+        screen.additional_draw(surface)
+        screen.draw_elements(surface)
 
     def test_leader_can_kick_an_exiled_member_and_undo_it(self):
         game, nations = self.make_game()
@@ -195,37 +236,40 @@ class FactionScreenTests(unittest.TestCase):
             screen.kick_member(nations[1])
         self.assertEqual(game.pending_action(nations[0], nations[1]), "")
 
-    def test_large_roster_is_scrollable_and_draws_a_flag_for_each_member(self):
+    def visible_members(self, screen):
+        """The names on the member rows, from top to bottom."""
+        return [el.text for el in screen.elements if getattr(el, "is_scrollable", False)]
+
+    def test_large_roster_is_scrollable_to_its_last_member(self):
         game, nations = self.make_game(30)
         screen = Faction_Screen()
         screen.start_faction(game)
         surface = pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
-
-        with patch("screens.game.faction.draw_flag_centered",
-                   side_effect=lambda _surface, _nation, _data, x, _y, _h: x + 24) as flags:
-            screen.additional_draw(surface)
-
+        screen.additional_draw(surface)
+        screen.draw_elements(surface)
         self.assertLess(screen.scroll.limit, 0)
-        self.assertEqual(flags.call_count, len(nations))
+        seen = set(self.visible_members(screen))
+        self.assertLess(len(seen), len(nations))
 
-        screen.additional_events(pygame.event.Event(pygame.MOUSEWHEEL, y=-1))
-        self.assertLess(screen.scroll.value, 0)
+        while screen.scroll.value > screen.scroll.limit:
+            before = screen.scroll.value
+            screen.additional_events(pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=-1))
+            self.assertLess(screen.scroll.value, before)
+            seen.update(self.visible_members(screen))
+        self.assertEqual(seen, set(nations))
 
-    def test_roster_is_sorted_by_visible_country_name(self):
+    def test_roster_is_sorted_by_strength_then_visible_country_name(self):
         game, nations = self.make_game()
         game.world.nation_data[nations[0]]["name"] = "Zulu"
         game.world.nation_data[nations[1]]["name"] = "alpha"
         game.world.nation_data[nations[2]]["name"] = "Bravo"
         screen = Faction_Screen()
         screen.start_faction(game)
-        surface = pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
+        self.assertEqual(self.visible_members(screen), ["alpha", "Bravo", "Zulu"])
 
-        with patch("screens.game.faction.draw_flag_centered",
-                   side_effect=lambda _surface, _nation, _data, x, _y, _h: x + 24) as flags:
-            screen.additional_draw(surface)
-
-        drawn_members = [call.args[1] for call in flags.call_args_list]
-        self.assertEqual(drawn_members, [nations[1], nations[2], nations[0]])
+        game.set_income(nations[2], materials=50000)
+        screen.start_faction(game)
+        self.assertEqual(self.visible_members(screen), ["Bravo", "alpha", "Zulu"])
 
     def test_roster_identifies_a_landless_member_as_a_government_in_exile(self):
         game, nations = self.make_game()
@@ -236,8 +280,7 @@ class FactionScreenTests(unittest.TestCase):
         screen = Faction_Screen()
         screen.start_faction(game)
 
-        self.assertEqual(screen._member_label(exile, game.world.nation_data),
-                         f"{exile} (Government in Exile)")
+        self.assertEqual(screen._member_status(screen._member(exile)), "Government in Exile")
 
 
 if __name__ == "__main__":
