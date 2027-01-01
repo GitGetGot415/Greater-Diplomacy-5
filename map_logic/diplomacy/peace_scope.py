@@ -35,6 +35,7 @@ The rules, in the order they are decided:
 """
 
 from data import queries
+from data.world_nations import WorldNations
 from map_logic.diplomacy import deal as deal_mod, diplomacy_lifecycle as lifecycle
 
 PEACE_ACTIONS = frozenset(("PEACE_TREATY", "CEASEFIRE"))
@@ -74,12 +75,28 @@ def _bloc(nation, nation_data, include_faction):
     return roster
 
 
+def with_defeated_puppets(side, fighters, nation_data):
+    """The fighters on a side, and the puppets that fell in their war.
+
+    A puppet outside a faction loses its wars with its last province, but its
+    land is still to be settled while a master above it is fighting. A puppet
+    that holds land and has no war is at peace. Faction members in exile keep
+    their wars. Country records without a world have no map to read this from.
+    """
+    fallen = {n for n in side
+              if n not in fighters and not queries.get_enemies(n, nation_data)
+              and any(master in fighters for master in queries.iter_masters(n, nation_data))}
+    if fallen:
+        fallen = fallen - queries.get_living_nations(nation_data.world.map_data) if isinstance(nation_data, WorldNations) else set()
+    return [n for n in side if n in fighters or n in fallen]
+
+
 def war_sides(nation, opponent, nation_data, *, include_our_faction=True, include_their_faction=True):
     """The two blocs a settlement between these two would bind.
 
-    Restricted to nations actually in the fight: a faction-mate at peace with
-    the other side is not dragged to the table, and cannot have its land put on
-    it. The two signatories are always on it regardless -- a leader negotiating
+    Restricted to nations actually in the fight, and to the puppets they lost in
+    it: a faction-mate at peace with the other side is not dragged to the table,
+    and cannot have its land put on it. The two signatories are always on it regardless -- a leader negotiating
     on its bloc's behalf may not itself be at war with anyone left standing, and
     a deal nobody signed is not a deal.
     """
@@ -87,10 +104,10 @@ def war_sides(nation, opponent, nation_data, *, include_our_faction=True, includ
     theirs = _bloc(opponent, nation_data, include_their_faction)
 
     def belligerents(side, other_side, anchor):
-        fighting = [n for n in side
-                    if n == anchor
-                    or any(queries.are_at_war(n, foe, nation_data) for foe in other_side)]
-        return fighting or [anchor]
+        fighters = {n for n in side
+                    if any(queries.are_at_war(n, foe, nation_data) for foe in other_side)}
+        bound = with_defeated_puppets(side, fighters, nation_data)
+        return [n for n in side if n == anchor or n in bound]
 
     return (belligerents(mine, theirs, nation), belligerents(theirs, mine, opponent))
 

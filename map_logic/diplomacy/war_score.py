@@ -191,13 +191,13 @@ def _raw(parts):
 
 
 def _assess_sides(context, mine, theirs, world, viewer):
-    """Assess live belligerents. An inactive signatory represents the side."""
+    """Assess live belligerents and the puppets they lost. An inactive signatory represents the side."""
     data = _map_and_countries(context).nation_data
     pairs = [(a, b) for a in mine for b in theirs if queries.are_at_war(a, b, data)]
     if pairs:
         our_fighters, their_fighters = map(set, zip(*pairs))
-        mine = [country for country in mine if country in our_fighters]
-        theirs = [country for country in theirs if country in their_fighters]
+        mine = peace_scope.with_defeated_puppets(mine, our_fighters, data)
+        theirs = peace_scope.with_defeated_puppets(theirs, their_fighters, data)
     scores = leverage(context, mine, theirs, world, viewer)
     return {"mine": scores["a"], "theirs": scores["b"],
             "parts": scores["parts"]["a"], "their_parts": scores["parts"]["b"],

@@ -18,7 +18,8 @@ import unittest
 import data.constants as c
 from data import migrations, queries
 from data.map import load_map
-from map_logic.diplomacy import faction_actions, faction_records, guarantees, puppet_actions, treaty_effects, war_actions
+from map_logic.diplomacy import (deal, deal_effects, faction_actions, faction_records, guarantees, peace_scope, puppet_actions,
+                                 treaty_effects, war_actions, war_score)
 from map_logic.diplomacy.action_definitions import availability
 from map_logic.territory import ownership as own
 from map_logic.system32 import combat_processor, movement_processor
@@ -705,6 +706,63 @@ class DefeatedPuppetTests(unittest.TestCase):
         self.assertEqual(self.nations["MASTER"]["puppets"], ["PUPPET"])
         war_actions.finalize_war(self.map_data, self.nations, "ENEMY", "MASTER")
         self.assertTrue(queries.are_at_war("ENEMY", "PUPPET", self.nations))
+
+    def _defeat(self):
+        own.conquer_province(self.game, self.home, "ENEMY")
+        self.home["cores"] = ["PUPPET"]
+        movement_processor.process_dead_nations(self.game)
+
+    def test_a_white_peace_returns_its_land(self):
+        for proposer, target in (("ENEMY", "MASTER"), ("MASTER", "ENEMY")):
+            with self.subTest(proposer=proposer):
+                self.setUp()
+                self._defeat()
+                agreement = peace_scope.prepare_offer(proposer, target, {"action": "CEASEFIRE"}, self.nations)
+                deal_effects.execute(self.game, agreement)
+                self.assertEqual(self.home["owner"], "PUPPET")
+                self.assertEqual(self.nations["PUPPET"]["master"], "MASTER")
+                self.assertFalse(any(queries.get_enemies(country, self.nations) for country in ("MASTER", "PUPPET", "ENEMY")))
+
+    def test_a_living_puppet_at_peace_is_not_part_of_the_treaty(self):
+        for country in ("MASTER", "ENEMY"):
+            self.nations[country]["at_war_with"] = []
+        self.nations["PUPPET"]["at_war_with"] = []
+        self.game.set_war("MASTER", "ENEMY")
+        self.assertEqual(peace_scope.deal_sides("ENEMY", "MASTER", self.nations), (["ENEMY"], ["MASTER"]))
+        self._defeat()
+        self.assertEqual(peace_scope.deal_sides("ENEMY", "MASTER", self.nations), (["ENEMY"], ["MASTER", "PUPPET"]))
+
+    def test_a_treaty_can_still_take_its_land(self):
+        self._defeat()
+        mine, theirs = peace_scope.deal_sides("ENEMY", "MASTER", self.nations)
+        agreement = deal.new(deal.KIND_PEACE, mine, theirs, [deal.tiles_clause("PUPPET", "ENEMY", [self.home["id"]])])
+        self.assertTrue(peace_scope.has_current_terms(agreement, "ENEMY", "MASTER", self.nations))
+        self.assertEqual(deal.validate(agreement, self.map_data, self.nations), [])
+        deal_effects.execute(self.game, agreement)
+        self.assertEqual(self.home["owner"], "ENEMY")
+        self.assertEqual(self.nations["ENEMY"]["at_war_with"], [])
+
+    def test_its_defeat_does_not_void_an_offer_that_was_sent_before(self):
+        offer = {"action": "CEASEFIRE", "parameters": peace_scope.offered_peace("MASTER", "ENEMY", "CEASEFIRE", None, self.nations)}
+        self._defeat()
+        self.assertTrue(peace_scope.has_current_terms(offer["parameters"], "MASTER", "ENEMY", self.nations))
+
+    def test_its_lost_land_counts_in_the_war_score(self):
+        self._defeat()
+        reading = war_score.between(self.game, "ENEMY", "MASTER")
+        self.assertIn("PUPPET", reading["sides"][1])
+        self.assertGreater(reading["parts"]["occupation"], 0)
+
+    def test_only_the_wars_of_its_own_master_include_it(self):
+        self.game._add_nation("OTHER")
+        self.game._add_nation("FRIEND")
+        self._defeat()
+        self.game.set_war("OTHER", "ENEMY")
+        self.assertEqual(peace_scope.deal_sides("ENEMY", "OTHER", self.nations), (["ENEMY"], ["OTHER"]))
+        # A master that is only signing for its side has lost nobody in this war.
+        self.game.set_war("FRIEND", "OTHER")
+        self.game.set_faction("Pact", "MASTER", "FRIEND")
+        self.assertEqual(peace_scope.deal_sides("OTHER", "MASTER", self.nations), (["OTHER"], ["MASTER", "FRIEND"]))
 
     def test_its_master_can_restore_it_as_another_type(self):
         own.conquer_province(self.game, self.home, "MASTER")
