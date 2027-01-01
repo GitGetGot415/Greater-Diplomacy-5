@@ -5,6 +5,7 @@ import math
 import copy
 
 from data import queries
+from data.number_utils import count_label
 from map_logic.system32 import movement_processor
 
 from map_logic.diplomacy import military_attaches
@@ -269,6 +270,12 @@ def create_offer(context, donor, host, chosen, *, scripted=False):
         "held_units": held,
     }
     return {"count": len(held), "travel_turns": turns}, ""
+
+
+def offer_summary(details):
+    """What an offer tells its host about the divisions."""
+    return (f"We offer {count_label(details['count'], 'volunteer division')}. "
+            f"They are estimated to arrive {count_label(details['travel_turns'], 'turn')} after acceptance.")
 
 
 def cancel_offer(context, donor, host):

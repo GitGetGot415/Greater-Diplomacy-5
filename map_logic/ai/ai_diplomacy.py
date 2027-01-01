@@ -3,7 +3,7 @@ from data.state_access import world_for, session_for
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from collections import namedtuple
 from map_logic.ai import (ai_candidates, ai_director, ai_evaluation,
-                          ai_handler, ai_letters, ai_llm_runner, ai_opinion,
+                          ai_foreign_support, ai_handler, ai_letters, ai_llm_runner, ai_opinion,
                           ai_personality, ai_politics, ai_prompts, ai_settings, ai_unit_eval, ai_world)
 from map_logic import scenario_options
 from map_logic.diplomacy import diplomacy_events, faction_leadership, war_actions, war_calls
@@ -14,6 +14,8 @@ from map_logic.ai import ai_tuning
 from map_logic.diplomacy import (
     peace_scope,
     deal as deal_mod,
+    military_attaches,
+    volunteers,
     war_score,
 )
 
@@ -244,6 +246,16 @@ PROACTIVE_PROPOSALS = {
         "PROACTIVE_CLAIM_LEADERSHIP",
         "The pact needs a stronger hand at its head. It will be ours.",
         None, False),
+    military_attaches.ACTION: ProactiveProposal(
+        "PROACTIVE_SEND_MILITARY_ATTACHE", "We request to send a military attaché to observe your war.",
+        None, False),
+    volunteers.ACTION: ProactiveProposal(
+        "PROACTIVE_SEND_VOLUNTEERS", "Some of our soldiers want to fight beside yours.",
+        None, False),
+    # The cooldown stops a new offer to a host just after a recall.
+    volunteers.RECALL_ACTION: ProactiveProposal(
+        "PROACTIVE_RECALL_VOLUNTEERS", "We are recalling our volunteer divisions.",
+        None, True),
 }
 
 
@@ -264,8 +276,10 @@ def proposal_line(world, nation_data, ai_name, target, action, enemy=None):
 
 
 def _queue_proactive_proposal(context, pending, ai_name, target, action,
-                              context_target=None, parameters=None, message=None):
+                              context_target=None, parameters=None, message=None, details=""):
     """Queues one AI-initiated proposal and books the job that writes its text.
+
+    `details` follows the leader's words, for facts of the offer that they can leave out.
 
     Every section of the proactive pass builds the same three things -- the
     prompt context, the entry in pending_diplomacy, and the proactive_llm_tasks
@@ -288,6 +302,8 @@ def _queue_proactive_proposal(context, pending, ai_name, target, action,
     # hardcoded sentence, and the nine PROACTIVE_DECLARE_WAR lines in
     # ai_responses.json had never been used once.
     words = message.strip() if message and message.strip() else fallback
+    if details:
+        words = f"{words} {details}"
     entry = {
         "action": action,
         "turns": 0,
@@ -320,11 +336,19 @@ def _execute_candidates(context, ai_name, pending, candidates, messages=None):
         if deal_mod.promised_elsewhere(candidate.payload.get("parameters"), candidate.target,
                                        pending, nation_data):
             continue
+        parameters, details = candidate.payload.get("parameters"), ""
+        if candidate.action == volunteers.ACTION:
+            if ai_foreign_support.going_to_war(pending, candidates):
+                continue
+            parameters = ai_foreign_support.reserve_volunteers(context, ai_name, candidate.target)
+            if parameters is None:
+                continue
+            details = volunteers.offer_summary(parameters)
         _queue_proactive_proposal(
             context, pending, ai_name, candidate.target, candidate.action,
             context_target=candidate.payload.get("context_target"),
-            parameters=candidate.payload.get("parameters"),
-            message=messages.get(candidate.cid))
+            parameters=parameters,
+            message=messages.get(candidate.cid), details=details)
 
 
 def _decrement_diplo_cooldowns(data):
@@ -1252,6 +1276,9 @@ def _run_basic_proactive_ai(context):
 
         if is_already_at_war:
             _request_access_from_co_belligerents(bag, context, ai_name, my_enemies, active_nations, world)
+            ai_foreign_support.offer_attache(bag, ai_name, my_enemies, active_nations, world)
+        else:
+            ai_foreign_support.manage_volunteers(bag, context, ai_name, active_nations, world)
 
         if my_faction:
             _join_faction_wars_proactively(bag, context, ai_name, my_faction, my_enemies, active_nations, world)

@@ -298,6 +298,8 @@ AI_ACTION_PHRASES = {
     "JOIN_WARS": "offer to join the wars of",
     "REQ_MILITARY_ACCESS": "request military access through",
     "SEND_MILITARY_ATTACHE": "send a military attaché to",
+    "SEND_VOLUNTEERS": "send volunteers to",
+    "RECALL_VOLUNTEERS": "recall our volunteers from",
     "TRADE": "propose a trade with",
 }
 
@@ -313,6 +315,9 @@ AI_ACTION_EFFECTS = {
     "CALL_TO_ARMS": "a request to join your war against {enemy}",
     "JOIN_WARS": "an offer to declare war on {enemy} too",
     "REQ_MILITARY_ACCESS": "a request for passage for your troops to reach {enemy}",
+    "SEND_MILITARY_ATTACHE": "a request to observe the war there; you do not join it",
+    "SEND_VOLUNTEERS": "an offer of some of your divisions for the war there; you do not join it",
+    "RECALL_VOLUNTEERS": "this message announces the recall; it is not an offer and cannot be refused",
 }
 
 #: {enemy} in AI_ACTION_EFFECTS when an option names no particular war.
@@ -354,6 +359,17 @@ AI_SCORE_JOIN_WARS = 0.45
 AI_SCORE_CEASEFIRE_UNREACHABLE = 0.80   # a war we physically cannot fight is pure cost
 AI_SCORE_TRADE = 0.40                   # useful, rarely urgent
 AI_SCORE_CLAIM_LEADERSHIP = 0.70        # six turns in the making; do not sit on it
+AI_SCORE_MILITARY_ATTACHE = 0.35        # costs nothing, so it waits for everything else
+AI_SCORE_VOLUNTEERS = 0.35              # weakens a rival, but the divisions are gone from home
+AI_SCORE_RECALL_VOLUNTEERS = 0.75       # a border at home is in danger
+
+# A country with fewer land divisions than this keeps them all at home.
+AI_VOLUNTEER_MIN_DIVISIONS = 6
+# A volunteer has at least this share of the strength of its donor's median unit.
+AI_VOLUNTEER_STRENGTH_SHARE = 0.5
+# The host's share of the war score (war_score.between) outside which its war is as good as decided.
+AI_VOLUNTEER_MIN_WAR_SCORE = 0.25
+AI_VOLUNTEER_MAX_WAR_SCORE = 0.75
 
 # How badly a war must be going before the AI sues for peace. Below the bar at
 # which it would accept a ceasefire offered to it: asking costs standing, so it

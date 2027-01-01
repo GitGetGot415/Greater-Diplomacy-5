@@ -237,6 +237,14 @@ def _negotiators_number(amount, ceiling=None):
     return min(value, max(1, int(ceiling))) if ceiling is not None else value
 
 
+def resource_surplus(world, nation, resource):
+    """What `nation` has spare of `resource` each turn. Negative when it is short."""
+    economy = world.economies.get(nation, {})
+    income = float(economy.get("total_inc", {}).get(resource, 0))
+    upkeep = float(economy.get("upkeep", {}).get(resource, 0))
+    return (income - upkeep) + float(world.nation_data.get(nation, {}).get(resource, 0)) / ai_tuning.AI_TRADE_STOCK_TURNS
+
+
 def resource_offer(world, nation, partner, scenario_settings=None):
     """A trade worth proposing, or None.
 
@@ -260,17 +268,9 @@ def resource_offer(world, nation, partner, scenario_settings=None):
     if not econ_a or not econ_b:
         return None
 
-    stock_a = world.nation_data.get(nation, {})
-    stock_b = world.nation_data.get(partner, {})
-
-    def surplus(econ, stock, resource):
-        income = float(econ.get("total_inc", {}).get(resource, 0))
-        upkeep = float(econ.get("upkeep", {}).get(resource, 0))
-        return (income - upkeep) + float(stock.get(resource, 0)) / ai_tuning.AI_TRADE_STOCK_TURNS
-
     tradeable = c.TRADE_RESOURCE_KEYS
-    mine = {r: surplus(econ_a, stock_a, r) for r in tradeable}
-    theirs = {r: surplus(econ_b, stock_b, r) for r in tradeable}
+    mine = {r: resource_surplus(world, nation, r) for r in tradeable}
+    theirs = {r: resource_surplus(world, partner, r) for r in tradeable}
 
     # What I can spare against what I am shortest of -- NOT my best surplus
     # against theirs. Nearly every nation is longest on materials and shortest
@@ -313,7 +313,7 @@ def resource_offer(world, nation, partner, scenario_settings=None):
     # used to say the recipient would price it properly, which was true and no
     # help at all: the goods valuation only ever runs on the receiving side, so an
     # absurdly generous offer was generated and then trivially accepted.
-    prices = ai_unit_eval.resource_prices(econ_a, stock_a)
+    prices = ai_unit_eval.resource_prices(econ_a, world.nation_data.get(nation, {}))
     max_generosity = ai_tuning.AI_TRADE_EXCHANGE_BASE + ai_tuning.AI_TRADE_EXCHANGE_NEED
     exchange = min(max_generosity,
                    (ai_tuning.AI_TRADE_EXCHANGE_BASE + ai_tuning.AI_TRADE_EXCHANGE_NEED * need)

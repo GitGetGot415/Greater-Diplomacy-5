@@ -51,6 +51,27 @@ from map_logic.ai import ai_personality
 from map_logic.diplomacy import deal as deal_mod
 
 
+class QuietBorder:
+    """This nation's border with one neighbor that could attack it, and the strength on both sides."""
+
+    def __init__(self, tiles, ours, theirs, ratio):
+        self.tiles = tiles
+        self.ours, self.theirs, self.ratio = ours, theirs, ratio
+
+    def threatened(self, leaving=0.0):
+        """Whether the neighbor is a threat once units of `leaving` strength have left."""
+        return self.theirs > self.ratio * max(0.0, self.ours - leaving)
+
+    @property
+    def missing(self):
+        """The strength that would end the threat."""
+        return max(0.0, self.theirs / self.ratio - self.ours)
+
+    def join(self, strength):
+        """Books units of `strength` that are on their way."""
+        self.ours += strength
+
+
 class AIWorld:
     """Per-turn snapshot of the map, with memoised strength/relation queries."""
 
@@ -612,6 +633,31 @@ class AIWorld:
         """(viewer's strength, other's strength) on their shared border, counting only the other's units the viewer can see."""
         tiles = self.border_tiles.get(frozenset((viewer, other)), ())
         return self.border_strength(viewer, other)[0], self._front_strength(tiles, other, viewer, viewer=viewer)
+
+    def may_attack(self, neighbor, nation):
+        """Whether `neighbor` could declare war on `nation`. A puppet's wars are its master's."""
+        nations = self.nation_data
+        rival = nations.get(neighbor, {}).get("master") or neighbor
+        if rival in queries.get_all_friendly_nations(nation, nations) or rival not in nations or queries.has_active_truce(rival, nation, nations):
+            return False
+        if not queries.get_scenario_flag("casus_belli_required", c.DEFAULT_CASUS_BELLI, self.scenario_settings):
+            return True
+        return (self.claim_pressure[(nation, rival)] > 0
+                or any(queries.are_in_same_faction(rival, enemy, nations) for enemy in queries.get_enemies(nation, nations)))
+
+    def quiet_borders(self, nation):
+        """`nation`'s borders with the neighbors that could attack it but are not at war with it."""
+        borders = []
+        for neighbor in sorted(self.neighbors[nation]):
+            if queries.are_at_war(nation, neighbor, self.nation_data) or not self.may_attack(neighbor, nation):
+                continue
+            ours, theirs = self.perceived_border_strength(nation, neighbor)
+            hostile = (self.claim_pressure[(nation, neighbor)] > 0
+                       or self.relation(neighbor, nation) <= ai_tuning.AI_THREAT_BAD_RELATION)
+            tiles = {tile for tile in self.border_tiles[frozenset((nation, neighbor))]
+                     if self.id_to_province[tile].get("owner") == nation}
+            borders.append(QuietBorder(tiles, ours, theirs, ai_tuning.AI_THREAT_HOSTILE_RATIO if hostile else c.AI_WAR_STRENGTH_THRESHOLD))
+        return borders
 
     def perceived_power_ratio(self, viewer, enemy):
         """power_ratio as `viewer` sees it: (border_ratio, global_ratio).

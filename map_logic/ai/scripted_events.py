@@ -13,7 +13,7 @@ from data.number_utils import count_label
 from data.session_state import WRITING_EVENT_MESSAGES
 from data.state_access import world_for, session_for
 from map_logic import scenario_options, scenario_rules
-from map_logic.ai import ai_evaluation, ai_handler, ai_llm_runner, ai_opinion, ai_prompts, ai_settings
+from map_logic.ai import ai_evaluation, ai_foreign_support, ai_handler, ai_llm_runner, ai_opinion, ai_prompts, ai_settings
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy import deal as deal_mod
 from map_logic.diplomacy import diplomacy_messages, global_rules, volunteers
@@ -164,14 +164,15 @@ def _answers(proposal, request_action):
 
 def _offer_volunteers(run, nation, country, quantity, up_to_capacity=False):
     # Scripted events cannot open the player's unit picker. Instead, reserve the
-    # requested number of eligible divisions in the stable map order. This creates
-    # the same reversible offer and travel state as the normal picker.
+    # requested number of eligible divisions, in the order that the AI prefers. This
+    # creates the same reversible offer and travel state as the normal picker.
     nation_data = run.world.nation_data
     if country in nation_data[nation].get("pending_diplomacy", {}):
         return "Another action for this country is waiting."
     if up_to_capacity:
         quantity = min(quantity, volunteers.remaining_capacity(run.context, nation))
-    chosen = volunteers.available_units(run.context, nation)[:quantity]
+    fit, others = ai_foreign_support.rank_volunteers(run.context, nation, country)
+    chosen = (fit + others)[:quantity]
     details, error = volunteers.create_offer(run.context, nation, country, chosen, scripted=True)
     if error:
         return error

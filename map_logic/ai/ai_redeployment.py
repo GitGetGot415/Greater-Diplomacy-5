@@ -3,7 +3,6 @@
 from data.state_access import world_for
 from collections import defaultdict, deque
 from math import ceil, inf
-import data.constants as c
 from map_logic.ai import ai_front_guard, ai_movement_paths, ai_tuning, ai_world
 from data import queries
 from map_logic.system32 import combat_forecast
@@ -260,27 +259,6 @@ class _Front:
         self.missing -= strength
 
 
-class _QuietBorder:
-    """This nation's border with one neighbor that could attack it, and the strength on both sides."""
-
-    def __init__(self, tiles, ours, theirs, ratio):
-        self.tiles = tiles
-        self.ours, self.theirs, self.ratio = ours, theirs, ratio
-
-    def threatened(self, leaving=0.0):
-        """Whether the neighbor is a threat once units of `leaving` strength have left."""
-        return self.theirs > self.ratio * max(0.0, self.ours - leaving)
-
-    @property
-    def missing(self):
-        """The strength that would end the threat."""
-        return max(0.0, self.theirs / self.ratio - self.ours)
-
-    def join(self, strength):
-        """Books units of `strength` that are on their way."""
-        self.ours += strength
-
-
 class Redeployment:
     """Which fronts are short of units, and the units elsewhere that can go there.
 
@@ -292,7 +270,7 @@ class Redeployment:
     looks further, so units leave for a front many turns away in time.
 
     A quiet border keeps its guards only against neighbors that are a threat
-    (_QuietBorder): those that could declare war (_may_attack) and are strong
+    (ai_world.QuietBorder): those that could declare war (AIWorld.may_attack) and are strong
     enough at the border. That uses only what a player could see.
     """
 
@@ -308,7 +286,7 @@ class Redeployment:
         self.hostiles = ctx["hostile_positions"] if self.fronts else []
         if self.fronts:
             self._measure()
-            self.borders = self._quiet_borders()
+            self.borders = ai_world.for_screen(context).quiet_borders(ai_name)
 
     def _find_fronts(self):
         guard = self.ctx["front"]
@@ -364,31 +342,6 @@ class Redeployment:
         enemies = {self.world.id_to_province[near].get("owner") for tile in front.tiles for near in self.neighbor_ids.get(tile, ())
                    if near not in self.water_ids and self.crossings.hostile(near)}
         return sum(world.unseen_military(self.ai_name, enemy) for enemy in sorted(enemies & nations.keys()))
-
-    def _may_attack(self, neighbor):
-        """Whether `neighbor` could declare war on this nation. A puppet's wars are its master's."""
-        world, nations = ai_world.for_screen(self.context), self.world.nation_data
-        rival = nations.get(neighbor, {}).get("master") or neighbor
-        if rival in self.crossings.friends or rival not in nations or queries.has_active_truce(rival, self.ai_name, nations):
-            return False
-        if not queries.get_scenario_flag("casus_belli_required", c.DEFAULT_CASUS_BELLI, self.world.scenario_settings):
-            return True
-        return (world.claim_pressure[(self.ai_name, rival)] > 0
-                or any(queries.are_in_same_faction(rival, enemy, nations) for enemy in queries.get_enemies(self.ai_name, nations)))
-
-    def _quiet_borders(self):
-        world, nations = ai_world.for_screen(self.context), self.world.nation_data
-        borders = []
-        for neighbor in sorted(world.neighbors[self.ai_name]):
-            if queries.are_at_war(self.ai_name, neighbor, nations) or not self._may_attack(neighbor):
-                continue
-            ours, theirs = world.perceived_border_strength(self.ai_name, neighbor)
-            hostile = (world.claim_pressure[(self.ai_name, neighbor)] > 0
-                       or world.relation(neighbor, self.ai_name) <= ai_tuning.AI_THREAT_BAD_RELATION)
-            tiles = {tile for tile in world.border_tiles[frozenset((self.ai_name, neighbor))]
-                     if self.world.id_to_province[tile].get("owner") == self.ai_name}
-            borders.append(_QuietBorder(tiles, ours, theirs, ai_tuning.AI_THREAT_HOSTILE_RATIO if hostile else c.AI_WAR_STRENGTH_THRESHOLD))
-        return borders
 
     def short(self):
         return [front for front in self.fronts if front.missing > 0]
