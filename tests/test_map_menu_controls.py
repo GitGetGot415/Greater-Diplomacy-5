@@ -15,12 +15,7 @@ from tests.stub_map_screen import state_owner
 from data.session_state import LOCAL_PLAY, MAP_EDITOR
 
 
-class MapMenuControlTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class MapMenuControlTests(app_harness.MapTestCase):
     def visible_controls(self, is_editor, selected=False):
         """Use the shared control rules without checking screen coordinates."""
         game = self.map

@@ -8,11 +8,7 @@ from data.io import starting_defaults
 from tests import app_harness
 
 
-class EditPortraitTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, _ = app_harness.boot()
-
+class EditPortraitTests(app_harness.AppTestCase):
     def setUp(self):
         self.menu = self.controller.states["MENU"]
         self.screen = self.controller.states["EDIT_PORTRAIT"]

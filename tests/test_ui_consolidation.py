@@ -10,12 +10,9 @@ from unittest import mock
 import pygame
 
 from tests import app_harness
+from tests.app_harness import key
 from tests.stub_map_screen import map_double, mock_map
 from data.session_state import LOCAL_PLAY, MAP_EDITOR
-
-
-def key(code, text=""):
-    return pygame.event.Event(pygame.KEYDOWN, key=code, unicode=text, mod=0)
 
 
 def click(pos):
@@ -39,10 +36,8 @@ def save_browser(*, ironman_mode=False):
     return screen
 
 
-class SharedUiTestCase(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
+class SharedUiTestCase(app_harness.AppTestCase):
+    pass
 
 
 class TextFieldTests(SharedUiTestCase):
@@ -1443,12 +1438,12 @@ class FullscreenKeyTests(SharedUiTestCase):
         from ui.navigation.screen import Screen, fullscreen_key_is_captured
 
         screen = object.__new__(Screen)
-        for key in (pygame.K_F11, pygame.K_f):
-            self.assertFalse(fullscreen_key_is_captured(screen, key))
+        for code in (pygame.K_F11, pygame.K_f):
+            self.assertFalse(fullscreen_key_is_captured(screen, code))
         screen.listening_for = "field"
         self.assertFalse(fullscreen_key_is_captured(screen, pygame.K_F11))
-        for key in (pygame.K_f, pygame.K_RETURN, pygame.K_BACKSPACE, pygame.K_LEFT):
-            self.assertTrue(fullscreen_key_is_captured(screen, key))
+        for code in (pygame.K_f, pygame.K_RETURN, pygame.K_BACKSPACE, pygame.K_LEFT):
+            self.assertTrue(fullscreen_key_is_captured(screen, code))
 
     def test_keybind_capture_and_loading_keep_every_key(self):
         from screens.menus.keybinds import Keybinds

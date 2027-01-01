@@ -18,6 +18,7 @@ from types import SimpleNamespace
 from map_logic.ai import ai_tuning
 from map_logic.ai import (ai_candidates as ac, ai_diplomacy, ai_director,
                           ai_evaluation, ai_handler, ai_settings, ai_world)
+from tests.ai_fixtures import PatchTestCase
 from tests.diplomacy_fixtures import trade_terms
 from tests.stub_map_screen import StubMapScreen
 
@@ -29,7 +30,7 @@ def candidates(*specs):
     return bag.ranked()
 
 
-class NoNetworkTestCase(unittest.TestCase):
+class NoNetworkTestCase(PatchTestCase):
     def setUp(self):
         def forbidden(*args, **kwargs):
             raise AssertionError("test attempted a real network call")
@@ -38,16 +39,6 @@ class NoNetworkTestCase(unittest.TestCase):
             original = getattr(ai_handler, name)
             setattr(ai_handler, name, forbidden)
             self.addCleanup(lambda n=name, o=original: setattr(ai_handler, n, o))
-
-    def patch(self, module, name, value):
-        original = getattr(module, name)
-        setattr(module, name, value)
-        self.addCleanup(lambda: setattr(module, name, original))
-
-    def set_mode(self, mode, immersion="LITE"):
-        """Replace the saved settings, so the developer's own settings file does not affect the test."""
-        self.patch(ai_settings, "get_ai_mode", lambda m=mode: m)
-        self.patch(ai_settings, "get_ai_immersion_level", lambda i=immersion: i)
 
 
 class ValidationTests(NoNetworkTestCase):

@@ -8,14 +8,9 @@ from unittest import mock
 
 import data.constants as c
 from map_logic.ai import ai_handler, ai_letters, ai_llm_runner, ai_settings
+from tests.ai_fixtures import PatchTestCase
 from tests.stub_map_screen import state_owner, StubMapScreen
 
-
-class Patcher(unittest.TestCase):
-    def patch(self, module, name, value):
-        original = getattr(module, name)
-        setattr(module, name, value)
-        self.addCleanup(lambda: setattr(module, name, original))
 
 class FakeClock:
     """A clock the test advances by hand.
@@ -32,7 +27,7 @@ class FakeClock:
         return self.now
 
 
-class NoLimitTests(Patcher):
+class NoLimitTests(PatchTestCase):
     """Game batches wait for answers and can be stopped by Force Skip."""
 
     def test_nothing_is_declined_as_unaffordable(self):
@@ -69,7 +64,7 @@ class NoLimitTests(Patcher):
         self.assertEqual(screen.notes, [])
 
 
-class SkipButtonReachableTests(Patcher):
+class SkipButtonReachableTests(PatchTestCase):
     """Removing the ceiling only works if the button is on screen.
 
     Drawn for real onto a surface rather than asserted against the condition in
@@ -123,7 +118,7 @@ class SkipButtonReachableTests(Patcher):
         self.assertFalse(self.drawn(self.counters()))
 
 
-class ThreadsPanelTests(Patcher):
+class ThreadsPanelTests(PatchTestCase):
     """Show Threads opens the model threads panel; its rows select a thread."""
 
     setUpClass = SkipButtonReachableTests.setUpClass
@@ -171,7 +166,7 @@ class ThreadsPanelTests(Patcher):
         self.assertFalse(screen.llm_threads_open)
 
 
-class LetterSchedulingTests(Patcher):
+class LetterSchedulingTests(PatchTestCase):
     """Writers sit once per turn."""
 
     def setUp(self):
@@ -198,7 +193,7 @@ class LetterSchedulingTests(Patcher):
         self.assertEqual(len(self.calls), 3)
         self.assertEqual((self.game.session.progress["letters"].completed, self.game.session.progress["letters"].total), (3, 3))
 
-class HangUpTests(Patcher):
+class HangUpTests(PatchTestCase):
     """Giving up has to end the request, not just stop waiting for it."""
 
     def batch(self, jobs, call=lambda job: job, **kw):
@@ -293,7 +288,7 @@ class HangUpTests(Patcher):
         self.assertEqual(live, [], "a dead connection was left on the list")
 
 
-class AffordabilityTests(Patcher):
+class AffordabilityTests(PatchTestCase):
     """A share too small to finish anything should go to somebody who can."""
 
     def setUp(self):
@@ -354,7 +349,7 @@ class AffordabilityTests(Patcher):
                          "nagged every turn about time that was never spent")
 
 
-class CallMeterTests(Patcher):
+class CallMeterTests(PatchTestCase):
     """The estimate has to come from somewhere real."""
 
     def setUp(self):
@@ -428,7 +423,7 @@ class CallMeterTests(Patcher):
         self.assertGreater(ai_handler.typical_call_seconds(), 15.0)
 
 
-class PlayerFirstTests(Patcher):
+class PlayerFirstTests(PatchTestCase):
     """192 proposals, one budget, and an arbitrary order deciding who is heard."""
 
     TASKS = [
@@ -477,7 +472,7 @@ class PlayerFirstTests(Patcher):
         self.assertEqual(order, [("B", "C"), ("C", "B"), ("B", "A"), ("A", "C")])
 
 
-class DiplomaticReplyRepairTests(Patcher):
+class DiplomaticReplyRepairTests(PatchTestCase):
     copied_text = "Our ministers expect your delegation to confirm the arrangements we discussed."
 
     def execute_reply(self, response, repair_response=None, missed_reason=""):
@@ -565,7 +560,7 @@ class DiplomaticReplyRepairTests(Patcher):
         self.assertIn("Rewrite failed", reply["llm_diagnostic"])
 
 
-class ModelBudgetOnlyBoundsModelWorkTests(Patcher):
+class ModelBudgetOnlyBoundsModelWorkTests(PatchTestCase):
     """A deadline for the model must not starve work the model never sees."""
 
     TASKS = PlayerFirstTests.TASKS

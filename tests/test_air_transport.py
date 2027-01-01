@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
+from tests import app_harness
 from unittest.mock import AsyncMock, Mock, patch
 
 from data import queries
@@ -813,12 +814,7 @@ class TransportTests(TransportFixture, unittest.TestCase):
         self.assertEqual(self.game.world.map_data, before)
 
 
-class TransportSaveSmokeTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        from tests import app_harness
-        cls.controller, cls.surface = app_harness.boot()
-
+class TransportSaveSmokeTests(app_harness.AppTestCase):
     def test_cargo_survives_actual_save_load_and_legacy_empty_defaults(self):
         install_transport_library(self)
         with tempfile.TemporaryDirectory() as directory:

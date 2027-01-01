@@ -254,12 +254,7 @@ class EditorResearchStateTests(unittest.TestCase):
         self.assertEqual(saved["default_research"], saved_map.world.default_research)
 
 
-class EditorResearchTreeTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class EditorResearchTreeTests(app_harness.MapTestCase):
     def setUp(self):
         self.tree = tech_tree()
         self.enterContext(patch.object(queries, "get_tech_tree", return_value=self.tree))

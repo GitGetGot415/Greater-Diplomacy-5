@@ -18,12 +18,7 @@ from tests import app_harness
 from data.session_state import LOCAL_PLAY, MAP_EDITOR
 
 
-class WarScreenTestCase(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class WarScreenTestCase(app_harness.MapTestCase):
     def setUp(self):
         self.surface = pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
 

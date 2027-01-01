@@ -541,12 +541,7 @@ class AirRealtimeTests(unittest.TestCase):
             self.assertEqual(host.world.nation_data["Leader"]["research"], research)
 
 
-class AirScreenTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class AirScreenTests(app_harness.MapTestCase):
     def setUp(self):
         self.research = self.controller.states["RESEARCH"]
         self.production = self.controller.states["PRODUCTION"]

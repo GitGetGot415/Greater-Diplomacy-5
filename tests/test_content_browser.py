@@ -6,27 +6,15 @@ from pathlib import Path
 import shutil
 import tempfile
 from types import SimpleNamespace
-import unittest
 from unittest import mock
 
 from tests import app_harness
+from tests.app_harness import button_named, click, key
 
 import pygame
 
 
-def key(code, text=""):
-    return pygame.event.Event(pygame.KEYDOWN, key=code, unicode=text, mod=0)
-
-
-def button_named(screen, text):
-    return next(element for element in screen.elements if getattr(element, "text", None) == text)
-
-
-class ContentBrowserTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-
+class ContentBrowserTests(app_harness.AppTestCase):
     def setUp(self):
         from data import constants as c
 
@@ -75,13 +63,6 @@ class ContentBrowserTests(unittest.TestCase):
                 ("SCENARIOS_HISTORICAL_DIR", self.new_game_screen, "Start Game"),
                 ("BASE_MAPS_DIR", lambda: self.map_screen(choosing_sources=True), "Create Map"))
 
-    def click(self, screen, button):
-        with mock.patch("pygame.mouse.get_pos", return_value=button.rect.center):
-            screen.handle_events([
-                pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=button.rect.center),
-                pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=button.rect.center),
-            ])
-
     def test_selection_starts_empty_and_clicking_selected_row_clears_it(self):
         self.bundle("Save")
         self.bundle("Map", "SCENARIOS_CUSTOM_DIR")
@@ -91,11 +72,11 @@ class ContentBrowserTests(unittest.TestCase):
                 self.assertIsNone(screen.selected_entry)
                 self.assertFalse(screen.selection_can_open)
                 self.assertIsNone(screen.open_button)
-                self.click(screen, button_named(screen, name))
+                click(screen, button_named(screen, name))
                 self.assertEqual(screen.selected_entry.name, name)
                 self.assertTrue(screen.selection_can_open)
                 self.assertIsNotNone(screen.open_button)
-                self.click(screen, button_named(screen, name))
+                click(screen, button_named(screen, name))
                 self.assertIsNone(screen.selected_entry)
                 self.assertFalse(screen.selection_can_open)
                 self.assertIsNone(screen.open_button)
@@ -107,10 +88,10 @@ class ContentBrowserTests(unittest.TestCase):
         for screen in self.library_screens():
             with self.subTest(screen=type(screen).__name__), \
                     mock.patch("ui.sound_effects.play_ui_sound") as sound:
-                self.click(screen, button_named(screen, "Alternate Scenarios"))
+                click(screen, button_named(screen, "Alternate Scenarios"))
                 sound.assert_called_once_with("select_category")
                 sound.reset_mock()
-                self.click(screen, button_named(screen, "Fixture"))
+                click(screen, button_named(screen, "Fixture"))
                 sound.assert_called_once_with("select_sub_category")
                 self.assertEqual(screen.selected_entry.name, "Fixture")
                 self.assertFalse(screen.done)
@@ -118,7 +99,7 @@ class ContentBrowserTests(unittest.TestCase):
     def test_random_scenario_category_plays_one_selection_sound(self):
         screen = self.new_game_screen()
         with mock.patch("ui.sound_effects.play_ui_sound") as sound:
-            self.click(screen, button_named(screen, "Random Scenario"))
+            click(screen, button_named(screen, "Random Scenario"))
         sound.assert_called_once_with("select_category")
         self.assertEqual(screen.next_state, "RANDOM_SETUP")
 
@@ -133,8 +114,8 @@ class ContentBrowserTests(unittest.TestCase):
         (path / "map_data.json").write_text(json.dumps({"land": {"owner": entry["country"]}}), encoding="utf-8")
         screen = self.new_game_screen()
         screen.set_sub_state("MAP_EDITOR")
-        self.click(screen, button_named(screen, "Recommended"))
-        self.click(screen, button_named(screen, "Start Game"))
+        click(screen, button_named(screen, "Recommended"))
+        click(screen, button_named(screen, "Start Game"))
         self.assertEqual(screen.next_state, "COUNTRY_SELECT")
 
         selector = Country_Select_Screen()
@@ -157,8 +138,8 @@ class ContentBrowserTests(unittest.TestCase):
         })
         screen = self.new_game_screen()
         screen.set_sub_state("MAP_EDITOR")
-        self.click(screen, button_named(screen, path.name))
-        self.click(screen, button_named(screen, "Start Game"))
+        click(screen, button_named(screen, path.name))
+        click(screen, button_named(screen, "Start Game"))
         self.assertEqual(screen.next_state, "MAP")
         with mock.patch.object(new_game.map_launch, "open_new_map_steps") as launch:
             self.assertIs(screen.prepare_map_steps(self.controller), launch.return_value)
@@ -171,17 +152,17 @@ class ContentBrowserTests(unittest.TestCase):
         with mock.patch.object(Random_Setup, "calculate_max_countries", return_value=50):
             screen = Random_Setup()
         with mock.patch("ui.sound_effects.play_ui_sound") as sound:
-            self.click(screen, button_named(screen, "Random Map"))
+            click(screen, button_named(screen, "Random Map"))
             sound.assert_called_once_with("select_sub_category")
             self.assertTrue(screen.procedural_world)
             sound.reset_mock()
             algorithm = next(item for item in screen.elements
                              if getattr(item, "text", "").startswith("Type: "))
-            self.click(screen, algorithm)
+            click(screen, algorithm)
             sound.assert_called_once_with("select_sub_category")
             self.assertEqual(screen.proc_type_index, 1)
             sound.reset_mock()
-            self.click(screen, button_named(screen, "Fixture Map"))
+            click(screen, button_named(screen, "Fixture Map"))
             sound.assert_called_once_with("select_sub_category")
             self.assertFalse(screen.procedural_world)
 
@@ -190,13 +171,13 @@ class ContentBrowserTests(unittest.TestCase):
         beta = self.bundle("Beta", modified=200)
         screen = self.save_screen()
         with mock.patch.object(screen, "load_specific_save") as load:
-            self.click(screen, button_named(screen, "Alpha"))
+            click(screen, button_named(screen, "Alpha"))
             load.assert_not_called()
             screen.handle_events([key(pygame.K_DOWN)])
             # Recently modified sorting puts Beta before Alpha.
             screen.handle_events([key(pygame.K_UP)])
             self.assertEqual(screen.selected_entry.path, str(beta))
-            self.click(screen, button_named(screen, "Load Game"))
+            click(screen, button_named(screen, "Load Game"))
         load.assert_called_once_with("Beta")
 
     def test_scenario_settings_views_the_selected_saves_rules_without_loading_or_writing(self):
@@ -212,17 +193,17 @@ class ContentBrowserTests(unittest.TestCase):
                 mock.patch.object(queries, "get_scenario_settings", side_effect=AssertionError("read setup preferences")), \
                 mock.patch.object(queries, "save_scenario_settings") as save, \
                 mock.patch.object(screen, "load_specific_save") as load:
-            self.click(screen, button_named(screen, "Recorded"))
+            click(screen, button_named(screen, "Recorded"))
             self.assertTrue(button_named(screen, "History").disabled)
-            self.click(screen, button_named(screen, "Scenario Settings"))
+            click(screen, button_named(screen, "Scenario Settings"))
             text = info.call_args.args[1]
             self.assertIn("Free Repairs: ON", text)
             self.assertIn("Fog of War: Extreme", text)
             self.assertIn("Days Per Turn: 13", text)
             self.assertIn("Units: Custom Overrides", text)
 
-            self.click(screen, button_named(screen, "Other"))
-            self.click(screen, button_named(screen, "Scenario Settings"))
+            click(screen, button_named(screen, "Other"))
+            click(screen, button_named(screen, "Scenario Settings"))
             text = info.call_args.args[1]
             self.assertIn("Free Repairs: OFF", text)
             self.assertIn("Fog of War: Off", text)
@@ -235,9 +216,9 @@ class ContentBrowserTests(unittest.TestCase):
 
         self.bundle("Older", meta={"date": {"total_turns": 7}})
         screen = self.save_screen()
-        self.click(screen, button_named(screen, "Older"))
+        click(screen, button_named(screen, "Older"))
         with mock.patch.object(dialogs, "show_info") as info:
-            self.click(screen, button_named(screen, "Scenario Settings"))
+            click(screen, button_named(screen, "Scenario Settings"))
         self.assertIn("unavailable", info.call_args.args[1])
         self.assertTrue(screen.selection_can_open)
 
@@ -257,7 +238,7 @@ class ContentBrowserTests(unittest.TestCase):
         with mock.patch.object(screen, "load_specific_save") as load:
             screen.activate_selected()
         load.assert_not_called()
-        self.click(screen, button_named(screen, "Clear"))
+        click(screen, button_named(screen, "Clear"))
         self.assertEqual(len(screen.filtered_entries), 2)
 
     def test_the_autosave_stays_first_and_has_its_own_color_in_every_sort_order(self):
@@ -279,7 +260,7 @@ class ContentBrowserTests(unittest.TestCase):
         self.bundle("beta", modified=200)
         screen = self.save_screen()
         self.assertEqual([entry.name for entry in screen.filtered_entries], ["beta", "Alpha"])
-        self.click(screen, button_named(screen, "beta"))
+        click(screen, button_named(screen, "beta"))
         screen.cycle_sort()
         self.assertEqual([entry.name for entry in screen.filtered_entries], ["Alpha", "beta"])
         self.assertEqual(screen.selected_entry.name, "beta")
@@ -303,7 +284,7 @@ class ContentBrowserTests(unittest.TestCase):
         for index in range(12):
             self.bundle(f"Save {index:02d}", meta={"scenario_metadata": {"description": "Details " * 150}})
         screen = self.save_screen()
-        self.click(screen, button_named(screen, "Save 00"))
+        click(screen, button_named(screen, "Save 00"))
         screen.draw(self.surface)
         with mock.patch("os.scandir", side_effect=AssertionError("Unexpected directory scan")), \
                 mock.patch.object(queries, "read_saved_content_summary", side_effect=AssertionError("Unexpected metadata read")):
@@ -365,14 +346,14 @@ class ContentBrowserTests(unittest.TestCase):
 
         self.bundle("Original")
         screen = self.save_screen()
-        self.click(screen, button_named(screen, "Original"))
+        click(screen, button_named(screen, "Original"))
         with mock.patch.object(dialogs, "ask_string") as ask:
-            self.click(screen, button_named(screen, "Rename"))
+            click(screen, button_named(screen, "Rename"))
         ask.call_args.args[2]("Renamed")
         self.assertEqual(screen.selected_entry.name, "Renamed")
         self.assertFalse((Path(self.constants.SAVES_DIR) / "Original").exists())
         with mock.patch.object(dialogs, "ask_yes_no") as ask:
-            self.click(screen, button_named(screen, "Delete…"))
+            click(screen, button_named(screen, "Delete…"))
         self.assertTrue((Path(self.constants.SAVES_DIR) / "Renamed").exists())
         ask.call_args.args[2](False)
         self.assertEqual(len(screen.entries), 1)
@@ -394,7 +375,7 @@ class ContentBrowserTests(unittest.TestCase):
         for label, target in (("New Map", "NEW_MAP"), ("Load Map", "SELECT_BASE_MAP")):
             menu = Map_Editor_Menu()
             menu.draw(self.surface)
-            self.click(menu, button_named(menu, label))
+            click(menu, button_named(menu, label))
             self.assertTrue(menu.done)
             self.assertEqual(menu.next_state, target)
         for use_key in (False, True):
@@ -402,7 +383,7 @@ class ContentBrowserTests(unittest.TestCase):
             if use_key:
                 menu.handle_back_key()
             else:
-                self.click(menu, button_named(menu, "Back"))
+                click(menu, button_named(menu, "Back"))
             self.assertTrue(menu.done)
             self.assertEqual(menu.next_state, "MENU")
 
@@ -420,7 +401,7 @@ class ContentBrowserTests(unittest.TestCase):
                 if use_key:
                     screen.handle_back_key()
                 else:
-                    self.click(screen, button_named(screen, "Back"))
+                    click(screen, button_named(screen, "Back"))
                 self.assertTrue(screen.done)
                 self.assertEqual(screen.next_state, "MAP_EDITOR_MENU")
 
@@ -434,22 +415,22 @@ class ContentBrowserTests(unittest.TestCase):
         screen = self.map_screen(choosing_sources=True)
         self.assertFalse(any(getattr(element, "text", None) == "Custom Maps" for element in screen.elements))
         screen.draw(self.surface)
-        self.click(screen, button_named(screen, "Base Maps"))
+        click(screen, button_named(screen, "Base Maps"))
         self.assertEqual(screen.sub_state, "BASE_MAPS")
         self.assertFalse(any(getattr(element, "text", None) == "Rename" for element in screen.elements))
         button_named(screen, "Data Refresh")
         screen.draw(self.surface)
         with mock.patch.object(screen, "start_editor_with_map") as edit:
-            self.click(screen, button_named(screen, "Base"))
+            click(screen, button_named(screen, "Base"))
             edit.assert_not_called()
-            self.click(screen, button_named(screen, "Create Map"))
+            click(screen, button_named(screen, "Create Map"))
         edit.assert_called_once_with("Base", self.constants.BASE_MAPS_DIR)
         screen.handle_back_key()
         self.assertEqual(screen.next_state, "MAP_EDITOR_MENU")
         screen = self.map_screen()
-        self.click(screen, button_named(screen, "Custom"))
+        click(screen, button_named(screen, "Custom"))
         with mock.patch.object(screen, "start_editor_with_map") as edit:
-            self.click(screen, button_named(screen, "Edit Map"))
+            click(screen, button_named(screen, "Edit Map"))
         edit.assert_called_once_with("Custom", self.constants.SCENARIOS_CUSTOM_DIR)
 
     def test_both_libraries_require_selection_and_launch_the_selected_path(self):
@@ -468,20 +449,20 @@ class ContentBrowserTests(unittest.TestCase):
                 self.assertFalse(any(getattr(element, "text", None) == action for element in screen.elements))
                 screen.handle_events([key(pygame.K_RETURN)])
                 self.assertFalse(screen.done)
-                self.click(screen, button_named(screen, name))
+                click(screen, button_named(screen, name))
                 self.assertFalse(screen.done)
                 self.assertTrue(button_named(screen, action).visible)
                 self.assertFalse(button_named(screen, action).disabled)
                 previous_button = screen.open_button
-                self.click(screen, button_named(screen, name))
+                click(screen, button_named(screen, name))
                 screen.update()
                 screen.draw(self.surface)
                 self.assertIsNone(screen.open_button)
                 self.assertNotIn(previous_button, screen.elements)
-                self.click(screen, previous_button)
+                click(screen, previous_button)
                 self.assertFalse(screen.done)
-                self.click(screen, button_named(screen, name))
-                self.click(screen, button_named(screen, action))
+                click(screen, button_named(screen, name))
+                click(screen, button_named(screen, action))
                 self.assertEqual(screen.selected_save_path, str(path))
                 self.assertEqual(screen.next_state, "MAP")
                 if editor:
@@ -502,7 +483,7 @@ class ContentBrowserTests(unittest.TestCase):
                 screen.handle_events([key(pygame.K_DOWN)])
                 self.assertIsNotNone(screen.selected_entry)
                 screen.search_field.text = "Same"
-                self.click(screen, button_named(screen, "Alternate Scenarios"))
+                click(screen, button_named(screen, "Alternate Scenarios"))
                 self.assertEqual(screen.search_field.text, "")
                 self.assertIsNone(screen.selected_entry)
                 self.assertEqual([entry.path for entry in screen.entries], [str(alternate)])
@@ -528,7 +509,7 @@ class ContentBrowserTests(unittest.TestCase):
                 go.assert_not_called()
                 (path / "meta.json").write_text(json.dumps({"scenario_metadata": {
                     "author": "Creator", "description": "Repaired"}}), encoding="utf-8")
-                self.click(screen, button_named(screen, "Refresh"))
+                click(screen, button_named(screen, "Refresh"))
                 self.assertTrue(screen.selection_can_open)
                 self.assertEqual(screen.summary_for(screen.selected_entry)["description"], "Repaired")
                 # Unknown metadata cannot replace browser validation fields.
@@ -582,10 +563,10 @@ class ContentBrowserTests(unittest.TestCase):
                 for label, _setting in screen.library_categories.values():
                     with self.subTest(screen=type(screen).__name__, category=label):
                         load.reset_mock()
-                        self.click(screen, button_named(screen, label))
+                        click(screen, button_named(screen, label))
                         self.assertIsNone(screen.detail_preview)
                         load.assert_not_called()
-                        self.click(screen, button_named(screen, "Scenario"))
+                        click(screen, button_named(screen, "Scenario"))
                         self.assertIsNotNone(screen.detail_preview)
                         load.assert_called_once()
                         self.assertTrue(screen.selection_can_open)
@@ -601,7 +582,7 @@ class ContentBrowserTests(unittest.TestCase):
                 screen.draw(self.surface)
                 with mock.patch("pygame.image.load", wraps=pygame.image.load) as load:
                     load.assert_not_called()
-                    self.click(screen, button_named(screen, "First"))
+                    click(screen, button_named(screen, "First"))
                     self.assertIsNotNone(screen.detail_preview)
                     self.assertEqual(load.call_count, 1)
                     with mock.patch("builtins.open", side_effect=AssertionError("Unexpected file read")):
@@ -611,12 +592,12 @@ class ContentBrowserTests(unittest.TestCase):
                         screen.cycle_sort()
                         with mock.patch("pygame.mouse.get_pos", return_value=screen.regions["details"].center):
                             screen.handle_events([pygame.event.Event(pygame.MOUSEWHEEL, y=-1, x=0)])
-                        self.click(screen, button_named(screen, "First"))
+                        click(screen, button_named(screen, "First"))
                         self.assertIsNone(screen.detail_preview)
-                        self.click(screen, button_named(screen, "First"))
+                        click(screen, button_named(screen, "First"))
                         self.assertIsNotNone(screen.detail_preview)
                     self.assertEqual(load.call_count, 1, load.call_args_list)
-                    self.click(screen, button_named(screen, "Second"))
+                    click(screen, button_named(screen, "Second"))
                     self.assertEqual(load.call_count, 2)
                     self.assertIsNotNone(screen.detail_preview)
 
@@ -629,11 +610,11 @@ class ContentBrowserTests(unittest.TestCase):
                     if contents is not None:
                         (directory / "terrain.png").write_bytes(contents)
                     screen = make_screen()
-                    self.click(screen, button_named(screen, name))
+                    click(screen, button_named(screen, name))
                     self.assertIsNone(screen.detail_preview)
                     self.assertTrue(screen.selection_can_open)
                     screen.draw(self.surface)
-                    self.click(screen, button_named(screen, action))
+                    click(screen, button_named(screen, action))
                     self.assertEqual(screen.next_state, "MAP")
                     self.assertEqual(screen.selected_save_path, str(directory))
 
@@ -642,16 +623,16 @@ class ContentBrowserTests(unittest.TestCase):
             with self.subTest(setting=setting):
                 directory = self.bundle("Map", setting)
                 screen = make_screen()
-                self.click(screen, button_named(screen, "Map"))
+                click(screen, button_named(screen, "Map"))
                 self.assertIsNone(screen.detail_preview)
                 terrain = directory / "terrain.png"
                 shutil.copyfile(self.constants.DEFAULT_FLAG_PATH, terrain)
                 screen.refresh_ui()
                 self.assertIsNone(screen.detail_preview)
-                self.click(screen, button_named(screen, "Refresh"))
+                click(screen, button_named(screen, "Refresh"))
                 self.assertIsNotNone(screen.detail_preview)
                 terrain.unlink()
-                self.click(screen, button_named(screen, "Refresh"))
+                click(screen, button_named(screen, "Refresh"))
                 self.assertIsNone(screen.detail_preview)
 
     def test_refresh_uses_live_directory_settings(self):
@@ -663,7 +644,7 @@ class ContentBrowserTests(unittest.TestCase):
                     path.mkdir()
                     (path / "map_data.json").write_text("{}", encoding="utf-8")
                     with mock.patch.object(self.constants, setting, replacement):
-                        self.click(screen, button_named(screen, "Refresh"))
+                        click(screen, button_named(screen, "Refresh"))
                         self.assertEqual([entry.path for entry in screen.entries], [str(path)])
                         screen.handle_events([key(pygame.K_DOWN)])
                         self.assertTrue(screen.selection_can_open)
@@ -671,15 +652,15 @@ class ContentBrowserTests(unittest.TestCase):
     def test_return_from_scenario_settings_preserves_category_and_selection(self):
         scenario = self.bundle("Alternate", "SCENARIOS_ALTERNATE_DIR")
         screen = self.new_game_screen()
-        self.click(screen, button_named(screen, "Alternate Scenarios"))
-        self.click(screen, button_named(screen, "Alternate"))
-        self.click(screen, button_named(screen, "Scenario Settings"))
+        click(screen, button_named(screen, "Alternate Scenarios"))
+        click(screen, button_named(screen, "Alternate"))
+        click(screen, button_named(screen, "Scenario Settings"))
         self.assertEqual(screen.next_state, "SCENARIO_SETTINGS")
         settings = object()
         screen.on_enter(SimpleNamespace(states={"SCENARIO_SETTINGS": settings}), settings)
         self.assertEqual(screen.sub_state, "ALTERNATE")
         self.assertEqual(screen.selected_entry.path, str(scenario))
-        self.click(screen, button_named(screen, "Random Scenario"))
+        click(screen, button_named(screen, "Random Scenario"))
         self.assertEqual(screen.next_state, "RANDOM_SETUP")
 
     def test_library_search_enter_and_escape_follow_shared_browser_navigation(self):
@@ -709,7 +690,7 @@ class ContentBrowserTests(unittest.TestCase):
                 (self.map_screen(), self.constants.SCENARIOS_CUSTOM_DIR, self.constants.MAP_ARCHIVE_EXTENSIONS)):
             with self.subTest(screen=type(screen).__name__), \
                     mock.patch.object(file_exchange, "import_zip_to_dir") as import_zip:
-                self.click(screen, button_named(screen, "Import"))
+                click(screen, button_named(screen, "Import"))
                 args = import_zip.call_args.args
                 self.assertEqual(args[:3], (screen, directory, extensions))
                 self.bundle("Imported", "SAVES_DIR" if directory == self.constants.SAVES_DIR else "SCENARIOS_CUSTOM_DIR")
@@ -726,8 +707,8 @@ class ContentBrowserTests(unittest.TestCase):
                                          (self.map_screen(), custom, self.constants.MAP_ARCHIVE_EXTENSIONS)):
             with self.subTest(screen=type(screen).__name__), \
                     mock.patch.object(file_exchange, "export_dir_as_zip") as export:
-                self.click(screen, button_named(screen, path.name))
-                self.click(screen, button_named(screen, "Export"))
+                click(screen, button_named(screen, path.name))
+                click(screen, button_named(screen, "Export"))
                 export.assert_called_once_with(str(path), path.name, extensions, game_state=screen)
 
     def test_browse_opens_a_game_or_editor_map_outside_the_default_library(self):
@@ -740,7 +721,7 @@ class ContentBrowserTests(unittest.TestCase):
             with self.subTest(screen=type(screen).__name__), \
                     mock.patch.object(pickers, "open_file_browser") as browser, \
                     mock.patch.object(screen, "go_to") as go:
-                self.click(screen, button_named(screen, "Browse..."))
+                click(screen, button_named(screen, "Browse..."))
                 self.assertEqual(browser.call_args.kwargs["mode"], "select_folder")
                 go.assert_not_called()
                 browser.call_args.kwargs["on_result"](str(outside))
@@ -763,7 +744,7 @@ class ContentBrowserTests(unittest.TestCase):
                     mock.patch.object(dialogs, "show_error") as error, \
                     mock.patch.object(dialogs, "ask_yes_no", side_effect=lambda *args, **options: args[2](True)) as ask, \
                     mock.patch.object(screen, "go_to") as go:
-                self.click(screen, button_named(screen, "Browse..."))
+                click(screen, button_named(screen, "Browse..."))
                 picked = browser.call_args.kwargs["on_result"]
                 picked(None)
                 error.assert_not_called()
@@ -868,7 +849,7 @@ class ContentBrowserTests(unittest.TestCase):
             with self.subTest(payload=payload):
                 (path / "meta.json").write_text(payload, encoding="utf-8")
                 screen = self.save_screen()
-                self.click(screen, button_named(screen, path.name))
+                click(screen, button_named(screen, path.name))
                 self.assertTrue(screen.selection_error)
                 with mock.patch.object(screen, "load_specific_save") as load:
                     screen.activate_selected()
@@ -915,7 +896,7 @@ class ContentBrowserTests(unittest.TestCase):
             loaded_paths.clear()
             browser = self.new_game_screen()
             browser.set_sub_state("MAP_EDITOR")
-            self.click(browser, button_named(browser, "Preview Map"))
+            click(browser, button_named(browser, "Preview Map"))
             self.assertIsNotNone(browser.detail_preview)
             self.assertEqual(loaded_paths, [str(directory / "terrain.png")])
 

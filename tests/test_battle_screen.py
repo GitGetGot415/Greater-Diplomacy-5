@@ -26,7 +26,7 @@ from tests.stub_map_screen import state_owner
 from data.session_state import LOCAL_PLAY, REALTIME
 
 
-class BattleScreenTestCase(unittest.TestCase):
+class BattleScreenTestCase(app_harness.MapTestCase):
     """A real province, with a three-lane fight forced onto it.
 
     A and B are allies, so they share one side. X and Y are at war with the pair
@@ -34,11 +34,6 @@ class BattleScreenTestCase(unittest.TestCase):
     is what gives the player two lanes to choose between and the tile a third
     they are only watching.
     """
-
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-        cls.map = app_harness.boot_map()
 
     def setUp(self):
         game_map = self.map

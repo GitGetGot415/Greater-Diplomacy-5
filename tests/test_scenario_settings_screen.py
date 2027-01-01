@@ -8,11 +8,7 @@ from data import queries
 from tests import app_harness
 
 
-class FogOfWarSliderTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-
+class FogOfWarSliderTests(app_harness.AppTestCase):
     def setUp(self):
         from screens.setup.scenario_settings import FOG_STEPS, Scenario_Settings
         self.steps = dict(FOG_STEPS)
@@ -51,11 +47,7 @@ class FogOfWarSliderTests(unittest.TestCase):
                          (queries.get_scenario_flag("fog_of_war", {}), c.DEFAULT_FOG_OF_WAR_STRENGTH))
 
 
-class RuleToggleTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-
+class RuleToggleTests(app_harness.AppTestCase):
     def setUp(self):
         from screens.setup.scenario_settings import RESET_ROW_Y, TOGGLE_ROWS, Scenario_Settings
         self.rows, self.footer_top = TOGGLE_ROWS, RESET_ROW_Y
@@ -82,11 +74,7 @@ class RuleToggleTests(unittest.TestCase):
         self.assertLess(self.screen.rules_panel_rect.bottom, self.footer_top)
 
 
-class AiSectionTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-
+class AiSectionTests(app_harness.AppTestCase):
     def setUp(self):
         from screens.setup.scenario_settings import Scenario_Settings
         self.enterContext(mock.patch.object(queries, "get_scenario_settings", return_value=None))

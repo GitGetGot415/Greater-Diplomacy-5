@@ -14,12 +14,14 @@ accident that happens to hold.
 
 import asyncio
 import unittest
+from tests import app_harness
 from unittest import mock
 
 import data.constants as c
 from data import queries
 from map_logic.ai import ai_tuning
 from map_logic.diplomacy import deal, diplomacy_messages as dm
+from tests.ai_fixtures import PatchTestCase
 from tests.diplomacy_fixtures import trade_terms
 from tests.stub_map_screen import StubMapScreen
 from tests.test_ai_responses import lines_for
@@ -414,7 +416,7 @@ class TradeWordingTests(unittest.TestCase):
         self.assertIn("400 Materials", lines[0])
 
 
-class EndToEndMarkingTests(unittest.TestCase):
+class EndToEndMarkingTests(PatchTestCase):
     """The flag has to survive the whole path, not just send_message.
 
     It is set where the text is authored and then rides in `pending_diplomacy`
@@ -423,16 +425,6 @@ class EndToEndMarkingTests(unittest.TestCase):
     middle, which is where a line the model wrote used to become
     indistinguishable from the table's.
     """
-
-    def patch(self, module, name, value):
-        original = getattr(module, name)
-        setattr(module, name, value)
-        self.addCleanup(lambda: setattr(module, name, original))
-
-    def set_mode(self, mode, immersion="LITE"):
-        from map_logic.ai import ai_settings
-        self.patch(ai_settings, "get_ai_mode", lambda m=mode: m)
-        self.patch(ai_settings, "get_ai_immersion_level", lambda i=immersion: i)
 
     def run_turn(self):
         from map_logic.ai import ai_diplomacy
@@ -597,14 +589,8 @@ class WarDeclarationTests(unittest.TestCase):
                         f"both sides used the same words: {weaker & stronger}")
 
 
-class OverviewTests(unittest.TestCase):
+class OverviewTests(app_harness.MapTestCase):
     """The spectator's table, built from a real map."""
-
-    @classmethod
-    def setUpClass(cls):
-        from tests import app_harness
-        app_harness.boot()
-        cls.map = app_harness.boot_map()
 
     def build(self):
         """Runs open_spectator_messages and captures what it would show."""

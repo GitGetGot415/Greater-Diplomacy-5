@@ -8,12 +8,7 @@ from data import queries
 from tests import app_harness
 
 
-class RealtimeFogTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class RealtimeFogTests(app_harness.MapTestCase):
     def test_fog_rebuilds_after_lobby_country_assignment(self):
         """Scenario loading suppresses fog until country selection has ended."""
         game_map = self.map

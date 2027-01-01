@@ -59,11 +59,7 @@ class CombatBubbleRecordCacheTests(unittest.TestCase):
         self.assertEqual(predictions.call_count, 2)
 
 
-class SymbolCacheTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-
+class SymbolCacheTests(app_harness.AppTestCase):
     def setUp(self):
         symbol_loader.clear_caches()
         self.name = next(iter(symbol_loader.SYMBOLS))
@@ -152,11 +148,7 @@ class SymbolCacheTests(unittest.TestCase):
         self.assertIn("Defense Bubble", symbol_loader.SYMBOLS)
 
 
-class FilenameDrivenUnitArtTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-
+class FilenameDrivenUnitArtTests(app_harness.AppTestCase):
     def _filename(self, unit_name, country):
         resolved = symbol_loader.resolve(unit_name, "hanskolmer", country)
         self.assertIsNotNone(resolved)
@@ -446,11 +438,7 @@ class CombatDisplayTests(unittest.TestCase):
                 {"owner": "B"}, "A", nation_data, forces),
             queries.COMBAT_LOCATION_OFFENSE)
 
-class UnitBoxCacheTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-
+class UnitBoxCacheTests(app_harness.AppTestCase):
     def setUp(self):
         unit_boxes.UNIT_BOXES.clear()
 
@@ -486,11 +474,7 @@ class UnitBoxCacheTests(unittest.TestCase):
         self.assertEqual(len(unit_boxes.UNIT_BOXES), 1)
 
 
-class CompactArmyIconCacheTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-
+class CompactArmyIconCacheTests(app_harness.AppTestCase):
     def setUp(self):
         unit_boxes.UNIT_BOXES.clear()
         grid_size = c.ARMY_CUSTOM_SYMBOL_SIZE
@@ -540,14 +524,9 @@ class CompactArmyIconCacheTests(unittest.TestCase):
                 self.assertIs(edited, self.icon(army))
 
 
-class CullingTests(unittest.TestCase):
+class CullingTests(app_harness.MapTestCase):
     """A province is culled by its centre, but what is drawn hangs off that
     centre, so the margin has to cover the overhang."""
-
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-        cls.map = app_harness.boot_map()
 
     def setUp(self):
         # boot_map's Map is shared with every other module in the suite, so put

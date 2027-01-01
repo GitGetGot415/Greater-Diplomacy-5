@@ -185,11 +185,7 @@ class BuildingStatPersistenceTests(unittest.TestCase):
         self.assertEqual(driver.snapshot()["scenario_settings"]["map_defaults"], MAP_DEFAULTS)
 
 
-class BuildingStatEditorTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-
+class BuildingStatEditorTests(app_harness.AppTestCase):
     def setUp(self):
         directory = self.enterContext(tempfile.TemporaryDirectory())
         path = Path(directory, "buildings.json")

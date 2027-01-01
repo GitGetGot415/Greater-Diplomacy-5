@@ -199,11 +199,7 @@ class SpectatorCountryRemovalTests(unittest.TestCase):
             self.assertFalse(self.remove(target))
 
 
-class SpectatorRemovalControlTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-
+class SpectatorRemovalControlTests(app_harness.AppTestCase):
     def setUp(self):
         self.game = game()
         self.enterContext(mock.patch.object(spectator_controls, "_refresh_country_removal"))

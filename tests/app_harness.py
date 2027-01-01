@@ -17,6 +17,7 @@ missing-attribute regressions. Getting there needs three things arranged first:
 
 import os
 import sys
+import unittest
 from unittest.mock import patch
 
 os.environ.setdefault("SDL_VIDEODRIVER", "dummy")
@@ -126,6 +127,43 @@ def boot_map():
 
     _map = game_map
     return game_map
+
+
+class AppTestCase(unittest.TestCase):
+    """Tests that use the real application's screens."""
+    @classmethod
+    def setUpClass(cls):
+        cls.controller, cls.surface = boot()
+
+
+class MapTestCase(AppTestCase):
+    """Tests that also use the loaded scenario map."""
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.map = boot_map()
+
+
+def key(code, text=""):
+    import pygame
+    return pygame.event.Event(pygame.KEYDOWN, key=code, unicode=text, mod=0)
+
+
+def wheel(y):
+    import pygame
+    return pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=y, flipped=False, precise_x=0.0, precise_y=float(y))
+
+
+def button_named(screen, text):
+    return next(element for element in screen.elements if getattr(element, "text", None) == text)
+
+
+def click(screen, button):
+    """Press and release on a button. Scrolling rows check the pointer position before they accept a click."""
+    import pygame
+    with patch("pygame.mouse.get_pos", return_value=button.rect.center):
+        screen.handle_events([pygame.event.Event(kind, button=1, pos=button.rect.center)
+                              for kind in (pygame.MOUSEBUTTONDOWN, pygame.MOUSEBUTTONUP)])
 
 
 from contextlib import contextmanager, ExitStack

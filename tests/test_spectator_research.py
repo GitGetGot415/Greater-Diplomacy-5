@@ -454,12 +454,7 @@ class SubjectTests(unittest.TestCase):
         self.assertFalse(self.screen.can_edit)
 
 
-class PickerTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class PickerTests(app_harness.MapTestCase):
     def setUp(self):
         for name, value in (("player_country", "Spectator"), ("mode", LOCAL_PLAY),
                             ("tactical_mode", False), ("viewing_research_country", ""),

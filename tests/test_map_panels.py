@@ -248,12 +248,7 @@ class RelationIndicatorTests(unittest.TestCase):
             draw_breakdown.assert_not_called()
 
 
-class ExitConfirmationTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class ExitConfirmationTests(app_harness.MapTestCase):
     def setUp(self):
         self.enterContext(app_harness.patch_map(self.map, done=False, next_state=None, diplomatic_popups=[]))
         self.parent = modal_stack.active()

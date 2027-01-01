@@ -10,6 +10,7 @@ import data.constants as c
 from data import queries
 from screens.menus import music_player
 from screens.menus.music_player import Music_Player, NEW_ALBUM_LABEL
+from tests.app_harness import click
 
 
 class AlbumFolderTests(unittest.TestCase):
@@ -357,14 +358,6 @@ class AlbumTileTests(unittest.TestCase):
             player.delete_album("Mine")
         delete.assert_not_called()
         show_error.assert_called_once()
-
-
-def click(screen, button):
-    # Scrolling rows check the pointer position before they accept a click.
-    with mock.patch("pygame.mouse.get_pos", return_value=button.rect.center):
-        screen.handle_events([
-            pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=button.rect.center),
-            pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=button.rect.center)])
 
 
 class TacticalSongsScreenTests(unittest.TestCase):

@@ -40,11 +40,7 @@ PROTOCOL = (
 )
 
 
-class ControllerConstructionTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-
+class ControllerConstructionTests(app_harness.AppTestCase):
     def test_cached_harness_recovers_after_another_test_resizes_the_display(self):
         from ui import dialogs
 

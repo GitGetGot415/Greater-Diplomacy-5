@@ -5,6 +5,7 @@ import math
 import os
 import tempfile
 import unittest
+from tests import app_harness
 from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -2062,12 +2063,7 @@ class GroupAirMissionSelectionTests(unittest.TestCase):
 
 
 @fast_tournament_crypto()
-class AirAppSmokeTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        from tests import app_harness
-        cls.controller, cls.surface = app_harness.boot()
-
+class AirAppSmokeTests(app_harness.AppTestCase):
     def setUp(self):
         install_air_fixture(self)
 

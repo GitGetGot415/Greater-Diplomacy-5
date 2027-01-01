@@ -25,12 +25,8 @@ def nation(**overrides):
     return data
 
 
-class BlockedCountryActionTests(unittest.TestCase):
+class BlockedCountryActionTests(app_harness.AppTestCase):
     """Every grey button on the country menu carries the NO mark with its reason."""
-
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
 
     def setUp(self):
         self.game = StubMapScreen(["A", "B", "C"], human_players=["A"])

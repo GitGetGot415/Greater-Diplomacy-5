@@ -188,11 +188,7 @@ class PrepareMapTests(unittest.TestCase):
         self.assertIs(self.app.states["MAP"], game_map)
 
 
-class ScreenHookTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, _ = app_harness.boot()
-
+class ScreenHookTests(app_harness.AppTestCase):
     def test_a_cancelled_map_keeps_the_active_screen(self):
         controller = self.controller
         original = controller.active_state

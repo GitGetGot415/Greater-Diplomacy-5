@@ -22,12 +22,7 @@ from screens.game import deal_screen
 from tests import app_harness
 
 
-class DealScreenTestCase(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class DealScreenTestCase(app_harness.MapTestCase):
     def setUp(self):
         from map_logic.diplomacy.war_actions import link_war
 

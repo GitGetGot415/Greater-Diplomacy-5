@@ -12,6 +12,7 @@ import pygame
 
 import data.constants as c
 from tests import app_harness
+from tests.app_harness import button_named
 
 COLORS = {"A": (200, 20, 20), "B": (20, 20, 200)}
 LEFT, RIGHT = (1, 0, 0), (2, 0, 0)
@@ -60,15 +61,7 @@ def strip_map(owned, count=4):
          for turn, first in enumerate(owned)}, provinces, id_map, False)
 
 
-def button_named(screen, text):
-    return next(element for element in screen.elements if getattr(element, "text", None) == text)
-
-
-class TimelapseTestCase(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-
+class TimelapseTestCase(app_harness.AppTestCase):
     def setUp(self):
         gaps = mock.patch.object(c, "SHOW_PROVINCE_GAPS", True)
         gaps.start()

@@ -18,6 +18,7 @@ import unittest
 
 
 from map_logic.ai import ai_diplomacy, ai_llm_runner
+from tests.ai_fixtures import PatchTestCase
 from tests.stub_map_screen import MapDouble
 
 
@@ -180,18 +181,13 @@ class ThreadedOutcomeTests(unittest.TestCase):
         self.assertEqual(sorted(fell_back), [1, 2])
 
 
-class StampTests(unittest.TestCase):
+class StampTests(PatchTestCase):
     """The rotation is only fair if something actually writes the stamp.
 
     _longest_waiting_first reads llm_last_turn; the proactive LLM pass is
     the only thing that sets it, so testing the sort alone proves nothing about
     whether the queue ever moves.
     """
-
-    def patch(self, module, name, value):
-        original = getattr(module, name)
-        setattr(module, name, value)
-        self.addCleanup(lambda: setattr(module, name, original))
 
     def run_pass(self, reply):
         from map_logic.ai import ai_candidates as ac, ai_handler, ai_settings

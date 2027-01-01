@@ -16,13 +16,14 @@ import data.constants as c
 from map_logic.ai import ai_tuning
 from data import queries
 from map_logic.ai import (ai_candidates as ac, ai_diplomacy, ai_director, ai_handler,
-                          ai_letters, ai_opinion, ai_settings, ai_world)
+                          ai_letters, ai_opinion, ai_world)
 from map_logic.diplomacy import deal, peace_scope
+from tests.ai_fixtures import PatchTestCase
 from tests.stub_map_screen import StubMapScreen
 from tests.test_ai_responses import lines_for
 
 
-class LetterTestCase(unittest.TestCase):
+class LetterTestCase(PatchTestCase):
     def setUp(self):
         def forbidden(*args, **kwargs):
             raise AssertionError("test attempted a real network call")
@@ -37,15 +38,6 @@ class LetterTestCase(unittest.TestCase):
         self.game = StubMapScreen(["A", "B", "C"], human_players=[])
         self.game.session.force_skip_llm = False
         self.prompts = []
-
-    def patch(self, module, name, value):
-        original = getattr(module, name)
-        setattr(module, name, value)
-        self.addCleanup(lambda: setattr(module, name, original))
-
-    def set_mode(self, mode, immersion):
-        self.patch(ai_settings, "get_ai_mode", lambda m=mode: m)
-        self.patch(ai_settings, "get_ai_immersion_level", lambda i=immersion: i)
 
     def set_friendly_relations(self, nation, other):
         world = self.game.world

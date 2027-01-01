@@ -14,19 +14,10 @@ from unittest import mock
 import pygame
 
 from tests import app_harness
+from tests.app_harness import wheel
 
 
-def wheel(y):
-    return pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=y, flipped=False,
-                              precise_x=0.0, precise_y=float(y))
-
-
-class EditorScreenSmokeTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class EditorScreenSmokeTests(app_harness.MapTestCase):
     def setUp(self):
         self.surface.fill((0, 0, 0))
 
