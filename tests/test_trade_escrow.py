@@ -209,12 +209,17 @@ class ServerPaymentTests(unittest.TestCase):
             for label, draft in self.drafts(amount):
                 with self.subTest(label=label, amount=amount):
                     driver.validate_draft("A", [{"type": "country_diplomacy", **draft}])
-        for amount in (0, -1, largest + 1, 10 ** 400, 5.0, float("inf"), "abc", True, None):
+        for amount in (0, -1, largest + 1, 10 ** 400, 5.0, "abc", True, None):
             for label, draft in self.drafts(amount):
                 with self.subTest(label=label, amount=amount):
                     with self.assertRaises(RealtimeError) as caught:
                         driver.validate_draft("A", [{"type": "country_diplomacy", **draft}])
                     self.assertEqual(str(caught.exception), deal.amount_problem(amount))
+        for amount in (float("inf"), float("nan")):
+            old_terms = {"pending": {"B": {"action": "TRADE", "message": "", "parameters": {"give_materials": amount}}}}
+            for label, draft in (*self.drafts(amount), ("old terms", old_terms)):
+                with self.subTest(label=label, amount=amount), self.assertRaises(RealtimeError):
+                    driver.validate_draft("A", [{"type": "country_diplomacy", **draft}])
         for label, draft in self.drafts(1):
             offer = next(iter(draft.values()))["B"]
             for clauses in (None, "abc", ["abc"]):

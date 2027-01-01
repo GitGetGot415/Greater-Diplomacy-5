@@ -375,6 +375,23 @@ class TournamentMoveTests(unittest.TestCase):
             self.assertEqual(request["parameters"], trade_terms("Leader", "Outsider", give_materials=30))
             self.assertEqual(host.world.nation_data["Leader"]["at_war_with"], ["Outsider"])
 
+    def test_an_older_trade_with_an_impossible_amount_rejects_only_its_own_move(self):
+        for amount in (float("inf"), float("nan"), 10 ** 400, 10 ** c.DEAL_MAX_AMOUNT_DIGITS):
+            with self.subTest(amount=amount), tempfile.TemporaryDirectory() as directory:
+                host = Host()
+                paths = []
+                for country_id, materials in (("Leader", amount), ("Member", 30)):
+                    command = {"type": "country_diplomacy", "pending": {
+                        "Outsider": {"action": "TRADE", "message": "", "parameters": {"give_materials": materials}}}}
+                    move = self.player_data(host, country_id=country_id, player_intents=[command])
+                    paths.append(self.write_move(directory, f"{country_id}.gd5move", country_id, move))
+                result = self.import_moves(host, paths)
+                self.assertEqual(result["loaded_countries"], ["Member"], result["rejections"])
+                self.assertEqual(len(result["rejections"]), 1)
+                self.assertFalse(diplomacy_messages.get_pending(host.world.nation_data, "Leader", "Outsider"))
+                self.assertEqual(diplomacy_messages.get_pending(host.world.nation_data, "Member", "Outsider")["parameters"],
+                                 trade_terms("Member", "Outsider", give_materials=30))
+
     def test_response_references_are_checked_before_applying_intents(self):
         from map_logic.diplomacy import diplomacy_messages
         for correct in (True, False):

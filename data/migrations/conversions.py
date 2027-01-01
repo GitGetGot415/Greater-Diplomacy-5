@@ -9,6 +9,7 @@ when the scenario has selected its libraries. research.py and queries.refresh_un
 """
 
 import base64
+import math
 import re
 import uuid
 from functools import partial
@@ -176,10 +177,11 @@ def convert_history_turn(snapshot, map_data):
     _recover_integrated_release_sources(nation_data, map_data, snapshot.get("provinces", {}))
 
 
-def _trade_terms(terms, proposer, target):
+def _trade_terms(terms, proposer, target, *, player_input=False):
     """Give the older {give_materials, take_fuel, puppet_state} trade fields as a deal.
 
     The keys are from the proposer's point of view. Other terms stay unchanged.
+    A save loses a payment that is not a finite number. Player input with one is refused.
     """
     # The diplomacy package also uses migrations through the save and query modules.
     from map_logic.diplomacy import deal
@@ -190,7 +192,9 @@ def _trade_terms(terms, proposer, target):
     clauses = []
     for key, (way, resource) in amounts.items():
         amount = terms.get(key)
-        if type(amount) in (int, float) and amount >= 1:
+        if player_input and type(amount) is float:
+            number(amount, f"trade.{key}")
+        if type(amount) in (int, float) and 1 <= amount < math.inf:
             giver, receiver = (proposer, target) if way == "give" else (target, proposer)
             clauses.append(deal.resources_clause(giver, receiver, resource, amount))
     puppet_state = terms.get("puppet_state") or "NONE"
@@ -242,14 +246,14 @@ def _convert_diplomatic_terms(nation_data):
             message["parameters"] = _trade_terms(message["parameters"], proposer, target)
 
 
-def _convert_draft_terms(country, pending, responses):
+def _convert_draft_terms(country, pending, responses, *, player_input=False):
     """Convert the trade terms on one country's offers and answers. An answer copies the other side's offer."""
     for target, request in pending.items():
         if isinstance(request, dict) and "parameters" in request:
-            request["parameters"] = _trade_terms(request["parameters"], country, target)
+            request["parameters"] = _trade_terms(request["parameters"], country, target, player_input=player_input)
     for proposer, response in responses.items():
         if isinstance(response, dict) and "parameters" in response:
-            response["parameters"] = _trade_terms(response["parameters"], proposer, country)
+            response["parameters"] = _trade_terms(response["parameters"], proposer, country, player_input=player_input)
 
 
 def _convert_legacy_notices(nation_data):
@@ -404,7 +408,7 @@ def convert_move(player_data, unit_library=None):
             _custom_production_units(command, rename, command_path, player_input=True)
         elif kind == "country_diplomacy" and isinstance(player_data.get("country_id"), str):
             _convert_draft_terms(player_data["country_id"], container(command, "pending", dict, command_path),
-                                 container(command, "responses", dict, command_path))
+                                 container(command, "responses", dict, command_path), player_input=True)
         elif kind == "country_appearance":
             convert_appearance_images(container(command, "appearance", dict, command_path))
         elif kind == "puppet_draft" and isinstance(command.get("appearances"), dict):

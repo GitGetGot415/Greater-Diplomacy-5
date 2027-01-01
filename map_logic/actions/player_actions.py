@@ -746,7 +746,7 @@ class PlayerActions:
             if "parameters" not in info:
                 return
             try:
-                encoded = json.dumps(info["parameters"], separators=(",", ":"))
+                encoded = json.dumps(info["parameters"], separators=(",", ":"), allow_nan=False)
             except (TypeError, ValueError) as exc:
                 raise PlayerActionError("Invalid diplomacy terms.") from exc
             if len(encoded) > 50_000:

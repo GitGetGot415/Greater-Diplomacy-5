@@ -53,6 +53,12 @@ class TradeTermsTests(unittest.TestCase):
                 self.assertEqual(nations["A"]["pending_diplomacy"]["B"]["parameters"],
                                  trade_terms("A", "B", give_fuel=1, puppet=subject))
 
+    def test_a_save_drops_a_payment_that_is_not_finite_and_keeps_the_rest(self):
+        for amount in (float("inf"), float("nan")):
+            with self.subTest(amount=amount):
+                nations = converted(A=country(pending_diplomacy={"B": {"action": "TRADE", "parameters": {**FLAT, "give_materials": amount}}}), B=country())
+                self.assertEqual(nations["A"]["pending_diplomacy"]["B"]["parameters"], trade_terms("A", "B", take_fuel=200))
+
     def test_a_tournament_move_converts_its_trade_terms(self):
         move = {"country_id": "A", "player_intents": [{
             "type": "country_diplomacy", "pending": {"B": {"action": "TRADE", "parameters": dict(FLAT)}},
