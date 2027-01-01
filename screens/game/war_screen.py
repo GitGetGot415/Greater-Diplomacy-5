@@ -22,7 +22,7 @@ class Declare_War_Screen(MapOverlayScreen):
 
         has_wg = queries.has_wargoal(map_screen.session.player_country, target_nation, map_screen.world.nation_data, map_screen.world.map_data)
 
-        cb_required = queries.get_scenario_flag("casus_belli_required", c.DEFAULT_CASUS_BELLI, map_screen.world.scenario_settings)
+        cb_required = queries.get_scenario_flag("casus_belli_required", map_screen.world.scenario_settings)
 
         # Spectator / Override catch: if it's the spectator, let them force it anyway
         if map_screen.session.player_country == "Spectator":

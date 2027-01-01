@@ -51,7 +51,7 @@ class ActionDefinition:
     message_category: str = "DIPLOMACY"
     display_name: str | None = None
     short_name: str | None = None
-    scenario_rule: tuple[str, bool, str] | None = None
+    scenario_rule: tuple[str, str] | None = None
     offer_name: str | None = None
 
 
@@ -149,8 +149,7 @@ def _check_peace(context, sender, target, action_type, nation_data, sender_data,
 def _factions_disabled(context):
     # Local import: avoids a circular import with data.queries.
     from data import queries
-    return queries.get_scenario_flag("disable_factions", c.DEFAULT_DISABLE_FACTIONS,
-                                     world_for(context).scenario_settings)
+    return queries.get_scenario_flag("disable_factions", world_for(context).scenario_settings)
 
 def _check_faction_invite(context, sender, target, action_type, nation_data, sender_data, target_data):
     # Local import: avoids a circular import with data.queries.
@@ -321,7 +320,7 @@ ACTION_DEFINITIONS = {
     ),
     "GUARANTEE": ActionDefinition(
         "unilateral", "send", _check_guarantee, message_category="GUARANTEE", display_name="Guarantee Independence",
-        scenario_rule=("allow_guarantees", c.DEFAULT_ALLOW_GUARANTEES, "Guarantees are disabled in this scenario."),
+        scenario_rule=("allow_guarantees", "Guarantees are disabled in this scenario."),
         send_handler="_send_guarantee",
         lite_response="INDEPENDENCE_GUARANTEED",
         unilateral_notice="{sender} now guarantees our independence!",
@@ -406,7 +405,7 @@ ACTION_DEFINITIONS = {
     ),
     "SEND_MILITARY_ATTACHE": ActionDefinition(
         "bilateral", "reply", _check_send_military_attache, message_category="ATTACHÉ", display_name="Send Military Attaché",
-        scenario_rule=("allow_military_attaches", c.DEFAULT_ALLOW_MILITARY_ATTACHES, "Military attachés are disabled in this scenario."),
+        scenario_rule=("allow_military_attaches", "Military attachés are disabled in this scenario."),
         acceptance_effect="_accept_military_attache",
         announcement="We request to send a military attaché to observe your war.",
         offer_name="military attaché request",
@@ -415,7 +414,7 @@ ACTION_DEFINITIONS = {
     ),
     "SEND_VOLUNTEERS": ActionDefinition(
         "bilateral", "reply", _check_existing, message_category="VOLUNTEERS",
-        scenario_rule=("allow_volunteers", c.DEFAULT_ALLOW_VOLUNTEERS, "Volunteers are disabled in this scenario."),
+        scenario_rule=("allow_volunteers", "Volunteers are disabled in this scenario."),
         send_handler="_send_volunteer_offer", acceptance_effect="_accept_volunteers",
         announcement="We offer volunteer divisions for your war.",
         offer_name="volunteer offer",
@@ -467,8 +466,8 @@ def turned_off_reason(action, scenario_settings):
     rule = ACTION_DEFINITIONS[action].scenario_rule
     if rule is None:
         return ""
-    key, default, reason = rule
-    return "" if queries.get_scenario_flag(key, default, scenario_settings) else reason
+    key, reason = rule
+    return "" if queries.get_scenario_flag(key, scenario_settings) else reason
 
 
 def availability(context, sender, target, action, *, phase="draft", scripted=False, responses=None, allow_member_disband=False):

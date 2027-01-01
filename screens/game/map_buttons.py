@@ -674,14 +674,14 @@ def _build_general_buttons(map_screen):
         if not focus_trees.has_trees(map_screen.world):
             return
         enabled = queries.toggle_scenario_flag(
-            map_screen.world.scenario_settings, "use_focus_trees", c.DEFAULT_USE_FOCUS_TREES, persist=False)
+            map_screen.world.scenario_settings, "use_focus_trees", persist=False)
         map_screen.show_feedback(f"Focus Trees: {'ON' if enabled else 'OFF'}")
 
     def toggle_scripted_events_action():
         if not queries.scenario_has_scripted_events(map_screen.world.nation_data):
             return
         enabled = queries.toggle_scenario_flag(
-            map_screen.world.scenario_settings, "use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS, persist=False)
+            map_screen.world.scenario_settings, "use_scripted_events", persist=False)
         map_screen.show_feedback(f"Scripted Events: {'ON' if enabled else 'OFF'}")
 
     map_screen.btn_spectator = Button(LEFT_UI_BAR_X, BTN_SPECTATOR_Y, SELECTION_MODE_BTN_SIZE, "grey", "Spectator Mode", start_spectator_action)
@@ -808,9 +808,7 @@ def bilateral_response_forecast(map_screen, target, action):
         return "MAYBE", ""
 
     scenario_settings = map_screen.world.scenario_settings
-    scripted_events_enabled = queries.get_scenario_flag(
-        "use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS,
-        scenario_settings)
+    scripted_events_enabled = queries.get_scenario_flag("use_scripted_events", scenario_settings)
     if (map_screen.world.nation_data[target].get("scripted_events")
             and scripted_events_enabled):
         turns = queries.get_total_turns(map_screen.world.time_manager)
@@ -948,8 +946,7 @@ def _update_selection_mode_buttons(map_screen):
         color=ui_elements.on_off_color(trees_enabled) if has_trees else "grey")
 
     has_events = queries.scenario_has_scripted_events(map_screen.world.nation_data)
-    events_enabled = queries.get_scenario_flag("use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS,
-                                               map_screen.world.scenario_settings)
+    events_enabled = queries.get_scenario_flag("use_scripted_events", map_screen.world.scenario_settings)
     map_screen.btn_setup_scripted_events.apply_state(
         visible=True, enabled=has_events and not pending,
         text=f"Scripted Events: {'ON' if events_enabled else 'OFF'}" if has_events else "No Scripted Events",
@@ -1156,7 +1153,7 @@ def _update_gameplay_buttons(map_screen, is_sel, is_thinking):
     map_screen.btn_gp_faction.disabled = not bool(my_faction)
 
     # DISABLE BUTTONS FOR BATTLE ROYALE
-    if queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, map_screen.world.scenario_settings):
+    if queries.get_scenario_flag("battle_royale", map_screen.world.scenario_settings):
         map_screen.btn_gp_faction.disabled = True
         map_screen.btn_gp_claims.disabled = True
 
@@ -1243,7 +1240,7 @@ def _update_war_button(map_screen, owner, pending_action, pending_turns, at_war)
             dw_text = f"Truce Active ({truce_turns})"
         else:
             if at_war or faction_peace_active:
-                if queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, map_screen.world.scenario_settings):
+                if queries.get_scenario_flag("battle_royale", map_screen.world.scenario_settings):
                     dw_text = "Battle Royale (No Peace)"
                     block_reason = "Countries cannot make peace in Battle Royale."
                 else:
@@ -1359,8 +1356,7 @@ def _update_faction_offer_buttons(map_screen, owner, set_offer, at_war):
     player = map_screen.session.player_country
     my_faction = queries.get_country_faction(player, nations)
     target_faction = queries.get_country_faction(owner, nations)
-    factions_enabled = not queries.get_scenario_flag(
-        "disable_factions", c.DEFAULT_DISABLE_FACTIONS, map_screen.world.scenario_settings)
+    factions_enabled = not queries.get_scenario_flag("disable_factions", map_screen.world.scenario_settings)
 
     # For those two membership buttons a click can still explain who has to make the request.
     explain_invite = bool(factions_enabled and my_faction and not target_faction
@@ -1460,7 +1456,7 @@ def _update_foreign_country_buttons(map_screen, owner):
             set_bilateral_response_indicator(map_screen, button, owner, action)
 
     # HIDE ALLIANCE/FACTION BUTTONS IN BATTLE ROYALE
-    if queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, map_screen.world.scenario_settings):
+    if queries.get_scenario_flag("battle_royale", map_screen.world.scenario_settings):
         for button in map_screen.foreign_action_buttons:
             if button is not map_screen.btn_declare_war:
                 button.visible = False

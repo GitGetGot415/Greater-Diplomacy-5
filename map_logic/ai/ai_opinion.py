@@ -634,7 +634,7 @@ def naive_verdict(scenario_settings, world=None):
     """
     if scenario_settings is None:
         scenario_settings = world.scenario_settings if world is not None else {}
-    if not queries.get_scenario_flag("comically_naive_ai", c.DEFAULT_COMICALLY_NAIVE_AI, scenario_settings):
+    if not queries.get_scenario_flag("comically_naive_ai", scenario_settings):
         return None
     return _verdict(True, _ACCEPTED_FLAT, ai_prompts.AI_FALLBACK_RESPONSES["AI_NAIVE_DEAL_REASON"])
 

@@ -483,10 +483,8 @@ def territory_damage_multiplier(nation_data, nation, province):
     A country retaking an occupied core keeps its core modifier. When the
     scenario disables cores, only tiles the nation owns count as core.
     """
-    disable_cores = c.DISABLE_CORES
-    if isinstance(nation_data, WorldNations):
-        disable_cores = runtime_rules.flag(nation_data, "disable_cores", c.DEFAULT_DISABLE_CORES)
-    if disable_cores:
+    if (runtime_rules.flag(nation_data, "disable_cores") if isinstance(nation_data, WorldNations)
+            else c.DISABLE_CORES):
         is_core = province.get("owner") == nation
     else:
         is_core = nation in province.get("cores", ())

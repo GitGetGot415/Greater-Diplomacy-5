@@ -44,7 +44,7 @@ def scenario_has_scripted_events(nation_data):
     return False
 
 
-def get_scenario_flag(flag_name, default=False, scenario_settings=None):
+def get_scenario_flag(flag_name, scenario_settings=None):
     """Safely resolves a boolean scenario setting from a settings dict.
 
     The single reader for every on/off scenario rule. Saves written by older
@@ -53,15 +53,16 @@ def get_scenario_flag(flag_name, default=False, scenario_settings=None):
     why no caller should hand-roll `str(x).lower() == "true"` again.
 
     Pass `scenario_settings` when a screen or map holds its own copy; omitting
-    it falls back to the globally cached scenario_settings.json.
+    it falls back to the globally cached scenario_settings.json. A rule that the
+    settings do not have uses its value in starting_defaults.json.
     """
     if scenario_settings is None:
         scenario_settings = queries.get_scenario_settings()
 
-    if scenario_settings is None:
-        return default
+    if scenario_settings is None or flag_name not in scenario_settings:
+        return starting_defaults.get_starting_rule(flag_name)
 
-    value = scenario_settings.get(flag_name, default)
+    value = scenario_settings[flag_name]
     if isinstance(value, str):
         return value.lower() == "true"
     return bool(value)
@@ -96,13 +97,13 @@ def context_nation_data(context):
     return world_for(context).nation_data
 
 
-def toggle_scenario_flag(scenario_settings, flag_name, default=False, *, persist=True):
+def toggle_scenario_flag(scenario_settings, flag_name, *, persist=True):
     """Flips a scenario flag in-place, optionally saves it, and returns the new value.
 
     Counterpart to get_scenario_flag, so the settings screens never have to
     re-derive the current value themselves before inverting it.
     """
-    new_value = not queries.get_scenario_flag(flag_name, default, scenario_settings)
+    new_value = not queries.get_scenario_flag(flag_name, scenario_settings)
     scenario_settings[flag_name] = new_value
     if persist:
         queries.save_scenario_settings(scenario_settings)
@@ -128,9 +129,7 @@ _SETTING_CATEGORIES = {key: category for category, keys in EDITOR_CATEGORY_SETTI
 
 def uses_map_defaults(settings, category):
     """True when a category uses the map's defaults instead of the player's values."""
-    key = USE_MAP_DEFAULTS_KEYS[category]
-    return get_scenario_flag(key, starting_defaults.get_starting_value("scenario_settings.json", key),
-                             settings or {})
+    return get_scenario_flag(USE_MAP_DEFAULTS_KEYS[category], settings or {})
 
 
 def get_category_setting(settings, key, default, *, map_editor=False):

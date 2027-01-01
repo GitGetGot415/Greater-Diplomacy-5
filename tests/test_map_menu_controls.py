@@ -322,11 +322,10 @@ class MapMenuControlTests(unittest.TestCase):
             game.btn_setup_focus_trees.callback()
             self.assertEqual(map_buttons.focus_trees.enabled(game.world), not before_trees)
 
-            before_events = queries.get_scenario_flag(
-                "use_scripted_events", False, game.world.scenario_settings)
+            before_events = queries.get_scenario_flag("use_scripted_events", game.world.scenario_settings)
             game.btn_setup_scripted_events.callback()
             self.assertEqual(
-                queries.get_scenario_flag("use_scripted_events", False, game.world.scenario_settings),
+                queries.get_scenario_flag("use_scripted_events", game.world.scenario_settings),
                 not before_events)
             save_settings.assert_not_called()
 

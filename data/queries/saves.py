@@ -4,7 +4,7 @@ import copy
 import data.constants as c
 import mod_loader
 import modding
-from data.io import standalone_music
+from data.io import standalone_music, starting_defaults
 from data.state_access import session_for, world_for
 from data.queries.countries import INTERESTING_COUNTRY_RANKS
 from map_logic import politics
@@ -355,10 +355,8 @@ def build_save_dict(context, *, include_provinces=True, compact_nations=False, i
     # Keep this setting explicit in every new save. Older base maps omit it,
     # but their effective default is OFF and that default should survive the
     # editor's copy/save path instead of disappearing from meta.json.
-    scenario_settings.setdefault(
-        "force_time_appropriate_research",
-        c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH,
-    )
+    scenario_settings.setdefault("force_time_appropriate_research",
+                                 starting_defaults.get_starting_rule("force_time_appropriate_research"))
 
     save_dict = {
         **build_saved_world_fields(context, include_provinces=include_provinces),

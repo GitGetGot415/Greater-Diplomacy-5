@@ -48,7 +48,7 @@ class FogOfWarSliderTests(unittest.TestCase):
         self.slide("off")
         self.screen.reset_defaults()
         self.assertEqual((self.screen.settings["fog_of_war"], self.screen.settings["fog_of_war_strength"]),
-                         (c.DEFAULT_FOG_OF_WAR, c.DEFAULT_FOG_OF_WAR_STRENGTH))
+                         (queries.get_scenario_flag("fog_of_war", {}), c.DEFAULT_FOG_OF_WAR_STRENGTH))
 
 
 class RuleToggleTests(unittest.TestCase):
@@ -64,7 +64,8 @@ class RuleToggleTests(unittest.TestCase):
         self.screen = Scenario_Settings()
 
     def test_every_rule_toggles_from_its_default_and_resets(self):
-        for key, default, label, _tooltip in self.rows:
+        for key, label, _tooltip in self.rows:
+            default = queries.get_scenario_flag(key, {})
             with self.subTest(rule=key):
                 self.assertEqual(self.screen.settings[key], default)
                 next(element for element in self.screen.elements
@@ -101,13 +102,14 @@ class AiSectionTests(unittest.TestCase):
                 self.screen.turns_slider, self.screen.chance_slider)
 
     def test_predictive_ai_toggles_saves_and_resets(self):
-        for enabled in (c.DEFAULT_PREDICTIVE_AI, not c.DEFAULT_PREDICTIVE_AI):
+        default = queries.get_scenario_flag("predictive_ai", {})
+        for enabled in (default, not default):
             self.assertEqual(self.screen.settings["predictive_ai"], enabled)
             self.assertEqual(self.button("Predictive AI").text, f"Predictive AI: {'ON' if enabled else 'OFF'}")
-            if enabled == c.DEFAULT_PREDICTIVE_AI:
+            if enabled == default:
                 self.button("Predictive AI").callback()
         self.screen.reset_defaults()
-        self.assertEqual(self.screen.settings["predictive_ai"], c.DEFAULT_PREDICTIVE_AI)
+        self.assertEqual(self.screen.settings["predictive_ai"], default)
 
     def test_turning_the_ai_off_disables_the_other_ai_rules_until_it_is_back_on(self):
         self.screen.settings["ai_disabled"] = False

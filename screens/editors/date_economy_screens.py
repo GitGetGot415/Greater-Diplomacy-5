@@ -257,9 +257,7 @@ class Editor_Date_Screen(EditorFormScreen):
         queries.save_scenario_settings(self.map_screen.world.scenario_settings)
 
         feedback = "Date & Turn Rate set!"
-        if queries.get_scenario_flag("force_time_appropriate_research",
-                                     c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH,
-                                     self.map_screen.world.scenario_settings):
+        if queries.get_scenario_flag("force_time_appropriate_research", self.map_screen.world.scenario_settings):
             queries.apply_time_appropriate_research_to_map(self.map_screen, y)
             feedback = f"Date & Turn Rate set! Research re-aligned to {y}."
 

@@ -61,7 +61,7 @@ def has_surprise_attack_entry(moving_nation, target_owner, nation_data):
     player's pending_diplomacy entry and the AI's queued_ai_actions list, since
     the two paths queue a declaration differently.
     """
-    if not queries.get_scenario_flag("surprise_attack", c.DEFAULT_SURPRISE_ATTACK, queries.get_scenario_settings()):
+    if not queries.get_scenario_flag("surprise_attack", queries.get_scenario_settings()):
         return False
 
     # Local import: avoids a circular import with map_logic.diplomacy.diplomacy_messages.

@@ -237,7 +237,7 @@ def ai_war_wait_is_over(world, country):
     the scenario setting. Like global rules, the waits apply only while the
     scenario's scripted events are enabled.
     """
-    enabled = queries.get_scenario_flag("use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS, world.scenario_settings)
+    enabled = queries.get_scenario_flag("use_scripted_events", world.scenario_settings)
     waits = world.ai_war_waits if enabled else {}
     until = (waits.get(country) or waits.get(ALL_COUNTRIES)
              or {"turn": int(world.scenario_settings.get("turns_to_wait_before_war", c.TURNS_TO_WAIT_BEFORE_WAR))})

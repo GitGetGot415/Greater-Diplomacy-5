@@ -128,10 +128,10 @@ def rebuild(context, *, reload_defaults=False):
     return runtime
 
 
-def flag(context, name, default=False):
+def flag(context, name):
     # Local import: avoids a circular import with data.queries.
     from data import queries
-    return queries.get_scenario_flag(name, default, _state_access().world_for(context).scenario_settings)
+    return queries.get_scenario_flag(name, _state_access().world_for(context).scenario_settings)
 
 
 def value(context, name, default, cast=float):

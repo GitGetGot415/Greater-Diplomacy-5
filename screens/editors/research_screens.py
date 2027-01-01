@@ -139,9 +139,7 @@ class Research_List_Screen(NationListOverlayScreen):
 
     def list_header_elements(self):
         p = self.panel_rect
-        force_time_appropriate_on = queries.get_scenario_flag(
-            "force_time_appropriate_research", c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH,
-            self.map_screen.world.scenario_settings)
+        force_time_appropriate_on = queries.get_scenario_flag("force_time_appropriate_research", self.map_screen.world.scenario_settings)
 
         ftap_btn = Button(p.centerx - 200, p.y + 115, "FTAP", "green", "Force Time-Appropriate Research",
                           self.toggle_force_time_appropriate)
@@ -204,8 +202,7 @@ class Research_List_Screen(NationListOverlayScreen):
 
     def toggle_force_time_appropriate(self):
         settings = self.map_screen.world.scenario_settings
-        default = c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH
-        currently_on = queries.get_scenario_flag("force_time_appropriate_research", default, settings)
+        currently_on = queries.get_scenario_flag("force_time_appropriate_research", settings)
 
         if currently_on:
             off_msg = (
@@ -219,7 +216,7 @@ class Research_List_Screen(NationListOverlayScreen):
             def on_confirm_off(ok):
                 if not ok:
                     return
-                queries.toggle_scenario_flag(settings, "force_time_appropriate_research", default)
+                queries.toggle_scenario_flag(settings, "force_time_appropriate_research")
                 self.map_screen.show_feedback("Force Time-Appropriate Research: OFF")
                 self.refresh_ui()
 
@@ -239,7 +236,7 @@ class Research_List_Screen(NationListOverlayScreen):
         def on_confirm(ok):
             if not ok:
                 return
-            queries.toggle_scenario_flag(settings, "force_time_appropriate_research", default)
+            queries.toggle_scenario_flag(settings, "force_time_appropriate_research")
             queries.apply_time_appropriate_research_to_map(self.map_screen, current_year)
             self.default_research = self.map_screen.world.default_research.copy()
             self.map_screen.show_feedback(f"Force Time-Appropriate Research: ON ({current_year})")

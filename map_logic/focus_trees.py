@@ -13,7 +13,7 @@ PREREQUISITE_MODES = {"all": "Require All", "any": "Require Any"}
 
 
 def enabled(world):
-    return get_scenario_flag("use_focus_trees", c.DEFAULT_USE_FOCUS_TREES, world.scenario_settings)
+    return get_scenario_flag("use_focus_trees", world.scenario_settings)
 
 
 def has_trees(world):

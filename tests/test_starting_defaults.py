@@ -290,11 +290,12 @@ import data.constants as c
 from data.io import settings_schema
 assert (c.TARGET_FPS, settings_schema.defaults()["show_fps"], settings_schema.defaults()["ai_threads"]) == (39, True, 6)
 assert c.OCEAN_LIGHT_BLUE == (4, 5, 6)
-assert c.DEFAULT_FOG_OF_WAR is False and c.DEFAULT_TRUCE_TURNS == 3
+assert c.DEFAULT_TRUCE_TURNS == 3
 assert c.TURNS_TO_WAIT_BEFORE_WAR == 7 and c.AI_WAR_DECLARATION_CHANCE == 0.23
 from data import queries
 from data.queries import content
 from unittest.mock import patch
+assert queries.get_scenario_flag("fog_of_war", {}) is False
 assert queries.DEFAULT_PORTRAIT == "fixture.png"
 with patch.object(content, "_load_cached_json", return_value={}):
     assert queries.get_hildehrand_dithering() is True

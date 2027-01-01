@@ -271,13 +271,8 @@ def _store_scenario_settings(context, scenario_settings):
     if scenario_settings is None:
         scenario_settings = queries.get_scenario_settings()
     # Ensure we always have a dictionary to reference
-    replace_mapping(world_state, "scenario_settings", copy.deepcopy(scenario_settings) if scenario_settings is not None else {
-        "fog_of_war": c.DEFAULT_FOG_OF_WAR,
-        "fog_of_war_strength": c.DEFAULT_FOG_OF_WAR_STRENGTH,
-        "casus_belli_required": c.DEFAULT_CASUS_BELLI,
-        "truce_turns": c.DEFAULT_TRUCE_TURNS,
-        "force_time_appropriate_research": c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH,
-    })
+    replace_mapping(world_state, "scenario_settings", copy.deepcopy(scenario_settings) if scenario_settings is not None
+                    else queries.get_default_scenario_settings())
     if session_for(context).selection_mode:
         for key, default in starting_defaults.get_starting_default("game_setup").items():
             world_state.scenario_settings.setdefault(key, default)
@@ -394,10 +389,8 @@ def _apply_saved_scenario_settings(context, save_meta):
     # Base maps and older scenarios may not have stored this setting yet. Add
     # the effective default to the live settings so an editor save writes it
     # explicitly to the new map's meta.json.
-    world_state.scenario_settings.setdefault(
-        "force_time_appropriate_research",
-        c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH,
-    )
+    world_state.scenario_settings.setdefault("force_time_appropriate_research",
+                                             starting_defaults.get_starting_rule("force_time_appropriate_research"))
 
 
 def _load_nation_records(context, save_meta, disabled_tech_keys):
@@ -416,7 +409,7 @@ def _load_nation_records(context, save_meta, disabled_tech_keys):
 
     # queries.get_relation_score derives current opinions from the world state,
     # including the countries' political and economic positions.
-    if queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, world_state.scenario_settings):
+    if queries.get_scenario_flag("battle_royale", world_state.scenario_settings):
         playable_nations = [n for n in world_state.nation_data.keys() if queries.is_playable(n, world_state.nation_data)]
         for c_name in playable_nations:
             c_data = world_state.nation_data[c_name]
@@ -581,8 +574,8 @@ def _repair_factions(context, save_meta):
     diplomacy_lifecycle.normalize_diplomacy_channels(world_state.nation_data)
     migrations.repair_puppet_links(world_state.nation_data)
     factions_disabled = (
-        queries.get_scenario_flag("disable_factions", c.DEFAULT_DISABLE_FACTIONS, world_state.scenario_settings)
-        or queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, world_state.scenario_settings))
+        queries.get_scenario_flag("disable_factions", world_state.scenario_settings)
+        or queries.get_scenario_flag("battle_royale", world_state.scenario_settings))
     if save_meta and "factions" in save_meta:
         faction_records.restore(context, save_meta["factions"])
         if factions_disabled:
@@ -766,9 +759,7 @@ def _load_map_asset_steps(context, load_path, scenario_settings=None, *, load_pr
     # through normal play, and never on an editor load, which drives this itself
     # (see research_screens.py / date_economy_screens.py) so manual per-nation
     # edits between those triggers aren't clobbered on every re-open.
-    if session_state.selection_mode and queries.get_scenario_flag(
-            "force_time_appropriate_research", c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH,
-            world_state.scenario_settings):
+    if session_state.selection_mode and queries.get_scenario_flag("force_time_appropriate_research", world_state.scenario_settings):
         queries.apply_time_appropriate_research_to_map(context, world_state.time_manager.year)
 
     # A new game starts with no world events. This runs after the load repairs

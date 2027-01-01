@@ -33,8 +33,7 @@ def _reset_ai_progress(session_state, ai_total, model_total):
 def initialize_ai_progress(context, *, multi_turn=False):
     """Set known workloads and reset counts before preparing a turn."""
     world_state = world_for(context)
-    ai_disabled = queries.get_scenario_flag(
-        "ai_disabled", c.DEFAULT_AI_DISABLED, world_state.scenario_settings)
+    ai_disabled = queries.get_scenario_flag("ai_disabled", world_state.scenario_settings)
     # Normal turn setup has always shuffled here. Counting for multi-turn
     # progress must leave the existing simulation's random sequence alone.
     ai_total = len(queries.get_active_ai_nations(context, randomize=not multi_turn))
@@ -102,7 +101,7 @@ async def _prepare_turn(context):
     ai_llm_runner.begin_turn()
 
     # --- NEW: Check if AI is turned off ---
-    ai_disabled = queries.get_scenario_flag("ai_disabled", c.DEFAULT_AI_DISABLED, world_state.scenario_settings)
+    ai_disabled = queries.get_scenario_flag("ai_disabled", world_state.scenario_settings)
 
 
     if not ai_disabled:

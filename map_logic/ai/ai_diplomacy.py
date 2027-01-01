@@ -916,7 +916,7 @@ def _invite_friends_to_faction(bag, context, ai_name, active_nations, world):
     asking to be let in, so a strong bloc never courted anyone.
     """
     world_state = world_for(context)
-    if not queries.can_invite_to_faction(ai_name, world_state.nation_data) or queries.get_scenario_flag("disable_factions", c.DEFAULT_DISABLE_FACTIONS, world_state.scenario_settings):
+    if not queries.can_invite_to_faction(ai_name, world_state.nation_data) or queries.get_scenario_flag("disable_factions", world_state.scenario_settings):
         return
 
     for other in sorted(active_nations):
@@ -1016,7 +1016,7 @@ def _claim_faction_leadership(bag, context, ai_name, scenario_settings=None):
     strongest army in every bloc from mechanically ending up at its head.
     """
     world_state = world_for(context)
-    if queries.get_scenario_flag("disable_factions", c.DEFAULT_DISABLE_FACTIONS, world_state.scenario_settings):
+    if queries.get_scenario_flag("disable_factions", world_state.scenario_settings):
         return
     if not faction_leadership.can_claim(context, ai_name):
         return
@@ -1039,7 +1039,7 @@ def _plans_for_itself(ai_name, world):
 def letter_agreements(context, ai_name, recipients, world):
     """Faction and peace candidates the letter writer may discuss this turn."""
     state = world_for(context)
-    if queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, state.scenario_settings):
+    if queries.get_scenario_flag("battle_royale", state.scenario_settings):
         return []
     pending = state.nation_data[ai_name].get("pending_diplomacy", {})
     bag = ai_candidates.Collector(ai_name, pending, context=context)
@@ -1269,7 +1269,7 @@ def _run_basic_proactive_ai(context):
         # upkeep above still applies to every nation -- this used to `return`
         # from inside the loop, which skipped that upkeep for every nation
         # after the first and left the loading bar stuck below its total.
-        if queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, context.world.scenario_settings):
+        if queries.get_scenario_flag("battle_royale", context.world.scenario_settings):
             session_state.progress["proactive_tasks"].completed += 1
             continue
 
@@ -1298,7 +1298,7 @@ def _run_basic_proactive_ai(context):
             _offer_peace_when_losing(bag, context, ai_name, targets, active_nations, world)
             _offer_terms_when_winning(bag, context, ai_name, targets, active_nations, world)
 
-        if is_already_at_war and not my_faction and not queries.get_scenario_flag("disable_factions", c.DEFAULT_DISABLE_FACTIONS, world_state.scenario_settings):
+        if is_already_at_war and not my_faction and not queries.get_scenario_flag("disable_factions", world_state.scenario_settings):
             _seek_defensive_faction(bag, context, ai_name, pending, my_enemies, active_nations, world)
 
         if is_already_at_war and my_faction:
@@ -1317,7 +1317,7 @@ def _run_basic_proactive_ai(context):
 
         _drain_llm_requests(bag, context, ai_name, data, my_enemies, active_nations, world)
 
-        if not queries.get_scenario_flag("disable_factions", c.DEFAULT_DISABLE_FACTIONS, world_state.scenario_settings):
+        if not queries.get_scenario_flag("disable_factions", world_state.scenario_settings):
             _invite_friends_to_faction(bag, context, ai_name, active_nations, world)
 
         _offer_trades(bag, context, ai_name, active_nations, world)

@@ -213,7 +213,7 @@ def apply_batch(context, country_id, choices):
 def repair_costs(context, unit):
     world = world_for(context)
     # The tactical division's repairs are free, and its host country does not pay for them.
-    if (queries.get_scenario_flag("free_repairs", c.DEFAULT_FREE_REPAIRS, world.scenario_settings)
+    if (queries.get_scenario_flag("free_repairs", world.scenario_settings)
             or queries.is_tactical_player_unit(context, unit)):
         return dict.fromkeys(COST_KEYS, 0)
     library = queries.get_unit_library(context)

@@ -888,9 +888,7 @@ class Deal_Screen(MapOverlayScreen):
             return
 
         if (self.map_screen.world.nation_data[self.target_nation].get("scripted_events")
-                and queries.get_scenario_flag(
-                    "use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS,
-                    self.map_screen.world.scenario_settings)):
+                and queries.get_scenario_flag("use_scripted_events", self.map_screen.world.scenario_settings)):
 
             action = "PEACE_TREATY" if self.is_peace else "TRADE"
             scripted_response = scripted_event_response_preview(

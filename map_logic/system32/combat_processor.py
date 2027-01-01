@@ -612,7 +612,7 @@ def check_for_post_combat_captures(context):
         # If there's a tie, run through the tiebreaker cascade
         elif len(top_nations) > 1:
             # Tiebreaker 3: Let fate decide, or bounce.
-            if queries.get_scenario_flag("bounce_tiebreaker", c.DEFAULT_BOUNCE_TIEBREAKER, world_state.scenario_settings):
+            if queries.get_scenario_flag("bounce_tiebreaker", world_state.scenario_settings):
                 capturer = None
 
                 # Bounce all valid capturer units back to where they came from

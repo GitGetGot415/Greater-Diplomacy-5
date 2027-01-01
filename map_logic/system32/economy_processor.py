@@ -40,7 +40,7 @@ def process_queues(context):
     building_library = queries.get_building_library(context)
 
     # --- NEW: Check if AI is disabled to freeze their queues ---
-    ai_disabled = queries.get_scenario_flag("ai_disabled", c.DEFAULT_AI_DISABLED, world_state.scenario_settings)
+    ai_disabled = queries.get_scenario_flag("ai_disabled", world_state.scenario_settings)
     
     # --- Build active unit counters once per turn for new deployments ---
     active_unit_counters = queries.build_active_unit_counters(world_state.map_data, context=context)

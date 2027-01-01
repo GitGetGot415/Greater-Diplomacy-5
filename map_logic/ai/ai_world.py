@@ -427,8 +427,7 @@ class AIWorld:
         if viewer not in self._predicted_orders:
             enabled = (self.context is not None and viewer not in self.human_players
                        and not session_for(self.context).tactical_mode
-                       and queries.get_scenario_flag("predictive_ai", c.DEFAULT_PREDICTIVE_AI,
-                                                     self.scenario_settings))
+                       and queries.get_scenario_flag("predictive_ai", self.scenario_settings))
             known = ()
             if enabled:
                 if self._player_orders is None:
@@ -639,7 +638,7 @@ class AIWorld:
         rival = nations.get(neighbor, {}).get("master") or neighbor
         if rival in queries.get_all_friendly_nations(nation, nations) or rival not in nations or queries.has_active_truce(rival, nation, nations):
             return False
-        if not queries.get_scenario_flag("casus_belli_required", c.DEFAULT_CASUS_BELLI, self.scenario_settings):
+        if not queries.get_scenario_flag("casus_belli_required", self.scenario_settings):
             return True
         return (self.claim_pressure[(nation, rival)] > 0
                 or any(queries.are_in_same_faction(rival, enemy, nations) for enemy in queries.get_enemies(nation, nations)))

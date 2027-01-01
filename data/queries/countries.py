@@ -152,7 +152,7 @@ def get_visible_provinces(context):
 
 def fog_of_war_enabled(scenario_settings):
     """Whether this scenario hides what each country cannot see."""
-    return queries.get_scenario_flag("fog_of_war", c.DEFAULT_FOG_OF_WAR, scenario_settings)
+    return queries.get_scenario_flag("fog_of_war", scenario_settings)
 
 
 def viewer_visible_provinces(world, viewer, tactical_unit=None):

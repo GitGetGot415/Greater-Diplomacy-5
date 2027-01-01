@@ -409,8 +409,10 @@ GAME_VERSION = "v58"
 # SCENARIO SETTINGS
 # ==========================================
 
+# data/json/starting_defaults.json has the starting value of every scenario rule,
+# and queries.get_scenario_flag reads the on/off rules from it.
+
 # --- FOG OF WAR ---
-DEFAULT_FOG_OF_WAR = get_starting_value("scenario_settings.json", "fog_of_war")
 DEFAULT_FOG_OF_WAR_STRENGTH = get_starting_value("scenario_settings.json", "fog_of_war_strength")
 
 # Tournament spectators authenticate with this deliberately public key, but
@@ -420,43 +422,8 @@ TOURNAMENT_SPECTATOR = "Tournament Spectator"
 TOURNAMENT_SPECTATOR_KEY = "Spectator"
 TOURNAMENT_SPECTATOR_ROLE = "TOURNAMENT_SPECTATOR"
 
-# --- CASUS BELLI ---
-DEFAULT_CASUS_BELLI = get_starting_value("scenario_settings.json", "casus_belli_required")
-
-# --- SURPRISE ATTACK ---
-DEFAULT_SURPRISE_ATTACK = get_starting_value("scenario_settings.json", "surprise_attack")
-
-# --- SCRIPTED EVENTS & AI ---
-DEFAULT_USE_SCRIPTED_EVENTS = get_starting_value("game_setup", "use_scripted_events")
-DEFAULT_USE_FOCUS_TREES = get_starting_value("game_setup", "use_focus_trees")
-DEFAULT_AI_DISABLED = get_starting_value("scenario_settings.json", "ai_disabled")
-DEFAULT_COMICALLY_NAIVE_AI = get_starting_value("scenario_settings.json", "comically_naive_ai")
-DEFAULT_PREDICTIVE_AI = get_starting_value("scenario_settings.json", "predictive_ai")
-
-# --- RESEARCH ---
-DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH = get_starting_value("scenario_settings.json", "force_time_appropriate_research")
-
-# --- BATTLE ROYALE ---
-DEFAULT_BATTLE_ROYALE = get_starting_value("scenario_settings.json", "battle_royale")
-DEFAULT_BOUNCE_TIEBREAKER = get_starting_value("scenario_settings.json", "bounce_tiebreaker")
-
-# --- FACTIONS ---
-DEFAULT_DISABLE_FACTIONS = get_starting_value("scenario_settings.json", "disable_factions")
-
-# --- HELP FOR OTHER COUNTRIES ---
-DEFAULT_ALLOW_GUARANTEES = get_starting_value("scenario_settings.json", "allow_guarantees")
-DEFAULT_ALLOW_VOLUNTEERS = get_starting_value("scenario_settings.json", "allow_volunteers")
-DEFAULT_ALLOW_MILITARY_ATTACHES = get_starting_value("scenario_settings.json", "allow_military_attaches")
-
 # --- CORES ---
 DISABLE_CORES = get_starting_value("scenario_settings.json", "disable_cores")
-DEFAULT_DISABLE_CORES = get_starting_value("scenario_settings.json", "disable_cores")
-
-# --- REPAIRS ---
-# Whether repairing a damaged unit costs nothing at all. Off makes repair cost
-# materials/manpower/fuel proportional to missing health -- see
-# screens.game.orders.Orders_Screen.repair_unit.
-DEFAULT_FREE_REPAIRS = get_starting_value("scenario_settings.json", "free_repairs")
 
 # ==========================================
 # DEFAULTS & ASSETS

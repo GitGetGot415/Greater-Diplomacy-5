@@ -327,8 +327,7 @@ def is_administrative_action_enabled(order_type, scenario_settings=None):
     """Disabling an action leaves existing cores and their penalties intact."""
     settings = scenario_settings or {}
     name, _constant = ADMINISTRATIVE_ACTIONS[order_type]
-    default = c.DISABLE_CORES if scenario_settings is None else c.DEFAULT_DISABLE_CORES
-    return (not queries.get_scenario_flag("disable_cores", default, settings)
+    return (not queries.get_scenario_flag("disable_cores", settings)
             and name not in get_category_setting(settings, "administrative_disabled", []))
 
 

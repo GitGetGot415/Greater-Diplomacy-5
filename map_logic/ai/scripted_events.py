@@ -7,7 +7,6 @@ that need the event pass, and its CONDITIONS and ACTIONS hold every rule of the 
 from dataclasses import dataclass
 import random
 
-import data.constants as c
 from data import queries
 from data.number_utils import count_label
 from data.session_state import WRITING_EVENT_MESSAGES
@@ -387,7 +386,7 @@ def process_scripted_events(context, preview_request=None, preview_agreement=Non
     """Processes scenario-specific scripted events for AI nations."""
     world_state = world_for(context)
     session_state = session_for(context)
-    if not queries.get_scenario_flag("use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS, world_state.scenario_settings):
+    if not queries.get_scenario_flag("use_scripted_events", world_state.scenario_settings):
         return None
 
     run = EventRun(context, world_state, set(queries.get_living_nations(world_state.map_data)),

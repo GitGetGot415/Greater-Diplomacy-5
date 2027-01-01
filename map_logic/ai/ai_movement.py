@@ -81,8 +81,7 @@ def _gather_enemies(context, ai_name):
     world_state = world_for(context)
     enemies = list(world_state.nation_data[ai_name].get("at_war_with", []))
 
-    if queries.get_scenario_flag("surprise_attack", c.DEFAULT_SURPRISE_ATTACK,
-                                 world_state.scenario_settings):
+    if queries.get_scenario_flag("surprise_attack", world_state.scenario_settings):
         queued = world_state.nation_data[ai_name].get("queued_ai_actions", [])
         pending_wars = [q["target"] for q in queued if q.get("action") == "WAR_DECLARATION"]
 

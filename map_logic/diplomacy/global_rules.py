@@ -47,7 +47,6 @@ to arms puts the country that answers it at war with each of the caller's enemie
 from dataclasses import dataclass
 
 from data import queries
-import data.constants as c
 from data.state_access import session_for, world_for
 from data.world_nations import WorldNations
 from map_logic.diplomacy import peace_scope, war_calls
@@ -179,8 +178,7 @@ def active_rules(context):
     if not rules:
         return []
     world = world_for(context)
-    if not queries.get_scenario_flag("use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS,
-                                     world.scenario_settings):
+    if not queries.get_scenario_flag("use_scripted_events", world.scenario_settings):
         return []
     return [rule for rule in rules
             if ("until" not in rule or not scenario_options.until_is_over(world, rule["country"], rule["until"]))
