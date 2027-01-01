@@ -1,6 +1,6 @@
-"""The attachés and volunteers that the AI sends: to whom, which units, and when they come back.
+"""The AI's attachés, volunteers and guarantees: who gets them, which units go, and when the help ends.
 
-Legality has its own tests (test_military_attaches, test_volunteers). Every
+Legality has its own tests (test_military_attaches, test_volunteers, test_guarantees). Every
 unit, relation, and war here is a fixture, so unit tuning does not matter.
 """
 
@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 from data import queries
 from map_logic.ai import ai_candidates, ai_diplomacy, ai_foreign_support, ai_tuning, ai_world, scripted_events
-from map_logic.diplomacy import military_attaches, volunteers, war_score
+from map_logic.diplomacy import guarantees, military_attaches, volunteers, war_score
 from tests.stub_map_screen import StubMapScreen
 
 LIBRARY = {"Foot": {"cost_fuel": 0}, "Horse": {"cost_fuel": 0}, "Truck Infantry": {"cost_fuel": 10},
@@ -215,6 +215,97 @@ class VolunteerUnitTests(VolunteerCase):
         scripted_events.process_scripted_events(self.game)
         held = [entry["unit"] for entry in self.nations["A"]["volunteer_missions"]["B"]["held_units"]]
         self.assertEqual(held, [fast, hurt[0]])
+
+
+class GuaranteeTests(SupportCase):
+    """A is a strong friend of B. C claims B's land, is next to both, and is stronger than B alone."""
+
+    def setUp(self):
+        super().setUp()
+        self.game.world.scenario_settings["fog_of_war"] = False  # Every army is known exactly.
+        self.feel("A", "B", 100)
+        self.feel("A", "C", -100)
+        self.claim("C", "B")
+        for one, other in (("B", "C"), ("A", "C")):
+            self.game.border(self.game.home_of(one)["id"], self.game.home_of(other)["id"])
+        self.arm(A=10, B=1, C=5)
+
+    def claim(self, claimant, holder):
+        self.nations[claimant].setdefault("claims", []).append(self.game.home_of(holder)["id"])
+
+    def arm(self, **strengths):
+        for nation, strength in strengths.items():
+            self.game.home_of(nation)["units"] = [unit(nation, attack=10 ** 4 * strength, health=10 ** 4 * strength)]
+
+    def promises(self, nation="A"):
+        world = ai_world.build(self.game)
+        bag = ai_candidates.Collector(nation, self.nations[nation]["pending_diplomacy"], context=self.game)
+        ai_foreign_support.manage_guarantees(bag, self.game, nation, set(self.NATIONS), world)
+        return {candidate.target: candidate.action for candidate in bag.ranked()}
+
+    def test_a_weak_friend_that_our_rival_may_attack_is_protected(self):
+        self.assertEqual(self.promises(), {"B": guarantees.ACTION})
+
+    def test_no_promise_without_a_claim_on_the_friend(self):
+        self.nations["C"]["claims"] = []
+        self.assertEqual(self.promises(), {})
+
+    def test_no_promise_to_a_friend_that_can_defend_itself(self):
+        self.arm(B=6)
+        self.assertEqual(self.promises(), {})
+
+    def test_no_promise_that_cannot_stop_the_attacker(self):
+        self.arm(C=100)
+        self.assertEqual(self.promises(), {})
+
+    def test_no_promise_against_a_country_that_we_like_better(self):
+        self.feel("A", "C", 150)
+        self.assertEqual(self.promises(), {})
+
+    def test_no_second_promise_where_the_first_is_enough(self):
+        self.arm(D=10)
+        self.nations["D"]["guarantees"] = ["B"]
+        self.assertEqual(self.promises(), {})
+
+    def test_a_country_at_war_or_a_puppet_promises_nothing(self):
+        self.nations["A"]["master"] = "D"
+        self.assertEqual(self.promises(), {})
+        self.nations["A"]["master"] = ""
+        self.game.set_war("A", "D")
+        self.assertEqual(self.promises(), {})
+
+    def test_the_number_of_promises_is_limited(self):
+        with patch.object(ai_tuning, "AI_MAX_GUARANTEES", 1):
+            self.nations["A"]["guarantees"] = ["D"]
+            self.assertEqual(self.promises(), {})
+
+    def test_a_promise_holds_when_the_danger_grows(self):
+        self.nations["A"]["guarantees"] = ["B"]
+        self.arm(C=100)
+        self.assertEqual(self.promises(), {})
+
+    def test_a_promise_ends_when_the_country_turns_against_us(self):
+        self.nations["A"]["guarantees"] = ["B"]
+        self.claim("B", "A")
+        self.assertEqual(self.promises(), {"B": guarantees.REVOKE_ACTION})
+        self.nations["B"]["claims"] = []
+        self.feel("A", "B", -200)
+        self.assertEqual(self.promises(), {"B": guarantees.REVOKE_ACTION})
+
+    def test_a_country_that_starts_its_own_war_promises_nothing(self):
+        pending = {}
+        ai_diplomacy._execute_candidates(self.game, "A", pending, [
+            ai_candidates.make(guarantees.ACTION, "B", 0.9, ""), ai_candidates.make("WAR_DECLARATION", "D", 0.5, "")])
+        self.assertNotIn("B", pending)
+
+    def test_the_promise_takes_effect_in_the_leaders_words(self):
+        pending = self.nations["A"]["pending_diplomacy"]
+        ai_diplomacy._execute_candidates(self.game, "A", pending, [ai_candidates.make(guarantees.ACTION, "B", 0.9, "")._replace(cid="1")],
+                                         messages={"1": "Nobody touches you."})
+        with patch("map_logic.diplomacy.proposal_sending.send_message") as sent:
+            self.game.run_turn()
+        self.assertEqual(guarantees.guaranteed_targets("A", self.nations), ["B"])
+        self.assertIn("Nobody touches you.", [call.args[3] for call in sent.call_args_list])
 
 
 class FullTurnTests(VolunteerCase):

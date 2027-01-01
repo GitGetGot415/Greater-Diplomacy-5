@@ -205,14 +205,14 @@ def _send_guarantee(send):
         _await_reaction(send)
     return _announced_change(send, changed,
                              f"{send.country} now guarantees the independence of {send.target}.",
-                             "We guarantee your independence.", reason)
+                             send.custom_msg or "We guarantee your independence.", reason)
 
 
 def _send_guarantee_revoke(send):
     return _announced_change(
         send, guarantees.revoke(send.country, send.target, send.world.nation_data),
         f"{send.country} has revoked its guarantee of {send.target}.",
-        "We are revoking our guarantee of your independence.",
+        send.custom_msg or "We are revoking our guarantee of your independence.",
         "You do not guarantee that country.")
 
 

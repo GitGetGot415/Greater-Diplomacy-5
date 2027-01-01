@@ -14,6 +14,7 @@ from map_logic.ai import ai_tuning
 from map_logic.diplomacy import (
     peace_scope,
     deal as deal_mod,
+    guarantees,
     military_attaches,
     volunteers,
     war_score,
@@ -256,6 +257,10 @@ PROACTIVE_PROPOSALS = {
     volunteers.RECALL_ACTION: ProactiveProposal(
         "PROACTIVE_RECALL_VOLUNTEERS", "We are recalling our volunteer divisions.",
         None, True),
+    guarantees.ACTION: ProactiveProposal(
+        "PROACTIVE_GUARANTEE", "We guarantee your independence.", None, False),
+    guarantees.REVOKE_ACTION: ProactiveProposal(
+        "PROACTIVE_REVOKE_GUARANTEE", "We are revoking our guarantee of your independence.", None, True),
 }
 
 
@@ -337,9 +342,9 @@ def _execute_candidates(context, ai_name, pending, candidates, messages=None):
                                        pending, nation_data):
             continue
         parameters, details = candidate.payload.get("parameters"), ""
+        if candidate.action in (volunteers.ACTION, guarantees.ACTION) and ai_foreign_support.going_to_war(pending, candidates):
+            continue
         if candidate.action == volunteers.ACTION:
-            if ai_foreign_support.going_to_war(pending, candidates):
-                continue
             parameters = ai_foreign_support.reserve_volunteers(context, ai_name, candidate.target)
             if parameters is None:
                 continue
@@ -1279,6 +1284,7 @@ def _run_basic_proactive_ai(context):
             ai_foreign_support.offer_attache(bag, ai_name, my_enemies, active_nations, world)
         else:
             ai_foreign_support.manage_volunteers(bag, context, ai_name, active_nations, world)
+        ai_foreign_support.manage_guarantees(bag, context, ai_name, active_nations, world)
 
         if my_faction:
             _join_faction_wars_proactively(bag, context, ai_name, my_faction, my_enemies, active_nations, world)
