@@ -1289,9 +1289,9 @@ class PuppetReleaseControlTests(unittest.TestCase):
             return control
 
         self.assertFalse(button("Spawn").disabled)
-        self.assertTrue(button("Create\nSeperate").disabled)
+        self.assertTrue(button("Create\nSeparate").disabled)
         screen.toggle_keep_cores()
-        for label in ("Spawn", "Create\nSeperate"):
+        for label in ("Spawn", "Create\nSeparate"):
             control = button(label)
             self.assertTrue(control.disabled)
             self.click_button(screen, control)
@@ -1301,7 +1301,7 @@ class PuppetReleaseControlTests(unittest.TestCase):
         world.id_to_province[4]["owner"] = "Core"
         screen.refresh_ui()
         self.assertTrue(button("Return\nLand").disabled)
-        self.click_button(screen, button("Create\nSeperate"))
+        self.click_button(screen, button("Create\nSeparate"))
         self.assertTrue(button("Return\nLand").disabled)
         self.click_button(screen, button("Return\nLand"))
         self.assertEqual(len(nation["release_puppet_queue"]), 1)
@@ -1315,7 +1315,7 @@ class PuppetReleaseControlTests(unittest.TestCase):
         self.assertFalse(any(element.text == "Add\nLand" for element in screen.elements))
         screen.set_release_type(c.PUPPET_RELEASE_INDEPENDENT)
         for label, action in (("Return\nLand", puppet_actions.RELEASE_RETURN_LAND),
-                              ("Create\nSeperate", puppet_actions.RELEASE_CREATE)):
+                              ("Create\nSeparate", puppet_actions.RELEASE_CREATE)):
             button = next(element for element in screen.elements if element.text == label)
             self.click_button(screen, button)
             entry, = world.nation_data["Master"]["release_puppet_queue"]
@@ -1327,7 +1327,7 @@ class PuppetReleaseControlTests(unittest.TestCase):
         world = self.map.world
         release_now(world.map_data, world.nation_data, "Master", "Core", self.map, keep_cores=True)
         screen = puppets_screen.Create_Puppet_Screen(self.map)
-        separate = next(item for item in screen.elements if item.text == "Create\nSeperate")
+        separate = next(item for item in screen.elements if item.text == "Create\nSeparate")
         self.click_button(screen, separate)
         diplomacy_upkeep.process_claim_queues(self.map)
         second = world.id_to_province[2]["owner"]

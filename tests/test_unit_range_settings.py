@@ -140,6 +140,8 @@ class UnitRangeRulesTests(unittest.TestCase):
 
     def test_bombardment_range_agrees_in_orders_ai_and_execution(self):
         game = world()
+        # The AI shells only the units that it sees. This test checks range, so it has no fog.
+        game.world.scenario_settings["fog_of_war"] = False
         base = tile(game, 1, 8)
         middle = tile(game, 2, 28)
         target = tile(game, 3, 48, owner="B")
