@@ -235,7 +235,7 @@ class ResearchCountrySelectScreen(ListSelectScreen):
                          items, self.open_country)
 
     def edit_allowed(self):
-        return bool(self.items and self.map_screen.session.player_country == "Spectator"
+        return bool(self.items and self.map_screen.session.is_spectator
                     and queries.can_edit_country_research(self.map_screen, self.items[0][1]))
 
     def set_mode(self, mode):
@@ -582,7 +582,7 @@ class Research_Screen(Screen):
     @property
     def editing_research_levels(self):
         return self.editing_starting_research or (
-            self.map_screen.session.player_country == "Spectator" and self.spectator_research_mode == "EDIT")
+            self.map_screen.session.is_spectator and self.spectator_research_mode == "EDIT")
 
     @property
     def subject_data(self):
@@ -600,7 +600,7 @@ class Research_Screen(Screen):
         """
         if self.editing_starting_research:
             return queries.can_edit_starting_research(self.map_screen, self.subject)
-        if self.map_screen.session.player_country == "Spectator":
+        if self.map_screen.session.is_spectator:
             return (self.spectator_research_mode == "EDIT"
                     and queries.can_edit_country_research(self.map_screen, self.subject))
         if self.map_screen.session.tactical_mode:
@@ -726,7 +726,7 @@ class Research_Screen(Screen):
         self.spectator_draft = None
         self.research_edit_original = None
         self.research_edit_country = ""
-        if not editor_country and map_ref.session.player_country == "Spectator" and self.spectator_research_mode == "EDIT":
+        if not editor_country and map_ref.session.is_spectator and self.spectator_research_mode == "EDIT":
             self.research_edit_country = self.subject
             self.research_edit_original = queries.country_research_edit_state(map_ref.world.nation_data[self.subject])
             self.spectator_draft = queries.country_research_edit_state(map_ref.world.nation_data[self.subject])

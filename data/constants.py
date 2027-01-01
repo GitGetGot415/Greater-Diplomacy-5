@@ -17,9 +17,16 @@ WATER_MAPPING = {
 WATER_TERRAINS = ["ocean", "coastal_sea", "inland_sea", "lakes"]
 OCEAN_TERRAINS = ["ocean", "coastal_sea", "inland_sea"]
 
-# Owner groupings for logic and UI checks
+# Owner groupings for logic and UI checks. OWNERLESS_OWNERS and
+# UNOWNED_LAND_OWNERS below are for land that nobody owns.
 WATER_NATIONS = ["Ocean", "Lakes"]
 UNPLAYABLE_NATIONS = ["None", "Unclaimed", "The Rot", "Ocean", "Lakes", "Spectator", "GLOBAL_EVENTS", "FACTION_WAR_MAPS"]
+# Map owners that are not countries, but that the map editor can paint and give units to.
+PAINTABLE_SPECIAL_OWNERS = ("Unclaimed", "The Rot")
+
+# Values of player_country for a viewer that does not play a country.
+OBSERVERS = ("Spectator", "Editor")
+NON_COUNTRY_PLAYERS = (*OBSERVERS, "None")
 
 # Width and Height
 SCREEN_WIDTH = 1280

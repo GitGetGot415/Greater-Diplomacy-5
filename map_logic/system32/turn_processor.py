@@ -353,7 +353,7 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
         is_multi = multi_turns.total > 0
         # The turn being resolved counts toward the existing snapshot window.
         near_batch_end = multi_turns.completed + 1 >= multi_turns.total - 1
-        is_spectator = session_state.player_country == "Spectator"
+        is_spectator = session_state.is_spectator
         
         if is_multi and not near_batch_end and not is_spectator:
             pass # Skip deepcopying thousands of dictionaries on skipped turns

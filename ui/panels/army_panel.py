@@ -81,7 +81,7 @@ def _visible(map_screen, orders_screen=None):
             and not map_screen.session.is_editor
             and (map_screen.army_panel_visible_in_orders
                  or not map_screen.selected_province)
-            and map_screen.session.player_country not in ("None", "Spectator")
+            and map_screen.session.player_country not in c.NON_COUNTRY_PLAYERS
             and not map_screen.session.tactical_mode)
 
 

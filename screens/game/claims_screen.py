@@ -45,8 +45,7 @@ class Claims_Screen(MapOverlayScreen):
         self.is_picker = target_nation is not None
 
         # Determine if we have global viewing privileges
-        self.is_global_viewer = (map_screen.session.is_editor or self.player in ["Spectator", "None"]) \
-            and not self.is_picker
+        self.is_global_viewer = (map_screen.session.is_editor or self.player in c.NON_COUNTRY_PLAYERS) and not self.is_picker
         self.view_mode = "YOURS" if self.is_picker else (
             "GLOBAL" if self.is_global_viewer else "YOURS")
 

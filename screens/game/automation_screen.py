@@ -43,7 +43,7 @@ class Automation_Screen(Screen):
         self.player = map_screen.session.player_country
         self.panel_rect = pygame.Rect(c.SCREEN_WIDTH//2 - 400, 100, 800, c.SCREEN_HEIGHT - 200)
 
-        self.is_valid_player = self.player in self.map_screen.world.nation_data and self.player not in ["Spectator", "None", "Editor"]
+        self.is_valid_player = self.player in self.map_screen.world.nation_data and self.player not in c.NON_COUNTRY_PLAYERS
 
         # Initialize automation state if not exists
         if self.is_valid_player:

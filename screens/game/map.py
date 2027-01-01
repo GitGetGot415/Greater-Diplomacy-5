@@ -851,7 +851,7 @@ class Map(StateAccess, map_input.MapViewKeys, Screen):
         if self.selected_province:
             owner = self.selected_province.get("owner")
             # Allow the spectator to bypass ownership checks
-            if owner == self.session.player_country or self.session.player_country == "Spectator":
+            if owner == self.session.player_country or self.session.is_spectator:
                 if requires_land and queries.is_water_province(self.selected_province):
                     return
                 self.change_state(next_state)

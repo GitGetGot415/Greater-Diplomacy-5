@@ -378,7 +378,7 @@ class Clear_Map_Screen(EditorOverlayScreen):
                 existing_owners.add(unit.get("owner"))
                 if "type" in unit:
                     existing_unit_types.add(unit["type"])
-        self.available_countries = sorted(n for n in existing_owners if n and n not in ["Unclaimed", "The Rot"])
+        self.available_countries = sorted(n for n in existing_owners if n and n not in c.PAINTABLE_SPECIAL_OWNERS)
         self.available_unit_types = sorted(existing_unit_types)
 
         self.refresh_ui()

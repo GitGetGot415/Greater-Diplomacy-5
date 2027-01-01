@@ -8,12 +8,7 @@ from ui.rendering import province_pixels
 FOG_OF_WAR_ALPHA = 160 # How dark unseen provinces get (0-255)
 
 # Lakes and seas render the same color as oceans on political maps
-VISUAL_WATER_MAPPING = {
-    "ocean": "Ocean", 
-    "coastal_sea": "Ocean", 
-    "inland_sea": "Ocean", 
-    "lakes": "Ocean"
-}
+VISUAL_WATER_MAPPING = dict.fromkeys(c.WATER_TERRAINS, "Ocean")
 
 # Brightness applied to each shading band, indexed by the level ids assigned in
 # shading_levels: 0 unshaded, then edge_1, edge_3, edge_4, interior.
@@ -23,9 +18,6 @@ _SHADE_FACTORS = (1.0, 0.7, 0.8, 0.6, 0.4)
 # gather instead of a masked read-multiply-write per band. Built with the same
 # float expression the per-band version used, so the output is bit-identical.
 _SHADE_LUT = np.stack([(np.arange(256) * f).astype(np.uint8) for f in _SHADE_FACTORS])
-
-# Owners whose tiles never get shading.
-UNSHADED_OWNERS = ("Ocean", "Lakes", "Unclaimed")
 
 # The four one-pixel neighbors, as np.roll arguments. np.roll wraps at the map
 # edge, and the shading has always wrapped with it.
@@ -446,7 +438,7 @@ def _build_map_surface(map_screen, get_owner_and_color, inputs=None):
             slot_color[slot] = color
 
     # Process Shading
-    water_ids = [owner_to_int.get(owner, -1) for owner in UNSHADED_OWNERS]
+    water_ids = [owner_to_int.get(owner, -1) for owner in c.OWNERLESS_OWNERS]
     owner_is_land = np.ones(len(owner_to_int) + 1, dtype=bool)
     owner_is_land[0] = False
     owner_is_land[[owner_id for owner_id in water_ids if owner_id > 0]] = False

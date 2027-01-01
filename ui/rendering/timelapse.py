@@ -540,7 +540,7 @@ class TimelapseMap:
         new_color = (old_colors != new_colors).any(axis=1)
         fades = np.any([new_color[owners] for owners in slot_owners.values()], axis=0)
         moving.append(self.slot_pixels.of(np.flatnonzero(fades)))
-        is_land = np.array([owner is not None and owner not in refresh_map.UNSHADED_OWNERS for owner in numbers])
+        is_land = np.array([owner is not None and owner not in c.OWNERLESS_OWNERS for owner in numbers])
         moves = _MovingBorders(self._turn(index, factions), self._turn(index + 1, factions), old_colors, new_colors, is_land, self.world.loop_map)
         for rect, window in self._tiles_near(*(np.concatenate(places) for places in zip(*moving))):
             window_slots = slots[window]

@@ -145,11 +145,11 @@ def spawn_popups_for_player(map_screen):
         map_screen.diplomatic_popups = []
 
     session = map_screen.session
-    if session.player_country == "Spectator":
+    if session.is_spectator:
         if not (session.is_networked or session.is_editor or session.tactical_mode):
             _spawn_spectator_release_notices(map_screen)
         return
-    if session.player_country in ("None", "Editor"):
+    if session.player_country in c.NON_COUNTRY_PLAYERS:
         return
 
     if session.tactical_mode:

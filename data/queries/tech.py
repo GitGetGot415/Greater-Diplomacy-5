@@ -461,7 +461,7 @@ def can_edit_country_research(context, country_id):
     world_state = world_for(context)
     session_state = session_for(context)
     return bool((session_state.is_editor
-                 or (session_state.player_country == "Spectator"
+                 or (session_state.is_spectator
                      and c.SPECTATOR_CAN_EDIT_RESEARCH))
                 and not session_state.tactical_mode
                 and not session_state.is_tournament
@@ -551,7 +551,7 @@ def confirm_country_research_edit(context, country_id, original, draft):
     """Save a permitted spectator draft only if the live research is unchanged."""
     world_state = world_for(context)
     session_state = session_for(context)
-    if (session_state.player_country != "Spectator"
+    if (not session_state.is_spectator
             or session_state.is_editor
             or not can_edit_country_research(context, country_id)):
         raise ValueError("Research editing requires a permitted local spectator.")

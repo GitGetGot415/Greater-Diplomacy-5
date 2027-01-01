@@ -928,7 +928,7 @@ class MapLayerShadingTests(unittest.TestCase):
             pixels = np.all(id_3d == key, axis=2)
             owner_2d[pixels] = owner_ids.setdefault(owner, len(owner_ids) + 1)
             color_3d[pixels] = color
-        water = [owner_ids.get(name, -1) for name in ("Ocean", "Lakes", "Unclaimed")]
+        water = [owner_ids.get(name, -1) for name in c.OWNERLESS_OWNERS]
         level = _rolled_shading_levels(owner_2d, water)
         return refresh_map._SHADE_LUT[level[:, :, None], color_3d]
 

@@ -966,7 +966,7 @@ def _jump_to_view_mode_screen(map_screen, mode, origin=None):
             to(orders_state(map_screen))
     elif mode == "ECONOMY":
         owner = province.get("owner")
-        owned = owner == map_screen.session.player_country or map_screen.session.player_country == "Spectator"
+        owned = owner == map_screen.session.player_country or map_screen.session.is_spectator
         if not map_screen.session.tactical_mode and owned and not queries.is_water_province(province):
             to("PRODUCTION")
         else:

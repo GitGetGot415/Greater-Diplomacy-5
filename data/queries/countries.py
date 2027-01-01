@@ -77,7 +77,7 @@ def get_visible_provinces(context):
         # normal no-vision rendering behavior.
         return set(), set()
 
-    if player_country in ("Spectator", "Editor", "None") or player_country not in nation_data:
+    if player_country in c.NON_COUNTRY_PLAYERS or player_country not in nation_data:
         return None, None # Returns None to signify "Full Visibility / Ignore Fog"
         
     friendly_nations = queries.get_all_friendly_nations(player_country, nation_data)
@@ -244,7 +244,7 @@ def can_release_nations_for(context, country_id):
     if (country_id not in world_state.nation_data or country_id in c.UNPLAYABLE_NATIONS
             or session_state.is_editor or session_state.tactical_mode):
         return False
-    if session_state.player_country == "Spectator":
+    if session_state.is_spectator:
         return not session_state.is_networked
     return country_id == session_state.player_country
 
@@ -252,7 +252,7 @@ def can_release_nations_for(context, country_id):
 def can_use_spectator_country_actions(context):
     """Permit immediate country changes only during local spectator planning."""
     session_state = session_for(context)
-    return (session_state.player_country == "Spectator"
+    return (session_state.is_spectator
             and not (session_state.is_editor or session_state.tactical_mode or session_state.selection_mode
                      or session_state.ai_is_thinking or session_state.viewing_ai_moves
                      or session_state.is_refreshing or session_state.is_saving

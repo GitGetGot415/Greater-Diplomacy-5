@@ -366,7 +366,7 @@ class Edit_Country_Screen(Screen):
         The switch exists so a host can hand out the view without the power;
         it defaults to True, so nothing anybody could do yesterday stops.
         """
-        if self.map_screen and self.map_screen.session.player_country == "Spectator":
+        if self.map_screen and self.map_screen.session.is_spectator:
             return c.SPECTATOR_CAN_EDIT_APPEARANCE
         return not self.map_screen or queries.realtime_turn_open(self.map_screen)
 

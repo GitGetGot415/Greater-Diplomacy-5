@@ -1044,7 +1044,7 @@ class Puppet_Territory_Screen(MapOverlayScreen):
 
 
 def open_puppets_menu(map_screen):
-    if map_screen.session.player_country == "Spectator":
+    if map_screen.session.is_spectator:
         if (map_screen.session.is_networked
                 or map_screen.session.is_editor or map_screen.session.tactical_mode):
             map_screen.show_feedback("Spectators can create countries only in a local strategic game.")

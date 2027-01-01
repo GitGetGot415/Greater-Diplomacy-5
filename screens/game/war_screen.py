@@ -25,7 +25,7 @@ class Declare_War_Screen(MapOverlayScreen):
         cb_required = queries.get_scenario_flag("casus_belli_required", map_screen.world.scenario_settings)
 
         # Spectator / Override catch: if it's the spectator, let them force it anyway
-        if map_screen.session.player_country == "Spectator":
+        if map_screen.session.is_spectator:
             has_wg = True
             cb_required = False
 
@@ -112,7 +112,7 @@ class Declare_War_Screen(MapOverlayScreen):
         matures the same turn, ordinary land takes CLAIM_TURN_NON_CORE."""
         has_wg = queries.has_wargoal(self.map_screen.session.player_country, self.target_nation,
                                      self.map_screen.world.nation_data, self.map_screen.world.map_data)
-        if self.map_screen.session.player_country == "Spectator":
+        if self.map_screen.session.is_spectator:
             has_wg = True
         self.wargoal_options[0]["enabled"] = has_wg
 

@@ -448,7 +448,7 @@ def _build_left_bar_buttons(map_screen):
     icons = ui_elements.UI_ICONS
 
     def open_edit_country_action():
-        if map_screen.session.player_country == "Spectator" or map_screen.session.is_editor:
+        if map_screen.session.is_spectator or map_screen.session.is_editor:
             editor_menus.spec_select_edit_country(map_screen)
         elif map_screen.session.player_country and map_screen.session.player_country != "None":
             map_screen.editing_country = map_screen.session.player_country
@@ -457,7 +457,7 @@ def _build_left_bar_buttons(map_screen):
     # Deferred to execution time to prevent initialization sequence bugs: whether
     # the player is an editor/spectator isn't settled when the buttons are built.
     def editor_or(editor_action, player_state):
-        return lambda: (editor_action(map_screen) if (map_screen.session.is_editor or map_screen.session.player_country == "Spectator")
+        return lambda: (editor_action(map_screen) if (map_screen.session.is_editor or map_screen.session.is_spectator)
                         else map_screen.change_state(player_state))
 
     def research_callback():
@@ -468,7 +468,7 @@ def _build_left_bar_buttons(map_screen):
         """
         if map_screen.session.is_editor:
             editor_menus.open_map_research_editor(map_screen)
-        elif map_screen.session.player_country == "Spectator":
+        elif map_screen.session.is_spectator:
             editor_menus.spec_select_research_country(map_screen)
         else:
             map_screen.viewing_research_country = ""
@@ -480,7 +480,7 @@ def _build_left_bar_buttons(map_screen):
         Same split as research_callback: the map editor sets what a nation
         *starts* at, a player picks which way their own country is heading.
         """
-        if map_screen.session.is_editor or map_screen.session.player_country == "Spectator":
+        if map_screen.session.is_editor or map_screen.session.is_spectator:
             editor_menus.open_politics_editor(map_screen)
         else:
             _sub_screen_opener(map_screen, "screens.game.politics_screen",
@@ -491,7 +491,7 @@ def _build_left_bar_buttons(map_screen):
     def msgs_callback():
         if map_screen.session.is_editor:
             editor_menus.open_editor_metadata(map_screen)
-        elif map_screen.session.player_country == "Spectator":
+        elif map_screen.session.is_spectator:
             editor_menus.open_spectator_messages(map_screen)
         else:
             map_screen.change_state("MESSAGES")
@@ -531,7 +531,7 @@ def _build_left_bar_buttons(map_screen):
         if attr == "btn_gp_msgs":
             if map_screen.session.is_editor:
                 sound_kind = "paper"
-            elif map_screen.session.player_country == "Spectator":
+            elif map_screen.session.is_spectator:
                 sound_kind = None
             else:
                 sound_kind = "paper"
@@ -956,7 +956,7 @@ def _update_selection_mode_buttons(map_screen):
 def _update_view_toggles(map_screen):
     map_screen.btn_help.visible = True
     map_screen.btn_refresh_all.visible = True
-    map_screen.btn_global_econ_overview.visible = map_screen.session.is_editor or map_screen.session.player_country == "Spectator"
+    map_screen.btn_global_econ_overview.visible = map_screen.session.is_editor or map_screen.session.is_spectator
 
     toggles = [
         (map_screen.btn_view_terrain, map_screen.base_layer == "TERRAIN"),
@@ -1113,7 +1113,7 @@ def _update_turn_buttons(map_screen, is_sel, is_thinking):
         map_screen.btn_skip_ai.text = "Skip AI: ON" if skip_on else "Skip AI: OFF"
         map_screen.btn_skip_ai.set_palette("green" if skip_on else "red")
 
-    is_spec = map_screen.session.player_country == "Spectator"
+    is_spec = map_screen.session.is_spectator
     map_screen.btn_multi_turn.visible = not is_sel and not is_thinking and is_spec
 
     if is_spec:
@@ -1168,7 +1168,7 @@ def _update_gameplay_buttons(map_screen, is_sel, is_thinking):
         map_screen.btn_gp_puppets.set_palette("pink")
 
         # --- Update Automation Bubble ---
-        if map_screen.session.player_country in map_screen.world.nation_data and map_screen.session.player_country not in ["Spectator", "None", "Editor"]:
+        if map_screen.session.player_country in map_screen.world.nation_data and map_screen.session.player_country not in c.NON_COUNTRY_PLAYERS:
             p_data = map_screen.world.nation_data.get(map_screen.session.player_country, {})
             auto = p_data.get("automation", {})
             active_count = sum(1 for val in auto.values() if val)
@@ -1510,12 +1510,12 @@ def update_button_states(map_screen):
                    or map_screen.session.is_refreshing or map_screen.session.is_saving)
     map_screen.btn_unit_events.visible = (
         not map_screen.session.is_editor and not map_screen.hide_resource_hud
-        and (has_player_country or map_screen.session.player_country == "Spectator")
+        and (has_player_country or map_screen.session.is_spectator)
         and not is_thinking and not map_screen.session.viewing_ai_moves
         and not map_screen.show_player_ready_screen)
     map_screen.btn_unit_events.notification_count = map_screen._unit_event_unread
     if (not map_screen.session.is_editor
-            and map_screen.session.player_country != "Spectator"
+            and not map_screen.session.is_spectator
             and not has_player_country):
         _update_unassigned_viewer_buttons(map_screen, is_sel, is_thinking)
         return
@@ -1542,7 +1542,7 @@ def update_button_states(map_screen):
 
     if is_sel:
         owner = map_screen.selected_province.get("owner", "Unclaimed")
-        if map_screen.session.player_country == "Spectator":
+        if map_screen.session.is_spectator:
             _update_spectator_province_buttons(map_screen, owner)
         else:
             _update_player_province_buttons(map_screen, owner)

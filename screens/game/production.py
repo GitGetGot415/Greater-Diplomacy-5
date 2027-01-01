@@ -367,7 +367,7 @@ class Production_Screen(map_input.MapViewKeys, Screen):
                               if getattr(self, f"{section[0]}_end_y") > getattr(self, f"{section[0]}_start_y")]
 
     def _spectator_locked(self):
-        return self.map_screen.session.player_country == "Spectator" and not c.SPECTATOR_CAN_EDIT_PRODUCTION
+        return self.map_screen.session.is_spectator and not c.SPECTATOR_CAN_EDIT_PRODUCTION
 
     def _owner_research(self):
         owner = self.target_province.get("owner")
@@ -795,7 +795,7 @@ class Production_Screen(map_input.MapViewKeys, Screen):
 
         # The wheel also reports button presses, and a touch drag starts with one.
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and not getattr(event, "mobile_drag", False):
-            if self.map_screen.session.player_country == "Spectator" and not c.SPECTATOR_CAN_EDIT_PRODUCTION:
+            if self.map_screen.session.is_spectator and not c.SPECTATOR_CAN_EDIT_PRODUCTION:
                 return
                 
             for rect, index in self.rush_hitboxes:

@@ -106,7 +106,7 @@ def can_view_country_economy(context, country_id):
         return True
     if session_state.is_networked:
         return False
-    if session_state.is_editor or viewer in ("Spectator", "Editor"):
+    if session_state.is_editor or viewer in c.OBSERVERS:
         return True
     return not queries.fog_of_war_enabled(world_state.scenario_settings)
 
@@ -117,7 +117,7 @@ def can_view_complete_army(context, country_id):
     viewer = get_viewing_country(context)
     if viewer == c.TOURNAMENT_SPECTATOR:
         return False
-    if not session.is_networked and (session.is_editor or viewer in ("Spectator", "Editor")):
+    if not session.is_networked and (session.is_editor or viewer in c.OBSERVERS):
         return True
     return country_id == viewer and not session.tactical_mode
 

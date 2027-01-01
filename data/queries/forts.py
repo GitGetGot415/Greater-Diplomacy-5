@@ -65,7 +65,7 @@ def get_combat_location_category(province, perspective_nation, nation_data,
     engaged and whether that side is defending the current land owner.
     """
     if (not battle_units or perspective_nation is None
-            or perspective_nation in ("Spectator", "Editor")):
+            or perspective_nation in c.OBSERVERS):
         return COMBAT_LOCATION_GENERIC
 
     # Local import: avoids a circular import with map_logic.system32.combat_rules.

@@ -144,9 +144,9 @@ def _select_brush(map_screen, mode, attr, items, title, prompt, is_enabled=None)
 
 def _paintable_nations(map_screen):
     """The nation list offered by the Country, Core, and Claim brushes."""
-    country_ids = [n for n in map_screen.world.nation_data if n not in ["Unclaimed", "The Rot"]
+    country_ids = [n for n in map_screen.world.nation_data if n not in c.PAINTABLE_SPECIAL_OWNERS
                    and (n not in c.UNPLAYABLE_NATIONS or n == "None")]
-    return ["Unclaimed", "The Rot", "----------"] + queries.country_picker_items(
+    return [*c.PAINTABLE_SPECIAL_OWNERS, "----------"] + queries.country_picker_items(
         country_ids, map_screen.world.nation_data, sort_by_name=True)
 
 def select_brush_nation(map_screen):
@@ -438,7 +438,7 @@ def open_edited_countries(map_screen):
 
     rows = []
     for c_id, current_data in map_screen.world.nation_data.items():
-        if c_id in ["Unclaimed", "Ocean", "Lakes", "The Rot", "Spectator", "GLOBAL_EVENTS", "FACTION_WAR_MAPS"]:
+        if c_id in c.UNPLAYABLE_NATIONS:
             continue
 
         def_country = default_data.get(c_id, {})
