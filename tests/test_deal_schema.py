@@ -35,11 +35,11 @@ class ConstructionTests(unittest.TestCase):
         self.assertIsNone(deal.side_of(agreement, "C"))
         self.assertEqual(deal.opponents_of(agreement, "A"), ["B"])
 
-    def test_add_clause_does_not_touch_the_original(self):
+    def test_with_clauses_does_not_touch_the_original(self):
         """Deals are immutable once queued: snapshot_history copies nation_data
         only two levels deep, so a deal edited in place would rewrite the past."""
         original = deal.new(deal.KIND_PEACE, ["A"], ["B"], [deal.white_peace()])
-        extended = deal.add_clause(original, deal.tiles_clause("B", "A", [3]))
+        extended = deal.with_clauses(original, [*deal.clauses(original), deal.tiles_clause("B", "A", [3])])
 
         self.assertEqual(len(deal.clauses(original)), 1)
         self.assertEqual(len(deal.clauses(extended)), 1)

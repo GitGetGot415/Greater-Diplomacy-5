@@ -281,8 +281,7 @@ class LandCapTests(unittest.TestCase):
         occupied = deal_mod.occupied_fraction(agreement, "Victim", self.game.world.map_data,
                                               self.game.world.nation_data, whole_side=False)
         demanded = deal_mod.demand_fraction(
-            deal_mod.add_clause(agreement,
-                                deal_mod.tiles_clause("Victim", "Attacker", self.held)),
+            deal_mod.with_clauses(agreement, [deal_mod.tiles_clause("Victim", "Attacker", self.held)]),
             "Victim", self.game.world.map_data, self.game.world.nation_data, whole_side=False)
         self.assertAlmostEqual(occupied, demanded, places=6,
                                msg="asking for exactly what you hold must read as "

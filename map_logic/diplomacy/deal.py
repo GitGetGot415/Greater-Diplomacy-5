@@ -27,7 +27,7 @@ Clauses are flat dicts -- no nesting below the clause itself. That is not
 tidiness: queries.build_save_dict dumps nation_data wholesale, and
 turn_processor.snapshot_history copies it only two levels deep, so anything
 deeper than a clause would be *aliased* between the live game and every history
-snapshot. For the same reason a queued deal is treated as immutable: `add_clause`
+snapshot. For the same reason a queued deal is treated as immutable: `with_clauses`
 and `without_nation` return new deals rather than mutating in place. Editing an
 offer replaces it outright.
 
@@ -42,7 +42,6 @@ import data.constants as c
 from data import queries
 from data.number_utils import count_label
 from map_logic.diplomacy import faction_records
-from map_logic.diplomacy.action_definitions import TRADE_DEAL_TITLE
 
 from map_logic.diplomacy import reach as reach_mod
 
@@ -120,10 +119,6 @@ def with_clauses(deal, new_clauses):
     replacement["sides"] = {"a": list(deal["sides"]["a"]), "b": list(deal["sides"]["b"])}
     replacement["clauses"] = _canonical_clauses(deal.get("kind"), new_clauses)
     return replacement
-
-
-def add_clause(deal, clause):
-    return with_clauses(deal, list(clauses(deal)) + [clause])
 
 
 def tiles_clause(giver, receiver, ids, plus_originals=False):
@@ -1085,15 +1080,3 @@ def roster(members, limit=c.DEAL_NAMES_SHOWN, tail="+{n} more"):
     if len(members) <= limit:
         return ", ".join(members)
     return f"{', '.join(members[:limit])} {tail.format(n=len(members) - limit)}"
-
-
-def headline(deal, viewer=None):
-    """One line naming what kind of deal this is, for a button or a log entry."""
-    if not is_deal(deal):
-        return str(deal)
-    if is_white_peace(deal):
-        return c.PEACE_WHITE_PEACE
-    if deal.get("kind") == KIND_TRADE:
-        return TRADE_DEAL_TITLE
-    net_gain = any(_clause_receiver(clause) == viewer for clause in clauses(deal))
-    return "Peace Terms" if net_gain else "Peace Settlement"
