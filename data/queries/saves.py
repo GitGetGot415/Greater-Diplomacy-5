@@ -9,7 +9,7 @@ from data.state_access import session_for, world_for
 from data.queries.countries import INTERESTING_COUNTRY_RANKS
 from map_logic import politics
 from map_logic.ai.ai_personality import LLM_BEHAVIOR_FIELD
-from map_logic.diplomacy import faction_records, diplomacy_lifecycle, diplomacy_messages, peace_scope
+from map_logic.diplomacy import faction_records, diplomacy_lifecycle, diplomacy_messages, peace_scope, volunteers
 from data.queries.content import get_research_years
 from data.queries.nation_summary import get_shared_country_economy_summaries
 from data import queries
@@ -458,6 +458,8 @@ def player_snapshot_projection(context, snapshot, country_id, *, player_supply=N
             peace = country.get("pending_diplomacy", {}).get(country_id, {})
             for field in PRIVATE_COUNTRY_FIELDS:
                 country.pop(field, None)
+            if "volunteer_missions" in country:
+                country["volunteer_missions"] = volunteers.public_missions(result["nation_data"], cid, country_id, visible)
             # A recipient needs the delivered offer and its identity to answer it.
             # Keep drafts, escrow, and messages addressed to anybody else private.
             if isinstance(peace, dict) and peace.get("action") in peace_scope.PEACE_ACTIONS and peace.get("turns", 0) > 0:

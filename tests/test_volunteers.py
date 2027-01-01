@@ -320,6 +320,39 @@ class VolunteerTests(unittest.TestCase):
         self.assertEqual(self.volunteer_lists(game, "A", "A", set()), ([], [], {}))
         self.assertEqual(self.volunteer_lists(game, "A", "C", set()), (["B"], [], {}))
 
+    def test_multiplayer_views_hide_private_volunteer_records(self):
+        game = self.game()
+        for province in game.world.map_data.values():
+            province["json_key"] = str(province["id"])
+        held = [{"unit": division("A"), "origin_id": game.home_of("A")["id"]} for _ in range(2)]
+        records = {state: {"state": state, "travel_turns": 2, "turns_left": 1, "held_units": held}
+                   for state in (volunteers.AWAITING, volunteers.OUTBOUND, volunteers.RETURNING)}
+        records[volunteers.DEPLOYED] = {"state": volunteers.DEPLOYED, "travel_turns": 2, "held_units": []}
+        public = {volunteers.OUTBOUND: {"state": volunteers.OUTBOUND}, volunteers.DEPLOYED: {"state": volunteers.DEPLOYED}}
+        counted = {"state": volunteers.OUTBOUND, "unit_count": len(held)}
+        for state, record in records.items():
+            game.world.nation_data["A"]["volunteer_missions"] = {"B": record}
+            for fog in (True, False):
+                game.world.scenario_settings["fog_of_war"] = fog
+                for viewer in ("A", "B", "C", c.TOURNAMENT_SPECTATOR):
+                    with self.subTest(state=state, fog=fog, viewer=viewer):
+                        expected = public.get(state)
+                        if viewer == "A":
+                            expected = record
+                        elif state == volunteers.OUTBOUND and (viewer == "B" or not fog):
+                            expected = counted
+                        view = queries.player_snapshot_projection(game, {"nation_data": game.world.nation_data}, viewer)
+                        self.assertEqual(view["nation_data"]["A"]["volunteer_missions"], {"B": expected} if expected else {})
+            self.assertEqual(len(record["held_units"]), 0 if state == volunteers.DEPLOYED else len(held))
+
+    def test_diplomatic_info_reads_the_count_of_a_multiplayer_view(self):
+        game = self.game()
+        game._presentation_cache_revision = 0
+        game.world.nation_data["A"]["volunteer_missions"] = {"B": {
+            "state": volunteers.OUTBOUND, "held_units": [{"unit": division("A")}, {"unit": division("A")}]}}
+        game.world.nation_data["A"]["volunteer_missions"] = volunteers.public_missions(game.world.nation_data, "A", "B", set())
+        self.assertEqual(self.volunteer_lists(game, "B", "B", set()), ([], ["A"], {"A": "2 units"}))
+
     def test_volunteer_battle_is_donor_controlled_and_gets_an_outlook(self):
         game = self.game()
         game.world.nation_data["B"]["color"] = (30, 120, 220)
