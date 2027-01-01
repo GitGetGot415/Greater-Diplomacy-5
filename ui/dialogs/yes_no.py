@@ -10,11 +10,7 @@ class _YesNoModal(DialogScreen):
     BUTTON_MIN_W = 120
     BUTTON_TEXT_PADDING = 12
 
-    def __init__(self, surface, title, message, yes_label, no_label, back_label=None, *, destructive=False, align=None):
-        if align is not None:
-            self.BODY_ALIGN = align
-            # Aligned lines start this far from the box edge, as in the message popup.
-            self.TEXT_MARGIN = 40
+    def __init__(self, surface, title, message, yes_label, no_label, back_label=None, *, destructive=False):
         # Without a third button, closing or cancelling the dialog means No.
         self.DEFAULT_RESULT = None if back_label is not None else False
         super().__init__(surface, title, message)
@@ -58,13 +54,11 @@ class _YesNoModal(DialogScreen):
             super().handle_key(event)
 
 
-def ask_yes_no(title, message, on_result, yes_label="Yes", no_label="No", back_label=None, *, destructive=False, align=None):
+def ask_yes_no(title, message, on_result, yes_label="Yes", no_label="No", back_label=None, *, destructive=False):
     """Answers on_result(True/False) once the user picks Yes or No.
 
     An optional back_label adds a third button that returns None.
     Back and Escape also return None when this button is present.
-
-    `align` sets the message lines to "left", "center", or "right". The default is centered.
 
     The Disable Popup Confirmations setting answers Yes at once without a popup.
     A prompt with back_label still opens, because Yes and No are different actions.
@@ -73,5 +67,5 @@ def ask_yes_no(title, message, on_result, yes_label="Yes", no_label="No", back_l
         on_result(True)
         return
     open_dialog(lambda surface: _YesNoModal(surface, title, message, yes_label, no_label, back_label,
-                                            destructive=destructive, align=align),
+                                            destructive=destructive),
                 on_result)

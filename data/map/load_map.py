@@ -5,7 +5,6 @@ import pygame
 import json
 import os
 import copy
-from typing import NamedTuple
 
 import mod_loader
 import modding
@@ -14,7 +13,7 @@ from data.io import country_io, starting_defaults
 import data.constants as c
 from data import migrations, queries
 # Preserve older imports without duplicate conversion rules.
-from data.map import history_io
+from data.map import history_io, save_mods
 from data.map.map_cache import OPTIONAL_LAYER_FILES
 from data.platform import LoadingSteps
 
@@ -124,14 +123,8 @@ def restore_scenario_metadata(context, save_meta, scenario_path=None):
         os.path.basename(os.path.normpath(scenario_path)) if session.is_editor and scenario_path else "")
 
 
-class DifferentMods(NamedTuple):
-    """The mods of a save and the mods that are on now. Each has an id, and a note that says what is different, or None."""
-    saved: list
-    active: list
-
-
 def load_warnings(load_path):
-    """(newer game version as text, DifferentMods) of a save or scenario. Each is None when there is nothing to tell the player.
+    """(newer game version as text, save_mods.DifferentMods) of a save or scenario. Each is None when there is nothing to tell the player.
 
     One from a newer game, or with other mods than the ones that are on now, can still load.
     Only games list their mods, so the second value has no meaning for a scenario or a base map.
@@ -144,29 +137,7 @@ def load_warnings(load_path):
     if not isinstance(save_meta, dict):
         return None, None
     version = migrations.version_number(save_meta.get("version"))
-    return f"v{version}" if version > migrations.CURRENT_VERSION else None, _different_mods(save_meta)
-
-
-def _different_mods(save_meta):
-    """The DifferentMods of a save, or None when they are the same. Only mods that change the game count. A save without a list had none."""
-    active, renamed = {mod["id"]: mod for mod in mod_loader.gameplay_mods()}, mod_loader.renamed_mods()
-    installed = mod_loader.mod_folders()
-    try:
-        saved = {renamed.get(mod["id"], mod["id"]): mod for mod in save_meta.get("mods", [])}
-    except (KeyError, TypeError):
-        # A damaged list names no mods.
-        return None
-
-    def note(mod_id):
-        if mod_id not in active:
-            return "off now" if mod_id in installed else "not installed"
-        if mod_id not in saved:
-            return "not in this save"
-        # The save has only a hash of each mod, so it cannot tell what changed inside the mod.
-        return "changed since this save" if saved[mod_id].get("hash", active[mod_id]["hash"]) != active[mod_id]["hash"] else None
-
-    different = DifferentMods(*([{"id": mod_id, "note": note(mod_id)} for mod_id in mods] for mods in (saved, active)))
-    return different if any(mod["note"] for mods in different for mod in mods) else None
+    return f"v{version}" if version > migrations.CURRENT_VERSION else None, save_mods.different_mods(load_path, save_meta)
 
 
 def _saved_player_view(save_meta):
@@ -512,7 +483,7 @@ def _restore_session_properties(context, save_meta):
         world_state.time_manager = TimeHandler(start_year=c.START_YEAR)
 
     # Games without mods, and saves written before mods could store data, do not have this field.
-    world_state.mod_data = mod_loader.with_current_ids((save_meta or {}).get("mod_data", {}))
+    world_state.mod_data = mod_loader.with_current_ids((save_meta or {}).get("mod_data", {}), (save_meta or {}).get("mods"))
     use_saved_game_state = not (session_state.selection_mode or session_state.is_editor)
     local_metadata = (save_meta or {}) if use_saved_game_state else {}
     world_state.ironman_mode = queries.saved_ironman_mode(local_metadata) if use_saved_game_state else c.DEFAULT_IRONMAN_MODE

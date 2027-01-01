@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 from data import migrations
+from data.map import save_mods
 from screens.game import map_launch
 from tests import app_harness
 from ui.navigation import screen_runner, modal_stack
@@ -68,8 +69,9 @@ class PrepareMapTests(unittest.TestCase):
         app_harness.boot()
         screen = SimpleNamespace(selected_tournament_path="dir/game.gd5tour", selected_tournament_key="key",
                                  selected_tournament_allow_large=False)
-        mods = map_launch.load_map.DifferentMods([{"id": "Gone Mod", "note": "off now"}], [{"id": "New Mod", "note": "not in this save"}])
-        changed = map_launch.load_map.DifferentMods(*[[{"id": "Other Copy", "note": "changed since this save"}, {"id": "Same Mod", "note": None}]] * 2)
+        mods = save_mods.DifferentMods([{"id": "Gone Mod", "note": "off now"}], [{"id": "New Mod", "note": "not in this save"}])
+        changed = save_mods.DifferentMods([{"id": "Other Copy", "note": "changed since this save, no copy in this save"}, {"id": "Same Mod", "note": None}],
+                                          [{"id": "Other Copy", "note": "changed since this save"}, {"id": "Same Mod", "note": None}])
         for warnings, wanted in (((None, None), []), (("v999", None), ["v999"]), ((None, mods), ["Gone Mod", "New Mod"]),
                                  ((None, changed), ["Your copy is different: Other Copy."]),
                                  (("v999", mods), ["v999", "Gone Mod", "New Mod"])):

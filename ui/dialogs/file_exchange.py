@@ -20,6 +20,11 @@ from data.queries.files import (MAX_IMPORT_ZIP_BYTES, extract_and_flatten_zip, p
 from ui import dialogs
 from ui.dialogs import pickers
 from ui.navigation import screen_runner
+from ui.rendering.font_manager import fonts
+from ui.widgets.text_utils import fit_text
+
+# The widest name of a mod in the title of its code warning.
+MOD_TITLE_WIDTH = 380
 
 
 def ask_load_large_file(title, detail, on_result, no_label="Cancel"):
@@ -172,11 +177,11 @@ def _readable_json_payload(file_path):
     return history_io.dump_save_text(value).encode("utf-8")
 
 
-def export_dir_as_zip(source_dir, name, extensions, *, game_state=None):
+def export_dir_as_zip(source_dir, name, extensions, *, game_state=None, leave_out=()):
     """Zips a folder and sends it to the user.
 
     The player can choose any of the extensions. The first is the default.
-    The archive contents are the same for each.
+    The archive contents are the same for each. `leave_out` names folders directly inside source_dir that stay out.
 
     Counterpart to extract_and_flatten_zip, and the single implementation
     behind every "Export" button (saves, scenarios). JSON entries are formatted
@@ -185,7 +190,9 @@ def export_dir_as_zip(source_dir, name, extensions, *, game_state=None):
     def zip_it(dest_path):
         destination = os.path.realpath(dest_path)
         with zipfile.ZipFile(dest_path, 'w', zipfile.ZIP_DEFLATED) as zipf:
-            for root_dir, _dirs, files in os.walk(source_dir):
+            for root_dir, dirs, files in os.walk(source_dir):
+                if root_dir == source_dir:
+                    dirs[:] = [folder for folder in dirs if folder not in leave_out]
                 for file in files:
                     full = os.path.join(root_dir, file)
                     if os.path.realpath(full) == destination:
@@ -324,34 +331,7 @@ def import_mod(game_state, on_success=None):
     def confirm(file_path, proceed):
         with zipfile.ZipFile(file_path) as archive:
             names = [name.lower() for name in archive.namelist()]
-        has_python = any(name.endswith(".py") for name in names)
-        script = f"{mod_loader.CODE_DIR}/{mod_loader.SCRIPT_FILE}"
-        if not has_python and not any(f"/{name}".endswith(f"/{script}") for name in names):
-            proceed()
-            return
-        if not has_python:
-            dialogs.ask_yes_no(
-                "Install Mod",
-                "This mod contains JavaScript code that can change the rules of the game. "
-                "The game gives it no access to your files, other programs, or the network.\n\n"
-                "Only install mods from sources you trust.",
-                lambda confirmed: proceed() if confirmed else None,
-            )
-            return
-        if IS_WEB:
-            sandbox_note = ("On the web build mods are unrestricted. The mod can use "
-                            "everything your browser session can.")
-        else:
-            sandbox_note = ("It is Restricted by default: the game blocks its direct "
-                            "file, process and network access. A mod can still get "
-                            "around these limits, so they do not make a mod safe.")
-        dialogs.ask_yes_no(
-            "Install Mod",
-            "This mod contains Python code that can change any part of the game. "
-            f"{sandbox_note}\n\n"
-            "Only install mods from sources you trust.",
-            lambda confirmed: proceed() if confirmed else None,
-        )
+        _warn_about_code("Install Mod", names, proceed)
 
     def check(staging, target_dir):
         try:
@@ -366,12 +346,67 @@ def import_mod(game_state, on_success=None):
             import_zip_to_dir(game_state, c.MODS_DIR, c.MOD_ARCHIVE_EXTENSIONS, on_success, confirm=confirm, check=check,
                               folder_name=_mod_folder_name)
 
+    _warn_about_mods(warned)
+
+
+def _warn_about_code(title, names, proceed):
+    """Call proceed(), but first ask the player if a mod has code. `names` are its files in lower case, with "/" between folders."""
+    has_python = any(name.endswith(".py") for name in names)
+    script = f"{mod_loader.CODE_DIR}/{mod_loader.SCRIPT_FILE}"
+    if not has_python and not any(f"/{name}".endswith(f"/{script}") for name in names):
+        proceed()
+        return
+    if not has_python:
+        dialogs.ask_yes_no(
+            title,
+            "This mod contains JavaScript code that can change the rules of the game. "
+            "The game gives it no access to your files, other programs, or the network.\n\n"
+            "Only install mods from sources you trust.",
+            lambda confirmed: proceed() if confirmed else None,
+        )
+        return
+    if IS_WEB:
+        sandbox_note = ("On the web build mods are unrestricted. The mod can use "
+                        "everything your browser session can.")
+    else:
+        sandbox_note = ("It is Restricted by default: the game blocks its direct "
+                        "file, process and network access. A mod can still get "
+                        "around these limits, so they do not make a mod safe.")
+    dialogs.ask_yes_no(
+        title,
+        "This mod contains Python code that can change any part of the game. "
+        f"{sandbox_note}\n\n"
+        "Only install mods from sources you trust.",
+        lambda confirmed: proceed() if confirmed else None,
+    )
+
+
+def confirm_mods(mods, proceed):
+    """Show the warnings of import_mod for mods that are not installed yet, such as the copies in a save. Then call proceed().
+
+    `mods` has mod_loader.Mods. Nothing needs a warning when it is empty.
+    """
+    def ask_about_code(remaining):
+        if not remaining:
+            proceed()
+            return
+        mod, *rest = remaining
+        names = [path.relative_to(mod.path).as_posix().lower() for path in Path(mod.path).rglob("*")]
+        _warn_about_code(f"Install {fit_text(mod.name, fonts.get('heading2'), MOD_TITLE_WIDTH)}", names, lambda: ask_about_code(rest))
+
+    if mods:
+        _warn_about_mods(lambda confirmed: ask_about_code(mods) if confirmed else None)
+    else:
+        proceed()
+
+
+def _warn_about_mods(on_result):
     dialogs.ask_yes_no(
         "READ ME!!! PLEASE!!!",
         "Mods can do literally anything. This includes things like stealing your passwords or obtaining other information they really shouldn't get. RESTRICTING / SANDBOXING THE MOD IS NOT PERFECT AND CAN BE BYPASSED. "
         "Before importing a mod, ask yourself where did this mod come from, and if you know the person who gave it to you or if you just met them like 5 minutes ago. If anything seems suspicious, DON'T IMPORT THE MOD. "
         "Also consider briefly looking at the code of the mod to ensure that it seems legit and doesn't do anything nefarious. ",
-        warned,
+        on_result,
         yes_label="Ok I get it",
         no_label="Cancel",
     )

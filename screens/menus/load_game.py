@@ -1,8 +1,9 @@
 import os
 import mod_loader
+import modding
 from ui import dialogs
 from ui.dialogs import file_exchange
-from data.map import history_io
+from data.map import history_io, save_mods
 from ui.widgets.content_browser import ContentBrowserScreen
 from screens.game import map_launch, timelapse_screen
 from screens.setup.scenario_settings import saved_scenario_settings_text
@@ -13,12 +14,14 @@ from ui.rendering.standalone_background import StandaloneBackground
 from data.platform import IS_WEB
 from data.io import standalone_game
 import data.constants as c
-from data import queries
+from data import mod_compare, queries
 
 from data.map.load_map import load_warnings
 
 # The most mods that each list of the Different Mods popup names, so that the popup fits on the screen.
 MAX_LISTED_MODS = 8
+# The most lines of the Details popup.
+MAX_CHANGE_LINES = 200
 
 
 def different_mods_text(different_mods):
@@ -32,7 +35,21 @@ def different_mods_text(different_mods):
         return "\n".join(lines or ["- None"])
 
     return (f"Mods in this save:\n{listed(different_mods.saved)}\n\nMods that are on now:\n{listed(different_mods.active)}\n\n"
-            "If you load this save, the game uses the mods that are on now. The save keeps the data of its other mods.")
+            "Load keeps the mods that are on now. Use Save's Mods turns on the mods of this save and turns off your other mods "
+            "that change the game. This also affects your other games.")
+
+
+def changes_text(mods):
+    """What is different in the game now, compared with the mods of a save. The popup scrolls, but it draws every line."""
+    now = [mod for mod in mod_loader.active_mods() if not mod.cosmetic]
+    lines = []
+    for heading, differences in mod_compare.differences(mods, now).items():
+        lines += ["", heading, *(f"- {line}" for line in differences)]
+    if not lines:
+        return "No numbers are different."
+    if len(lines) > MAX_CHANGE_LINES:
+        lines = [*lines[:MAX_CHANGE_LINES], "", f"and {len(lines) - MAX_CHANGE_LINES} more lines"]
+    return "\n".join(["Each line shows the value with the mods of this save, and then the value now. Scenario settings can still change these values.", *lines])
 
 
 class Load_Game(ContentBrowserScreen):
@@ -129,8 +146,20 @@ class Load_Game(ContentBrowserScreen):
             self.call_selected(self.load_specific_save)
 
     def export_save_zip(self, folder_name):
-        file_exchange.export_dir_as_zip(os.path.join(self.managed_dir, folder_name), folder_name,
-                                        c.SAVE_ARCHIVE_EXTENSIONS, game_state=self)
+        path = os.path.join(self.managed_dir, folder_name)
+        mods = save_mods.copy_names(path)
+        if not mods:
+            file_exchange.export_dir_as_zip(path, folder_name, c.SAVE_ARCHIVE_EXTENSIONS, game_state=self)
+            return
+
+        def export(include):
+            if include is not None:
+                file_exchange.export_dir_as_zip(path, folder_name, c.SAVE_ARCHIVE_EXTENSIONS, game_state=self,
+                                                leave_out=() if include else (save_mods.COPIES_DIR,))
+
+        dialogs.ask_yes_no("Include Mods", f"This save has copies of its mods: {mod_loader.mod_names([{'id': name} for name in mods])}.\n\n"
+                           "Include them, so that other players can use them?",
+                           export, yes_label="Include", no_label="Leave Out", back_label="Cancel")
 
     def browse_save(self):
         file_exchange.open_saved_content_folder(
@@ -166,20 +195,46 @@ class Load_Game(ContentBrowserScreen):
         if history_turn is None and play_sound:
             play_ui_sound("click")
 
-        def load(confirmed=True):
-            if confirmed:
-                self.selected_save_path = os.path.join(self.managed_dir, folder_name)
-                self.selected_history_turn = history_turn
-                self.go_to("MAP")
+        def load():
+            self.selected_save_path = os.path.join(self.managed_dir, folder_name)
+            self.selected_history_turn = history_turn
+            self.go_to("MAP")
 
         def check_mods():
             if different_mods:
-                dialogs.ask_yes_no("Different Mods", different_mods_text(different_mods), load, yes_label="Load", no_label="Cancel", align="left")
+                self.ask_about_mods(different_mods, load)
             else:
                 load()
 
         newer_version, different_mods = load_warnings(os.path.join(self.managed_dir, folder_name))
         map_launch.ask_about_newer_version(newer_version, "Save", check_mods)
+
+    def ask_about_mods(self, different_mods, load):
+        """Ask which mods to play a save with, and then call load()."""
+        mods = different_mods.mods
+
+        def show_details():
+            dialogs.show_info("Changes", changes_text(mods), lambda: self.ask_about_mods(different_mods, load), align="left")
+
+        def use_save_mods():
+            file_exchange.confirm_mods([mod for mod in mods if not save_mods.is_installed(mod)], turn_on)
+
+        def turn_on():
+            try:
+                waiting = save_mods.use_mods(mods)
+            except (OSError, modding.ModError) as error:
+                dialogs.show_error("Could Not Use the Mods", str(error))
+                return
+            if waiting:
+                dialogs.show_info("Restart the Game", f"These mods change after a restart: {', '.join(waiting)}.\n\n"
+                                  "Restart the game, and then load this save again.")
+            else:
+                load()
+
+        available = mods is not None
+        dialogs.ask_choice("Different Mods", different_mods_text(different_mods),
+                           (dialogs.Choice("Load", load, "green"), dialogs.Choice("Use Save's Mods", use_save_mods, "purple", available),
+                            dialogs.Choice("Details", show_details, "blue", available), dialogs.Choice("Cancel", None, "red")), align="left")
 
     def read_directory(self, directory):
         # A fresh export has no saves. Preview never reads or creates the editor's save folder.

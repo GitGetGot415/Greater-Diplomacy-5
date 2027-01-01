@@ -133,6 +133,8 @@ class Mod:
     data: dict = field(default_factory=dict)
     #: The files of a mod with the language Python
     code_files: list = field(default_factory=list)
+    #: {path in the mod folder: bytes} of the code that the game runs. The files can change later, but the running code does not.
+    code: dict = field(default_factory=dict, repr=False)
     #: The text of code/main.js in a mod with the language JavaScript, or None
     script: str = None
     #: The mod_javascript.Engine that runs the script. mod_changes.apply_rules makes it.
@@ -328,10 +330,10 @@ def _read_code(mod):
         if sys.platform == "emscripten":
             raise modding.ModError("JavaScript mods work only in the desktop version of the game")
         mod.script = read_source(files[SCRIPT_FILE])
-        mod.code_hash = _code_hash(mod.path, [files[SCRIPT_FILE]])
+        _keep_code(mod, [files[SCRIPT_FILE]])
         return
     mod.code_files = sorted(file for name, file in files.items() if name.lower().endswith(".py"))
-    mod.code_hash = _code_hash(mod.path, mod.code_files)
+    _keep_code(mod, mod.code_files)
     _read_targets(mod)
 
 
@@ -456,15 +458,52 @@ def renamed_mods():
     return {old: mod.id for mod in active_mods() for old in _old_names(mod.manifest) if old not in folders}
 
 
-def with_current_ids(mod_data):
-    """The data that mods keep in a game, under the IDs that the active mods have now."""
+def current_ids(saved_mods):
+    """{ID in a save: ID now} of the active mods with another name than in the save. `saved_mods` is its gameplay_mods list.
+
+    A mod got a new name, or an equal copy of it has another name, such as the copy that data/map/save_mods.py installs.
+    """
     renamed = renamed_mods()
+    for saved in saved_mods if isinstance(saved_mods, list) else ():
+        if isinstance(saved, dict) and isinstance(saved.get("id"), str):
+            equal = [mod["id"] for mod in gameplay_mods() if mod["hash"] == saved.get("hash")]
+            if equal and saved["id"] not in equal:
+                renamed[saved["id"]] = equal[0]
+    return renamed
+
+
+def with_current_ids(mod_data, saved_mods=()):
+    """The data that mods keep in a game, under the IDs that the active mods have now. `saved_mods` is the save's gameplay_mods list."""
+    renamed = current_ids(saved_mods)
     return {mod_id if renamed.get(mod_id, mod_id) in mod_data else renamed[mod_id]: data for mod_id, data in mod_data.items()}
+
+
+def write_mod_copy(mod, path):
+    """Copy a mod folder to a new path, with the rules and the code that the game uses now.
+
+    The player can change the files of a mod while the game still runs the old ones.
+    """
+    shutil.copytree(mod.path, path, ignore=shutil.ignore_patterns("__pycache__"))
+    if read_mod(path).gameplay_hash == mod.gameplay_hash:
+        return
+    write_manifest(path, mod.manifest)
+    _write_data(path, mod.data)
+    for name in read_mod(path).code:
+        os.remove(os.path.join(path, *name.split("/")))
+    for name, content in mod.code.items():
+        file = os.path.join(path, *name.split("/"))
+        os.makedirs(os.path.dirname(file), exist_ok=True)
+        with open(file, "wb") as f:
+            f.write(content)
 
 
 def write_mod_data(mod_id, data):
     """Write the data files of a mod. A file with no changes is removed, so an export holds only changes."""
-    folder = os.path.join(mod_path(mod_id), DATA_DIR)
+    _write_data(mod_path(mod_id), data)
+
+
+def _write_data(path, data):
+    folder = os.path.join(path, DATA_DIR)
     os.makedirs(folder, exist_ok=True)
     for name in os.listdir(folder):
         stem, extension = os.path.splitext(name)
@@ -599,14 +638,17 @@ def delete_code(mod_id):
         shutil.rmtree(path)
 
 
-def _code_hash(path, code_files):
-    digest = hashlib.sha256()
-    for name, file in sorted((os.path.relpath(file, path).replace(os.sep, "/"), file) for file in code_files):
-        digest.update(name.encode("utf-8"))
+def _keep_code(mod, code_files):
+    """Read the code files of a mod into Mod.code, and set its hash."""
+    for file in code_files:
         with open(file, "rb") as f:
-            # Another computer can store the same text with other line endings.
-            digest.update(f.read().replace(b"\r\n", b"\n"))
-    return digest.hexdigest()
+            mod.code[os.path.relpath(file, mod.path).replace(os.sep, "/")] = f.read()
+    digest = hashlib.sha256()
+    for name, content in sorted(mod.code.items()):
+        digest.update(name.encode("utf-8"))
+        # Another computer can store the same text with other line endings.
+        digest.update(content.replace(b"\r\n", b"\n"))
+    mod.code_hash = digest.hexdigest()
 
 
 def _read_targets(mod):

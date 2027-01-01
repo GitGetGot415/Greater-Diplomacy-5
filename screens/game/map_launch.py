@@ -155,8 +155,8 @@ def _open_tournament_map_steps(app, screen, *, incremental=True):
     warnings = [f"The tournament was made with {newer_version}. This game is {c.GAME_VERSION}."] if newer_version else []
     if different_mods:
         warnings.append(f"Mods in the tournament: {mod_loader.mod_names(different_mods.saved)}. Your mods: {mod_loader.mod_names(different_mods.active)}.")
-        # A changed mod has the same name and note in both lists.
-        if changed := [mod for mod in different_mods.saved if mod["note"] and mod in different_mods.active]:
+        in_tournament = {mod["id"] for mod in different_mods.saved}
+        if changed := [mod for mod in different_mods.active if mod["note"] and mod["id"] in in_tournament]:
             warnings.append(f"Your copy is different: {mod_loader.mod_names(changed)}.")
     if warnings:
         game_map.show_feedback(" ".join(warnings) + (" The host must approve your moves." if role == "PLAYER" else ""))

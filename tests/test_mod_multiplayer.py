@@ -12,7 +12,7 @@ from tests import test_realtime_multiplayer, test_tournament_moves
 
 import data.constants as c
 import mod_loader
-from data.map import load_map
+from data.map import load_map, save_mods
 from data.multiplayer.realtime.session import RealtimeClient, RealtimeConfig, RealtimeError, RealtimeServer, RealtimeSession
 from data.multiplayer.tournament import files as tournament_files
 from tests.tournament_fixtures import fast_tournament_crypto
@@ -147,7 +147,7 @@ class TournamentModTests(unittest.TestCase):
                     with open(os.path.join(loaded[3], "meta.json"), encoding="utf-8") as f:
                         self.assertEqual(json.load(f).get("mod_data"), wanted)
                     with play_with():
-                        self.assertEqual(load_map.load_warnings(loaded[3]), (None, load_map.DifferentMods([{"id": "rules_mod", "note": "not installed"}], [])))
+                        self.assertEqual(load_map.load_warnings(loaded[3]), (None, save_mods.DifferentMods([{"id": "rules_mod", "note": "not installed, no copy in this save"}], [])))
 
     def test_the_host_panel_asks_before_it_loads_the_move(self):
         for choice in (False, True):

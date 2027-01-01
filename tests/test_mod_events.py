@@ -13,7 +13,7 @@ from tests import app_harness
 import mod_loader
 import modding
 from data import migrations, mod_changes, queries
-from data.map import load_map, save_map
+from data.map import load_map, save_map, save_mods
 from map_logic.system32 import turn_processor
 from screens.menus.credits import Credits
 from screens.menus.load_game import MAX_LISTED_MODS, Load_Game, different_mods_text
@@ -144,16 +144,16 @@ class MissingModTests(ModEventCase):
     def notes(self, folder):
         """({mod in the save: its note}, {mod that is on now: its note})"""
         _newer_version, different_mods = load_map.load_warnings(folder)
-        return tuple({mod["id"]: mod["note"] for mod in mods} for mods in different_mods)
+        return tuple({mod["id"]: mod["note"] for mod in mods} for mods in different_mods[:2])
 
     def test_a_save_names_the_mods_that_are_not_on(self):
         self.use(units={"Infantry": {"attack": 1}})
         saved = [*mod_loader.gameplay_mods(), {"id": "Gone Mod"}]
         with tempfile.TemporaryDirectory() as folder:
             self.save(folder, saved)
-            self.assertEqual(self.notes(folder), ({MOD: None, "Gone Mod": "not installed"}, {MOD: None}))
+            self.assertEqual(self.notes(folder), ({MOD: "same, no copy in this save", "Gone Mod": "not installed, no copy in this save"}, {MOD: None}))
             with mock.patch.object(mod_loader, "mod_folders", return_value=["Gone Mod"]):
-                self.assertEqual(self.notes(folder)[0]["Gone Mod"], "off now")
+                self.assertEqual(self.notes(folder)[0]["Gone Mod"], "off now, no copy in this save")
             for damaged in ("text", [5], [{}]):
                 self.save(folder, damaged)
                 self.assertEqual(load_map.load_warnings(folder), (None, None))
@@ -170,9 +170,9 @@ class MissingModTests(ModEventCase):
             self.save(folder, saved)
             self.assertEqual(load_map.load_warnings(folder), (None, None))
             self.use(units={"Infantry": {"attack": 2}})
-            self.assertEqual(self.notes(folder), ({MOD: "changed since this save"}, {MOD: "changed since this save"}))
+            self.assertEqual(self.notes(folder), ({MOD: "changed since this save, no copy in this save"}, {MOD: "changed since this save"}))
             self.save(folder, [{"id": "Gone Mod"}])
-            self.assertEqual(self.notes(folder), ({"Gone Mod": "not installed"}, new[1]))
+            self.assertEqual(self.notes(folder), ({"Gone Mod": "not installed, no copy in this save"}, new[1]))
             # A save from before mods has no list.
             with open(os.path.join(folder, "meta.json"), "w", encoding="utf-8") as f:
                 json.dump({}, f)
@@ -180,7 +180,7 @@ class MissingModTests(ModEventCase):
 
     def test_the_popup_shows_both_lists_and_never_hides_a_difference(self):
         same = [{"id": f"Same {index}", "note": None} for index in range(MAX_LISTED_MODS)]
-        text = different_mods_text(load_map.DifferentMods([*same, {"id": "Gone Mod", "note": "not installed"}], []))
+        text = different_mods_text(save_mods.DifferentMods([*same, {"id": "Gone Mod", "note": "not installed"}], []))
         self.assertIn("Gone Mod (not installed)", text)
         self.assertIn("and 1 more", text)
         self.assertIn("None", text)
@@ -207,7 +207,7 @@ class MissingModTests(ModEventCase):
     def test_the_player_can_load_the_save_or_stop(self):
         screen = Load_Game()
         mods, newer = "Different Mods", "Newer Save"
-        gone = load_map.DifferentMods([{"id": "Gone Mod", "note": "not installed"}], [])
+        gone = save_mods.DifferentMods([{"id": "Gone Mod", "note": "not installed"}], [])
         for warnings, answers in (((None, None), []), ((None, gone), [(mods, True)]), ((None, gone), [(mods, False)]),
                                   (("v999", None), [(newer, True)]), (("v999", None), [(newer, False)]),
                                   (("v999", gone), [(newer, True), (mods, True)]),
@@ -219,7 +219,15 @@ class MissingModTests(ModEventCase):
                 asked.append((title, text))
                 on_result(next(replies)[1])
 
+            def choose(title, text, choices, **_options):
+                asked.append((title, text))
+                wanted = "Load" if next(replies)[1] else "Cancel"
+                callback = next(choice.callback for choice in choices if choice.label == wanted)
+                if callback:
+                    callback()
+
             with self.subTest(warnings=warnings, answers=answers), mock.patch.object(screen, "go_to") as go_to, \
+                    mock.patch.object(dialogs, "ask_choice", choose), \
                     mock.patch("screens.menus.load_game.load_warnings", return_value=warnings), \
                     mock.patch.object(dialogs, "ask_yes_no", ask):
                 screen.load_specific_save("save")

@@ -9,7 +9,7 @@ from datetime import datetime
 import data.constants as c
 import modding
 from data import queries
-from data.map import history_io
+from data.map import history_io, save_mods
 from data.map.map_cache import remove_optional_layer_files
 from data.platform import sync_persisted_dir
 from data.session_state import LOCAL_PLAY, SAVE_STAGES
@@ -99,6 +99,7 @@ async def _write_save_files(self, save_path, *, autosave=False):
     remove_optional_layer_files(save_path)
     _save_picture(self.terrain_map, os.path.join(save_path, "terrain.png"), autosave=autosave)
     _save_picture(self.id_map, os.path.join(save_path, "id_map.png"), autosave=autosave)
+    save_mods.write_copies(save_path, save_dict.get("mods", ()))
     self.session.progress["save"].completed = 5
 
 

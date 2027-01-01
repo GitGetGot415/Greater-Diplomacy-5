@@ -1036,6 +1036,14 @@ def base_rules():
     return dict(_base_rules)
 
 
+def rules_with(mods):
+    """{name: value} of every rule with the data of these mods. It does not run their code."""
+    values = base_rules()
+    for mod in mods:
+        _change_rules({name: (values, name) for name in values}, mod.data.get(RULES_FILE, {}), RULES_FILE)
+    return values
+
+
 def apply_rules(constants):
     """Set the rules in the names of data/constants.py. It calls this once, and reload_content calls it again.
 
