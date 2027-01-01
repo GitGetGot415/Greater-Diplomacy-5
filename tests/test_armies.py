@@ -1043,6 +1043,20 @@ class ArmyControlTests(unittest.TestCase):
         self.assertEqual(expanding_groups[0]["alpha"], 255)
         self.assertEqual(halfway_expanding_groups[0]["alpha"], 128)
 
+    def test_marker_that_returns_while_it_opens_animates_again_the_next_time(self):
+        unit = {"unit_id": "first"}
+        province = {"center": (20, 20), "units": [unit]}
+        map_screen = map_double(map_data={"first": province}, loop_map=False, map_w=100)
+        desired = [{"army": {"id": "one"}, "units": [unit], "province": province, "center": (50, 30),
+                    "icon": pygame.Surface((20, 20), pygame.SRCALPHA)}]
+        step = round(army_markers.ARMY_GROUP_TRANSITION_SECONDS * 1000) + 1
+        with patch.object(pygame.time, "get_ticks", side_effect=[0, step, step, step + 1, 5 * step]):
+            for groups in (desired, desired, [], desired):
+                army_markers.army_group_presentation(map_screen, groups, set())
+            self.assertFalse(army_markers.transitions_are_running(map_screen))
+            _groups, moving, _suppressed = army_markers.army_group_presentation(map_screen, [], set())
+        self.assertEqual([record["position"] for record in moving], [(50, 30)])
+
     def test_disabling_army_group_animations_switches_markers_immediately(self):
         first = {"unit_id": "first"}
         second = {"unit_id": "second"}
