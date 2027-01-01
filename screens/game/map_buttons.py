@@ -1223,14 +1223,14 @@ def _update_war_button(map_screen, owner, pending_action, pending_turns, at_war)
     # Fetch the exact number of turns remaining ---
     truce_turns = map_screen.world.nation_data.get(map_screen.session.player_country, {}).get("truces", {}).get(owner, 0)
 
-    # This button is also the peace button, and handle_ceasefire explains a refused peace.
+    # This button is also the peace button, and open_peace_offer explains a refused peace.
     # Otherwise it declares war, so it is enabled only when the shared war rule allows that.
     if at_war or faction_peace_active:
         block_reason = ""
     else:
         block_reason = availability(map_screen, map_screen.session.player_country, owner, "WAR_DECLARATION").reason
 
-    if pending_action == "PEACE_TREATY" or pending_action == "CEASEFIRE":
+    if pending_action == peace_scope.PEACE_ACTION:
         if pending_turns > 0:
             dw_text = "Peace Offer Pending"
             block_reason = "That country has not answered your peace offer yet."

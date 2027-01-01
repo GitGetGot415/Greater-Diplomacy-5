@@ -45,7 +45,7 @@ class Overrun:
             war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, nation)
         self.game.set_war("AV", "FOE")
         for a, b in (("AV", "FOE"), ("FOE", "AV")):
-            self.game.world.nation_data[a]["war_durations"] = {b: ai_tuning.MIN_TURNS_FOR_CEASEFIRE}
+            self.game.world.nation_data[a]["war_durations"] = {b: ai_tuning.MIN_TURNS_FOR_PEACE}
         for prov in self.taken:
             prov["owner"] = "FOE"
         self.world = ai_world.AIWorld(self.game.world.map_data, self.game.world.nation_data,
@@ -222,7 +222,7 @@ class PuppetDemandTests(Overrun, unittest.TestCase):
                 self.assertIsNone(ai_diplomacy._puppet_terms(self.game, "FOE", "AV"))
 
     def test_no_demand_in_a_young_war(self):
-        self.data["FOE"]["war_durations"]["AV"] = ai_tuning.MIN_TURNS_FOR_CEASEFIRE - 1
+        self.data["FOE"]["war_durations"]["AV"] = ai_tuning.MIN_TURNS_FOR_PEACE - 1
         self.assertEqual(self.demands(), [])
 
     def test_no_demand_after_a_refusal(self):
@@ -242,7 +242,7 @@ class PuppetDemandAllyTests(unittest.TestCase):
         self.game.set_faction("Ours", "A", "D")
         for ally in ("A", "D"):
             self.game.set_war(ally, "B")
-            self.data[ally]["war_durations"] = {"B": ai_tuning.MIN_TURNS_FOR_CEASEFIRE}
+            self.data[ally]["war_durations"] = {"B": ai_tuning.MIN_TURNS_FOR_PEACE}
         for prov in self.taken:
             prov["owner"] = "A"
 
@@ -314,8 +314,8 @@ class TreatyFrontAppetiteTests(unittest.TestCase):
         b["units"] = [{"owner": "B", "attack": 100, "health": 100}]
         game.home_of("Delegate")["units"] = [{"owner": "Delegate", "attack": 5000, "health": 100}]
         world = ai_world.build(game)
-        ordinary = deal.ceasefire_deal("A", "B")
-        delegated = deal.ceasefire_deal("A", "Delegate", side_b=["Delegate", "B"])
+        ordinary = deal.white_peace_deal("A", "B")
+        delegated = deal.white_peace_deal("A", "Delegate", side_b=["Delegate", "B"])
         front = world.treaty_front_strength("A", ["A"], ["Delegate", "B"])
         self.assertGreater(front[0], front[1])
         self.assertGreater(front[1], 0)
@@ -330,7 +330,7 @@ class TreatyFrontAppetiteTests(unittest.TestCase):
         game.home_of("A")["units"] = [{"owner": "A", "attack": 200, "health": 100}]
         game.home_of("B")["units"] = [{"owner": "B", "attack": 50, "health": 100}]
         world = ai_world.build(game)
-        agreement = deal.ceasefire_deal("A", "B")
+        agreement = deal.white_peace_deal("A", "B")
         self.assertEqual(world.treaty_front_strength("A", ["A"], ["B"]), (0.0, 0.0))
         appetite = ai_opinion.peace_appetite(world, "A", "B", agreement=agreement)
         with patch.object(world, "treaty_front_strength", return_value=(300, 75)):

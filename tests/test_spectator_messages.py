@@ -29,7 +29,7 @@ from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, UNILATERAL
 class CategoryTests(unittest.TestCase):
     def test_each_action_reads_as_its_own_kind_of_act(self):
         for action, expected in (("WAR_DECLARATION", "WAR"),
-                                 ("CEASEFIRE", "PEACE"),
+                                 ("PEACE_TREATY", "PEACE"),
                                  ("TRADE", "TRADE"),
                                  ("FACTION_INVITE", "FACTION"),
                                  ("REQ_MILITARY_ACCESS", "ACCESS"),
@@ -440,7 +440,7 @@ class EndToEndMarkingTests(unittest.TestCase):
         game = StubMapScreen(["A", "B", "C"], human_players=[])
         game.set_war("A", "B")
         for nation, enemy in (("A", "B"), ("B", "A")):
-            game.world.nation_data[nation]["war_durations"] = {enemy: ai_tuning.MIN_TURNS_FOR_CEASEFIRE}
+            game.world.nation_data[nation]["war_durations"] = {enemy: ai_tuning.MIN_TURNS_FOR_PEACE}
         game.session.force_skip_llm = False
         ai_diplomacy.process_basic_proactive_ai(game)
         asyncio.run(ai_diplomacy.finish_proactive_llm_tasks(game, ai_diplomacy.start_proactive_llm_tasks(game)))

@@ -50,8 +50,8 @@ class ConstructionTests(unittest.TestCase):
         clause = deal.tiles_clause("B", "A", [7, 3, 7, "5"])
         self.assertEqual(clause["ids"], [3, 5, 7])
 
-    def test_a_ceasefire_is_a_deal_with_one_clause(self):
-        agreement = deal.ceasefire_deal("A", "B")
+    def test_a_white_peace_is_a_deal_with_one_clause(self):
+        agreement = deal.white_peace_deal("A", "B")
         self.assertTrue(deal.is_white_peace(agreement))
         self.assertTrue(deal.ends_war(agreement))
 
@@ -168,7 +168,7 @@ class ValidationTests(unittest.TestCase):
 
 class ReadTermsTests(unittest.TestCase):
     def test_a_deal_is_returned_unchanged(self):
-        agreement = deal.ceasefire_deal("A", "B")
+        agreement = deal.white_peace_deal("A", "B")
         self.assertIs(deal.read_terms(agreement, "A", "B", deal.KIND_PEACE), agreement)
 
     def test_an_offer_without_a_deal_is_an_empty_offer_of_its_kind(self):
@@ -336,7 +336,7 @@ class DescriptionTests(unittest.TestCase):
         self.assertLess(len(line), 80)
 
     def test_describe_ignores_something_that_is_not_a_deal(self):
-        self.assertEqual(deal.describe("Ceasefire"), [])
+        self.assertEqual(deal.describe("White Peace"), [])
 
 
 if __name__ == "__main__":

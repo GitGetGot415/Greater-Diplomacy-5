@@ -82,7 +82,7 @@ class ShapeTests(VerdictTestCase):
         # so retuning the peace weights cannot turn this into a clear one.
         close = ai_opinion.Peace(True, 0.05, "a close call", "")
         with patch.object(ai_opinion, "peace_verdict", return_value=close):
-            v = self.verdict("CEASEFIRE")
+            v = self.verdict("PEACE_TREATY")
         self.assertLess(v.confidence, 1.0)
         self.assertTrue(v.reason)
 
@@ -90,7 +90,7 @@ class ShapeTests(VerdictTestCase):
         """Two nations not at war have no close call to report. This was a
         judgement call at 0.4-ish confidence, which invited the model to
         second-guess a question that was never open."""
-        v = self.verdict("CEASEFIRE")
+        v = self.verdict("PEACE_TREATY")
         self.assertFalse(v.accepted)
         self.assertEqual(v.confidence, 1.0)
 
@@ -387,7 +387,7 @@ class PeaceTests(PeaceTestCase):
         offered Japan one material and got a white peace out of Japan, Manchukuo
         and Mengjiang together.
 
-        Two holes, both here. `duration < MIN_TURNS_FOR_CEASEFIRE` was waived for
+        Two holes, both here. `duration < MIN_TURNS_FOR_PEACE` was waived for
         anyone offering anything, and `demand <= 0` then returned `gain > 0` --
         so a positive number of any size ended a war on any turn. Peace has a
         price now, and it is what the winner still expects to take.
@@ -401,13 +401,13 @@ class PeaceTests(PeaceTestCase):
             "action": "PEACE_TREATY", "turns": 1, "parameters": agreement}
         self.assertFalse(self.accepts("PEACE_TREATY"))
 
-    def test_a_ceasefire_is_refused_while_the_war_is_young(self):
+    def test_a_white_peace_is_refused_while_the_war_is_young(self):
         self.nation_data["Avaria"]["war_durations"] = {"Borland": 0}
-        self.assertFalse(self.accepts("CEASEFIRE"))
+        self.assertFalse(self.accepts("PEACE_TREATY"))
 
-    def test_a_ceasefire_is_taken_once_the_war_has_run_and_it_cannot_win(self):
-        self.nation_data["Avaria"]["war_durations"] = {"Borland": ai_tuning.MIN_TURNS_FOR_CEASEFIRE + 1}
-        self.assertTrue(self.accepts("CEASEFIRE"))
+    def test_a_white_peace_is_taken_once_the_war_has_run_and_it_cannot_win(self):
+        self.nation_data["Avaria"]["war_durations"] = {"Borland": ai_tuning.MIN_TURNS_FOR_PEACE + 1}
+        self.assertTrue(self.accepts("PEACE_TREATY"))
 
     def test_an_offer_carrying_no_terms_at_all_is_read_as_a_white_peace(self):
         """What every AI peace offer used to be: a sentence and nothing else.

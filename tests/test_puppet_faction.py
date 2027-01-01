@@ -747,7 +747,7 @@ class DefeatedPuppetTests(unittest.TestCase):
         self._release_as_integrated()
         self._defeat()
         self.assertEqual(self.home["cores"], ["PUPPET"])
-        deal_effects.execute(self.game, peace_scope.offered_peace("ENEMY", "MASTER", "CEASEFIRE", None, self.nations))
+        deal_effects.execute(self.game, peace_scope.offered_peace("ENEMY", "MASTER", None, self.nations))
         self.assertEqual(self.home["owner"], "PUPPET")
         self.assertEqual(self.nations["PUPPET"]["master"], "MASTER")
 
@@ -768,7 +768,7 @@ class DefeatedPuppetTests(unittest.TestCase):
                 movement_processor.process_dead_nations(game)
                 # A later war of the master must not replace the record of this one.
                 war_actions.finalize_war(tiles, nations, "SECOND", "MASTER")
-                deal_effects.execute(game, peace_scope.offered_peace("ENEMY", "MASTER", "CEASEFIRE", None, nations))
+                deal_effects.execute(game, peace_scope.offered_peace("ENEMY", "MASTER", None, nations))
                 self.assertEqual(land["owner"], released)
                 war_actions.finalize_neutral(nations, "SECOND", "MASTER")
                 self.assertFalse(nations.get("WAR_PRE_MAPS"))
@@ -792,7 +792,7 @@ class DefeatedPuppetTests(unittest.TestCase):
         war_actions.finalize_war(self.map_data, self.nations, "SECOND", "MASTER")
         self._defeat()
         self.assertEqual(self.nations["SECOND"]["at_war_with"], ["MASTER"])
-        deal_effects.execute(self.game, peace_scope.offered_peace("ENEMY", "MASTER", "CEASEFIRE", None, self.nations))
+        deal_effects.execute(self.game, peace_scope.offered_peace("ENEMY", "MASTER", None, self.nations))
         self.assertEqual(self.nations["PUPPET"]["at_war_with"], ["SECOND"])
         self.assertEqual(self.nations["SECOND"]["at_war_with"], ["MASTER", "PUPPET"])
         self.assertEqual(self.nations["ENEMY"]["at_war_with"], [])
@@ -815,7 +815,7 @@ class DefeatedPuppetTests(unittest.TestCase):
             with self.subTest(proposer=proposer):
                 self.setUp()
                 self._defeat()
-                agreement = peace_scope.prepare_offer(proposer, target, {"action": "CEASEFIRE"}, self.nations)
+                agreement = peace_scope.prepare_offer(proposer, target, {"action": "PEACE_TREATY"}, self.nations)
                 deal_effects.execute(self.game, agreement)
                 self.assertEqual(self.home["owner"], "PUPPET")
                 self.assertEqual(self.nations["PUPPET"]["master"], "MASTER")
@@ -841,7 +841,7 @@ class DefeatedPuppetTests(unittest.TestCase):
         self.assertEqual(self.nations["ENEMY"]["at_war_with"], [])
 
     def test_its_defeat_does_not_void_an_offer_that_was_sent_before(self):
-        offer = {"action": "CEASEFIRE", "parameters": peace_scope.offered_peace("MASTER", "ENEMY", "CEASEFIRE", None, self.nations)}
+        offer = {"action": "PEACE_TREATY", "parameters": peace_scope.offered_peace("MASTER", "ENEMY", None, self.nations)}
         self._defeat()
         self.assertTrue(peace_scope.has_current_terms(offer["parameters"], "MASTER", "ENEMY", self.nations))
 

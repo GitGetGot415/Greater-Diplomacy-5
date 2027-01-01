@@ -9,7 +9,7 @@ From the save "Hungary left and then asked to join in a faction war what":
 A nation in no faction, at war with nobody, calling the player to arms -- and
 that message is not even prose, it is the second PROACTIVE_CALL_TO_ARMS line off
 the fallback table. The branch that queues a model's chosen action checked
-faction membership for JOIN_WARS, war state for CEASEFIRE and existing
+faction membership for JOIN_WARS, war state for PEACE_TREATY and existing
 membership for JOIN_FACTION_REQ, and checked nothing whatsoever for
 CALL_TO_ARMS.
 

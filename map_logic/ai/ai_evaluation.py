@@ -469,10 +469,9 @@ def _confidence(slack):
     return max(0.15, min(1.0, abs(slack) * 2.5))
 
 
-def _peace_terms(nation_data, sender_nation, ai_nation, action):
+def _peace_terms(nation_data, sender_nation, ai_nation):
     pending = nation_data.get(sender_nation, {}).get("pending_diplomacy", {}).get(ai_nation, {})
-    return peace_scope.offered_peace(sender_nation, ai_nation, action, pending.get("parameters"),
-                                     nation_data)
+    return peace_scope.offered_peace(sender_nation, ai_nation, pending.get("parameters"), nation_data)
 
 
 def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_type,
@@ -548,7 +547,7 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
         return Verdict(bool(enemies), 1.0, responses["AI_ACCEPT_ACCESS_REASON" if enemies else reason])
 
     # 3. Evaluate peace deals dynamically using the centralized query
-    if action_type in ["PEACE_TREATY", "CEASEFIRE"]:
+    if action_type == peace_scope.PEACE_ACTION:
         # A puppet cannot settle its own wars, and there is no point agreeing
         # terms with one that cannot honour them. Structural, so no judgement
         # call and nothing to overrule.
@@ -565,7 +564,7 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
                                      {prov["id"]: prov for prov in map_data.values()},
                                      scenario_settings=scenario_settings)
 
-        terms = _peace_terms(nation_data, sender_nation, ai_nation, action_type)
+        terms = _peace_terms(nation_data, sender_nation, ai_nation)
         # One number decides and explains, so the sentence under the player's
         # verdict bar and the answer the engine gives cannot drift apart. The
         # confidence used to be derived from peace_appetite alone -- a quantity

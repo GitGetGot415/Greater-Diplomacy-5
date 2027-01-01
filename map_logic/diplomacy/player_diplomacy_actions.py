@@ -52,13 +52,13 @@ def handle_declare_war(context):
     # This is also the peace button -- map_buttons.py relabels it "Offer Peace"
     # against a nation we are already fighting, without changing the callback.
     # So the war gates below have to come *after* that hand-off, not before it:
-    # a puppet clicking Ceasefire used to be told it "can only declare war on
+    # a puppet asking for peace used to be told it "can only declare war on
     # their master", which is a true sentence about a thing it was not doing.
     # Whether it may make peace, and the wording of that refusal, belongs to
-    # peace_scope via handle_ceasefire.
+    # peace_scope via open_peace_offer.
     if (queries.are_at_war(player, target, context.world.nation_data)
             or peace_scope.has_settleable_war(player, target, context.world.nation_data)):
-        handle_ceasefire(context)
+        open_peace_offer(context)
         return
 
     # The shared war rule covers puppets, integrated targets, factions, truces, and scenario rules.
@@ -76,7 +76,7 @@ def open_claims_menu(context):
     from screens.game.claims_screen import open_claims_menu
     open_claims_menu(context)
 
-def handle_ceasefire(context):
+def open_peace_offer(context):
     if not can_edit_diplomacy(context):
         return None
     target = _selected_diplomacy_target(context)
@@ -109,7 +109,7 @@ def handle_ceasefire(context):
 
     # Guard check: Prevent modifying or opening a peace offer if it has already been sent (turns > 0)
     pending_action, pending_turns = queries.get_diplomatic_status(context.session.player_country, target, context.world.nation_data)
-    if pending_action in ["PEACE_TREATY", "CEASEFIRE"] and pending_turns > 0:
+    if pending_action == peace_scope.PEACE_ACTION and pending_turns > 0:
         context.show_feedback("You must wait for their response to your peace offer!")
         return
         
@@ -282,7 +282,7 @@ def handle_accept_req(context, target=None, custom_msg=""):
             if my_faction:
                 context.show_feedback("Leave your current faction first.")
                 return
-        elif action in peace_scope.PEACE_ACTIONS:
+        elif action == peace_scope.PEACE_ACTION:
             # Check the delivered terms with the original proposer first, as Mail does.
             request = diplomacy_messages.get_pending(context.world.nation_data, target, context.session.player_country)
             wars = peace_scope.offer_wars(target, context.session.player_country, request, context.world.nation_data)

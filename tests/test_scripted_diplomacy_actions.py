@@ -762,7 +762,7 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
         self.game.set_faction("Axis", "A", "B")
         self.game.world.nation_data["A"]["scripted_events"] = [
             request("WAR_DECLARATION", "B"),
-            request("CEASEFIRE", "C"),
+            request("PEACE_TREATY", "C"),
             request("GUARANTEE", "B"),
             request("SEND_MILITARY_ATTACHE", "C"),
             request("REQ_MILITARY_ACCESS", "A"),

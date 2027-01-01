@@ -289,7 +289,6 @@ AI_LLM_REQUEST_BONUS = 0.25
 # How each action reads in a prompt or an event log.
 AI_ACTION_PHRASES = {
     "WAR_DECLARATION": "declare war on",
-    "CEASEFIRE": "offer a ceasefire to",
     "PEACE_TREATY": "offer peace terms to",
     "JOIN_FACTION_REQ": "ask to join the faction of",
     "CREATE_FACTION": "propose founding a faction with",
@@ -341,8 +340,7 @@ AI_MIRRORED_PROPOSALS = {
     "CREATE_FACTION": ("CREATE_FACTION",),
     # A country holding the enemy's peace terms answers them rather than
     # writing its own back across the table in the same turn.
-    "PEACE_TREATY": ("PEACE_TREATY", "CEASEFIRE"),
-    "CEASEFIRE": ("CEASEFIRE", "PEACE_TREATY"),
+    "PEACE_TREATY": ("PEACE_TREATY",),
 }
 
 # Baseline desirability for actions with no appetite function of their own.
@@ -356,7 +354,7 @@ AI_SCORE_MILITARY_ACCESS = 0.55
 AI_SCORE_DEFENSIVE_FACTION = 0.78
 AI_SCORE_CALL_TO_ARMS = 0.50
 AI_SCORE_JOIN_WARS = 0.45
-AI_SCORE_CEASEFIRE_UNREACHABLE = 0.80   # a war we physically cannot fight is pure cost
+AI_SCORE_PEACE_UNREACHABLE = 0.80   # a war we physically cannot fight is pure cost
 AI_SCORE_TRADE = 0.40                   # useful, rarely urgent
 AI_SCORE_CLAIM_LEADERSHIP = 0.70        # six turns in the making; do not sit on it
 AI_SCORE_MILITARY_ATTACHE = 0.35        # costs nothing, so it waits for everything else
@@ -372,7 +370,7 @@ AI_VOLUNTEER_MIN_WAR_SCORE = 0.25
 AI_VOLUNTEER_MAX_WAR_SCORE = 0.75
 
 # How badly a war must be going before the AI sues for peace. Below the bar at
-# which it would accept a ceasefire offered to it: asking costs standing, so it
+# which it would accept a white peace offered to it: asking costs standing, so it
 # waits a little longer than it would to say yes.
 AI_PEACE_OFFER_THRESHOLD = 0.62
 
@@ -383,7 +381,7 @@ AI_PUPPET_MIN_OCCUPATION = 0.6
 # It keeps fighting for the land instead when it claims more than this share of that homeland.
 AI_PUPPET_MAX_CLAIMED_SHARE = 1 / 3
 AI_PEACE_ALLIED_RELIEF_TURNS = 2
-MIN_TURNS_FOR_CEASEFIRE = 6 # Turns that must occur before the ai allows ceasefires
+MIN_TURNS_FOR_PEACE = 6 # Turns that must occur before the ai agrees to peace
 
 # ==========================================
 # FACTION LEADERSHIP

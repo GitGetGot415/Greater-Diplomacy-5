@@ -152,7 +152,6 @@ _ACTION_CHECKS = {
     "WAR_DECLARATION": ((DECLARE_WAR, _pair), (DECLARE_ANY_WAR, _pair)),
     "JOIN_WARS": ((DECLARE_WAR, _join_wars_sides), (DECLARE_ANY_WAR, _join_wars_sides)),
     "CALL_TO_ARMS": ((DECLARE_WAR, _call_to_arms_sides), (DECLARE_ANY_WAR, _call_to_arms_sides)),
-    "CEASEFIRE": ((MAKE_PEACE, peace_scope.deal_sides),),
     "PEACE_TREATY": ((MAKE_PEACE, peace_scope.deal_sides),),
     "FACTION_INVITE": ((SHARE_FACTION, _invite_sides), (JOIN_FACTION_WITHOUT, _invite_sides), (MAKE_PEACE, _invite_sides)),
     "JOIN_FACTION_REQ": ((SHARE_FACTION, _join_request_sides), (JOIN_FACTION_WITHOUT, _join_request_sides), (MAKE_PEACE, _join_request_sides)),

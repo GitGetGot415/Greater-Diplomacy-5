@@ -102,12 +102,12 @@ class DispatchTests(NoNetworkTestCase):
         self.assertIsNone(asyncio.run(ai_handler._run_provider("CLAUDE", "s", "u", None, "canned", raw=True)))
 
     def test_a_reply_carries_the_action_fields_through(self):
-        self.stub_calls({"message": "we refuse", "action": "CEASEFIRE",
+        self.stub_calls({"message": "we refuse", "action": "PEACE_TREATY",
                          "action_target": "Borland", "opinion_change": "-7"})
         reply = asyncio.run(ai_handler._run_provider("CLAUDE", "s", "u", None, "canned", accepted=False))
         self.assertEqual(reply["accepted"], False)
         self.assertEqual(reply["message"], "we refuse")
-        self.assertEqual(reply["action"], "CEASEFIRE")
+        self.assertEqual(reply["action"], "PEACE_TREATY")
         self.assertEqual(reply["action_target"], "Borland")
         self.assertEqual(reply["opinion_change"], -7, "coerced to int on every branch")
 
@@ -296,10 +296,10 @@ class ReplyWordsTests(NoNetworkTestCase):
 
     def test_bracketed_words_and_the_decision_are_kept(self):
         answer = self.reply({"message": "We accept your [insert resource].",
-                             "action": "CEASEFIRE", "opinion_change": 5}, accepted=False)
+                             "action": "PEACE_TREATY", "opinion_change": 5}, accepted=False)
         self.assertEqual((answer["message"], answer["llm"]), ("We accept your [insert resource].", True))
         self.assertEqual((answer["action"], answer["opinion_change"], answer["accepted"]),
-                         ("CEASEFIRE", 5, False))
+                         ("PEACE_TREATY", 5, False))
 
     def test_third_person_words_are_kept(self):
         self.assertEqual(self.reply({"message": "Avaria accepts your offer."})["message"],

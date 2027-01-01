@@ -136,7 +136,7 @@ def send_queued_letters(context):
             if not action_definitions.availability(context, sender, receiver, agreement.action, phase="send").allowed:
                 continue
             world = world or ai_world.for_screen(context)
-            if agreement.action in peace_scope.PEACE_ACTIONS:
+            if agreement.action == peace_scope.PEACE_ACTION:
                 terms = agreement.payload["parameters"]
                 if not peace_scope.has_current_terms(terms, sender, receiver, state.nation_data):
                     continue
@@ -237,7 +237,7 @@ _LETTER_TASK = (
     "coordinate a war, warn, flatter, threaten, or turn someone down. A member "
     "of your own faction is already your ally.\n"
     "The only agreements governments can make are the ones your government can formally "
-    "propose: factions, trades, military access, calls to arms, joining wars, ceasefires, "
+    "propose: factions, trades, military access, calls to arms, joining wars, "
     "and peace treaties. There are no other treaties. A faction is a mutual defense "
     "alliance: its members are already bound to defend each other.\n"
     "You can discuss how to work with your existing allies in your own words.\n"
@@ -255,7 +255,7 @@ _LETTER_TASK = (
 _LETTER_VOICE = ai_prompts.VOICE_RULE
 _LETTER_REPLY = (
     ai_prompts.CONDUCT_RULE +
-    "For talks about forming or joining a faction, a ceasefire, or a peace treaty, "
+    "For talks about forming or joining a faction, or a peace treaty, "
     "put the ID of an option from AGREEMENTS YOU CAN DISCUSS in the agreements list, and "
     "write that letter in messages under the same ID. It goes to the country its option names, "
     "and is about that agreement and nothing else. The game adds the option's terms below your "

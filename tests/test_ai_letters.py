@@ -665,20 +665,20 @@ class AgreementLetterTests(LetterTestCase):
         self.game.set_war("A", "B")
         self.assertEqual(peace_scope.departing_member("A", "B", self.game.world.nation_data), "A")
         self.assertEqual(self.options("A", "B"), [])
-        self.stub({"A": {"letters": [{"to": "B", "text": "We propose a ceasefire in our current war."}],
+        self.stub({"A": {"letters": [{"to": "B", "text": "We propose peace in our current war."}],
                          "agreements": ["0"]}})
         self.run_letters()
         self.assertEqual(self.letters_to("B"), [])
 
-    def test_an_eligible_ceasefire_letter_uses_the_checked_terms(self):
-        self.patch(ai_tuning, "MIN_TURNS_FOR_CEASEFIRE", 3)
+    def test_an_eligible_white_peace_letter_uses_the_checked_terms(self):
+        self.patch(ai_tuning, "MIN_TURNS_FOR_PEACE", 3)
         self.game.set_war("A", "B")
         self.patch(ai_opinion, "peace_appetite", lambda *args, **kwargs: 1.0)
         self.assertEqual(self.options("A", "B"), [])
-        self.game.world.nation_data["A"]["war_durations"] = {"B": ai_tuning.MIN_TURNS_FOR_CEASEFIRE}
+        self.game.world.nation_data["A"]["war_durations"] = {"B": ai_tuning.MIN_TURNS_FOR_PEACE}
         option, = self.options("A", "B")
-        self.assertEqual(option.action, "CEASEFIRE")
-        self.stub({"A": {"agreements": [option.cid, option.cid, "CEASEFIRE"],
+        self.assertEqual(option.action, "PEACE_TREATY")
+        self.stub({"A": {"agreements": [option.cid, option.cid, "PEACE_TREATY"],
                          "letters": [{"to": "B", "text": "We would make peace if you join us."}]}})
         self.run_letters()
         letter, = self.letters_to("B")
@@ -698,12 +698,12 @@ class AgreementLetterTests(LetterTestCase):
 
     def test_the_model_writes_its_own_agreement_letter(self):
         """Its words go above the checked terms, and no stock line reaches its prompt."""
-        self.patch(ai_tuning, "MIN_TURNS_FOR_CEASEFIRE", 3)
+        self.patch(ai_tuning, "MIN_TURNS_FOR_PEACE", 3)
         self.game.set_war("A", "B")
         self.patch(ai_opinion, "peace_appetite", lambda *args, **kwargs: 1.0)
-        self.game.world.nation_data["A"]["war_durations"] = {"B": ai_tuning.MIN_TURNS_FOR_CEASEFIRE}
+        self.game.world.nation_data["A"]["war_durations"] = {"B": ai_tuning.MIN_TURNS_FOR_PEACE}
         option, = self.options("A", "B")
-        words = "This war serves neither of us. Would you agree to a ceasefire?"
+        words = "This war serves neither of us. Would you agree to peace?"
         self.stub({"A": {"agreements": [option.cid], "messages": {option.cid: words, "unknown": "Ignored."}}})
         self.run_letters()
         letter, = self.letters_to("B")

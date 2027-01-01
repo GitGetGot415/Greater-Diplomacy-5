@@ -77,12 +77,14 @@ SWITCH_LABELS = {
     "up_to_capacity": {False: "Send Nothing", True: "Send What the Capacity Allows"},
 }
 DIPLOMATIC_ACTIONS = {action: action_display_name(action) for action in (
-    "WAR_DECLARATION", "CEASEFIRE", "CREATE_FACTION", "JOIN_FACTION_REQ", "FACTION_INVITE",
+    "WAR_DECLARATION", "PEACE_TREATY", "CREATE_FACTION", "JOIN_FACTION_REQ", "FACTION_INVITE",
     "GUARANTEE", "REQ_MILITARY_ACCESS", "SEND_MILITARY_ATTACHE",
 )}
+# An event or focus gives its peace offer no terms.
+DIPLOMATIC_ACTIONS["PEACE_TREATY"] = c.PEACE_WHITE_PEACE
 RECEIVED_ACTIONS = {action: action_display_name(action) for action in (
     "WAR_DECLARATION", "JOIN_WARS", "CALL_TO_ARMS", "CREATE_FACTION", "FACTION_INVITE", "JOIN_FACTION_REQ", "TRADE",
-    "CEASEFIRE", "PEACE_TREATY", "REQ_MILITARY_ACCESS", "SEND_MILITARY_ATTACHE", "SEND_VOLUNTEERS",
+    "PEACE_TREATY", "REQ_MILITARY_ACCESS", "SEND_MILITARY_ATTACHE", "SEND_VOLUNTEERS",
 )}
 NAME_FIELDS = {"name": "Country Name", "leader_name": "Leader Name", "leader_title": "Leader Title"}
 # The stored values of each field that has a fixed set of choices.

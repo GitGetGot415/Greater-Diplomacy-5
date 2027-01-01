@@ -92,7 +92,7 @@ def read_terms(params, proposer, target, kind):
     """The deal stored on an offer. An offer without one is a white peace, or a trade of nothing."""
     if is_deal(params):
         return params
-    return ceasefire_deal(proposer, target) if kind == KIND_PEACE else new(KIND_TRADE, [proposer], [target])
+    return white_peace_deal(proposer, target) if kind == KIND_PEACE else new(KIND_TRADE, [proposer], [target])
 
 
 def clauses(deal):
@@ -149,7 +149,7 @@ def white_peace():
     return {"type": WHITE_PEACE}
 
 
-def ceasefire_deal(proposer, target, side_a=None, side_b=None):
+def white_peace_deal(proposer, target, side_a=None, side_b=None):
     """The commonest deal there is: both sides stop, nothing changes hands."""
     return new(KIND_PEACE, side_a or [proposer], side_b or [target], [white_peace()])
 

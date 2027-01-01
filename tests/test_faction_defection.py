@@ -188,7 +188,7 @@ class SelfTargetedCooldownTests(unittest.TestCase):
         self.assertIn("DISBAND_FACTION", c.SELF_TARGETED_ACTIONS)
 
     def test_a_move_aimed_at_somebody_is_not(self):
-        for action in ("WAR_DECLARATION", "JOIN_FACTION_REQ", "CEASEFIRE"):
+        for action in ("WAR_DECLARATION", "JOIN_FACTION_REQ", "PEACE_TREATY"):
             self.assertNotIn(action, c.SELF_TARGETED_ACTIONS)
 
 

@@ -310,15 +310,15 @@ class PeaceTests(unittest.TestCase):
         self.assertFalse(ai_opinion.peace_verdict(
             self.world, "Avaria", "Borland", self.demand("Avaria", "Borland", [1, 2, 3])).accepted)
 
-    def test_a_ceasefire_is_easier_to_agree_to_than_giving_up_land(self):
+    def test_a_white_peace_is_easier_to_agree_to_than_giving_up_land(self):
         # Read off the constant rather than written out: this fixture said 5 and
-        # went stale the day MIN_TURNS_FOR_CEASEFIRE went from 2 to 6, at which
+        # went stale the day MIN_TURNS_FOR_PEACE went from 2 to 6, at which
         # point it was testing the flat refusal in front of the arithmetic
         # instead of the arithmetic.
-        self.nation_data["Avaria"]["war_durations"] = {"Borland": ai_tuning.MIN_TURNS_FOR_CEASEFIRE}
+        self.nation_data["Avaria"]["war_durations"] = {"Borland": ai_tuning.MIN_TURNS_FOR_PEACE}
         self.rebuild()
         self.assertTrue(ai_opinion.peace_verdict(
-            self.world, "Avaria", "Borland", deal.ceasefire_deal("Borland", "Avaria")).accepted)
+            self.world, "Avaria", "Borland", deal.white_peace_deal("Borland", "Avaria")).accepted)
 
     def test_a_bigger_demand_is_harder_to_agree_to_than_a_smaller_one(self):
         """The property the whole rework turns on: terms are weighed by size,

@@ -109,7 +109,7 @@ Only While at Peace?:
 Rules only apply while scripted events are enabled in scenario settings.
 
 - Declare War On: also covers joining a war against the target through Call to Arms or Join Wars.
-- Make Peace With: covers any ceasefire or peace treaty that would end their war, including one a faction leader signs for its members.
+- Make Peace With: covers any peace treaty that would end their war, including one a faction leader signs for its members.
 - Be In Faction With: covers faction invitations, join requests, and new factions. Subjects that follow a joining country count.
 - Join Any Faction Without: the country can only join a faction that the target is in, or start one with the target.
 - Guarantee Independence Of: covers guaranteeing the target.

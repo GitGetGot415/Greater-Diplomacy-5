@@ -880,7 +880,7 @@ class Messages_Screen(Screen):
             accepted = answered and verdict == diplomacy_messages.RESPONSE_ACCEPT
             declined = answered and verdict == diplomacy_messages.RESPONSE_REJECT
             name = action_display_name(action)
-            is_peace = action in ("PEACE_TREATY", "CEASEFIRE")
+            is_peace = action == peace_scope.PEACE_ACTION
             is_trade = action == "TRADE"
             view_label = "View Peace Treaty" if is_peace else f"View {name}" if is_trade else "View Offer"
             view = self.view_peace_treaty if is_peace else self.view_trade_deal

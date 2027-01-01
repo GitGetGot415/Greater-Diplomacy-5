@@ -271,7 +271,7 @@ def retire_landless_nation(context, nation, *, force=False, new_owner=None):
             if nation in n_data.get("at_war_with", []):
                 n_data["at_war_with"].remove(nation)
             peace_offer = n_data.get("pending_diplomacy", {}).get(nation)
-            if isinstance(peace_offer, dict) and peace_offer.get("action") in peace_scope.PEACE_ACTIONS:
+            if isinstance(peace_offer, dict) and peace_offer.get("action") == peace_scope.PEACE_ACTION:
                 treaty_effects.withdraw_peace_offer(world_state.nation_data, n_id, nation, peace_offer)
             for dict_key in ["pending_diplomacy", "diplo_responses", "diplo_cooldowns",
                              "truces", "draft_lists"]:

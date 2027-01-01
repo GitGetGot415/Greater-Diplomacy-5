@@ -299,7 +299,7 @@ class _Retaliation:
 
         Every handler had the reply in hand as reply["message"] and
         threw it away for a hardcoded constant, so a nation the model had just
-        driven into a ceasefire announced it in the same words as one running
+        driven into a peace offer announced it in the same words as one running
         off the canned table. A war declaration is the exception: its message
         field carries the wargoal rather than prose, which is the same exception
         PROACTIVE_PROPOSALS.queued_message already makes.
@@ -372,22 +372,22 @@ def _retaliate_join_faction_request(move):
         move.queue("JOIN_FACTION_REQ", move.target, move.worded("PROACTIVE_JOIN_FACTION"))
 
 
-def _retaliate_ceasefire(move):
+def _retaliate_peace(move):
     nation_data = move.world_state.nation_data
     # You cannot stop a war you are not fighting. This branch had none of
     # the checks its neighbours above have, and get_valid_target falls back
     # to `default_target` -- the nation whose message is being answered --
-    # so a model reply of {"action": "CEASEFIRE", "target": "NONE"} to a
-    # faction-mate's call to arms queued a ceasefire offer at that
+    # so a model reply of {"action": "PEACE_TREATY", "target": "NONE"} to a
+    # faction-mate's call to arms queued a peace offer at that
     # faction-mate, in peacetime. Accepting it ran finalize_neutral, which
     # wrote a 12-turn truce, and join_faction_wars skips a truced pair --
     # so an ally silently opted out of the bloc's wars for twelve turns.
     if not peace_scope.has_settleable_war(move.country, move.target, nation_data):
-        print(f"[AI GUARDRAIL] Aborting CEASEFIRE: {move.country} is not at war with {move.target}.")
+        print(f"[AI GUARDRAIL] Aborting PEACE_TREATY: {move.country} is not at war with {move.target}.")
     elif not peace_scope.negotiation_role(move.country, move.target, nation_data):
-        print(f"[AI GUARDRAIL] Aborting CEASEFIRE: {move.country} may not settle with {move.target}.")
+        print(f"[AI GUARDRAIL] Aborting PEACE_TREATY: {move.country} may not settle with {move.target}.")
     else:
-        move.queue("CEASEFIRE", move.target, move.worded("PROACTIVE_PEACE_TREATY"))
+        move.queue(peace_scope.PEACE_ACTION, move.target, move.worded("PROACTIVE_PEACE_TREATY"))
 
 
 def _retaliate_call_to_arms(move):

@@ -462,7 +462,7 @@ def player_snapshot_projection(context, snapshot, country_id, *, player_supply=N
                 country["volunteer_missions"] = volunteers.public_missions(result["nation_data"], cid)
             # A recipient needs the delivered offer and its identity to answer it.
             # Keep drafts, escrow, and messages addressed to anybody else private.
-            if isinstance(peace, dict) and peace.get("action") in peace_scope.PEACE_ACTIONS and peace.get("turns", 0) > 0:
+            if isinstance(peace, dict) and peace.get("action") == peace_scope.PEACE_ACTION and peace.get("turns", 0) > 0:
                 country["pending_diplomacy"] = {country_id: {key: peace[key] for key in (
                     "action", "turns", "request_id", "parameters", "message", "delivered_turn") if key in peace}}
     by_key = {p["json_key"]: p for p in world_state.map_data.values()}

@@ -69,7 +69,7 @@ class GlobalRuleTests(unittest.TestCase):
         self.game.set_war("C", "B")
         self.game.world.global_rules = [rule("A", global_rules.MAKE_PEACE, "B")]
 
-        self.assertFalse(self.allowed("C", "B", "CEASEFIRE"))
+        self.assertFalse(self.allowed("C", "B", "PEACE_TREATY"))
         self.assertFalse(self.allowed("B", "C", "PEACE_TREATY"))
 
     def test_a_faction_rule_covers_every_member_and_the_joiners_subjects(self):
@@ -136,10 +136,10 @@ class GlobalRuleTests(unittest.TestCase):
 
         self.assertFalse(queries.are_at_war("A", "B", self.game.world.nation_data))
 
-    def test_crossed_ceasefires_do_not_settle_a_forbidden_peace(self):
+    def test_crossed_white_peaces_do_not_settle_a_forbidden_peace(self):
         self.game.set_war("A", "B")
-        self.game.propose("A", "B", "CEASEFIRE")
-        self.game.propose("B", "A", "CEASEFIRE")
+        self.game.propose("A", "B", "PEACE_TREATY")
+        self.game.propose("B", "A", "PEACE_TREATY")
         self.game.world.global_rules = [rule("A", global_rules.MAKE_PEACE, "B")]
 
         self.game.run_turn()
@@ -159,12 +159,12 @@ class GlobalRuleTests(unittest.TestCase):
     def test_an_ai_refuses_and_cannot_accept_what_a_decent_rule_forbids(self):
         self.game.set_war("A", "C")
         self.game.world.global_rules = [rule("A", global_rules.MAKE_PEACE, "C", global_rules.DECENT)]
-        self.assertTrue(self.allowed("A", "C", "CEASEFIRE"))
+        self.assertTrue(self.allowed("A", "C", "PEACE_TREATY"))
 
         # The game passes country records that resolve to their world.
         nation_data = self.game.world.nation_data
-        verdict = ai_evaluation.evaluate_verdict(nation_data, self.game.world.map_data, "C", "A", "CEASEFIRE")
-        outcome = treaty_effects.apply_treaty_effect(self.game, "CEASEFIRE", "A", "C")
+        verdict = ai_evaluation.evaluate_verdict(nation_data, self.game.world.map_data, "C", "A", "PEACE_TREATY")
+        outcome = treaty_effects.apply_treaty_effect(self.game, "PEACE_TREATY", "A", "C")
 
         self.assertFalse(verdict.accepted)
         self.assertIn("may never", verdict.reason)
@@ -174,12 +174,12 @@ class GlobalRuleTests(unittest.TestCase):
     def test_an_ai_may_accept_what_a_weak_rule_forbids(self):
         self.game.set_war("A", "C")
         self.game.world.global_rules = [rule("A", global_rules.MAKE_PEACE, "C", global_rules.WEAK)]
-        self.assertFalse(self.allowed("C", "A", "CEASEFIRE"))
+        self.assertFalse(self.allowed("C", "A", "PEACE_TREATY"))
 
         nation_data = self.game.world.nation_data
         verdict_check = global_rules.forbidden_reason(
-            nation_data, "A", "C", "CEASEFIRE", choices=(global_rules.Choice(True, accepting=True),))
-        outcome = treaty_effects.apply_treaty_effect(self.game, "CEASEFIRE", "A", "C")
+            nation_data, "A", "C", "PEACE_TREATY", choices=(global_rules.Choice(True, accepting=True),))
+        outcome = treaty_effects.apply_treaty_effect(self.game, "PEACE_TREATY", "A", "C")
 
         self.assertEqual(verdict_check, "")
         self.assertIsNone(outcome.blocked)

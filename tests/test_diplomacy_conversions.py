@@ -69,7 +69,7 @@ class TradeTermsTests(unittest.TestCase):
         self.assertEqual(command["responses"]["C"]["parameters"], trade_terms("C", "A", give_materials=500, take_fuel=200))
 
     def test_other_parameters_stay_unchanged(self):
-        for parameters in (deal.ceasefire_deal("A", "B"), {"puppet_type": "fixture"}, "text", None, 7):
+        for parameters in (deal.white_peace_deal("A", "B"), {"puppet_type": "fixture"}, "text", None, 7):
             with self.subTest(parameters=parameters):
                 nations = converted(A=country(pending_diplomacy={"B": {"action": "MSG:Hi", "parameters": parameters}}), B=country())
                 self.assertEqual(nations["A"]["pending_diplomacy"]["B"]["parameters"], parameters)
@@ -95,6 +95,49 @@ class PeaceSentenceTests(unittest.TestCase):
 
     def test_prose_is_left_to_read_as_a_white_peace(self):
         self.assertNotIn("parameters", self.offer(message="This war has cost us both too much."))
+
+
+class WhitePeaceActionTests(unittest.TestCase):
+    """Releases had a separate CEASEFIRE action for a peace offer without terms."""
+
+    def test_every_stored_action_becomes_a_peace_treaty(self):
+        offer = {"action": "CEASEFIRE", "turns": 1, "message": "Surrender is not for us.", "parameters": {"old": "terms"}}
+        choice = {"round_id": "r", "offers": {"A": {"action": "CEASEFIRE", "deal": deal.white_peace_deal("A", "B")}}}
+        nations = converted(
+            A=country(at_war_with=["B"], pending_diplomacy={"B": offer}, peace_choices={"B": choice},
+                      diplo_cooldowns={"B": {"CEASEFIRE": 5, "PEACE_TREATY": 2}},
+                      ai_requests=[{"action": "CEASEFIRE", "target": "B"}]),
+            B=country(at_war_with=["A"], diplo_responses={"A": {"verdict": "ACCEPT", "action": "CEASEFIRE"}},
+                      inbox=[{"sender": "A", "message_id": "a", "action": "CEASEFIRE"},
+                             {"sender": "A", "message_id": "b", "action": "FIXTURE", "related_action": "CEASEFIRE"}]))
+        request = nations["A"]["pending_diplomacy"]["B"]
+        self.assertEqual(request["action"], "PEACE_TREATY")
+        self.assertEqual(request["parameters"], deal.white_peace_deal("A", "B"))
+        self.assertEqual(nations["A"]["diplo_cooldowns"], {"B": {"PEACE_TREATY": 5}})
+        self.assertEqual(nations["B"]["diplo_responses"]["A"]["action"], "PEACE_TREATY")
+        self.assertNotIn("CEASEFIRE", repr(nations))
+
+    def test_a_new_offer_does_not_read_its_message_as_terms(self):
+        offer = {"action": "PEACE_TREATY", "turns": 0, "request_id": "r", "message": "Surrender is not for us."}
+        nations = converted(A=country(pending_diplomacy={"B": offer}), B=country())
+        self.assertEqual(nations["A"]["pending_diplomacy"]["B"], offer)
+
+    def test_a_tournament_move_converts_its_offer_and_answer(self):
+        move = {"country_id": "A", "player_intents": [{
+            "type": "country_diplomacy", "pending": {"B": {"action": "CEASEFIRE", "parameters": {"old": "terms"}}},
+            "responses": {"C": {"verdict": "ACCEPT", "action": "CEASEFIRE"}}}]}
+        conversions.convert_move(move)
+        command = move["player_intents"][0]
+        self.assertEqual(command["pending"], {"B": {"action": "PEACE_TREATY"}})
+        self.assertEqual(command["responses"], {"C": {"verdict": "ACCEPT", "action": "PEACE_TREATY"}})
+
+    def test_scripted_events_offer_and_answer_a_peace_treaty(self):
+        event = {"conditions": [{"kind": "received_action", "country": "B", "proposal": "CEASEFIRE"}],
+                 "actions": [{"kind": "draft_diplomacy", "request": "CEASEFIRE", "country": "B"},
+                             {"type": "Send Ceasefire", "target": "B"}]}
+        after = converted(A=country(scripted_events=[event]), B=country())["A"]["scripted_events"][0]
+        self.assertEqual(after["conditions"][0]["proposal"], "PEACE_TREATY")
+        self.assertEqual([action["request"] for action in after["actions"]], ["PEACE_TREATY", "PEACE_TREATY"])
 
 
 class OutcomeNoticeTests(unittest.TestCase):

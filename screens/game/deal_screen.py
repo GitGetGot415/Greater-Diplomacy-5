@@ -244,7 +244,7 @@ class Deal_Screen(MapOverlayScreen):
         """Reopens an offer already queued, so editing it starts from its terms."""
         pending = diplomacy_messages.get_pending(self.map_screen.world.nation_data,
                                                  self.player, self.target_nation)
-        self.is_editing = pending.get("action") in ("PEACE_TREATY", "CEASEFIRE", "TRADE")
+        self.is_editing = pending.get("action") in ("PEACE_TREATY", "TRADE")
         if not self.is_editing:
             return
 
@@ -986,7 +986,7 @@ class Deal_Screen(MapOverlayScreen):
             self.map_screen.show_feedback(problems[0])
             return
 
-        action = peace_scope.action_for(agreement) if self.is_peace else "TRADE"
+        action = peace_scope.PEACE_ACTION if self.is_peace else "TRADE"
         if self.is_peace:
             available = availability(self.map_screen, self.player, self.target_nation, action)
             if not available.allowed:
@@ -1013,7 +1013,7 @@ class Deal_Screen(MapOverlayScreen):
     def revoke_offer(self):
         removed = diplomacy_messages.clear_pending(
             self.map_screen.world.nation_data, self.player, self.target_nation,
-            only_actions=["PEACE_TREATY", "CEASEFIRE", "TRADE"])
+            only_actions=["PEACE_TREATY", "TRADE"])
         self._clear_draft()
         self.map_screen.show_feedback("Offer cancelled.")
         if removed and not self.is_peace:

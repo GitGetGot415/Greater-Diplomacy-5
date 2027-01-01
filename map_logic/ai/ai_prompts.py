@@ -411,7 +411,7 @@ def usable_message_text(text):
 #: friendly invitation picked it: Spain and the German Reich each pressed for
 #: war on the other in refusing a place in the Axis.
 REPLY_ACTIONS = ("NONE", "WAR_DECLARATION", "JOIN_WARS", "LEAVE_FACTION", "JOIN_FACTION_REQ",
-                 "CEASEFIRE", "CALL_TO_ARMS", "CREATE_FACTION", "KICK_FACTION_MEMBER",
+                 "PEACE_TREATY", "CALL_TO_ARMS", "CREATE_FACTION", "KICK_FACTION_MEMBER",
                  "DISBAND_FACTION")
 
 
@@ -471,9 +471,9 @@ def action_rules_and_schema(subject, message_hint, custom_voice=False):
         "- Do NOT output 'LEAVE_FACTION' while you are fighting a war alongside your faction. You do not abandon allies mid-war, and the request will be refused.\n"
         "- Do NOT output 'WAR_DECLARATION' against a member of your own faction. You have to leave your faction before doing that.\n"
         "- Do NOT output 'JOIN_WARS' if you're trying to join the war of someone not in your faction, instead just type 'WAR_DECLARATION' against the target country.\n"
-        "- If your plan requires two steps (like proposing a ceasefire this turn and a full peace next turn), "
+        "- If your plan requires two steps (like leaving your faction this turn and asking to join another next turn), "
         "put your immediate move in 'action'/'action_target' and your next move in 'follow_up_action'/'follow_up_target'.\n"
-        "- If you declare war on your master, put 'Independence' in the 'message' field. If you declare war on your puppet, put 'Preemptive'. Puppets and masters automatically leave shared factions upon war. A puppet cannot make peace or sign a ceasefire on its own authority, only with its own master.\n"
+        "- If you declare war on your master, put 'Independence' in the 'message' field. If you declare war on your puppet, put 'Preemptive'. Puppets and masters automatically leave shared factions upon war. A puppet cannot make peace on its own authority, only with its own master.\n"
         f"- You MUST specify an 'opinion_change' integer between -{c.AI_OPINION_CHANGE_MAX} and {c.AI_OPINION_CHANGE_MAX} indicating how much this {subject} improved or worsened your general opinion of the sender.\n"
         "Reply ONLY with a valid JSON object matching this schema: "
         '{"message": "' + message_hint + '", "action": "NONE", "action_target": "NONE", "follow_up_action": "NONE", "follow_up_target": "NONE", "opinion_change": 0}'
@@ -541,7 +541,7 @@ def get_custom_message_system_prompt(*, custom_voice=False):
     return (
         "You are an AI leader in a grand strategy game. Respond to the incoming diplomatic message in character. "
         + ("" if custom_voice else default_style) +
-        "If you are at war, do not agree to anything friendly unless it's a 'CEASEFIRE'. "
+        "If you are at war, do not agree to anything friendly unless it's a 'PEACE_TREATY'. "
         "You may also take a diplomatic action if the sender's reasoning is convincing or offensive. "
         + action_rules_and_schema("message", "Your in-character response here", custom_voice)
     )

@@ -264,7 +264,7 @@ def finalize_war(map_data, nation_data, a, b, activate_guarantees=True):
 
     for country, other in [(a, b), (b, a)]:
         if add_enemy(nation_data, country, other):
-            # NEW: Track war duration for ceasefire cooldowns
+            # NEW: Track war duration for the minimum war length before the AI makes peace
             nation_data[country].setdefault("war_durations", {})[other] = 0
 
         # Clear faction war cooldowns so allies can be called in

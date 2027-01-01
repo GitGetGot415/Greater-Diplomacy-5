@@ -15,7 +15,7 @@ from data import constants as c, queries
 from data.queries import movement, relations
 from map_logic import politics
 from map_logic.ai import ai_movement, ai_movement_paths, ai_retreat, ai_tech_eval, ai_unit_eval
-from map_logic.diplomacy import diplomacy_messages as messages, faction_records, order_clashes, treaty_effects
+from map_logic.diplomacy import deal, diplomacy_messages as messages, faction_records, order_clashes, treaty_effects
 from ui.information import ui_info_popup
 from ui.rendering import refresh_map
 from screens.game import map_input
@@ -63,8 +63,8 @@ class SparseDiplomacyTests(unittest.TestCase):
         data = game.world.nation_data
         for target in ("B", "C"):
             game.set_war("A", target)
-            messages.set_pending(data, "A", target, "CEASEFIRE")
-            messages.set_pending(data, target, "A", "CEASEFIRE")
+            messages.set_pending(data, "A", target, "PEACE_TREATY")
+            messages.set_pending(data, target, "A", "PEACE_TREATY")
 
         apply_effect = treaty_effects.apply_treaty_effect
 
@@ -75,9 +75,23 @@ class SparseDiplomacyTests(unittest.TestCase):
 
         with mock.patch.object(treaty_effects, "apply_treaty_effect", side_effect=settle) as effect:
             order_clashes.resolve_simultaneous_clashes(game)
-        effect.assert_called_once_with(game, "CEASEFIRE", "A", "B")
+        effect.assert_called_once_with(game, "PEACE_TREATY", "A", "B")
         self.assertFalse(queries.are_at_war("A", "B", data))
         self.assertTrue(queries.are_at_war("A", "C", data))
+
+
+class CrossedPeaceOfferTests(unittest.TestCase):
+    def test_only_two_white_peaces_settle_when_they_cross(self):
+        for demand in (False, True):
+            with self.subTest(demand=demand):
+                game = StubMapScreen(["A", "B"])
+                data = game.world.nation_data
+                game.set_war("A", "B")
+                clauses = [deal.tiles_clause("B", "A", [1])] if demand else [deal.white_peace()]
+                messages.set_pending(data, "A", "B", "PEACE_TREATY", parameters=deal.new(deal.KIND_PEACE, ["A"], ["B"], clauses))
+                messages.set_pending(data, "B", "A", "PEACE_TREATY")
+                order_clashes.resolve_simultaneous_clashes(game)
+                self.assertEqual(queries.are_at_war("A", "B", data), demand)
 
 
 class PathSearchCacheTests(unittest.TestCase):

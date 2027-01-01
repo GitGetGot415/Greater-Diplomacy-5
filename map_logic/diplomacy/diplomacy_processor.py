@@ -144,7 +144,7 @@ def _submit_diplomacy_action(context, player_name, target_name, action_type, cus
     request = {"action": action_type, "message": custom_msg}
     if parameters:
         request["parameters"] = parameters
-    if (send_now and action_type in peace_scope.PEACE_ACTIONS
+    if (send_now and action_type == peace_scope.PEACE_ACTION
             and not proposal_sending.prepare_peace_request(nation_data, player_name, target_name, request)):
         return ai_prompts.AI_FALLBACK_RESPONSES["PEACE_TERMS_CHANGED"]
     entry = lifecycle.put_request(nation_data, player_name, target_name, request.pop("action"), timer=timer, **request)
@@ -175,10 +175,10 @@ def toggle_diplomatic_response(nation_data, player_name, sender_name, verdict, a
         # Undoing a rejection puts their offer back in play. Nothing to refund
         # here -- a trade's escrow belongs to the sender and was never touched.
         clear_response(nation_data, player_name, sender_name)
-        if verdict != RESPONSE_ACCEPT and action in peace_scope.PEACE_ACTIONS:
+        if verdict != RESPONSE_ACCEPT and action == peace_scope.PEACE_ACTION:
             draft = get_pending(nation_data, player_name, sender_name)
             incoming = get_pending(nation_data, sender_name, player_name)
-            if (draft.get("action") in peace_scope.PEACE_ACTIONS and draft.get("turns", 0) == 0
+            if (draft.get("action") == peace_scope.PEACE_ACTION and draft.get("turns", 0) == 0
                     and lifecycle.response_matches_request(existing, incoming)):
                 treaty_effects.withdraw_peace_offer(nation_data, player_name, sender_name, draft)
         return f"Undo {verb} {action_label}"
@@ -286,7 +286,7 @@ def _resolve_queued_response(context, country_name, sender, resp):
     if _close_obsolete_request(context, sender, country_name, their_request):
         return None
     params = (peace_scope.recorded_offer(sender, country_name, their_request, world_state.nation_data)
-              if orig_action in peace_scope.PEACE_ACTIONS else their_request.get("parameters", resp.get("parameters")))
+              if orig_action == peace_scope.PEACE_ACTION else their_request.get("parameters", resp.get("parameters")))
 
     outcome = None
     if verdict == RESPONSE_ACCEPT:
@@ -396,7 +396,7 @@ def _process_pass1_immediate_actions(context):
                     turns = 0 # Force execution this turn
 
             if turns == 0:
-                if action in peace_scope.PEACE_ACTIONS:
+                if action == peace_scope.PEACE_ACTION:
                     if not proposal_sending.prepare_peace_request(world_state.nation_data, country_name, target, info):
                         treaty_effects.withdraw_peace_offer(world_state.nation_data, country_name, target, info)
                         continue
@@ -404,7 +404,7 @@ def _process_pass1_immediate_actions(context):
                 available = availability(context, country_name, target, action, phase="send",
                                          scripted=info.get("scripted", False))
                 if not available.allowed:
-                    if action in peace_scope.PEACE_ACTIONS:
+                    if action == peace_scope.PEACE_ACTION:
                         treaty_effects.withdraw_peace_offer(world_state.nation_data, country_name, target, info)
                     else:
                         actions_to_clear.append(target)
@@ -574,7 +574,7 @@ def _resolve_ai_answer(context, ai_results, active_nations_list, delayed_respons
         outcome = treaty_effects.apply_treaty_effect(
             context, action, sender, target,
             peace_scope.recorded_offer(sender, target, info, context.world.nation_data)
-            if action in peace_scope.PEACE_ACTIONS else info.get("parameters"),
+            if action == peace_scope.PEACE_ACTION else info.get("parameters"),
             escrow=info.pop("escrow", None), proposer_scripted=info.get("scripted", False))
         if outcome.blocked:
             message = outcome.blocked

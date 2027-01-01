@@ -139,7 +139,7 @@ def authored_war_target(sender, target, nation_data):
     return target if master in (sender, nation_data.get(sender, {}).get("master")) else master
 
 
-def _check_ceasefire(context, sender, target, action_type, nation_data, sender_data, target_data):
+def _check_peace(context, sender, target, action_type, nation_data, sender_data, target_data):
     # Local import: avoids a circular import with map_logic.diplomacy.peace_scope.
     from map_logic.diplomacy import peace_scope
     if not peace_scope.has_settleable_war(sender, target, nation_data):
@@ -364,14 +364,6 @@ ACTION_DEFINITIONS = {
         proactive_context="requesting to join your faction to stand against our mutual enemies",
         proposal_notice="{sender} is requesting to join YOUR faction.",
     ),
-    "CEASEFIRE": ActionDefinition(
-        "bilateral", "reply", _check_ceasefire, message_category="PEACE", display_name="White Peace", offer_name="white peace offer",
-        send_handler="_send_offer", acceptance_effect="_accept_peace", retaliation_handler="_retaliate_ceasefire",
-        announcement="We offer a white peace.",
-        cancelled_by_war=True,
-        proactive_context="offering a ceasefire because our nations cannot physically reach each other",
-        proposal_notice="{sender} has proposed terms to end the war. Terms: {terms}",
-    ),
     "CALL_TO_ARMS": ActionDefinition(
         "bilateral", "reply", _check_join_wars, message_category="AID CALL", display_name="Call to Arms",
         send_handler="_send_announcement", acceptance_effect="_accept_war_request", retaliation_handler="_retaliate_call_to_arms",
@@ -389,11 +381,11 @@ ACTION_DEFINITIONS = {
         proactive_context="proposing to create a new faction together to combat mutual threats",
     ),
     "PEACE_TREATY": ActionDefinition(
-        "bilateral", "reply", _check_ceasefire, message_category="PEACE",
-        send_handler="_send_offer", acceptance_effect="_accept_peace",
+        "bilateral", "reply", _check_peace, message_category="PEACE",
+        send_handler="_send_offer", acceptance_effect="_accept_peace", retaliation_handler="_retaliate_peace",
         announcement="We propose terms to end this war.",
         cancelled_by_war=True,
-        proactive_context="offering terms to end the war between us, which has gone badly for us",
+        proactive_context="offering terms to end the war between us",
         proposal_notice="{sender} has proposed terms to end the war. Terms: {terms}",
     ),
     "TRADE": ActionDefinition(
@@ -509,7 +501,7 @@ def availability(context, sender, target, action, *, phase="draft", scripted=Fal
         allowed = not reason
         if allowed:
             allowed, reason = definition.legality(context, sender, target, action, nation_data, sender_data, target_data)
-    if allowed and action in ("PEACE_TREATY", "CEASEFIRE"):
+    if allowed and action == peace_scope.PEACE_ACTION:
         send_turn = world.time_manager.total_turns if phase == "send" else None
         reason = peace_scope.offer_block_reason(sender, target, nation_data, responses=responses, send_turn=send_turn)
         allowed = not reason

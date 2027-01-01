@@ -41,7 +41,7 @@ def decline_cooldown(context, sender, target, action):
 
 
 def _offer_kind(action):
-    return deal_mod.KIND_PEACE if action in ("PEACE_TREATY", "CEASEFIRE") else deal_mod.KIND_TRADE
+    return deal_mod.KIND_PEACE if action == peace_scope.PEACE_ACTION else deal_mod.KIND_TRADE
 
 
 def _hold_offer_escrow(context, sender, target, info):
@@ -312,7 +312,7 @@ def _send_offer(send):
     # Peace reparations are promised the moment the offer leaves, the
     # same as a trade's goods.
     _hold_offer_escrow(send.context, send.country, send.target, send.info)
-    if send.action in peace_scope.PEACE_ACTIONS:
+    if send.action == peace_scope.PEACE_ACTION:
         send.info["delivered_turn"] = send.world.time_manager.total_turns
     _announce(send, parameters=send.info.get("parameters"), note=send.info.get("note", ""))
     return False
@@ -392,8 +392,6 @@ def prepare_peace_request(nation_data, sender, target, request):
     agreement = peace_scope.prepare_offer(sender, target, request, nation_data)
     if agreement is None:
         return False
-    if request["action"] == "CEASEFIRE":
-        request["action"] = peace_scope.action_for(agreement)
     request["parameters"] = agreement
     return True
 

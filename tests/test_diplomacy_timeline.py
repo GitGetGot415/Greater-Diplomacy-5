@@ -99,7 +99,7 @@ class BilateralDeliveryTests(unittest.TestCase):
             game.set_faction("Pact", "A")
         elif action == "JOIN_FACTION_REQ":
             game.set_faction("Pact", "B")
-        elif action in ("CEASEFIRE", "PEACE_TREATY"):
+        elif action == "PEACE_TREATY":
             game.set_war("A", "B")
         elif action in ("SEND_MILITARY_ATTACHE", "SEND_VOLUNTEERS"):
             game.set_war("B", "C")

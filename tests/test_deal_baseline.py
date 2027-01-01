@@ -105,7 +105,7 @@ class BaselineTests(unittest.TestCase):
         """The picture and the outcome come from one function, so they cannot
         drift apart the way they did when each had its own copy of the rule."""
         expected = self.baseline()
-        deal_effects.execute(self.game, deal_mod.ceasefire_deal("A", "B"))
+        deal_effects.execute(self.game, deal_mod.white_peace_deal("A", "B"))
         for prov in self.game.world.map_data.values():
             with self.subTest(province=prov["id"]):
                 self.assertEqual(prov["owner"], expected[prov["id"]])

@@ -206,7 +206,7 @@ class StampTests(unittest.TestCase):
         game.session.force_skip_llm = False
 
         bag = ac.Collector("A", {})
-        bag.add(ac.make("CEASEFIRE", "B", 0.9, "because"))
+        bag.add(ac.make("PEACE_TREATY", "B", 0.9, "because"))
         bag.add(ac.make("TRADE", "C", 0.5, "because"))
         ranked = bag.ranked()
         game.session.proactive_choices = [{

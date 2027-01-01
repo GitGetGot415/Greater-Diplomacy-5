@@ -5,7 +5,7 @@ from map_logic.ai import ai_prompts
 from data import queries
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy.diplomacy_events import log_global_event
-from map_logic.diplomacy import global_rules, peace_scope, treaty_effects, war_calls
+from map_logic.diplomacy import deal as deal_mod, global_rules, peace_scope, treaty_effects, war_calls
 from map_logic.diplomacy.diplomacy_messages import (
     send_message,
     forward_message,
@@ -124,14 +124,16 @@ def resolve_simultaneous_clashes(context):
                 send_message(context, nation_b, nation_a, msg, "DIPLOMACY")
                 lifecycle.remove_request(a_data, nation_b)
 
-            elif (a_action == "CEASEFIRE" and b_action == "CEASEFIRE"
+            elif (a_action == b_action == peace_scope.PEACE_ACTION
+                  and all(deal_mod.is_white_peace(peace_scope.recorded_offer(*offer, world_state.nation_data))
+                          for offer in ((nation_a, nation_b, a_info), (nation_b, nation_a, b_info)))
                   and not peace_scope.offer_block_reason(nation_a, nation_b, world_state.nation_data)
                   and not _crossing_forbidden(context, nation_a, nation_b, a_action, a_info, b_info)):
                 # Separate peace must show the departure before either side accepts.
                 if not peace_scope.departing_member(nation_a, nation_b, world_state.nation_data):
-                    outcome = treaty_effects.apply_treaty_effect(context, "CEASEFIRE", nation_a, nation_b)
+                    outcome = treaty_effects.apply_treaty_effect(context, peace_scope.PEACE_ACTION, nation_a, nation_b)
                     if outcome.status in ("applied", "awaiting_ratification"):
-                        _resolve_cross_action(context, nation_a, nation_b, a_data, b_data, "CROSS_CEASEFIRE")
+                        _resolve_cross_action(context, nation_a, nation_b, a_data, b_data, "CROSS_WHITE_PEACE")
 
             elif {a_action, b_action} == set(war_calls.WAR_REQUESTS):
                 if a_action == war_calls.CALL_TO_ARMS:

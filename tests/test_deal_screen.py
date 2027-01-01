@@ -433,14 +433,14 @@ class AssemblyTests(DealScreenTestCase):
         self.assertEqual(pending.get("action"), "PEACE_TREATY")
         self.assertTrue(deal_mod.is_deal(pending.get("parameters")))
 
-    def test_a_bare_status_quo_is_sent_as_a_ceasefire(self):
+    def test_a_bare_status_quo_is_sent_as_a_white_peace(self):
         from map_logic.diplomacy import diplomacy_messages
 
         screen = self.screen()
         screen.confirm()
         self.assertEqual(
             diplomacy_messages.get_pending(self.map.world.nation_data, self.player, self.enemy)
-            .get("action"), "CEASEFIRE")
+            .get("action"), "PEACE_TREATY")
 
     def test_reopening_an_offer_restores_its_terms(self):
         first = self.screen()

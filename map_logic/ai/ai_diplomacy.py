@@ -200,8 +200,6 @@ ProactiveProposal = namedtuple("ProactiveProposal",
                                "fallback_key fallback queued_message cooldown")
 
 PROACTIVE_PROPOSALS = {
-    "CEASEFIRE": ProactiveProposal(
-        "PROACTIVE_PEACE_TREATY", "We offer terms. To end the war. Please.", None, False),
     "JOIN_FACTION_REQ": ProactiveProposal(
         "PROACTIVE_JOIN_FACTION",
         "Our enemies are aligned, let us join your faction to stand against them.",
@@ -416,7 +414,7 @@ def _puppet_terms(context, ai_name, enemy):
         return None
     terms = _peace_deal(context, ai_name, enemy, [deal_mod.puppet_clause(ai_name, enemy)])
     mine, theirs = terms["sides"]["a"], terms["sides"]["b"]
-    if (peace_scope.war_age(terms, ai_name, enemy, data) < ai_tuning.MIN_TURNS_FOR_CEASEFIRE
+    if (peace_scope.war_age(terms, ai_name, enemy, data) < ai_tuning.MIN_TURNS_FOR_PEACE
             or deal_mod.occupied_fraction(terms, enemy, world_state.map_data, data, whole_side=False) < ai_tuning.AI_PUPPET_MIN_OCCUPATION
             or any(owner != enemy or holder != ai_name for owner, holder in _held_provinces(context, mine, theirs))):
         return None
@@ -477,7 +475,7 @@ def _victors_clauses(context, ai_name, enemy, leverage):
     return clauses
 
 
-def _seek_ceasefire_if_unreachable(bag, context, ai_name, my_enemies, active_nations, world):
+def _seek_peace_if_unreachable(bag, context, ai_name, my_enemies, active_nations, world):
     """Consider settlement when none of the covered fronts can be reached."""
     world_state = world_for(context)
     data = world_state.nation_data
@@ -493,7 +491,7 @@ def _seek_ceasefire_if_unreachable(bag, context, ai_name, my_enemies, active_nat
         appetite = ai_opinion.peace_appetite(world, ai_name, enemy, world_state.scenario_settings, agreement=scope)
         _add_peace_offer(bag, context, ai_name, enemy,
                          _proactive_peace_terms(context, ai_name, enemy, appetite, leverage),
-                         ai_tuning.AI_SCORE_CEASEFIRE_UNREACHABLE,
+                         ai_tuning.AI_SCORE_PEACE_UNREACHABLE,
                          "none of the fronts covered by the treaty can be reached", world)
 
 
@@ -538,19 +536,17 @@ def _proactive_peace_terms(context, ai_name, enemy, appetite, leverage):
 
 def _add_peace_offer(bag, context, ai_name, enemy, terms, score, reason, world, *, initiative=False):
     data = world_for(context).nation_data
-    action = peace_scope.action_for(terms)
-    if not ai_candidates.not_on_cooldown(data, ai_name, enemy, action):
+    if not ai_candidates.not_on_cooldown(data, ai_name, enemy, peace_scope.PEACE_ACTION):
         return
     if not _offer_is_viable(context, ai_name, enemy, terms, world):
         # A losing side may still be able to afford the smallest concession.
         smaller = _proactive_peace_terms(context, ai_name, enemy, ai_tuning.AI_PEACE_OFFER_THRESHOLD,
                                         war_score.for_treaty(context, ai_name, terms, world, viewer=ai_name)["mine"])
-        if (smaller == terms or peace_scope.action_for(smaller) != action
-                or not _offer_is_viable(context, ai_name, enemy, smaller, world)):
+        if smaller == terms or not _offer_is_viable(context, ai_name, enemy, smaller, world):
             return
         terms = smaller
     add = bag.add_initiative if initiative else bag.add
-    add(ai_candidates.make(action, enemy, score, reason, parameters=terms))
+    add(ai_candidates.make(peace_scope.PEACE_ACTION, enemy, score, reason, parameters=terms))
 
 
 def _offer_is_viable(context, ai_name, enemy, terms, world):
@@ -608,12 +604,12 @@ def _offer_terms_when_winning(bag, context, ai_name, my_enemies, active_nations,
 def _prefer_bloc_peace(candidates, nation, data):
     bloc_wars = set()
     for candidate in candidates:
-        if (candidate.action in peace_scope.PEACE_ACTIONS
+        if (candidate.action == peace_scope.PEACE_ACTION
                 and not ai_candidates.is_initiative(candidate)
                 and peace_scope.negotiation_role(nation, candidate.target, data) == peace_scope.BLOC_LEADER):
             bloc_wars.update(peace_scope.live_war_pairs(candidate.payload["parameters"], data))
     return [candidate for candidate in candidates
-            if candidate.action not in peace_scope.PEACE_ACTIONS
+            if candidate.action != peace_scope.PEACE_ACTION
             or peace_scope.negotiation_role(nation, candidate.target, data) != peace_scope.MEMBER_SEPARATE_PEACE
             or not (bloc_wars & peace_scope.live_war_pairs(candidate.payload["parameters"], data))]
 
@@ -1298,7 +1294,7 @@ def _run_basic_proactive_ai(context):
                         peace_targets.add(leader)
         if peace_targets:
             targets = sorted(peace_targets)
-            _seek_ceasefire_if_unreachable(bag, context, ai_name, targets, active_nations, world)
+            _seek_peace_if_unreachable(bag, context, ai_name, targets, active_nations, world)
             _offer_peace_when_losing(bag, context, ai_name, targets, active_nations, world)
             _offer_terms_when_winning(bag, context, ai_name, targets, active_nations, world)
 

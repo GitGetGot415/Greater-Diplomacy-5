@@ -29,7 +29,7 @@ class TerritoryTests(unittest.TestCase):
         self.assertEqual(self.game.owner_of(self.contested["id"]), "A")
 
     def test_a_white_peace_moves_nothing(self):
-        agreement = deal.ceasefire_deal("A", "B")
+        agreement = deal.white_peace_deal("A", "B")
         deal_effects.execute(self.game, agreement)
         self.assertEqual(self.game.owner_of(self.contested["id"]), "B")
 
@@ -340,7 +340,7 @@ class WarEndingTests(unittest.TestCase):
         self.game.set_war("A", "B")
 
     def test_a_peace_deal_ends_the_war_and_writes_a_truce(self):
-        deal_effects.execute(self.game, deal.ceasefire_deal("A", "B"))
+        deal_effects.execute(self.game, deal.white_peace_deal("A", "B"))
 
         self.assertNotIn("B", self.game.world.nation_data["A"]["at_war_with"])
         self.assertNotIn("A", self.game.world.nation_data["B"]["at_war_with"])
@@ -368,13 +368,13 @@ class WarEndingTests(unittest.TestCase):
         self.game.world.nation_data["A"]["wargoals"] = {"B": {"type": c.WARGOAL_TAKE_CLAIMS}}
         self.game.world.nation_data["B"]["wargoals"] = {"A": {"type": c.WARGOAL_NO_CB}}
 
-        deal_effects.execute(self.game, deal.ceasefire_deal("A", "B"))
+        deal_effects.execute(self.game, deal.white_peace_deal("A", "B"))
 
         self.assertEqual(self.game.world.nation_data["A"]["wargoals"], {})
         self.assertEqual(self.game.world.nation_data["B"]["wargoals"], {})
 
     def test_executing_something_that_is_not_a_deal_does_nothing(self):
-        self.assertEqual(deal_effects.execute(self.game, "Ceasefire"), [])
+        self.assertEqual(deal_effects.execute(self.game, "White Peace"), [])
         self.assertIn("B", self.game.world.nation_data["A"]["at_war_with"])
 
 
@@ -386,7 +386,7 @@ class TruceSettingTests(unittest.TestCase):
     def test_zero_turn_truce_setting_allows_immediate_war(self):
         self.game.world.scenario_settings = {"truce_turns": 0}
 
-        deal_effects.execute(self.game, deal.ceasefire_deal("A", "B"))
+        deal_effects.execute(self.game, deal.white_peace_deal("A", "B"))
 
         self.assertNotIn("B", self.game.world.nation_data["A"]["truces"])
         self.assertNotIn("A", self.game.world.nation_data["B"]["truces"])

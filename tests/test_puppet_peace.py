@@ -67,29 +67,25 @@ class EngineBackstopTests(unittest.TestCase):
         return treaty_effects.apply_treaty_effect(host, action, proposer, accepter)
 
     def test_a_puppet_proposing_peace_is_blocked(self):
-        for action in ("PEACE_TREATY", "CEASEFIRE"):
-            with self.subTest(action=action):
-                self.assertTrue(self.apply(action, "Subject", "Free").blocked)
+        self.assertTrue(self.apply("PEACE_TREATY", "Subject", "Free").blocked)
 
     def test_a_puppet_accepting_peace_is_blocked(self):
-        for action in ("PEACE_TREATY", "CEASEFIRE"):
-            with self.subTest(action=action):
-                self.assertTrue(self.apply(action, "Free", "Subject").blocked)
+        self.assertTrue(self.apply("PEACE_TREATY", "Free", "Subject").blocked)
 
     def test_the_war_is_left_running_when_blocked(self):
-        self.apply("CEASEFIRE", "Subject", "Free")
+        self.apply("PEACE_TREATY", "Subject", "Free")
         self.assertIn("Free", self.nation_data["Subject"]["at_war_with"])
 
     def test_two_independent_nations_are_unaffected(self):
         self.nation_data["Free"]["at_war_with"] = ["Overlord"]
         self.nation_data["Overlord"]["at_war_with"] = ["Free"]
-        self.assertFalse(self.apply("CEASEFIRE", "Free", "Overlord").blocked)
+        self.assertFalse(self.apply("PEACE_TREATY", "Free", "Overlord").blocked)
         self.assertNotIn("Overlord", self.nation_data["Free"]["at_war_with"])
 
     def test_a_puppet_may_still_settle_with_its_own_master(self):
         self.nation_data["Subject"]["at_war_with"] = ["Overlord"]
         self.nation_data["Overlord"]["at_war_with"] = ["Subject"]
-        self.assertFalse(self.apply("CEASEFIRE", "Subject", "Overlord").blocked)
+        self.assertFalse(self.apply("PEACE_TREATY", "Subject", "Overlord").blocked)
 
 
 class AIVerdictTests(unittest.TestCase):
@@ -104,7 +100,7 @@ class AIVerdictTests(unittest.TestCase):
             "2": {"id": 2, "owner": "Borland", "cores": ["Borland"], "neighbors": [1], "units": []},
         }
 
-    def verdict(self, action="CEASEFIRE"):
+    def verdict(self, action="PEACE_TREATY"):
         return ai_evaluation.evaluate_verdict(
             self.nation_data, self.map_data, "Avaria", "Borland", action)
 
@@ -128,10 +124,10 @@ class AIVerdictTests(unittest.TestCase):
 class RefusalWordingTests(unittest.TestCase):
     """Being refused for the right reason.
 
-    Declare War and Ceasefire are the same button -- map_buttons.py relabels it once you
+    Declare War and Offer Peace are the same button -- map_buttons.py relabels it once you
     are at war and leaves the callback alone -- and handle_declare_war ran its
     "puppets may only declare war on their master" gate before it noticed the
-    click was about peace. So a puppet asking for a ceasefire was told, quite
+    click was about peace. So a puppet asking for peace was told, quite
     truthfully and entirely unhelpfully, that it could not declare war.
     """
 

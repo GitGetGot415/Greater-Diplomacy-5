@@ -50,7 +50,7 @@ class RestoreOccupiedTests(unittest.TestCase):
         self.also_theirs["owner"] = "A"
 
     def white_peace(self):
-        return deal_effects.execute(self.game, deal.ceasefire_deal("A", "B"))
+        return deal_effects.execute(self.game, deal.white_peace_deal("A", "B"))
 
     def test_a_white_peace_gives_the_conquests_back(self):
         self.white_peace()
@@ -111,7 +111,7 @@ class SubjectOccupationTests(unittest.TestCase):
                     war_actions.save_own_pre_war_map(world.map_data, world.nation_data, "B")
                     game.set_war("A", "B")
                     land["owner"] = "A"
-                    before = peace_scope.offered_peace(proposer, accepter, "CEASEFIRE", None, world.nation_data)
+                    before = peace_scope.offered_peace(proposer, accepter, None, world.nation_data)
                     occupied_before = deal.occupied_fraction(before, "B", world.map_data, world.nation_data)
                     score_before = war_score.for_treaty(game, "B", before)["their_parts"]["occupation"]
                     world.nation_data["B"].update(flag_data="fixture", portrait_data="fixture")
@@ -122,17 +122,17 @@ class SubjectOccupationTests(unittest.TestCase):
                         subject = puppet_actions.apply_puppet_release(world.map_data, world.nation_data, "A", "B", game, release_type, plan)
 
                     self.assertEqual(land["owner"], subject)
-                    after = peace_scope.offered_peace(proposer, accepter, "CEASEFIRE", None, world.nation_data)
+                    after = peace_scope.offered_peace(proposer, accepter, None, world.nation_data)
                     self.assertIn(subject, after["sides"][deal.side_of(after, "A")])
                     self.assertGreater(occupied_before, 0)
                     self.assertEqual(deal.occupied_fraction(after, "B", world.map_data, world.nation_data), occupied_before)
                     self.assertEqual(war_score.for_treaty(game, "B", after)["their_parts"]["occupation"], score_before)
                     self.assertEqual(deal.baseline_owners(after, world.map_data, world.nation_data)[land["id"]], "B")
 
-                    game.propose(proposer, accepter, "CEASEFIRE")
+                    game.propose(proposer, accepter, "PEACE_TREATY")
                     game.run_turn()
                     self.assertEqual(land["owner"], subject)
-                    game.answer(accepter, proposer, diplomacy_messages.RESPONSE_ACCEPT, "CEASEFIRE")
+                    game.answer(accepter, proposer, diplomacy_messages.RESPONSE_ACCEPT, "PEACE_TREATY")
                     game.run_turn()
                     self.assertEqual(land["owner"], "B")
                     self.assertFalse(queries.are_at_war("A", "B", world.nation_data))
@@ -189,7 +189,7 @@ class ReopenedWarTests(unittest.TestCase):
         new_occupation["owner"] = "Germany"
         first_holding, _ = war_score.occupation(game, ["Germany"], ["France"])
         self.assertGreater(first_holding, 0)
-        second = deal.ceasefire_deal("Britain", "Germany", side_a=["Britain", "France"])
+        second = deal.white_peace_deal("Britain", "Germany", side_a=["Britain", "France"])
         preview = deal.baseline_owners(second, provinces, data)
         self.assertEqual(preview[ceded["id"]], "Germany")
         self.assertEqual(preview[new_occupation["id"]], "France")

@@ -960,7 +960,7 @@
 
   "CROSS_FACTION_JOIN": "The matching requests united the countries in one faction.",
   "FACTION_REJOIN_REQUEST_CLOSED": "The faction request closed because the country was recently removed from that faction.",
-  "CROSS_CEASEFIRE": "Mutual white peace signed.",
+  "CROSS_WHITE_PEACE": "Mutual white peace signed.",
   "CROSS_CALL_TO_ARMS": "The matching requests brought the requested country into the war.",
   "CROSS_WAR_DECLARATION": ["Your diplomat proposing a {action} was executed. We are at WAR!",
                             "Your {action} is answered with steel. We are at war.",

@@ -258,7 +258,7 @@ class ArchivedTradeTermsTests(unittest.TestCase):
         self.assertIn("1100 Fuel to you", ours[1])
 
     def test_a_message_carrying_no_terms_is_unchanged(self):
-        dm.send_treaty_message(self.screen, "Avaria", "Borland", "CEASEFIRE")
+        dm.send_treaty_message(self.screen, "Avaria", "Borland", "PEACE_TREATY")
         self.assertNotIn("parameters", self.nation_data["Borland"]["inbox"][0])
 
     def test_an_ordinary_message_still_sends(self):

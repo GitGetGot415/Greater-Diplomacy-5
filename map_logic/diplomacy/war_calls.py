@@ -10,7 +10,7 @@ nations' war lists, and until now nothing checked it. The proactive AI pass
 worked it out properly (ai_diplomacy._call_faction_to_arms and
 _join_faction_wars_proactively each look for wars the other side is missing),
 but the branch that queues a *model's* chosen action did not: JOIN_WARS,
-CEASEFIRE and JOIN_FACTION_REQ each got a guard and CALL_TO_ARMS got a single
+PEACE_TREATY and JOIN_FACTION_REQ each got a guard and CALL_TO_ARMS got a single
 unguarded line. `ai_prompts` states the rule in prose to the model and hopes.
 
 So a nation in no faction, at war with nobody, could call the player to arms --

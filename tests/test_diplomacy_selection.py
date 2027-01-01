@@ -17,7 +17,7 @@ class DiplomacySelectionTests(unittest.TestCase):
     def test_country_callbacks_reject_missing_or_removed_targets(self):
         callbacks = (
             actions.handle_declare_war,
-            actions.handle_ceasefire,
+            actions.open_peace_offer,
             lambda game: actions.handle_specific_action(game, "REQ_MILITARY_ACCESS"),
             actions.handle_guarantee,
             actions.handle_military_attache,

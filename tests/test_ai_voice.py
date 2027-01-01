@@ -110,7 +110,7 @@ class ProactiveWordingTests(unittest.TestCase):
             self.world.nation_data = nation_data
             self.world.map_data = {}
 
-    def retaliate(self, message, action="CEASEFIRE", llm=True):
+    def retaliate(self, message, action="PEACE_TREATY", llm=True):
         """`llm` marks the words as the model's, as ai_evaluation._reply does.
         A reply whose words failed the voice check carries its canned verdict
         line with llm False, and that line suits no other move."""
@@ -134,8 +134,8 @@ class ProactiveWordingTests(unittest.TestCase):
         self.assertIn(self.retaliate("")[0], lines_for("PROACTIVE_PEACE_TREATY"))
 
     def test_a_third_person_reply_keeps_its_words(self):
-        self.assertEqual(self.retaliate("Switzerland offers a ceasefire.")[0],
-                         "Switzerland offers a ceasefire.")
+        self.assertEqual(self.retaliate("Switzerland offers peace.")[0],
+                         "Switzerland offers peace.")
 
     def test_a_call_to_arms_carries_its_own_words_as_well(self):
         # Switzerland and Austria are fighting *each other* in this fixture, and

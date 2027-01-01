@@ -46,12 +46,12 @@ class CollectorTests(unittest.TestCase):
 
     def test_a_proposal_already_travelling_is_not_overwritten(self):
         """Replacing it under the recipient would lose a message in transit."""
-        self.pending["B"] = {"action": "CEASEFIRE", "turns": 1}
+        self.pending["B"] = {"action": "PEACE_TREATY", "turns": 1}
         self.assertFalse(self.bag.add(ac.make("WAR_DECLARATION", "B", 1.0, "x")))
         self.assertEqual(self.bag.ranked(), [])
 
     def test_a_slot_queued_this_turn_can_still_be_improved(self):
-        self.pending["B"] = {"action": "CEASEFIRE", "turns": 0}
+        self.pending["B"] = {"action": "PEACE_TREATY", "turns": 0}
         self.assertTrue(self.bag.add(ac.make("WAR_DECLARATION", "B", 1.0, "x")))
 
     def test_ranking_is_best_first_and_limited(self):

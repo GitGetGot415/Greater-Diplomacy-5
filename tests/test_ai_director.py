@@ -55,7 +55,7 @@ class ValidationTests(NoNetworkTestCase):
         super().setUp()
         self.cands = candidates(("WAR_DECLARATION", "B", 0.9),
                                 ("TRADE", "C", 0.5),
-                                ("CEASEFIRE", "D", 0.3))
+                                ("PEACE_TREATY", "D", 0.3))
 
     def choose(self, reply, limit=2):
         return ai_director.validate(reply, self.cands, limit)
@@ -212,7 +212,7 @@ class EndToEndTests(NoNetworkTestCase):
         game.set_war("A", "B")
         game.set_war("A", "C")
         for nation, country in game.world.nation_data.items():
-            country["war_durations"] = {enemy: ai_tuning.MIN_TURNS_FOR_CEASEFIRE
+            country["war_durations"] = {enemy: ai_tuning.MIN_TURNS_FOR_PEACE
                                         for enemy in country.get("at_war_with", ())}
             if nation in ("B", "C"):
                 game.home_of(nation)["units"] = [{"owner": nation, "health": 100, "attack": 200}]

@@ -264,7 +264,7 @@ def peace_verdict(world, nation, proposer, agreement, scenario_settings=None):
 
     nation_data = world.nation_data
     if not deal_mod.is_deal(agreement):
-        agreement = peace_scope.offered_peace(proposer, nation, "PEACE_TREATY", agreement, nation_data)
+        agreement = peace_scope.offered_peace(proposer, nation, agreement, nation_data)
         agreement = peace_scope.with_separate_peace_cost(agreement, proposer, nation, nation_data)
 
     map_data = world.map_data
@@ -282,7 +282,7 @@ def peace_verdict(world, nation, proposer, agreement, scenario_settings=None):
     # Stopping a war we have barely started is its own decision. This used to be
     # waived for anyone offering us something, which is precisely how a war two
     # turns old was settled for a single material.
-    if not departing and duration < ai_tuning.MIN_TURNS_FOR_CEASEFIRE:
+    if not departing and duration < ai_tuning.MIN_TURNS_FOR_PEACE:
         return _verdict(False, _REFUSED_FLAT,
                         f"{{we}} have been at war {count_label(duration, 'turn')}; "
                         f"there is nothing to settle yet")

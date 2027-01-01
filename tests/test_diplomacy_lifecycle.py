@@ -34,15 +34,15 @@ class DiplomacyLifecycleTests(unittest.TestCase):
         context = BackendState()
         context.world.nation_data.update(self.nations)
         first = messages.set_pending(self.nations, "A", "B", "TRADE")
-        for action in ("TRADE", "CEASEFIRE"):
+        for action in ("TRADE", "PEACE_TREATY"):
             with self.subTest(action=action):
                 self.assertEqual(draft_diplomacy_action(context, "A", "B", action), messages.ALREADY_PENDING)
                 self.assertIs(messages.get_pending(self.nations, "A", "B"), first)
 
     def test_outgoing_requests_and_incoming_responses_remain_independent(self):
         ours = messages.set_pending(self.nations, "A", "B", "TRADE")
-        theirs = messages.set_pending(self.nations, "B", "A", "CEASEFIRE")
-        response = messages.set_response(self.nations, "A", "B", "REJECT", "CEASEFIRE")
+        theirs = messages.set_pending(self.nations, "B", "A", "PEACE_TREATY")
+        response = messages.set_response(self.nations, "A", "B", "REJECT", "PEACE_TREATY")
         self.assertEqual(response["request_id"], theirs["request_id"])
         messages.clear_response(self.nations, "A", "B")
         self.assertIs(messages.get_pending(self.nations, "A", "B"), ours)

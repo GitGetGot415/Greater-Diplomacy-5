@@ -38,7 +38,7 @@ from data import queries
 from data.world_nations import WorldNations
 from map_logic.diplomacy import deal as deal_mod, diplomacy_lifecycle as lifecycle
 
-PEACE_ACTIONS = frozenset(("PEACE_TREATY", "CEASEFIRE"))
+PEACE_ACTION = "PEACE_TREATY"
 CHOICE_ACTION = "PEACE_CHOICE"
 CHOICE_PROMPT = "You both accepted different peace terms. Select one treaty to put into effect."
 
@@ -270,20 +270,16 @@ def bound_members(deal_sides_for_proposer, proposer):
     return [n for n in deal_sides_for_proposer if n != proposer]
 
 
-def offered_peace(sender, target, action, params, nation_data):
-    """The terms of a peace offer. A CEASEFIRE, or an offer without a deal, is a white peace."""
-    if action != "CEASEFIRE" and deal_mod.is_deal(params):
+def offered_peace(sender, target, params, nation_data):
+    """The terms of a peace offer. An offer without a deal is a white peace."""
+    if deal_mod.is_deal(params):
         return params
     ours, theirs = deal_sides(sender, target, nation_data)
     return deal_mod.new(deal_mod.KIND_PEACE, ours, theirs, [deal_mod.white_peace()])
 
 
-def action_for(agreement):
-    return "CEASEFIRE" if deal_mod.is_white_peace(agreement) else "PEACE_TREATY"
-
-
 def recorded_offer(sender, target, request, nation_data):
-    return offered_peace(sender, target, request["action"], request.get("parameters"), nation_data)
+    return offered_peace(sender, target, request.get("parameters"), nation_data)
 
 
 def live_war_pairs(agreement, nation_data):
@@ -359,7 +355,7 @@ def offer_block_reason(sender, target, nation_data, *, responses=None, send_turn
     if pending_choice(nation_data, sender, target):
         return "Select one of the accepted peace offers first."
     reverse = nation_data[target].get("pending_diplomacy", {}).get(sender, {})
-    if (isinstance(reverse, dict) and reverse.get("action") in PEACE_ACTIONS
+    if (isinstance(reverse, dict) and reverse.get("action") == PEACE_ACTION
             and reverse.get("turns", 0) > 0
             and (send_turn is None or reverse.get("delivered_turn") != send_turn)):
         if responses is None:
@@ -367,7 +363,7 @@ def offer_block_reason(sender, target, nation_data, *, responses=None, send_turn
         reply = responses.get(target, {})
         if reply.get("verdict") != "REJECT" or not lifecycle.response_matches_request(reply, reverse):
             return "Decline their peace offer before sending your own."
-    white_peace = offered_peace(sender, target, "CEASEFIRE", None, nation_data)
+    white_peace = offered_peace(sender, target, None, nation_data)
     if ratification_covers(live_war_pairs(white_peace, nation_data), nation_data):
         return "A peace treaty for this war is awaiting ratification."
     return ""
