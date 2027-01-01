@@ -241,7 +241,7 @@ class ArmyQueryTests(unittest.TestCase):
         self.assertIsNone(normalized["custom_symbol"])
 
     @patch("data.queries.random_army_symbol", return_value="Star")
-    @patch("data.queries.random.choice", return_value=(12, 90, 230))
+    @patch("random.choice", return_value=(12, 90, 230))
     def test_new_army_uses_a_random_persistent_color_for_member_bands(
             self, choose_color, choose_symbol):
         queries.normalize_armies(self.nations, self.world)
@@ -275,7 +275,7 @@ class ArmyQueryTests(unittest.TestCase):
                           ])
 
     @patch("data.queries.army_symbol_choices", return_value=["Banner", "Crown"])
-    @patch("data.queries.random.choice", return_value="Crown")
+    @patch("random.choice", return_value="Crown")
     def test_random_army_symbol_chooses_only_installed_emblems(self, choose, choices):
         self.assertEqual(queries.random_army_symbol(), "Crown")
         choose.assert_called_once_with(["Banner", "Crown"])

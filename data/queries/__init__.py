@@ -42,12 +42,8 @@ initialization. NumPy stays local to pixel-geometry helpers, which backend state
 """
 
 from data.state_access import world_for
-import random
-import subprocess
-import sys
 from data.platform import sync_persisted_dir
 from datetime import datetime
-import pygame
 from data.migrations import normalize_cached_json_names
 from data.migrations import normalize_air_category
 

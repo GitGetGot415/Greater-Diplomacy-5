@@ -559,9 +559,9 @@ class ConvenienceNetworkingTests(unittest.TestCase):
 
 class RelayTransportTests(unittest.TestCase):
     def test_macos_clipboard_fallback_uses_pbcopy_when_sdl_clipboard_is_unavailable(self):
-        with mock.patch("data.queries.pygame.scrap.get_init", side_effect=RuntimeError("no SDL clipboard")), \
-             mock.patch("data.queries.sys.platform", "darwin"), \
-             mock.patch("data.queries.subprocess.run") as run:
+        with mock.patch("pygame.scrap.get_init", side_effect=RuntimeError("no SDL clipboard")), \
+             mock.patch("sys.platform", "darwin"), \
+             mock.patch("subprocess.run") as run:
             self.assertTrue(pickers.copy_to_clipboard("reconnect-code"))
         run.assert_called_once()
         self.assertEqual(run.call_args.args[0], ["/usr/bin/pbcopy"])

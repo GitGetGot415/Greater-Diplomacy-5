@@ -3,15 +3,13 @@ import subprocess
 import shutil
 import sys
 
-# This script lives in compilation_scripts/ but every relative path below (STAGE_DIR,
-# DATA_DIRS, etc.) is meant to resolve against the actual project root, so hop up one
+# This script lives in compilation_scripts/ but STAGE_DIR is meant to resolve against the actual project root, so hop up one
 # level and put the root on sys.path before importing first-party packages.
 REPO_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if __name__ == "__main__" and REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
 import data.constants as c
-from compilation_scripts import build_manifest as manifest
 from compilation_scripts.build_support import export_web_build, stage_release, verified_build_path
 
 # Build-time only tools (not needed to run the game itself, so not in requirements.txt,
@@ -19,11 +17,6 @@ from compilation_scripts.build_support import export_web_build, stage_release, v
 #   pip install pygbag imageio-ffmpeg
 
 STAGE_DIR = "web_stage"
-
-# Source is staged in the browser virtual filesystem. Native SoLoud stays desktop-only.
-SOURCE_FILES = manifest.WEB_SOURCE_FILES
-SOURCE_PACKAGES = manifest.SOURCE_PACKAGES
-DATA_DIRS = manifest.DATA_DIRS
 
 def transcode_web_audio(stage_path):
     """Convert staged MP3 music and effects to the browser mixer's OGG format."""
