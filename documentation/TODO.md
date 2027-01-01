@@ -94,6 +94,7 @@
 - let masters build factories in their subjects' territory
 - decide whether building cost uses the owner's factories or only factories on core land
 - let AI masters take resources from Integrated subjects
+- decide whether a master should get the materials, fuel, and manpower of a subject that it annexes or that an enemy defeats `(right now it gets the units, but not the stockpile)`
 - let subjects get captured land where they have cores
 - stop subjects from getting unwanted borders
 - decide whether a country with only subjects should form a faction
