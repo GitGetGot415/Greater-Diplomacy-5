@@ -167,7 +167,6 @@ class Map(StateAccess, Screen):
     _minimap_image_cache = None
     _hover_glow_scale_cache = None
     _badge_state_cache = None
-    _volunteer_list_cache = None
     _province_sidebar = None
 
     def refresh_ui(self):

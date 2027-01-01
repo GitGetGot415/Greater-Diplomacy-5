@@ -40,42 +40,12 @@ def volunteers_from(host, nation_data):
     return [donor for donor in nation_data if host in hosts_for(donor, nation_data)]
 
 
-def public_missions(nation_data, donor, viewer, visible_provinces):
-    """What a viewer other than the donor may know about the donor's missions, for hidden-information filters.
+def public_missions(nation_data, donor):
+    """What other countries may know about the donor's missions, for hidden-information filters.
 
-    Offers and returns are private. The held unit records are private too, so
-    `unit_count` replaces them for a viewer that may know how many units travel.
+    Offers, returns, travel times, and the held unit records are private.
     """
-    result = {}
-    for host in hosts_for(donor, nation_data):
-        mission = missions(nation_data, donor)[host]
-        result[host] = {"state": mission["state"]}
-        if mission["state"] == OUTBOUND and (visible_provinces is None or viewer == host):
-            result[host]["unit_count"] = _held_count(mission)
-    return result
-
-
-def known_unit_count(context, donor, host, visible_provinces):
-    """(count, exact) of the donor's volunteers for this host that the viewer knows about.
-
-    The count is exact without fog and for a viewer of the donor's complete army.
-    The offer tells the host how many units travel. Otherwise, the count has only
-    the units that the viewer sees on the map.
-    """
-    world_state = world_for(context)
-    nation_data = world_state.nation_data
-    viewer = queries.get_viewing_country(context)
-    exact = visible_provinces is None or queries.can_view_complete_army(context, donor)
-    mission = missions(nation_data, donor)[host]
-    if mission["state"] == OUTBOUND:
-        exact = exact or viewer == host
-        # A multiplayer view has the count from public_missions in place of the units.
-        return (mission.get("unit_count", _held_count(mission)) if exact else 0), exact
-    count = sum(1 for province in world_state.map_data.values()
-                for unit in queries.units_with_air_cargo(province.get("units", []))
-                if unit.get("owner") == donor and unit.get("volunteer_host") == host
-                and (exact or queries.is_unit_visible_on_map(unit, viewer, province, nation_data, visible_provinces)))
-    return count, exact
+    return {host: {"state": missions(nation_data, donor)[host]["state"]} for host in hosts_for(donor, nation_data)}
 
 
 def is_eligible(donor, host, nation_data):

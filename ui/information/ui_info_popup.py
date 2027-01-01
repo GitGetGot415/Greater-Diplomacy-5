@@ -156,39 +156,8 @@ def draw_relation_indicators(map_screen, surface):
         _draw_relation_breakdown(surface, font, opinions[hovered])
 
 
-def _volunteer_lists(map_screen, country):
-    """(hosts, donors, notes) of the country's volunteers. The notes give the unit count of each donor.
-
-    The count searches the map, so the lists change only with the selection, the viewer, or the map state.
-    """
-    visible = map_screen.visible_provinces
-    key = (country, queries.get_viewing_country(map_screen), map_screen._presentation_cache_revision, visible)
-    cached = map_screen._volunteer_list_cache
-    if cached is not None and cached[0] == key:
-        return cached[1]
-
-    nation_data = map_screen.world.nation_data
-    hosts, donors, notes = [], [], {}
-    for host in volunteers.hosts_for(country, nation_data):
-        count, exact = volunteers.known_unit_count(map_screen, country, host, visible)
-        # A mission stays in the save until the next turn after its last unit dies.
-        if count or not exact:
-            hosts.append(host)
-    for donor in volunteers.volunteers_from(country, nation_data):
-        count, exact = volunteers.known_unit_count(map_screen, donor, country, visible)
-        if count or not exact:
-            donors.append(donor)
-        if count:
-            notes[donor] = count_label(count, "unit" if exact else "visible unit")
-    map_screen._volunteer_list_cache = key, (hosts, donors, notes)
-    return hosts, donors, notes
-
-
-def _draw_country_list(map_screen, surface, y_offset, label, color, countries, notes=None):
-    """Draw one titled country list of the diplomatic panel, or nothing when empty. Returns the next line's position.
-
-    `notes` can give a country a second line.
-    """
+def _draw_country_list(map_screen, surface, y_offset, label, color, countries):
+    """Draw one titled country list of the diplomatic panel, or nothing when empty. Returns the next line's position."""
     if not countries:
         return y_offset
     surface.blit(map_screen.small_font.render(label, True, color), (dip_rect.x + 10, y_offset))
@@ -197,9 +166,6 @@ def _draw_country_list(map_screen, surface, y_offset, label, color, countries, n
         name = queries.get_country_display_name(country, map_screen.world.nation_data)
         surface.blit(map_screen.small_font.render(f" - {name}", True, c.UI_TEXT_LIGHT), (dip_rect.x + 10, y_offset))
         y_offset += 20
-        if notes and country in notes:
-            surface.blit(map_screen.small_font.render(f"   {notes[country]}", True, c.UI_TEXT_MUTED), (dip_rect.x + 10, y_offset))
-            y_offset += 20
     return y_offset
 
 
@@ -240,13 +206,10 @@ def draw_unit_info(map_screen, surface):
                     ("Guaranteeing:", c.COLOR_GOLD_HIGHLIGHT, guarantees.guaranteed_targets(owner, nation_data)),
                     ("Guaranteed By:", (150, 200, 255), guarantees.guarantors_of(owner, nation_data)),
                     ("Military Attachés With:", (255, 180, 100), military_attaches.hosts_for(owner, nation_data)),
-                    ("Hosts Attachés From:", (255, 210, 150), military_attaches.attaches_from(owner, nation_data))):
+                    ("Hosts Attachés From:", (255, 210, 150), military_attaches.attaches_from(owner, nation_data)),
+                    ("Volunteers To:", (255, 180, 100), volunteers.hosts_for(owner, nation_data)),
+                    ("Volunteers From:", (255, 210, 150), volunteers.volunteers_from(owner, nation_data))):
                 y_offset = _draw_country_list(map_screen, surface, y_offset, label, color, countries)
-
-            volunteer_hosts, volunteer_donors, volunteer_notes = _volunteer_lists(map_screen, owner)
-            y_offset = _draw_country_list(map_screen, surface, y_offset, "Volunteers To:", (255, 180, 100), volunteer_hosts)
-            y_offset = _draw_country_list(map_screen, surface, y_offset, "Volunteers From:", (255, 210, 150),
-                                          volunteer_donors, volunteer_notes)
 
             faction_name = queries.get_country_faction(owner, map_screen.world.nation_data)
 

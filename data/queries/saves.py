@@ -459,7 +459,7 @@ def player_snapshot_projection(context, snapshot, country_id, *, player_supply=N
             for field in PRIVATE_COUNTRY_FIELDS:
                 country.pop(field, None)
             if "volunteer_missions" in country:
-                country["volunteer_missions"] = volunteers.public_missions(result["nation_data"], cid, country_id, visible)
+                country["volunteer_missions"] = volunteers.public_missions(result["nation_data"], cid)
             # A recipient needs the delivered offer and its identity to answer it.
             # Keep drafts, escrow, and messages addressed to anybody else private.
             if isinstance(peace, dict) and peace.get("action") in peace_scope.PEACE_ACTIONS and peace.get("turns", 0) > 0:
