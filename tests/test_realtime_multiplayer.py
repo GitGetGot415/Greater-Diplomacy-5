@@ -1531,6 +1531,19 @@ class RealtimeSessionTests(unittest.TestCase):
             finally:
                 client.close()
 
+    def test_stop_ends_a_guest_gently_when_its_reader_notices_first(self):
+        """A stream's reader removes its guest as soon as the server is stopped."""
+        server = RealtimeServer(self.session, "unused-cert", "unused-key")
+        guest_connection = mock.Mock()
+        server._clients[self.other.player_id] = guest_connection
+        server._open_connections.add(guest_connection)
+        stopped = server._stopped = mock.Mock(wraps=threading.Event())
+        stopped.set.side_effect = lambda: server._clients.clear()
+        with mock.patch.object(server, "_end_connection") as end_connection:
+            server.stop()
+        end_connection.assert_called_once_with(guest_connection)
+        guest_connection.close.assert_not_called()
+
     def test_second_lobby_cannot_share_a_port_but_a_new_lobby_can_reuse_it(self):
         with tempfile.TemporaryDirectory() as directory:
             certificate, key, fingerprint = create_match_certificate(directory)

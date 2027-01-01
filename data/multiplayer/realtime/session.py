@@ -1105,6 +1105,9 @@ class RealtimeServer:
             return
         if reason:
             self._broadcast_shutdown(reason)
+        # List the guests first. A stream's reader removes its guest as soon as the server is stopped.
+        with self._clients_lock:
+            guests, self._clients = list(self._clients.values()), {}
         self._stopped.set()
         if self._relay_transport:
             self._relay_transport.stop()
@@ -1112,8 +1115,6 @@ class RealtimeServer:
         if self._listener:
             try: self._listener.close()
             except OSError: pass
-        with self._clients_lock:
-            guests, self._clients = list(self._clients.values()), {}
         for connection in guests:
             self._end_connection(connection)
         # Streams that never joined received no final message, so they close at once.
