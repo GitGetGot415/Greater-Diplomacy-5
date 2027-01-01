@@ -30,6 +30,8 @@ class ActionDefinition:
     unilateral_notice: how an AI learns of this move when it cannot refuse ({sender}).
     proposal_notice: how an AI learns of this proposal ({sender}, {terms}).
         A notice that includes {terms} replaces the "official message" line.
+    scenario_rule: the scenario rule that allows this action, as its settings key, its
+        default, and the reason to give when it is off. Most actions have no such rule.
     offer_name: the noun for this proposal inside a sentence, as in "We accepted your
         volunteer offer." Without one, the display name is used.
     """
@@ -49,6 +51,7 @@ class ActionDefinition:
     message_category: str = "DIPLOMACY"
     display_name: str | None = None
     short_name: str | None = None
+    scenario_rule: tuple[str, bool, str] | None = None
     offer_name: str | None = None
 
 
@@ -313,6 +316,7 @@ ACTION_DEFINITIONS = {
     ),
     "GUARANTEE": ActionDefinition(
         "unilateral", "send", _check_guarantee, message_category="GUARANTEE", display_name="Guarantee Independence",
+        scenario_rule=("allow_guarantees", c.DEFAULT_ALLOW_GUARANTEES, "Guarantees are disabled in this scenario."),
         send_handler="_send_guarantee",
         lite_response="INDEPENDENCE_GUARANTEED",
         unilateral_notice="{sender} now guarantees our independence!",
@@ -405,6 +409,7 @@ ACTION_DEFINITIONS = {
     ),
     "SEND_MILITARY_ATTACHE": ActionDefinition(
         "bilateral", "reply", _check_send_military_attache, message_category="ATTACHÉ", display_name="Send Military Attaché",
+        scenario_rule=("allow_military_attaches", c.DEFAULT_ALLOW_MILITARY_ATTACHES, "Military attachés are disabled in this scenario."),
         acceptance_effect="_accept_military_attache",
         announcement="We request to send a military attaché to observe your war.",
         offer_name="military attaché request",
@@ -413,6 +418,7 @@ ACTION_DEFINITIONS = {
     ),
     "SEND_VOLUNTEERS": ActionDefinition(
         "bilateral", "reply", _check_existing, message_category="VOLUNTEERS",
+        scenario_rule=("allow_volunteers", c.DEFAULT_ALLOW_VOLUNTEERS, "Volunteers are disabled in this scenario."),
         send_handler="_send_volunteer_offer", acceptance_effect="_accept_volunteers",
         announcement="We offer volunteer divisions for your war.",
         offer_name="volunteer offer",
@@ -457,6 +463,17 @@ def handlers_for(field, namespace):
     return handlers
 
 
+def turned_off_reason(action, scenario_settings):
+    """Why the scenario rules turn this action off for every country, or "" when they allow it."""
+    # Local import: avoids a circular import with data.queries.
+    from data import queries
+    rule = ACTION_DEFINITIONS[action].scenario_rule
+    if rule is None:
+        return ""
+    key, default, reason = rule
+    return "" if queries.get_scenario_flag(key, default, scenario_settings) else reason
+
+
 def availability(context, sender, target, action, *, phase="draft", scripted=False, responses=None, allow_member_disband=False):
     """Check game rules independently of selection, player authority, and AI preference.
 
@@ -483,7 +500,10 @@ def availability(context, sender, target, action, *, phase="draft", scripted=Fal
         allowed = bool(queries.get_country_faction(sender, nation_data))
         reason = "" if allowed else "the sender is outside a faction"
     else:
-        allowed, reason = definition.legality(context, sender, target, action, nation_data, sender_data, target_data)
+        reason = turned_off_reason(action, world.scenario_settings)
+        allowed = not reason
+        if allowed:
+            allowed, reason = definition.legality(context, sender, target, action, nation_data, sender_data, target_data)
     if allowed and action in ("PEACE_TREATY", "CEASEFIRE"):
         send_turn = world.time_manager.total_turns if phase == "send" else None
         reason = peace_scope.offer_block_reason(sender, target, nation_data, responses=responses, send_turn=send_turn)

@@ -78,6 +78,14 @@ TOGGLE_ROWS = [
      "Lets armies attack on the same turn as a war declaration instead of making them wait until the other size receives it, catching the enemy by surprise."),
     ("disable_factions", c.DEFAULT_DISABLE_FACTIONS, "Disable Factions",
      "Disables the faction system for every country."),
+    ("allow_guarantees", c.DEFAULT_ALLOW_GUARANTEES, "Allow Guarantees",
+     "Lets countries guarantee the independence of other countries. When disabled, nobody can "
+     "make a new guarantee, but guarantees that the scenario starts with still count."),
+    ("allow_volunteers", c.DEFAULT_ALLOW_VOLUNTEERS, "Allow Volunteers",
+     "Lets countries send volunteer divisions to fight in another country's war."),
+    ("allow_military_attaches", c.DEFAULT_ALLOW_MILITARY_ATTACHES, "Allow Attachés",
+     "Lets countries send a military attaché to a country at war, to see what it sees. When disabled, nobody "
+     "can send a new attaché, but attachés that the scenario starts with stay."),
     ("battle_royale", c.DEFAULT_BATTLE_ROYALE, "Battle Royale",
      "Starts every country at war with every other country from turn one."),
     ("bounce_tiebreaker", c.DEFAULT_BOUNCE_TIEBREAKER, "Bounce Tiebreaker",

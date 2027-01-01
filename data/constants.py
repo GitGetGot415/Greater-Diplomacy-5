@@ -439,6 +439,11 @@ DEFAULT_BOUNCE_TIEBREAKER = get_starting_value("scenario_settings.json", "bounce
 # --- FACTIONS ---
 DEFAULT_DISABLE_FACTIONS = get_starting_value("scenario_settings.json", "disable_factions")
 
+# --- HELP FOR OTHER COUNTRIES ---
+DEFAULT_ALLOW_GUARANTEES = get_starting_value("scenario_settings.json", "allow_guarantees")
+DEFAULT_ALLOW_VOLUNTEERS = get_starting_value("scenario_settings.json", "allow_volunteers")
+DEFAULT_ALLOW_MILITARY_ATTACHES = get_starting_value("scenario_settings.json", "allow_military_attaches")
+
 # --- CORES ---
 DISABLE_CORES = get_starting_value("scenario_settings.json", "disable_cores")
 DEFAULT_DISABLE_CORES = get_starting_value("scenario_settings.json", "disable_cores")

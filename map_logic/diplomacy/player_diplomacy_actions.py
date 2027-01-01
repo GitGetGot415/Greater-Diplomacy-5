@@ -183,11 +183,6 @@ def _toggle_commitment(context, rules, undo_action, active_targets):
     if target in active_targets(context.session.player_country, context.world.nation_data):
         _queue_and_report(context, target, undo_action)
         return
-    legal, reason = rules.is_eligible(context.session.player_country, target,
-                                      context.world.nation_data)
-    if not legal:
-        context.show_feedback(reason)
-        return
     _queue_and_report(context, target, rules.ACTION)
 
 

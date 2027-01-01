@@ -8,9 +8,9 @@ from statistics import median
 
 import data.constants as c
 from data import queries
-from data.state_access import world_for
 from map_logic.ai import ai_candidates, ai_movement_paths, ai_tuning, ai_world
 from map_logic.diplomacy import guarantees, military_attaches, volunteers, war_calls, war_score
+from map_logic.diplomacy.action_definitions import turned_off_reason
 
 
 # ============================================================================ #
@@ -46,7 +46,7 @@ def offer_attache(bag, ai_name, my_enemies, active_nations, world):
     against an enemy next door comes first, then one against the strongest enemy.
     """
     nation_data = world.nation_data
-    if not queries.fog_of_war_enabled(world.scenario_settings):
+    if not queries.fog_of_war_enabled(world.scenario_settings) or turned_off_reason(military_attaches.ACTION, world.scenario_settings):
         return
     pending = nation_data[ai_name].get("pending_diplomacy", {})
     observed = set(military_attaches.hosts_for(ai_name, nation_data))
@@ -198,7 +198,7 @@ def manage_guarantees(bag, context, ai_name, active_nations, world):
                                        "we no longer wish to protect them"))
     # A puppet that enters a war takes its master with it, so the promise is not its own to make.
     if (len(protected) >= ai_tuning.AI_MAX_GUARANTEES or nation_data[ai_name].get("master")
-            or queries.get_enemies(ai_name, nation_data)):
+            or queries.get_enemies(ai_name, nation_data) or turned_off_reason(guarantees.ACTION, world.scenario_settings)):
         return
 
     options = []

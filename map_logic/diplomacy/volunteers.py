@@ -9,6 +9,7 @@ from data.number_utils import count_label
 from map_logic.system32 import movement_processor
 
 from map_logic.diplomacy import military_attaches
+from map_logic.diplomacy.action_definitions import turned_off_reason
 
 
 ACTION = "SEND_VOLUNTEERS"
@@ -44,8 +45,9 @@ def can_offer(context, donor, host, *, scripted=False):
     """Whether the donor may make a new offer. A rule does not recall volunteers that already left."""
     # Local import: avoids a circular import with map_logic.diplomacy.global_rules.
     from map_logic.diplomacy import global_rules
-    legal, reason = is_eligible(donor, host, world_for(context).nation_data)
-    if legal:
+    world = world_for(context)
+    reason = turned_off_reason(ACTION, world.scenario_settings) or is_eligible(donor, host, world.nation_data)[1]
+    if not reason:
         reason = global_rules.country_rule_reason(context, donor, global_rules.SEND_VOLUNTEERS, scripted=scripted)
     return not reason, reason
 

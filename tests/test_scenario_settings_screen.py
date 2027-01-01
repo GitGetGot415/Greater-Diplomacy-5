@@ -51,6 +51,36 @@ class FogOfWarSliderTests(unittest.TestCase):
                          (c.DEFAULT_FOG_OF_WAR, c.DEFAULT_FOG_OF_WAR_STRENGTH))
 
 
+class RuleToggleTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        app_harness.boot()
+
+    def setUp(self):
+        from screens.setup.scenario_settings import RESET_ROW_Y, TOGGLE_ROWS, Scenario_Settings
+        self.rows, self.footer_top = TOGGLE_ROWS, RESET_ROW_Y
+        self.enterContext(mock.patch.object(queries, "get_scenario_settings", return_value=None))
+        self.enterContext(mock.patch.object(queries, "save_scenario_settings"))
+        self.screen = Scenario_Settings()
+
+    def test_every_rule_toggles_from_its_default_and_resets(self):
+        for key, default, label, _tooltip in self.rows:
+            with self.subTest(rule=key):
+                self.assertEqual(self.screen.settings[key], default)
+                next(element for element in self.screen.elements
+                     if getattr(element, "text", "").startswith(f"{label}: ")).callback()
+                self.assertEqual(self.screen.settings[key], not default)
+                self.screen.reset_defaults()
+                self.assertEqual(self.screen.settings[key], default)
+
+    def test_foreign_help_is_allowed_by_default(self):
+        for key in ("allow_guarantees", "allow_volunteers", "allow_military_attaches"):
+            self.assertTrue(self.screen.settings[key])
+
+    def test_the_rules_stay_above_the_footer_buttons(self):
+        self.assertLess(self.screen.rules_panel_rect.bottom, self.footer_top)
+
+
 class AiSectionTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

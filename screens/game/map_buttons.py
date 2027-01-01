@@ -1306,8 +1306,7 @@ def _set_commitment_button(button, legal, active, pending_start, pending_end, te
 
 
 def _update_guarantee_button(map_screen, owner, pending_action, pending_turns):
-    guarantee_legal, _guarantee_reason = guarantees.is_eligible(
-        map_screen.session.player_country, owner, map_screen.world.nation_data)
+    guarantee_legal = availability(map_screen, map_screen.session.player_country, owner, guarantees.ACTION).allowed
     already_guaranteed = owner in guarantees.guaranteed_targets(
         map_screen.session.player_country, map_screen.world.nation_data)
     _set_commitment_button(
@@ -1319,8 +1318,7 @@ def _update_guarantee_button(map_screen, owner, pending_action, pending_turns):
 
 def _update_attache_buttons(map_screen, owner, pending_action, pending_turns):
     """Update both attaché buttons and return whether an attaché request can be forecast."""
-    attache_legal, _attache_reason = military_attaches.is_eligible(
-        map_screen.session.player_country, owner, map_screen.world.nation_data)
+    attache_legal = availability(map_screen, map_screen.session.player_country, owner, military_attaches.ACTION).allowed
     attached = owner in military_attaches.hosts_for(
         map_screen.session.player_country, map_screen.world.nation_data)
     pending_attache = (pending_action == military_attaches.ACTION

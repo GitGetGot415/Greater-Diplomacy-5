@@ -61,6 +61,10 @@ class AttacheTests(SupportCase):
         self.game.world.scenario_settings["fog_of_war"] = False
         self.assertEqual(self.offers(), {})
 
+    def test_no_request_while_attaches_are_off(self):
+        self.game.world.scenario_settings["allow_military_attaches"] = False
+        self.assertEqual(self.offers(), {})
+
     def test_no_request_to_a_country_whose_view_we_share(self):
         self.game.set_faction("Pact", "A", "B")
         self.assertEqual(self.offers(), {})
@@ -107,6 +111,10 @@ class VolunteerChoiceTests(VolunteerCase):
     def test_a_friend_that_fights_our_rival_gets_an_offer(self):
         self.assertEqual(self.offers(), {"B": volunteers.ACTION})
         self.assertFalse(self.nations["A"].get("volunteer_missions"), "an offer that is only considered holds no units")
+
+    def test_no_offer_while_volunteers_are_off(self):
+        self.game.world.scenario_settings["allow_volunteers"] = False
+        self.assertEqual(self.offers(), {})
 
     def test_nobody_is_helped_against_a_country_that_is_no_rival(self):
         self.feel("A", "C", 0)
@@ -245,6 +253,10 @@ class GuaranteeTests(SupportCase):
 
     def test_a_weak_friend_that_our_rival_may_attack_is_protected(self):
         self.assertEqual(self.promises(), {"B": guarantees.ACTION})
+
+    def test_no_new_promise_while_guarantees_are_off(self):
+        self.game.world.scenario_settings["allow_guarantees"] = False
+        self.assertEqual(self.promises(), {})
 
     def test_no_promise_without_a_claim_on_the_friend(self):
         self.nations["C"]["claims"] = []
