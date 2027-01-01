@@ -1,7 +1,7 @@
 # Import Greater Diplomacy Hex Edition saves
 
 Greater Diplomacy 5 (GD5) imports plain-text Greater Diplomacy Hex Edition saves.
-Use **Translate Maps ? Greater Diplomacy Hex Edition**.
+Use **Translate Maps > Greater Diplomacy Hex Edition**.
 
 The importer creates a new folder under `saves/` without overwriting an existing folder.
 It does not change the selected source file.
@@ -52,7 +52,7 @@ Each other numeric owner gets a random unused playable GD5 country identity for 
 GD5 applies research appropriate to the imported date.
 Hex Edition does not save research progress.
 
-Grid and army lists must each contain exactly `width ? height` records.
+Grid and army lists must each contain exactly `width * height` records.
 The importer rejects malformed saves.
 
 ## Data that does not convert

@@ -2,8 +2,8 @@ Updating the Game: AI Guide
 ==========================
 
 Use this checklist when implementing an update. The full migration rules and
-ownership are in data/migrations/MIGRATIONS.md. The release checklist for the
-human maintainer is in data/migrations/update_human.md.
+ownership are in documentation/migration/MIGRATIONS.md. The release checklist for the
+human maintainer is in documentation/migration/update_human.md.
 Run commands from the repository root.
 
 Before Editing

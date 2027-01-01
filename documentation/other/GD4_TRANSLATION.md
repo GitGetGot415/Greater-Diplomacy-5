@@ -1,7 +1,7 @@
 # Import Greater Diplomacy 4 saves
 
 Greater Diplomacy 5 (GD5) imports standard Greater Diplomacy 4 (GD4) saves.
-Use **Translate Maps ? Greater Diplomacy 4**.
+Use **Translate Maps > Greater Diplomacy 4**.
 
 The importer creates a new folder under `saves/` without overwriting an existing folder.
 It does not change the GD4 source file.
@@ -14,7 +14,7 @@ The importer accepts two TurboWarp save formats:
 - LZ-String `Base64` text.
 - The same save decompressed to text.
 
-It checks the GD4 divider (`?`, U+239A) and the standard map structure.
+It checks the GD4 divider (`⎚`, U+239A) and the standard map structure.
 That structure has 458 countries and 564 provinces.
 Older saves with fewer than 65 sections or shorter lists can load with conversion notes.
 Missing fields use neutral country or province data.
@@ -59,7 +59,7 @@ Imports start without GD5 alliances, factions, subjects, or shared map visibilit
 
 Countries with a GD5 equivalent keep their established GD5-map colors.
 Other countries use an RGB conversion of their GD4 color-wheel value and brightness.
-The source ranges are 0?200 for color and -100?100 for brightness.
+The source ranges are 0 to 200 for color and -100 to 100 for brightness.
 
 GD4 uses `TRO` for territory owned by The Rot.
 If The Rot's separate country record exists, those tiles import as The Rot instead of Unclaimed.
@@ -72,7 +72,7 @@ Factory levels represent both industry and recruitment capacity:
 | 1 | Basic Factory |
 | 2 | Basic Factory and Basic Recruitment Center |
 | 3 | Basic Factory and Recruitment Building Lvl 1 |
-| 4?8 | Factory Lvl `level - 3` and Recruitment Building Lvl `level - 2` |
+| 4 to 8 | Factory Lvl `level - 3` and Recruitment Building Lvl `level - 2` |
 
 ## Date, player, research, and troops
 

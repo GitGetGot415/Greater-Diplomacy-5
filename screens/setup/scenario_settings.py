@@ -75,7 +75,7 @@ TOGGLE_ROWS = [
      "When enabled, repairing a damaged unit costs nothing. When disabled, repair "
      "costs materials, manpower, and fuel proportional to missing health."),
     ("surprise_attack", c.DEFAULT_SURPRISE_ATTACK, "Surprise Attack",
-     "Lets armies attack on the same turn as a war declaration instead of making them wait until the other size receives it, catching the enemy by surprise."),
+     "Lets armies attack on the same turn as a war declaration instead of making them wait until the other side receives it, catching the enemy by surprise."),
     ("disable_factions", c.DEFAULT_DISABLE_FACTIONS, "Disable Factions",
      "Disables the faction system for every country."),
     ("allow_guarantees", c.DEFAULT_ALLOW_GUARANTEES, "Allow Guarantees",

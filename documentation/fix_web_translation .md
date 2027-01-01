@@ -2,7 +2,7 @@
 
 If **Translate (web)** or the web build reports `libdragoman.so is not open-dragoman <version>`, the WebAssembly file in the repository differs from the release file for the version in `requirements.txt`. Dependabot can update the Python package version while the browser still uses the old WebAssembly file.
 
-From the repository root on the branch that contains the intended version, remove the old `libdragoman.so` and run the [download script](scripts/dependencies/fetch_dragoman_wasm.py). The script reads the version from `requirements.txt` and skips the download if `libdragoman.so` already exists.
+From the repository root on the branch that contains the intended version, remove the old `libdragoman.so` and run the [download script](../scripts/dependencies/fetch_dragoman_wasm.py). The script reads the version from `requirements.txt` and skips the download if `libdragoman.so` already exists.
 
 Run these commands in Windows PowerShell.
 

@@ -17,7 +17,7 @@ The user's requested format and wording take priority.
 - Say which kind of schema you mean. Never write "schema" alone. This repository has several kinds:
   - LLM reply schemas: the allowed fields and values of a model reply, which Ollama enforces.
   - The settings schema: the settings keys, aliases, and coercion in `data/io/settings_schema.py`.
-  - Save and move formats: the shapes of saved data that the migrations convert. See `data/migrations/MIGRATIONS.md`.
+  - Save and move formats: the shapes of saved data that the migrations convert. See `documentation/migration/MIGRATIONS.md`.
 
   For example, write "the LLM reply schema for letters" or "the settings schema", not "the schema".
 - Preserve exact paths, identifiers, commands, formulas, protocol values, and UI labels.

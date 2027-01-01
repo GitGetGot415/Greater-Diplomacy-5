@@ -485,7 +485,7 @@ class Create_Puppet_Screen(MapOverlayScreen):
         puppet_actions.RELEASE_RESTORE: "Spawn",
         puppet_actions.RELEASE_ADD_LAND: "Add Land",
         puppet_actions.RELEASE_RETURN_LAND: "Return Land",
-        puppet_actions.RELEASE_CREATE: "Create Seperate",
+        puppet_actions.RELEASE_CREATE: "Create Separate",
     }
     RELEASE_TYPE_STYLES = {
         c.PUPPET_TYPE_INTEGRATED: ("yellow", c.COLOR_GOLD_HIGHLIGHT),

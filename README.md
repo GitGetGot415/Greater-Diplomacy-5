@@ -7,18 +7,22 @@ what makes it unique is that ai controlled countries can be made to use an llm t
 feel free to look around, fork it, clone it, etc
 
 ## Maintaining Raw Source
-if you have decided to download the raw source from here (Code > Download ZIP > extract it), this section covers how to maintain it.
+if you want to run the raw source from here, this section covers how to get it and keep it updated. don't use Code > Download ZIP for this, since a zip can't be updated with git.
 
 **Pros:** you get every update as they are uploaded rather than getting full versions every now and then on itch.io.
 
-**Cons:** its harder to setup (requiring git installed), although i've tried to make it as simple as it can be for you in this guide.
+**Cons:** its harder to setup (requiring git and python 3.11 or newer installed), although i've tried to make it as simple as it can be for you in this guide.
 
 first, install git from https://git-scm.com/install/. the installer has a lot of options just click "next" through them, they aren't necessary.
 *(p.s dont choose to download any of the extra apps & gui, just the base.)*
 
-second, now go into your downloaded gd5 folder and run `pip install -r requirements.txt` to install all dependencies.
+second, open a terminal in the folder where you want the game to be and run `git clone https://github.com/GitGetGot415/Greater-Diplomacy-5.git`. this downloads gd5 into a new folder named `Greater-Diplomacy-5`.
 
-third, whenever you want to check if there's an update, run `git pull`. if it says "Already up to date.", you are at the latest version. If not it will
+third, go into that folder with `cd Greater-Diplomacy-5` and run `pip install -r requirements.txt` to install all dependencies.
+
+fourth, run `python main.py` to start the game.
+
+whenever you want to check if there's an update, run `git pull` in that folder. if it says "Already up to date.", you are at the latest version. If not it will
 automatically upd everything to latest version on github.
 
 ## Updating Shared Assets
@@ -34,7 +38,7 @@ When installing Greater Diplomacy 5, and double clicking "main" artifact that is
 
 The fix:
 
-For every instalation Greater Diplomacy 5, this command needs to be ran:
+For every installation of Greater Diplomacy 5, this command needs to be ran:
 xattr -dr com.apple.quarantine /path/to/the/GD5/main.app
 
 ## Real Time Multiplayer

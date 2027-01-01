@@ -1,8 +1,8 @@
 # Mod Sandbox Security Model
 
 > This describes what the mod sandbox does and does not guarantee. It is
-> **not** the repo's vulnerability reporting policy -- there is no private
-> reporting channel at the time of writing; see issue #52.
+> **not** the repo's vulnerability reporting policy -- to report a
+> vulnerability privately, see [SECURITY.md](../../SECURITY.md).
 
 This document explains what the mod loader's sandbox does, what it does **not** do, and what to do if you need a real security boundary for untrusted mods. It is the authoritative answer to "is a sandboxed mod safe?".
 
