@@ -21,7 +21,7 @@ from map_logic.ai.ai_evaluation import evaluate_verdict
 from map_logic.ai.scripted_events import scripted_event_response_forecast
 from map_logic.diplomacy import guarantees, military_attaches, peace_scope, player_diplomacy_actions, volunteers
 from map_logic.diplomacy import diplomacy_lifecycle, diplomacy_messages
-from map_logic.diplomacy.action_definitions import UNILATERAL_ACTIONS, action_display_name, availability, turned_off_reason
+from map_logic.diplomacy.action_definitions import UNILATERAL_ACTIONS, action_display_name, availability
 from map_logic.system32 import turn_manager, unit_events
 from screens.editors import menus as editor_menus
 from screens.editors import scripted_events_editor
@@ -1306,10 +1306,7 @@ def _set_commitment_button(button, legal, active, pending_start, pending_end, te
 
 
 def _update_guarantee_button(map_screen, owner, pending_action, pending_turns):
-    guarantee_legal, _guarantee_reason = guarantees.is_eligible(
-        map_screen.session.player_country, owner, map_screen.world.nation_data)
-    if turned_off_reason(guarantees.ACTION, map_screen.world.scenario_settings):
-        guarantee_legal = False
+    guarantee_legal = availability(map_screen, map_screen.session.player_country, owner, guarantees.ACTION).allowed
     already_guaranteed = owner in guarantees.guaranteed_targets(
         map_screen.session.player_country, map_screen.world.nation_data)
     _set_commitment_button(
