@@ -3,7 +3,7 @@
 ## Uncategorized
 
 - check how pypeople lets you choose an llm to run and see if it might be useful `https://github.com/GitGetGot415/pypeople`
-- make it so that in tactical mode you can get other units to make simmilar movement orders to you to coordinate attacks n such
+- make it so that in tactical mode you can get other units to make similar movement orders to you to coordinate attacks n such
 - you can bring allies when declaring independence
 - bring back in artillery to land battles `(using artillery shells obviously, same stuff naval ships use)`
 - expand tactical battles so as to allow air battles
@@ -19,7 +19,7 @@
 - rebellion / garrison system so taking non core territory has consequences
 - also makes puppets potentially able to revolt
 
-- make puppets less weird to work with `(essentially, try to cut down on unessecary tag creations and messages that are sent by one tag only to never have that tag send you messages ever again)`
+- make puppets less weird to work with `(essentially, try to cut down on unnecessary tag creations and messages that are sent by one tag only to never have that tag send you messages ever again)`
 
 - add a space update
 
@@ -33,15 +33,15 @@
 
 - clear all popup messages at once
 - allowing allies to use your factories / designated factories for "joint" use during wars
-- more unit filters (maybe seperate tanks and infantry)
+- more unit filters (maybe separate tanks and infantry)
 - specific types of units (like mountaineering infantry units or desert units) which gain a speed point in their preferred terrain, but cost more, and move normally when not in preferred terrain
 - make a dedicated crash folder and save crash logs there
 
 ## Zombie mode?
 - World War Z
 - Zombie gamemode/Unique Tag
-- Each unit that you loose become one of there's
-- There weaker then militias
+- Each unit that you lose becomes one of theirs
+- They're weaker than militias
 - however each province they take, they're able to spawn a bunch of units
 - (Like if a province has 283 manpower, they could be able to spawn 28 zombies. If a province has 1354 manpower, then it will spawn 135 zombies)
 - `(now obviously the above is blatantly overpowered buuut i get what she's going for)`
@@ -86,7 +86,7 @@
 - let much stronger neighboring countries demand cores or submission through ultimatums
 - let nearby countries react to ultimatums by backing opposing factions
 - think about adding world tension `(what would that even do though)`
-- figure out which diplomacy rules from the board game would be useful `(as a seperate game mode)`
+- figure out which diplomacy rules from the board game would be useful `(as a separate game mode)`
 
 ## Puppets and Factories
 
@@ -172,7 +172,7 @@
 ## UI and tools
 
 - add a way to inspect all data associated with a country
-- use the operating system's folder picker where possible `(actually the current built in folder picker seems alright enough, is this thing really nessecary?)`
+- use the operating system's folder picker where possible `(actually the current built in folder picker seems alright enough, is this thing really necessary?)`
 - add missing statistics and history views `(more statistics besides just global economy, like CHARTS and stuff)`
 - figure out specific ways to better organize Hanskolmer's art `(vague, seriously what do you mean "organize better")`
 
