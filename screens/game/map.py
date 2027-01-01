@@ -134,7 +134,6 @@ class Map(StateAccess, map_input.MapViewKeys, Screen):
     unit_view_buttons = MappingProxyType({})
     deal_drafts = None
     hovered_combat_bubble = None
-    strategic_unit_fade_states = None
     army_panel_visible_in_orders = False
     # The turn loading screen's model threads panel (ui/panels/llm_threads_panel.py).
     llm_threads_open = False

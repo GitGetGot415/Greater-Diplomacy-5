@@ -63,22 +63,6 @@ def uses_compact_army_icons(map_screen):
     return marker_zoom is not None and map_screen.camera.zoom <= marker_zoom
 
 
-def strategic_unit_fade_alphas(map_screen):
-    """Clear legacy strategic-fade state and leave unit opacity unchanged.
-
-    Strategic zoom now represents every fully visible non-combat unit with an
-    army or area marker, rather than fading unorganized and foreign units out.
-    The marker presentation owns its own short compression animation, so this
-    compatibility helper intentionally returns no per-unit opacity overrides.
-    """
-    states = map_screen.strategic_unit_fade_states
-    if states is None:
-        states = {}
-        map_screen.strategic_unit_fade_states = states
-    states.clear()
-    return {}
-
-
 def compact_army_group_icon(army, best_unit, owner_color, owner, size, count,
                             zoom=ARMY_GROUP_ICON_MAX_ZOOM):
     """Return a larger circular formation marker with its icon and count."""

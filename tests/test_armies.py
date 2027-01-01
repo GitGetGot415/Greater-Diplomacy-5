@@ -972,29 +972,23 @@ class ArmyControlTests(unittest.TestCase):
             map_data={"province": {"id": 1, "center": (20, 20), "units": [
                 selected_unit, other_local, foreign]}}, map_w=100, loop_map=False,
             nation_colors={"A": (220, 60, 70), "B": (70, 120, 220)},
-            is_unit_selected=lambda unit: unit is selected_unit,
-            strategic_unit_fade_states={id(foreign): {"target_alpha": 0}})
+            is_unit_selected=lambda unit: unit is selected_unit)
 
         marker = pygame.Surface((20, 20), pygame.SRCALPHA)
         with patch.object(army_markers, "compact_army_group_icon", return_value=marker):
             groups = army_markers.compact_area_unit_groups(map_screen, set(), set())
 
         self.assertEqual([group["units"] for group in groups], [[foreign]])
-        self.assertEqual(army_markers.strategic_unit_fade_alphas(map_screen), {})
-        self.assertEqual(map_screen.strategic_unit_fade_states, {})
 
-    def test_tactical_zoom_never_compacts_or_fades_units(self):
+    def test_tactical_zoom_never_compacts_units(self):
         local = {"owner": "A", "unit_id": "local", "type": "Infantry"}
         foreign = {"owner": "B", "unit_id": "foreign", "type": "Infantry"}
         map_screen = map_double(
             camera=SimpleNamespace(zoom=army_markers.ARMY_GROUP_ICON_MAX_ZOOM),
             player_country="A", nation_data={"A": {"armies": []}, "B": {}},
-            map_data={"province": {"units": [local, foreign]}}, tactical_mode=True,
-            strategic_unit_fade_states={id(local): {"target_alpha": 0}})
+            map_data={"province": {"units": [local, foreign]}}, tactical_mode=True)
 
         self.assertFalse(army_markers.uses_compact_army_icons(map_screen))
-        self.assertEqual(army_markers.strategic_unit_fade_alphas(map_screen), {})
-        self.assertEqual(map_screen.strategic_unit_fade_states, {})
 
     def test_tactical_country_name_cache_follows_selection_and_toggle(self):
         surface = pygame.Surface((100, 100))

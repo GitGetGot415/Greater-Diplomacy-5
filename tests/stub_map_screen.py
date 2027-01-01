@@ -38,7 +38,7 @@ UI_STATE = {
     "multiplayer_host_mode": False, "multiplayer_player_key": "",
     "army_panel_visible_in_orders": False, "army_group_transition_states": None,
     "btn_realtime_details": None,
-    "strategic_unit_fade_states": None, "_minimap_image_cache": None, "unit_view_buttons": {},
+    "_minimap_image_cache": None, "unit_view_buttons": {},
     "unit_view_bar_collapsed": False, "btn_unit_view_toggle": None,
     "_ignore_left_until_release": False, "_ignore_right_until_release": False,
     "_unit_render_index_cache": None, "_combat_unit_view_cache": None, "_area_unit_cluster_cache": None,

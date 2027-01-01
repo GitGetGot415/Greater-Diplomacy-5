@@ -60,7 +60,7 @@ class UnitViewFilterTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             queries.unit_matches_view_filter(carried, "invalid")
 
-    def draw_training_badge(self, *, suppressed=(), alphas=None):
+    def draw_training_badge(self, *, suppressed=()):
         self.game.secondary_mode = "UNITS"
         self.game.visible_provinces = getattr(self.game, "visible_provinces", None)
         badge = pygame.Surface((12, 12))
@@ -70,7 +70,6 @@ class UnitViewFilterTests(unittest.TestCase):
               patch.object(army_markers, "compact_army_groups", return_value=[]),
               patch.object(army_markers, "compact_area_unit_groups", return_value=[]),
               patch.object(army_markers, "army_group_presentation", return_value=([], [], set(suppressed))),
-              patch.object(army_markers, "strategic_unit_fade_alphas", return_value=alphas or {}),
               patch.object(overlay_renderer, "draw_unit_icon"),
               patch.object(overlay_renderer, "status_icon", return_value=badge) as icons):
             overlay_renderer.draw_overlay_content(self.game, surface, draw_combat=False)
@@ -99,7 +98,6 @@ class UnitViewFilterTests(unittest.TestCase):
         self.province["units"] = self.units[:1]
         self.game._presentation_cache_revision += 1
         self.assertEqual(self.draw_training_badge(suppressed=[id(self.units[0])]), [overlay_renderer.ICON_TRAINING])
-        self.assertEqual(self.draw_training_badge(alphas={id(self.units[0]): 0}), [overlay_renderer.ICON_TRAINING])
 
     def test_fog_hides_training_even_when_the_queue_is_present(self):
         self.province["units"] = []
