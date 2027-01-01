@@ -238,20 +238,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "1"
+              "turn": 1
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Normandy",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "we require your lands for a larger coastline (and also to get closer to the english)",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Normandy"
             }
           ],
           "fire_once": true,
@@ -261,20 +259,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Boudin Bakery",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "your existence is a mistake and we are here to correct it",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Boudin Bakery"
             }
           ],
           "fire_once": true,
@@ -387,20 +383,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "variable": "",
-              "operator": "==",
-              "value": "Iraq"
+              "kind": "country_exists",
+              "countries": ["Iraq"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Saudi Arabia",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "give us your oil",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Saudi Arabia"
             }
           ],
           "fire_once": true,
@@ -410,20 +404,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "variable": "",
-              "operator": "==",
-              "value": "Saudi Arabia"
+              "kind": "country_exists",
+              "countries": ["Saudi Arabia"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Jordan",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "you have no oil but we want you regardless",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Jordan"
             }
           ],
           "fire_once": true,
@@ -433,20 +425,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "variable": "",
-              "operator": "JOIN_FACTION_REQ",
-              "value": "Israel"
+              "kind": "received_action",
+              "country": "Israel",
+              "proposal": "JOIN_FACTION_REQ"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "Israel",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "hell yeah bbg",
-              "ai_generate": false,
-              "send_up_to": false
+              "country": "Israel"
             }
           ],
           "fire_once": true,
@@ -456,28 +445,24 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "variable": "",
-              "operator": "JOIN_FACTION_REQ",
-              "value": "Palestine"
+              "kind": "received_action",
+              "country": "Palestine",
+              "proposal": "JOIN_FACTION_REQ"
             }
           ],
           "actions": [
             {
-              "type": "Reject Proposal",
-              "target": "Palestine",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "answer_proposal",
+              "accept": false,
               "message": "no",
-              "ai_generate": false,
-              "send_up_to": false
+              "country": "Palestine"
             },
             {
-              "type": "Declare War",
-              "target": "Palestine",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "die",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Palestine"
             }
           ],
           "fire_once": true,
@@ -487,27 +472,22 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Bordering",
-              "variable": "",
-              "operator": "==",
-              "value": "Nationalist China"
+              "kind": "bordering",
+              "countries": ["Nationalist China"]
             },
             {
               "chain": "AND",
-              "type": "Is At Peace",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_any_war",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Nationalist China",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "left unchecked, you will grow into a strong rival, so we're just nipping that problem in the bud",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Nationalist China"
             }
           ],
           "fire_once": true,
@@ -517,27 +497,22 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Bordering",
-              "variable": "",
-              "operator": "==",
-              "value": "Japanese Empire"
+              "kind": "bordering",
+              "countries": ["Japanese Empire"]
             },
             {
               "chain": "AND",
-              "type": "Is At Peace",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_any_war",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Japanese Empire",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "you're next",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Japanese Empire"
             }
           ],
           "fire_once": true,
@@ -547,27 +522,22 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Bordering",
-              "variable": "",
-              "operator": "==",
-              "value": "Azerbaijan"
+              "kind": "bordering",
+              "countries": ["Azerbaijan"]
             },
             {
               "chain": "AND",
-              "type": "Is At Peace",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_any_war",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Azerbaijan",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "your oil fields look like they could use some freedom",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Azerbaijan"
             }
           ],
           "fire_once": true,
@@ -577,27 +547,22 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Bordering",
-              "variable": "",
-              "operator": "==",
-              "value": "Manchuko"
+              "kind": "bordering",
+              "countries": ["Manchuko"]
             },
             {
               "chain": "AND",
-              "type": "Is At Peace",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_any_war",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Manchukuo",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "this was inevitable",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Manchukuo"
             }
           ],
           "fire_once": true,
@@ -718,20 +683,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "North Macedonia",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "we will create greater bulgaria!",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "North Macedonia"
             }
           ],
           "fire_once": true,
@@ -842,20 +805,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Granite",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "prolly should've finished this long ago, but you know what they say, better late than never",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Granite"
             }
           ],
           "fire_once": true,
@@ -865,20 +826,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Is At Peace",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_any_war",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Morocco",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "we're bringing back spanish morocco with this one",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Morocco"
             }
           ],
           "fire_once": true,
@@ -1464,20 +1422,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Send Ceasefire",
-              "target": "United States of America",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "CEASEFIRE",
               "message": "PLEASE IT DOESN'T HAVE TO BE THIS WAY",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "United States of America"
             }
           ],
           "fire_once": true,
@@ -2098,20 +2054,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Montenegro",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "don't worry, you'll learn to love being a part of albania!",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Montenegro"
             }
           ],
           "fire_once": true,
@@ -2536,20 +2490,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Darfur",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "we have cores on your entire country, honestly we should've done this a long time ago",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Darfur"
             }
           ],
           "fire_once": true,
@@ -2765,27 +2717,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "10"
+              "turn": 10
             },
             {
               "chain": "AND",
-              "type": "Is At Peace",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_any_war",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Israel",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "die",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Israel"
             }
           ],
           "fire_once": true,
@@ -2996,20 +2944,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "Israel"
+              "kind": "in_any_war",
+              "country": "Israel"
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Israel",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "from the river to the sea palestine will be free",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Israel"
             }
           ],
           "fire_once": true,
@@ -3119,34 +3064,27 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_any_war"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "United States of America"
+              "kind": "at_war",
+              "countries": ["United States of America"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Not In Faction",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_faction",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Join Faction",
-              "target": "United States of America",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "JOIN_FACTION_REQ",
               "message": "shalom please let us in",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "United States of America"
             }
           ],
           "fire_once": true,
@@ -3156,20 +3094,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "Palestine"
+              "kind": "in_any_war",
+              "country": "Palestine"
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Palestine",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": ":P",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Palestine"
             }
           ],
           "fire_once": true,
@@ -3481,20 +3416,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "3"
+              "turn": 3
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Armenia",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "armenia is a core and integral part of azerbaijan and we are simply returning things to the way they should be",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Armenia"
             }
           ],
           "fire_once": true,
@@ -3504,20 +3437,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "variable": "",
-              "operator": "FACTION_INVITE",
-              "value": "Japanese Empire"
+              "kind": "received_action",
+              "country": "Japanese Empire",
+              "proposal": "FACTION_INVITE"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "Japanese Empire",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "sure",
-              "ai_generate": false,
-              "send_up_to": false
+              "country": "Japanese Empire"
             }
           ],
           "fire_once": true,
@@ -3627,27 +3557,24 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "4"
+              "turn": 4
             },
             {
               "chain": "AND",
-              "type": "Not In Faction",
-              "variable": "",
-              "operator": "==",
-              "value": "Georgia"
+              "kind": "in_faction",
+              "country": "Georgia",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Create Faction",
-              "target": "Georgia",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "CREATE_FACTION",
               "message": "perhaps an alliance might be useful, given our current situations...",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Georgia"
             }
           ],
           "fire_once": true,
@@ -4166,20 +4093,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "2"
+              "turn": 2
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Georgia",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "your country will serve as a nice base for future expansion into china",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Georgia"
             }
           ],
           "fire_once": true,
@@ -4189,20 +4114,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "Azerbaijan"
+              "kind": "in_any_war",
+              "country": "Azerbaijan"
             }
           ],
           "actions": [
             {
-              "type": "Invite to Faction",
-              "target": "Azerbaijan",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "FACTION_INVITE",
               "message": "if you join us, we could help you with your current war",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Azerbaijan"
             }
           ],
           "fire_once": true,
@@ -4491,20 +4413,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "Darfur"
+              "kind": "in_any_war",
+              "country": "Darfur"
             }
           ],
           "actions": [
             {
-              "type": "Invite to Faction",
-              "target": "Darfur",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "FACTION_INVITE",
               "message": "if you need help we're willing to give it to you",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Darfur"
             }
           ],
           "fire_once": true,
@@ -4633,28 +4552,25 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "4"
+              "turn": 4
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Bulgaria",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "we're going to recreate the roman empire, and unfortunately for you, your land is required",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Bulgaria"
             },
             {
-              "type": "Declare War",
-              "target": "North Macedonia",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "congratulations! you will be joining the roman empire very soon! please do not resist.",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "North Macedonia"
             }
           ],
           "fire_once": true,
@@ -4664,20 +4580,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Bordering",
-              "variable": "",
-              "operator": "==",
-              "value": "Moldova"
+              "kind": "bordering",
+              "countries": ["Moldova"]
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Moldova",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "join the empire! (your compliance is not a factor)",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Moldova"
             }
           ],
           "fire_once": true,
@@ -6022,20 +5935,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Switzerland",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "you're german, we're german, might as well unify, right? (please do not resist)",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Switzerland"
             }
           ],
           "fire_once": true,
@@ -6045,20 +5956,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "6"
+              "turn": 6
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "France",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "FALL GELB, FALL ROT, UND TOTALENKREIG",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "France"
             }
           ],
           "fire_once": true,
@@ -6068,44 +5977,39 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "variable": "",
-              "operator": "==",
-              "value": "France"
+              "kind": "country_exists",
+              "countries": ["France"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Brittany",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "you're next",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Brittany"
             },
             {
-              "type": "Declare War",
-              "target": "Normandy",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "you're next",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Normandy"
             },
             {
-              "type": "Declare War",
-              "target": "Boudin Bakery",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "you're next",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Boudin Bakery"
             },
             {
-              "type": "Declare War",
-              "target": "Paraguay",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "you're next",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Paraguay"
             }
           ],
           "fire_once": true,
@@ -6115,55 +6019,47 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "variable": "",
-              "operator": "==",
-              "value": "France"
+              "kind": "country_exists",
+              "countries": ["France"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "variable": "",
-              "operator": "==",
-              "value": "Brittany"
+              "kind": "country_exists",
+              "countries": ["Brittany"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "variable": "",
-              "operator": "==",
-              "value": "Paraguay"
+              "kind": "country_exists",
+              "countries": ["Paraguay"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "variable": "",
-              "operator": "==",
-              "value": "Boudin Bakery"
+              "kind": "country_exists",
+              "countries": ["Boudin Bakery"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "variable": "",
-              "operator": "==",
-              "value": "Normandy"
+              "kind": "country_exists",
+              "countries": ["Normandy"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Is At Peace",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_any_war",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Sea Lions",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "you're next",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Sea Lions"
             }
           ],
           "fire_once": true,
@@ -6173,20 +6069,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Bordering",
-              "variable": "",
-              "operator": "==",
-              "value": "Aboriginals"
+              "kind": "bordering",
+              "countries": ["Aboriginals"]
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Aboriginals",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "you're next",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Aboriginals"
             }
           ],
           "fire_once": true,
@@ -6196,20 +6089,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Bordering",
-              "variable": "",
-              "operator": "==",
-              "value": "Naples"
+              "kind": "bordering",
+              "countries": ["Naples"]
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Naples",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "you're next",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Naples"
             }
           ],
           "fire_once": true,
@@ -6463,20 +6353,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "3"
+              "turn": 3
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Wales",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "we must unite the british isles!",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Wales"
             }
           ],
           "fire_once": true,
@@ -8216,6 +8104,57 @@
     "Antigua and Barbuda": {},
     "Grenada": {},
     "Saint Vincent and the Grenadines": {},
+    "W\u00fcrttemberg": {},
+    "Baden": {},
+    "Hesse-Kassel": {},
+    "Hesse-Darmstadt": {},
+    "Hanover": {},
+    "Oldenburg": {},
+    "Nassau": {},
+    "Salzburg": {},
+    "Saxon Duchies": {},
+    "Kingdom of Italy": {},
+    "Etruria": {},
+    "Lucca": {},
+    "Austrian Empire": {},
+    "Batavian Republic": {},
+    "Denmark-Norway": {},
+    "Moldavia": {},
+    "Algiers": {},
+    "Tunis": {},
+    "Tripoli": {},
+    "Egypt Eyalet": {},
+    "Qajar Persia": {},
+    "Hyderabad": {},
+    "Mysore": {},
+    "Awadh": {},
+    "Rajputana": {},
+    "Sindh": {},
+    "Ahom Kingdom": {},
+    "Kandy": {},
+    "Aceh": {},
+    "Johor": {},
+    "Sulu": {},
+    "Ainu": {},
+    "Maori": {},
+    "Asante": {},
+    "Dahomey": {},
+    "Oyo Empire": {},
+    "Hausa States": {},
+    "Segu": {},
+    "Kong Empire": {},
+    "Mossi Kingdoms": {},
+    "Wadai": {},
+    "Sennar": {},
+    "Oromo": {},
+    "Kongo": {},
+    "Luba": {},
+    "Bunyoro": {},
+    "Rozvi Empire": {},
+    "Xhosa": {},
+    "Sakalava": {},
+    "Comanche": {},
+    "Mapuche": {},
     "FACTION_WAR_MAPS": {
       "NATO": {
         "1474": "United States of America"
@@ -8674,8 +8613,8 @@
   },
   "script_variables": [],
   "tactical_player_unit_id": null,
-  "version": "v56",
-  "generated_at": "2026-12-27T18:40:26.289960",
+  "version": "v57",
+  "generated_at": "2026-12-31T23:46:36.986395",
   "date": {
     "day": 15,
     "month": 0,

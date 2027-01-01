@@ -249,17 +249,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Afghanistan",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "welcome to the union! please don't resist",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Afghanistan"
             }
           ],
           "fire_once": true,
@@ -269,29 +270,28 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "6"
+              "turn": 6
             },
             {
               "chain": "AND",
-              "type": "Is At Peace",
-              "operator": "==",
-              "value": ""
+              "kind": "in_any_war",
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Country Exists",
-              "operator": "==",
-              "value": "European Union"
+              "kind": "country_exists",
+              "countries": ["European Union"]
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "European Union",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "thy end is NOW",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "European Union"
             }
           ],
           "fire_once": true,
@@ -422,23 +422,25 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Create Faction",
-              "target": "Mali Empire",
+              "kind": "draft_diplomacy",
+              "request": "CREATE_FACTION",
               "message": "make faction with me please",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Mali Empire"
             },
             {
-              "type": "Declare War",
-              "target": "Sudan",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "sorry man but egypt really wanted you",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Sudan"
             }
           ],
           "fire_once": true,
@@ -448,23 +450,24 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "2"
+              "turn": 2
             },
             {
               "chain": "AND",
-              "type": "Not In Faction With",
-              "operator": "==",
-              "value": "Mali Empire"
+              "kind": "in_faction_with",
+              "countries": ["Mali Empire"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Mali Empire",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "ok if you don't wanna be friends then we can be enemies",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Mali Empire"
             }
           ],
           "fire_once": true,
@@ -474,23 +477,21 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "operator": "JOIN_FACTION_REQ",
-              "value": "European Union"
+              "kind": "received_action",
+              "country": "European Union",
+              "proposal": "JOIN_FACTION_REQ"
             },
             {
               "chain": "AND",
-              "type": "Is In Faction",
-              "operator": "==",
-              "value": ""
+              "kind": "in_faction"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "European Union",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "welcome to the club",
-              "ai_generate": false
+              "country": "European Union"
             }
           ],
           "fire_once": true,
@@ -500,17 +501,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "operator": "JOIN_FACTION_REQ",
-              "value": "Ethiopia"
+              "kind": "received_action",
+              "country": "Ethiopia",
+              "proposal": "JOIN_FACTION_REQ"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "Ethiopia",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "i lov u",
-              "ai_generate": false
+              "country": "Ethiopia"
             }
           ],
           "fire_once": true,
@@ -630,17 +631,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Pakistan",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "it was inevitable, might as well get it out of the way immediately",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Pakistan"
             }
           ],
           "fire_once": true,
@@ -650,23 +652,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "operator": "==",
-              "value": "Pakistan"
+              "kind": "country_exists",
+              "countries": ["Pakistan"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Country Exists",
-              "operator": "==",
-              "value": "Myanmar"
+              "kind": "country_exists",
+              "countries": ["Myanmar"]
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Myanmar",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "You know damn well we gotta do this",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Myanmar"
             }
           ],
           "fire_once": true,
@@ -676,17 +678,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "operator": "FACTION_INVITE",
-              "value": "European Union"
+              "kind": "received_action",
+              "country": "European Union",
+              "proposal": "FACTION_INVITE"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "European Union",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "oh boy free euro",
-              "ai_generate": false
+              "country": "European Union"
             }
           ],
           "fire_once": true,
@@ -797,17 +799,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Communist China",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "THERE CAN ONLY BE ONE",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Communist China"
             }
           ],
           "fire_once": true,
@@ -817,29 +820,28 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "operator": "==",
-              "value": "Communist China"
+              "kind": "country_exists",
+              "countries": ["Communist China"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Country Exists",
-              "operator": "==",
-              "value": "Vietnam"
+              "kind": "country_exists",
+              "countries": ["Vietnam"]
             },
             {
               "chain": "AND",
-              "type": "Is At Peace",
-              "operator": "==",
-              "value": ""
+              "kind": "in_any_war",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Vietnam",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "something something south china sea",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Vietnam"
             }
           ],
           "fire_once": true,
@@ -950,17 +952,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Create Faction",
-              "target": "Nationalist China",
+              "kind": "draft_diplomacy",
+              "request": "CREATE_FACTION",
               "message": "can we be friens???",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Nationalist China"
             }
           ],
           "fire_once": true,
@@ -1071,17 +1074,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Create Faction",
-              "target": "New Zealand",
+              "kind": "draft_diplomacy",
+              "request": "CREATE_FACTION",
               "message": "be our friend please",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "New Zealand"
             }
           ],
           "fire_once": true,
@@ -1091,23 +1095,22 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "In Faction With",
-              "operator": "==",
-              "value": "New Zealand"
+              "kind": "in_faction_with",
+              "countries": ["New Zealand"]
             },
             {
               "chain": "AND",
-              "type": "Country Exists",
-              "operator": "==",
-              "value": "Papua New Guinea"
+              "kind": "country_exists",
+              "countries": ["Papua New Guinea"]
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Papua New Guinea",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "prepare to get annexed",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Papua New Guinea"
             }
           ],
           "fire_once": true,
@@ -1117,23 +1120,24 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "2"
+              "turn": 2
             },
             {
               "chain": "AND",
-              "type": "Not In Faction With",
-              "operator": "==",
-              "value": "New Zealand"
+              "kind": "in_faction_with",
+              "countries": ["New Zealand"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "New Zealand",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "then you shall be murdered",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "New Zealand"
             }
           ],
           "fire_once": true,
@@ -1244,17 +1248,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "operator": "CREATE_FACTION",
-              "value": "Australia"
+              "kind": "received_action",
+              "country": "Australia",
+              "proposal": "CREATE_FACTION"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "Australia",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "ok",
-              "ai_generate": false
+              "country": "Australia"
             }
           ],
           "fire_once": true,
@@ -1496,17 +1500,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "operator": "CREATE_FACTION",
-              "value": "Japanese Empire"
+              "kind": "received_action",
+              "country": "Japanese Empire",
+              "proposal": "CREATE_FACTION"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "Japanese Empire",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "sure lets ball",
-              "ai_generate": false
+              "country": "Japanese Empire"
             }
           ],
           "fire_once": true,
@@ -1631,17 +1635,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Tanzania",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "sorry but we need to expand",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Tanzania"
             }
           ],
           "fire_once": true,
@@ -1651,23 +1656,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Country Exists",
-              "operator": "==",
-              "value": "Sudan"
+              "kind": "country_exists",
+              "countries": ["Sudan"]
             },
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "operator": "==",
-              "value": "Tanzania"
+              "kind": "country_exists",
+              "countries": ["Tanzania"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Sudan",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "get boinked",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Sudan"
             }
           ],
           "fire_once": true,
@@ -1677,23 +1682,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "2"
+              "turn": 2
             },
             {
               "chain": "AND",
-              "type": "Is In Faction",
-              "operator": "==",
-              "value": "Ottoman Empire"
+              "kind": "in_faction",
+              "country": "Ottoman Empire"
             }
           ],
           "actions": [
             {
-              "type": "Join Faction",
-              "target": "Ottoman Empire",
+              "kind": "draft_diplomacy",
+              "request": "JOIN_FACTION_REQ",
               "message": "i wanna join ;-;",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Ottoman Empire"
             }
           ],
           "fire_once": true,
@@ -1922,17 +1927,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Korea",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "hi welcome to our empire please don't resist",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Korea"
             }
           ],
           "fire_once": true,
@@ -1942,23 +1948,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "operator": "==",
-              "value": "Korea"
+              "kind": "country_exists",
+              "countries": ["Korea"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Country Exists",
-              "operator": "==",
-              "value": "Philippines"
+              "kind": "country_exists",
+              "countries": ["Philippines"]
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Philippines",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "banzai motherfucker",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Philippines"
             }
           ],
           "fire_once": true,
@@ -1968,17 +1974,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Create Faction",
-              "target": "Thailand",
+              "kind": "draft_diplomacy",
+              "request": "CREATE_FACTION",
               "message": "co prosperity time",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Thailand"
             }
           ],
           "fire_once": true,
@@ -1988,23 +1995,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Is At War",
-              "operator": "==",
-              "value": "Indonesia"
+              "kind": "in_any_war",
+              "country": "Indonesia"
             },
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "operator": "==",
-              "value": "Philippines"
+              "kind": "country_exists",
+              "countries": ["Philippines"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Indonesia",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "banzai motherfucker",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Indonesia"
             }
           ],
           "fire_once": true,
@@ -2014,29 +2021,29 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "operator": "==",
-              "value": "Indonesia"
+              "kind": "country_exists",
+              "countries": ["Indonesia"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Is At Peace",
-              "operator": "==",
-              "value": ""
+              "kind": "in_any_war",
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "operator": "==",
-              "value": "Philippines"
+              "kind": "country_exists",
+              "countries": ["Philippines"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Australia",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "banzai motherfucker",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Australia"
             }
           ],
           "fire_once": true,
@@ -2350,17 +2357,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Is At War",
-              "operator": "==",
-              "value": "Australia"
+              "kind": "in_any_war",
+              "country": "Australia"
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Australia",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "ha! you now have a 2 front war to deal with",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Australia"
             }
           ],
           "fire_once": true,
@@ -2721,17 +2728,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "operator": "CREATE_FACTION",
-              "value": "Ottoman Empire"
+              "kind": "received_action",
+              "country": "Ottoman Empire",
+              "proposal": "CREATE_FACTION"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "Ottoman Empire",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "sure why not",
-              "ai_generate": false
+              "country": "Ottoman Empire"
             }
           ],
           "fire_once": true,
@@ -2741,17 +2748,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Chad",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "\"chad\" more like \"im going to fucking kill you\"",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Chad"
             }
           ],
           "fire_once": true,
@@ -3288,23 +3296,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "operator": "==",
-              "value": "Democratic Republic of the Congo"
+              "kind": "country_exists",
+              "countries": ["Democratic Republic of the Congo"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Country Exists",
-              "operator": "==",
-              "value": "Tanzania"
+              "kind": "country_exists",
+              "countries": ["Tanzania"]
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Tanzania",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "you're next",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Tanzania"
             }
           ],
           "fire_once": true,
@@ -3314,17 +3322,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "operator": "FACTION_INVITE",
-              "value": "European Union"
+              "kind": "received_action",
+              "country": "European Union",
+              "proposal": "FACTION_INVITE"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "European Union",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "YES YES YES",
-              "ai_generate": false
+              "country": "European Union"
             }
           ],
           "fire_once": true,
@@ -3334,23 +3342,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "operator": "==",
-              "value": "Democratic Republic of the Congo"
+              "kind": "country_exists",
+              "countries": ["Democratic Republic of the Congo"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Country Exists",
-              "operator": "==",
-              "value": "Madagascar"
+              "kind": "country_exists",
+              "countries": ["Madagascar"]
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Madagascar",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "insert madagascar II reference",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Madagascar"
             }
           ],
           "fire_once": true,
@@ -4191,17 +4199,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "0"
+              "turn": 0
             }
           ],
           "actions": [
             {
-              "type": "Create Faction",
-              "target": "Nationalist China",
+              "kind": "draft_diplomacy",
+              "request": "CREATE_FACTION",
               "message": "bing chilling",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Nationalist China"
             }
           ],
           "fire_once": true,
@@ -4211,23 +4220,24 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "In Faction With",
-              "operator": "==",
-              "value": "Nationalist China"
+              "kind": "in_faction_with",
+              "countries": ["Nationalist China"]
             }
           ],
           "actions": [
             {
-              "type": "Invite to Faction",
-              "target": "India",
+              "kind": "draft_diplomacy",
+              "request": "FACTION_INVITE",
               "message": "join for free euro",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "India"
             },
             {
-              "type": "Invite to Faction",
-              "target": "Union of South Africa",
+              "kind": "draft_diplomacy",
+              "request": "FACTION_INVITE",
               "message": "join for free euro",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Union of South Africa"
             }
           ],
           "fire_once": true,
@@ -4237,23 +4247,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Not In Faction With",
-              "operator": "==",
-              "value": "Nationalist China"
+              "kind": "in_faction_with",
+              "countries": ["Nationalist China"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Is In Faction",
-              "operator": "==",
-              "value": "Ottoman Empire"
+              "kind": "in_faction",
+              "country": "Ottoman Empire"
             }
           ],
           "actions": [
             {
-              "type": "Join Faction",
-              "target": "Ottoman Empire",
+              "kind": "draft_diplomacy",
+              "request": "JOIN_FACTION_REQ",
               "message": "please",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Ottoman Empire"
             }
           ],
           "fire_once": true,
@@ -4494,7 +4504,58 @@
     "Nauru": {},
     "Antigua and Barbuda": {},
     "Grenada": {},
-    "Saint Vincent and the Grenadines": {}
+    "Saint Vincent and the Grenadines": {},
+    "W\u00fcrttemberg": {},
+    "Baden": {},
+    "Hesse-Kassel": {},
+    "Hesse-Darmstadt": {},
+    "Hanover": {},
+    "Oldenburg": {},
+    "Nassau": {},
+    "Salzburg": {},
+    "Saxon Duchies": {},
+    "Kingdom of Italy": {},
+    "Etruria": {},
+    "Lucca": {},
+    "Austrian Empire": {},
+    "Batavian Republic": {},
+    "Denmark-Norway": {},
+    "Moldavia": {},
+    "Algiers": {},
+    "Tunis": {},
+    "Tripoli": {},
+    "Egypt Eyalet": {},
+    "Qajar Persia": {},
+    "Hyderabad": {},
+    "Mysore": {},
+    "Awadh": {},
+    "Rajputana": {},
+    "Sindh": {},
+    "Ahom Kingdom": {},
+    "Kandy": {},
+    "Aceh": {},
+    "Johor": {},
+    "Sulu": {},
+    "Ainu": {},
+    "Maori": {},
+    "Asante": {},
+    "Dahomey": {},
+    "Oyo Empire": {},
+    "Hausa States": {},
+    "Segu": {},
+    "Kong Empire": {},
+    "Mossi Kingdoms": {},
+    "Wadai": {},
+    "Sennar": {},
+    "Oromo": {},
+    "Kongo": {},
+    "Luba": {},
+    "Bunyoro": {},
+    "Rozvi Empire": {},
+    "Xhosa": {},
+    "Sakalava": {},
+    "Comanche": {},
+    "Mapuche": {}
   },
   "factions": {
     "faction-dd6ae80220663f06a211606a": {
@@ -4506,8 +4567,8 @@
   },
   "script_variables": [],
   "tactical_player_unit_id": null,
-  "version": "v56",
-  "generated_at": "2026-12-27T18:40:25.569735",
+  "version": "v57",
+  "generated_at": "2026-12-31T23:46:36.201220",
   "date": {
     "day": 15,
     "month": 0,

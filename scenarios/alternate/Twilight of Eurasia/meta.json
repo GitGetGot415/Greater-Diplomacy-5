@@ -7145,17 +7145,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "operator": "FACTION_INVITE",
-              "value": "United Kingdom"
+              "kind": "received_action",
+              "country": "United Kingdom",
+              "proposal": "FACTION_INVITE"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "United Kingdom",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false
+              "country": "United Kingdom"
             }
           ],
           "fire_once": false,
@@ -15593,7 +15593,8 @@
               "provinces": [1001],
               "country": "United Kingdom",
               "unit_type": "Destroyer XXIII",
-              "quantity": 1
+              "quantity": 1,
+              "must_control": false
             }
           ]
         },
@@ -15666,7 +15667,8 @@
               "provinces": [928],
               "country": "United Kingdom",
               "unit_type": "Night-Equipped Infantry II",
-              "quantity": 1
+              "quantity": 1,
+              "must_control": false
             }
           ]
         },
@@ -15690,7 +15692,8 @@
               "provinces": [1001],
               "country": "United Kingdom",
               "unit_type": "Submarine XXIII",
-              "quantity": 2
+              "quantity": 2,
+              "must_control": false
             }
           ]
         },
@@ -15714,7 +15717,8 @@
               "provinces": [928],
               "country": "United Kingdom",
               "unit_type": "Motorized Night-Equipped Infantry II",
-              "quantity": 1
+              "quantity": 1,
+              "must_control": false
             }
           ]
         },
@@ -15765,7 +15769,8 @@
               "provinces": [3462],
               "country": "United Kingdom",
               "unit_type": "Night-Equipped Infantry II",
-              "quantity": 1
+              "quantity": 1,
+              "must_control": false
             }
           ]
         },
@@ -16941,17 +16946,15 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "1"
+              "turn": 1
             }
           ],
           "actions": [
             {
-              "type": "notify_players",
-              "rule_parameters": {
-                "message": "The Soviet Union will collapse in 10 turns."
-              }
+              "kind": "notify_players",
+              "message": "The Soviet Union will collapse in 10 turns."
             }
           ],
           "fire_once": true,
@@ -16961,17 +16964,15 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "6"
+              "turn": 6
             }
           ],
           "actions": [
             {
-              "type": "notify_players",
-              "rule_parameters": {
-                "message": "The Soviet Union will collapse in 5 turns."
-              }
+              "kind": "notify_players",
+              "message": "The Soviet Union will collapse in 5 turns."
             }
           ],
           "fire_once": true,
@@ -16981,17 +16982,15 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "9"
+              "turn": 9
             }
           ],
           "actions": [
             {
-              "type": "notify_players",
-              "rule_parameters": {
-                "message": "The Soviet Union will collapse in 2 turns."
-              }
+              "kind": "notify_players",
+              "message": "The Soviet Union will collapse in 2 turns."
             }
           ],
           "fire_once": true,
@@ -17001,17 +17000,15 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "10"
+              "turn": 10
             }
           ],
           "actions": [
             {
-              "type": "notify_players",
-              "rule_parameters": {
-                "message": "The Soviet Union will collapse in 1 turn."
-              }
+              "kind": "notify_players",
+              "message": "The Soviet Union will collapse in 1 turn."
             }
           ],
           "fire_once": true,
@@ -17021,828 +17018,583 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "11"
+              "turn": 11
             }
           ],
           "actions": [
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Leningrad Military District"
-              }
+              "kind": "release_country",
+              "released_country": "Leningrad Military District"
             },
-            {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [21, 24, 26, 32, 37, 40, 43, 52, 58, 60, 64, 74, 81, 82, 89, 96, 97, 105, 111, 112, 115, 122, 123, 126, 135, 143, 152, 156, 159, 160, 161, 162, 178, 190, 203, 204, 206, 226, 227, 237, 241, 250, 251, 252, 254, 265, 266, 267, 269, 272, 275, 291, 292, 294, 299, 303, 305, 310, 317, 321, 322, 330, 336, 344, 351, 372, 374, 376, 396, 400, 411, 424, 452, 469, 598, 601, 602],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Leningrad Military District",
-                "quantity": 999
-              }
-            },
-            {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "North Caucasus Military District"
-              }
+            {
+              "kind": "transfer_units",
+              "provinces": [21, 24, 26, 32, 37, 40, 43, 52, 58, 60, 64, 74, 81, 82, 89, 96, 97, 105, 111, 112, 115, 122, 123, 126, 135, 143, 152, 156, 159, 160, 161, 162, 178, 190, 203, 204, 206, 226, 227, 237, 241, 250, 251, 252, 254, 265, 266, 267, 269, 272, 275, 291, 292, 294, 299, 303, 305, 310, 317, 321, 322, 330, 336, 344, 351, 372, 374, 376, 396, 400, 411, 424, 452, 469, 598, 601, 602],
+              "source_country": "Soviet Union",
+              "country": "Leningrad Military District",
+              "quantity": 999
+            },
+            {
+              "kind": "release_country",
+              "released_country": "North Caucasus Military District"
+            },
+            {
+              "kind": "transfer_units",
+              "provinces": [1004, 1021, 1041, 1054, 1108, 1125, 1139, 1197, 1226, 1253, 1254, 1275, 1301, 1393, 1400, 1427, 1452, 1453, 1470, 1471, 1491, 1506, 1507, 1531, 1532, 1549, 1573, 1596, 1605, 1616, 1631, 1632, 1643, 1680, 1689, 1690, 1700, 1701, 1734, 1740, 1759, 1760, 1782, 1795, 1796, 1811, 1836, 1850, 1863, 1891, 1892, 1919, 1926, 1937, 1938, 1983, 2007, 2016, 2017, 2034, 2084],
+              "source_country": "Soviet Union",
+              "country": "North Caucasus Military District",
+              "quantity": 999
+            },
+            {
+              "kind": "release_country",
+              "released_country": "Volga Military District"
+            },
+            {
+              "kind": "transfer_units",
+              "provinces": [585, 593, 614, 615, 634, 664, 685, 691, 692, 698, 719, 760, 767, 810, 817, 831, 838, 844, 866, 867, 879, 965],
+              "source_country": "Soviet Union",
+              "country": "Volga Military District",
+              "quantity": 999
+            },
+            {
+              "kind": "release_country",
+              "released_country": "Idel-Ural"
+            },
+            {
+              "kind": "transfer_units",
+              "provinces": [367, 368, 417, 438, 455, 463, 478, 494, 498, 499, 501, 509, 511, 512, 524, 525, 537, 624, 665],
+              "source_country": "Soviet Union",
+              "country": "Idel-Ural",
+              "quantity": 999
+            },
+            {
+              "kind": "release_country",
+              "released_country": "Ural Republic"
+            },
+            {
+              "kind": "transfer_units",
+              "provinces": [184, 196, 205, 217, 223, 228, 238, 255, 259, 270, 276, 278, 285, 295, 306, 338, 369, 373, 402, 412, 481, 504, 569],
+              "source_country": "Soviet Union",
+              "country": "Ural Republic",
+              "quantity": 999
+            },
+            {
+              "kind": "release_country",
+              "released_country": "Siberian Military District"
+            },
+            {
+              "kind": "transfer_units",
+              "provinces": [224, 253, 273, 279, 346, 364, 381, 389, 464, 473, 482, 517, 566, 580, 616, 681, 853],
+              "source_country": "Soviet Union",
+              "country": "Siberian Military District",
+              "quantity": 999
+            },
+            {
+              "kind": "release_country",
+              "released_country": "Albania"
+            },
+            {
+              "kind": "transfer_units",
+              "provinces": [2214, 2237, 2323, 2397, 2423, 2528],
+              "source_country": "Soviet Union",
+              "country": "Albania",
+              "quantity": 999
+            },
+            {
+              "kind": "release_country",
+              "released_country": "Armenia"
+            },
+            {
+              "kind": "transfer_units",
+              "provinces": [2390, 2400, 2488, 2541, 2564],
+              "source_country": "Soviet Union",
+              "country": "Armenia",
+              "quantity": 999
+            },
+            {
+              "kind": "release_country",
+              "released_country": "Austria"
+            },
+            {
+              "kind": "transfer_units",
+              "provinces": [1280, 1323, 1339, 1340, 1348, 1386, 1424, 1445, 1446, 1447, 1467, 1488, 1501, 1510, 1545, 1571, 1572, 1601],
+              "source_country": "Soviet Union",
+              "country": "Austria",
+              "quantity": 999
+            },
+            {
+              "kind": "release_country",
+              "released_country": "Azerbaijan"
+            },
+            {
+              "kind": "transfer_units",
+              "provinces": [2316, 2343, 2358, 2366, 2401, 2452, 2458, 2493, 2499, 2542, 2548, 2598, 2628, 2647],
+              "source_country": "Soviet Union",
+              "country": "Azerbaijan",
+              "quantity": 999
+            },
+            {
+              "kind": "release_country",
+              "released_country": "Belarus"
+            },
+            {
+              "kind": "transfer_units",
+              "provinces": [508, 515, 528, 529, 546, 571, 576, 597, 629, 631, 632, 642, 643, 644, 649, 653, 654, 675, 680, 690, 697, 716, 717, 730, 744, 775, 776, 778, 784, 790, 795, 796, 802, 808, 830, 852, 884, 894],
+              "source_country": "Soviet Union",
+              "country": "Belarus",
+              "quantity": 999
+            },
+            {
+              "kind": "release_country",
+              "released_country": "Bulgaria"
+            },
+            {
+              "kind": "transfer_units",
+              "provinces": [1963, 1981, 1997, 2015, 2027, 2041, 2050, 2098, 2118, 2126, 2146, 2158, 2173, 2201, 2202, 2238, 2246, 2274],
+              "source_country": "Soviet Union",
+              "country": "Bulgaria",
+              "quantity": 999
+            },
+            {
+              "kind": "release_country",
+              "released_country": "Buryatia"
+            },
+            {
+              "kind": "transfer_units",
+              "provinces": [339, 459, 474, 547, 655, 787, 826, 846, 854, 896, 953, 984],
+              "source_country": "Soviet Union",
+              "country": "Buryatia",
+              "quantity": 999
             },
-            {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [1004, 1021, 1041, 1054, 1108, 1125, 1139, 1197, 1226, 1253, 1254, 1275, 1301, 1393, 1400, 1427, 1452, 1453, 1470, 1471, 1491, 1506, 1507, 1531, 1532, 1549, 1573, 1596, 1605, 1616, 1631, 1632, 1643, 1680, 1689, 1690, 1700, 1701, 1734, 1740, 1759, 1760, 1782, 1795, 1796, 1811, 1836, 1850, 1863, 1891, 1892, 1919, 1926, 1937, 1938, 1983, 2007, 2016, 2017, 2034, 2084],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "North Caucasus Military District",
-                "quantity": 999
-              }
-            },
-            {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Volga Military District"
-              }
+            {
+              "kind": "release_country",
+              "released_country": "Chechnya"
+            },
+            {
+              "kind": "transfer_units",
+              "provinces": [2008],
+              "source_country": "Soviet Union",
+              "country": "Chechnya",
+              "quantity": 999
             },
-            {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [585, 593, 614, 615, 634, 664, 685, 691, 692, 698, 719, 760, 767, 810, 817, 831, 838, 844, 866, 867, 879, 965],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Volga Military District",
-                "quantity": 999
-              }
-            },
-            {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Idel-Ural"
-              }
+            {
+              "kind": "release_country",
+              "released_country": "Czechoslovakia"
             },
-            {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [367, 368, 417, 438, 455, 463, 478, 494, 498, 499, 501, 509, 511, 512, 524, 525, 537, 624, 665],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Idel-Ural",
-                "quantity": 999
-              }
-            },
-            {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Ural Republic"
-              }
+            {
+              "kind": "transfer_units",
+              "provinces": [1033, 1034, 1048, 1068, 1072, 1073, 1105, 1106, 1112, 1117, 1135, 1145, 1148, 1163, 1171, 1172, 1186, 1195, 1203, 1210, 1215, 1228, 1243, 1265, 1266, 1273, 1281, 1282, 1324, 1355, 1375],
+              "source_country": "Soviet Union",
+              "country": "Czechoslovakia",
+              "quantity": 999
             },
-            {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [184, 196, 205, 217, 223, 228, 238, 255, 259, 270, 276, 278, 285, 295, 306, 338, 369, 373, 402, 412, 481, 504, 569],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Ural Republic",
-                "quantity": 999
-              }
-            },
-            {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Siberian Military District"
-              }
+            {
+              "kind": "release_country",
+              "released_country": "Dagestan"
             },
-            {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [224, 253, 273, 279, 346, 364, 381, 389, 464, 473, 482, 517, 566, 580, 616, 681, 853],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Siberian Military District",
-                "quantity": 999
-              }
-            },
-            {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Albania"
-              }
+            {
+              "kind": "transfer_units",
+              "provinces": [1864, 1905, 1990, 2128, 2159, 2205, 2247],
+              "source_country": "Soviet Union",
+              "country": "Dagestan",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [2214, 2237, 2323, 2397, 2423, 2528],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Albania",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Denmark"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Armenia"
-              }
+              "kind": "transfer_units",
+              "provinces": [426, 457, 465, 480, 507, 523, 532, 540, 549, 563, 565, 596, 607],
+              "source_country": "Soviet Union",
+              "country": "Denmark",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [2390, 2400, 2488, 2541, 2564],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Armenia",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Estonia"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Austria"
-              }
+              "kind": "transfer_units",
+              "provinces": [298, 300, 302, 307, 324, 329, 333, 335, 343, 350, 361, 362, 388],
+              "source_country": "Soviet Union",
+              "country": "Estonia",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [1280, 1323, 1339, 1340, 1348, 1386, 1424, 1445, 1446, 1447, 1467, 1488, 1501, 1510, 1545, 1571, 1572, 1601],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Austria",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "France"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Azerbaijan"
-              }
+              "kind": "transfer_units",
+              "provinces": [1027, 1069, 1103, 1111, 1123, 1131, 1161, 1162, 1170, 1178, 1183, 1184, 1192, 1193, 1209, 1213, 1222, 1223, 1227, 1241, 1263, 1272, 1279, 1296, 1297, 1298, 1308, 1309, 1319, 1320, 1321, 1322, 1341, 1342, 1343, 1354, 1359, 1367, 1374, 1382, 1383, 1396, 1404, 1405, 1406, 1414, 1423, 1443, 1444, 1466, 1479, 1486, 1487, 1499, 1500, 1514, 1515, 1538, 1544, 1553, 1589, 1590, 1591, 1621, 1637, 1641, 1652, 1682, 1688, 1695, 1709, 1719, 1729, 1730, 1747, 1756, 1780, 1804, 1817, 1821, 1828, 1847, 1848, 1853, 1883, 1903, 1916, 1933, 1934, 1961, 1962, 1971, 1972, 1979, 1980, 1996, 2003, 2004, 2026, 2048, 2062, 2063, 2133, 2156, 2186, 2265],
+              "source_country": "Soviet Union",
+              "country": "France",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [2316, 2343, 2358, 2366, 2401, 2452, 2458, 2493, 2499, 2542, 2548, 2598, 2628, 2647],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Azerbaijan",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Georgia"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Belarus"
-              }
+              "kind": "transfer_units",
+              "provinces": [2083, 2099, 2127, 2174, 2196, 2203, 2204, 2215, 2314, 2315],
+              "source_country": "Soviet Union",
+              "country": "Georgia",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [508, 515, 528, 529, 546, 571, 576, 597, 629, 631, 632, 642, 643, 644, 649, 653, 654, 675, 680, 690, 697, 716, 717, 730, 744, 775, 776, 778, 784, 790, 795, 796, 802, 808, 830, 852, 884, 894],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Belarus",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Germany"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Bulgaria"
-              }
+              "kind": "transfer_units",
+              "provinces": [619, 627, 647, 648, 662, 672, 679, 688, 694, 695, 696, 707, 708, 709, 729, 735, 736, 755, 756, 757, 773, 777, 782, 793, 794, 814, 815, 823, 824, 825, 833, 834, 851, 863, 875, 882, 892, 899, 901, 908, 922, 937, 938, 941, 942, 943, 950, 962, 963, 974, 981, 991, 992, 993, 1002, 1003, 1008, 1019, 1037, 1039, 1047, 1053, 1070, 1071, 1083, 1089, 1095, 1104, 1116, 1124, 1133, 1134, 1144, 1185, 1194, 1201, 1202, 1214, 1224, 1225, 1242, 1264, 1291, 1299, 1310, 1333, 1344, 1345, 1384, 1385],
+              "source_country": "Soviet Union",
+              "country": "Germany",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [1963, 1981, 1997, 2015, 2027, 2041, 2050, 2098, 2118, 2126, 2146, 2158, 2173, 2201, 2202, 2238, 2246, 2274],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Bulgaria",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Greece"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Buryatia"
-              }
+              "kind": "transfer_units",
+              "provinces": [2294, 2356, 2363, 2388, 2410, 2432, 2467, 2553, 2589, 2590, 2613, 2669, 2700, 2710, 2744, 2749, 2812, 2819, 2853, 3053, 3147, 3169],
+              "source_country": "Soviet Union",
+              "country": "Greece",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [339, 459, 474, 547, 655, 787, 826, 846, 854, 896, 953, 984],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Buryatia",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Hungary"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Chechnya"
-              }
+              "kind": "transfer_units",
+              "provinces": [1325, 1349, 1368, 1387, 1415, 1430, 1448, 1461, 1468, 1516, 1529, 1546, 1547, 1555, 1583, 1593],
+              "source_country": "Soviet Union",
+              "country": "Hungary",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [2008],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Chechnya",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Irkutsk"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Czechoslovakia"
-              }
+              "kind": "transfer_units",
+              "provinces": [439, 440, 441, 640, 763],
+              "source_country": "Soviet Union",
+              "country": "Irkutsk",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [1033, 1034, 1048, 1068, 1072, 1073, 1105, 1106, 1112, 1117, 1135, 1145, 1148, 1163, 1171, 1172, 1186, 1195, 1203, 1210, 1215, 1228, 1243, 1265, 1266, 1273, 1281, 1282, 1324, 1355, 1375],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Czechoslovakia",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Italy"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Dagestan"
-              }
+              "kind": "transfer_units",
+              "provinces": [1566, 1592, 1612, 1630, 1642, 1653, 1654, 1663, 1670, 1696, 1748, 1768, 1792, 1805, 1806, 1840, 1874, 1875, 1897, 1898, 1935, 1989, 2005, 2031, 2049, 2059, 2109, 2134, 2157, 2187, 2225, 2266, 2287, 2288, 2302, 2322, 2375, 2383, 2408, 2409, 2422, 2457, 2479, 2486, 2487, 2527, 2570, 2588, 2626, 2748, 2817, 2818, 2833, 2835, 2899],
+              "source_country": "Soviet Union",
+              "country": "Italy",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [1864, 1905, 1990, 2128, 2159, 2205, 2247],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Dagestan",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Kamchatka"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Denmark"
-              }
+              "kind": "transfer_units",
+              "provinces": [63, 117, 187, 301, 382, 425, 510, 518, 671, 819, 1065],
+              "source_country": "Soviet Union",
+              "country": "Kamchatka",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [426, 457, 465, 480, 507, 523, 532, 540, 549, 563, 565, 596, 607],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Denmark",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Kazakhstan"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Estonia"
-              }
+              "kind": "transfer_units",
+              "provinces": [531, 639, 666, 712, 722, 746, 839, 845, 935, 945, 946, 997, 998, 1018, 1022, 1035, 1042, 1050, 1051, 1085, 1086, 1092, 1121, 1126, 1165, 1187, 1212, 1255, 1256, 1284, 1313, 1335, 1336, 1337, 1362, 1401, 1417, 1483, 1518, 1519, 1542, 1558, 1574, 1633, 1644, 1656, 1657, 1658, 1659, 1691, 1692, 1722, 1741, 1750, 1751, 1788, 1818, 1866, 1878, 1879, 1885, 1906, 1920, 1927, 1951, 1952, 1964, 1969, 1974, 2018, 2028, 2066, 2089, 2147, 2175, 2304],
+              "source_country": "Soviet Union",
+              "country": "Kazakhstan",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [298, 300, 302, 307, 324, 329, 333, 335, 343, 350, 361, 362, 388],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Estonia",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Kyrgyzstan"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "France"
-              }
+              "kind": "transfer_units",
+              "provinces": [2090, 2161, 2176, 2182, 2222, 2249, 2250, 2251, 2437, 2470, 2543],
+              "source_country": "Soviet Union",
+              "country": "Kyrgyzstan",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [1027, 1069, 1103, 1111, 1123, 1131, 1161, 1162, 1170, 1178, 1183, 1184, 1192, 1193, 1209, 1213, 1222, 1223, 1227, 1241, 1263, 1272, 1279, 1296, 1297, 1298, 1308, 1309, 1319, 1320, 1321, 1322, 1341, 1342, 1343, 1354, 1359, 1367, 1374, 1382, 1383, 1396, 1404, 1405, 1406, 1414, 1423, 1443, 1444, 1466, 1479, 1486, 1487, 1499, 1500, 1514, 1515, 1538, 1544, 1553, 1589, 1590, 1591, 1621, 1637, 1641, 1652, 1682, 1688, 1695, 1709, 1719, 1729, 1730, 1747, 1756, 1780, 1804, 1817, 1821, 1828, 1847, 1848, 1853, 1883, 1903, 1916, 1933, 1934, 1961, 1962, 1971, 1972, 1979, 1980, 1996, 2003, 2004, 2026, 2048, 2062, 2063, 2133, 2156, 2186, 2265],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "France",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Latvia"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Georgia"
-              }
+              "kind": "transfer_units",
+              "provinces": [387, 409, 410, 423, 427, 429, 430, 450, 461, 467, 468, 470],
+              "source_country": "Soviet Union",
+              "country": "Latvia",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [2083, 2099, 2127, 2174, 2196, 2203, 2204, 2215, 2314, 2315],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Georgia",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Lithuania"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Germany"
-              }
+              "kind": "transfer_units",
+              "provinces": [483, 491, 492, 497, 514, 520, 533, 545, 552, 553, 560, 575, 589, 590, 621, 628],
+              "source_country": "Soviet Union",
+              "country": "Lithuania",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [619, 627, 647, 648, 662, 672, 679, 688, 694, 695, 696, 707, 708, 709, 729, 735, 736, 755, 756, 757, 773, 777, 782, 793, 794, 814, 815, 823, 824, 825, 833, 834, 851, 863, 875, 882, 892, 899, 901, 908, 922, 937, 938, 941, 942, 943, 950, 962, 963, 974, 981, 991, 992, 993, 1002, 1003, 1008, 1019, 1037, 1039, 1047, 1053, 1070, 1071, 1083, 1089, 1095, 1104, 1116, 1124, 1133, 1134, 1144, 1185, 1194, 1201, 1202, 1214, 1224, 1225, 1242, 1264, 1291, 1299, 1310, 1333, 1344, 1345, 1384, 1385],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Germany",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Luxembourg"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Greece"
-              }
+              "kind": "transfer_units",
+              "provinces": [1132],
+              "source_country": "Soviet Union",
+              "country": "Luxembourg",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [2294, 2356, 2363, 2388, 2410, 2432, 2467, 2553, 2589, 2590, 2613, 2669, 2700, 2710, 2744, 2749, 2812, 2819, 2853, 3053, 3147, 3169],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Greece",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Magadan"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Hungary"
-              }
+              "kind": "transfer_units",
+              "provinces": [75, 85, 106, 109, 113, 129, 147, 171, 191, 212, 274, 286, 357, 358],
+              "source_country": "Soviet Union",
+              "country": "Magadan",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [1325, 1349, 1368, 1387, 1415, 1430, 1448, 1461, 1468, 1516, 1529, 1546, 1547, 1555, 1583, 1593],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Hungary",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Moldova"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Irkutsk"
-              }
+              "kind": "transfer_units",
+              "provinces": [1357, 1450, 1451, 1556, 1603, 1604],
+              "source_country": "Soviet Union",
+              "country": "Moldova",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [439, 440, 441, 640, 763],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Irkutsk",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Netherlands"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Italy"
-              }
+              "kind": "transfer_units",
+              "provinces": [742, 753, 754, 789, 801, 806, 829, 848, 849, 891, 898, 906, 907, 936, 980],
+              "source_country": "Soviet Union",
+              "country": "Netherlands",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [1566, 1592, 1612, 1630, 1642, 1653, 1654, 1663, 1670, 1696, 1748, 1768, 1792, 1805, 1806, 1840, 1874, 1875, 1897, 1898, 1935, 1989, 2005, 2031, 2049, 2059, 2109, 2134, 2157, 2187, 2225, 2266, 2287, 2288, 2302, 2322, 2375, 2383, 2408, 2409, 2422, 2457, 2479, 2486, 2487, 2527, 2570, 2588, 2626, 2748, 2817, 2818, 2833, 2835, 2899],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Italy",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Belgium"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Kamchatka"
-              }
+              "kind": "transfer_units",
+              "provinces": [961, 968, 986, 1028, 1046, 1056, 1057, 1088, 1120],
+              "source_country": "Soviet Union",
+              "country": "Belgium",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [63, 117, 187, 301, 382, 425, 510, 518, 671, 819, 1065],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Kamchatka",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Persia"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Kazakhstan"
-              }
+              "kind": "transfer_units",
+              "provinces": [2618, 2646, 2718, 2733, 2764, 2765, 2783, 2821, 2828, 2842, 2887, 2888, 2900, 2929, 2930, 2931, 2935, 2950, 2974, 2982, 2995, 2996, 3011, 3018, 3032, 3033, 3067, 3070, 3071, 3108, 3130, 3137, 3154, 3191, 3199, 3203, 3204, 3212, 3252, 3256, 3257, 3279, 3280, 3281, 3288, 3313, 3326, 3350, 3366, 3395, 3396, 3400, 3408, 3432, 3455, 3496, 3509, 3528, 3534, 3541, 3549, 3550, 3557, 3566, 3573, 3574, 3681, 3715, 3723, 3729, 3767, 3771, 3790, 3802, 3814, 3830, 3864, 3886, 3892, 3902],
+              "source_country": "Soviet Union",
+              "country": "Persia",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [531, 639, 666, 712, 722, 746, 839, 845, 935, 945, 946, 997, 998, 1018, 1022, 1035, 1042, 1050, 1051, 1085, 1086, 1092, 1121, 1126, 1165, 1187, 1212, 1255, 1256, 1284, 1313, 1335, 1336, 1337, 1362, 1401, 1417, 1483, 1518, 1519, 1542, 1558, 1574, 1633, 1644, 1656, 1657, 1658, 1659, 1691, 1692, 1722, 1741, 1750, 1751, 1788, 1818, 1866, 1878, 1879, 1885, 1906, 1920, 1927, 1951, 1952, 1964, 1969, 1974, 2018, 2028, 2066, 2089, 2147, 2175, 2304],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Kazakhstan",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Poland"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Kyrgyzstan"
-              }
+              "kind": "transfer_units",
+              "provinces": [611, 620, 630, 638, 641, 652, 658, 659, 660, 663, 673, 674, 684, 689, 700, 710, 711, 714, 715, 725, 743, 758, 759, 762, 764, 774, 783, 807, 816, 835, 836, 837, 864, 876, 883, 893, 909, 913, 914, 923, 929, 930, 939, 956, 975, 982, 983, 1009, 1010, 1020, 1029, 1030, 1058, 1084, 1096, 1097, 1107, 1113, 1155],
+              "source_country": "Soviet Union",
+              "country": "Poland",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [2090, 2161, 2176, 2182, 2222, 2249, 2250, 2251, 2437, 2470, 2543],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Kyrgyzstan",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Romania"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Latvia"
-              }
+              "kind": "transfer_units",
+              "provinces": [1376, 1397, 1398, 1407, 1416, 1449, 1462, 1502, 1503, 1504, 1517, 1530, 1540, 1584, 1594, 1602, 1613, 1614, 1655, 1665, 1699, 1711, 1721, 1732, 1733, 1749, 1793, 1794, 1807, 1808, 1809, 1829, 1835, 1862, 1904, 1910, 1911, 1917, 1918, 1925, 1950],
+              "source_country": "Soviet Union",
+              "country": "Romania",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [387, 409, 410, 423, 427, 429, 430, 450, 461, 467, 468, 470],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Latvia",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Sakhalin"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Lithuania"
-              }
+              "kind": "transfer_units",
+              "provinces": [656, 818, 973, 1102, 1177, 1370],
+              "source_country": "Soviet Union",
+              "country": "Sakhalin",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [483, 491, 492, 497, 514, 520, 533, 545, 552, 553, 560, 575, 589, 590, 621, 628],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Lithuania",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Tajikistan"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Luxembourg"
-              }
+              "kind": "transfer_units",
+              "provinces": [2461, 2592, 2629, 2637, 2663, 2664, 2752, 2805],
+              "source_country": "Soviet Union",
+              "country": "Tajikistan",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [1132],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Luxembourg",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Tannu Tuva"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Magadan"
-              }
+              "kind": "transfer_units",
+              "provinces": [723, 868],
+              "source_country": "Soviet Union",
+              "country": "Tannu Tuva",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [75, 85, 106, 109, 113, 129, 147, 171, 191, 212, 274, 286, 357, 358],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Magadan",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Turkmenistan"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Moldova"
-              }
+              "kind": "transfer_units",
+              "provinces": [2197, 2248, 2256, 2276, 2344, 2412, 2413, 2469, 2573, 2591, 2610, 2619, 2635, 2662, 2692, 2701, 2772, 2797, 2850, 2889, 2901],
+              "source_country": "Soviet Union",
+              "country": "Turkmenistan",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [1357, 1450, 1451, 1556, 1603, 1604],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Moldova",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Ukraine"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Netherlands"
-              }
+              "kind": "transfer_units",
+              "provinces": [877, 885, 895, 902, 915, 916, 931, 933, 944, 951, 952, 957, 964, 969, 987, 994, 1015, 1031, 1040, 1059, 1060, 1061, 1062, 1074, 1075, 1076, 1077, 1090, 1091, 1098, 1099, 1100, 1118, 1136, 1137, 1146, 1149, 1150, 1156, 1157, 1158, 1159, 1160, 1164, 1173, 1174, 1179, 1196, 1204, 1211, 1216, 1217, 1229, 1234, 1235, 1236, 1244, 1245, 1252, 1267, 1274, 1283, 1292, 1300, 1311, 1312, 1314, 1326, 1327, 1328, 1334, 1356, 1360, 1361, 1377, 1378, 1379, 1392, 1399, 1408, 1425, 1426, 1431, 1432, 1438, 1439, 1469, 1482, 1489, 1490, 1505, 1511, 1541, 1557, 1567, 1595, 1615, 1623, 1679, 1683, 1712, 1758, 1781, 1810, 1842],
+              "source_country": "Soviet Union",
+              "country": "Ukraine",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [742, 753, 754, 789, 801, 806, 829, 848, 849, 891, 898, 906, 907, 936, 980],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Netherlands",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Uzbekistan"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Belgium"
-              }
+              "kind": "transfer_units",
+              "provinces": [1770, 1783, 1823, 1865, 1984, 1998, 2019, 2057, 2074, 2075, 2076, 2119, 2190, 2191, 2239, 2291, 2305, 2335, 2351, 2377, 2378, 2391, 2459, 2460, 2481, 2636, 2656, 2693],
+              "source_country": "Soviet Union",
+              "country": "Uzbekistan",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [961, 968, 986, 1028, 1046, 1056, 1057, 1088, 1120],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Belgium",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Yugoslavia"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Persia"
-              }
+              "kind": "transfer_units",
+              "provinces": [1664, 1671, 1672, 1673, 1678, 1697, 1698, 1710, 1720, 1731, 1739, 1757, 1769, 1787, 1822, 1833, 1834, 1841, 1849, 1854, 1876, 1877, 1884, 1909, 1931, 1932, 1936, 1968, 1973, 2006, 2014, 2032, 2033, 2056, 2065, 2088, 2097, 2110, 2117, 2125, 2145, 2172, 2188, 2189, 2245, 2255, 2267, 2303, 2348],
+              "source_country": "Soviet Union",
+              "country": "Yugoslavia",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [2618, 2646, 2718, 2733, 2764, 2765, 2783, 2821, 2828, 2842, 2887, 2888, 2900, 2929, 2930, 2931, 2935, 2950, 2974, 2982, 2995, 2996, 3011, 3018, 3032, 3033, 3067, 3070, 3071, 3108, 3130, 3137, 3154, 3191, 3199, 3203, 3204, 3212, 3252, 3256, 3257, 3279, 3280, 3281, 3288, 3313, 3326, 3350, 3366, 3395, 3396, 3400, 3408, 3432, 3455, 3496, 3509, 3528, 3534, 3541, 3549, 3550, 3557, 3566, 3573, 3574, 3681, 3715, 3723, 3729, 3767, 3771, 3790, 3802, 3814, 3830, 3864, 3886, 3892, 3902],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Persia",
-                "quantity": 999
-              }
+              "kind": "release_country",
+              "released_country": "Zakytaishchyna"
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Poland"
-              }
+              "kind": "transfer_units",
+              "provinces": [460, 538, 557, 581, 635, 667, 670, 738, 739, 740, 769, 770, 798, 840, 869, 870, 920, 924, 958, 966, 971, 972, 1005, 1006, 1012, 1013, 1087, 1101, 1109, 1141, 1152, 1168, 1176, 1189, 1219, 1230, 1238, 1260, 1269, 1287, 1315, 1364, 1369, 1394, 1410, 1436, 1458, 1521, 1534, 1561, 1609, 1666, 1667, 1674, 1784, 1791, 1844, 1868, 1902, 1943, 1944, 1978, 1985, 2011, 2036, 2067, 2079],
+              "source_country": "Soviet Union",
+              "country": "Zakytaishchyna",
+              "quantity": 999
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [611, 620, 630, 638, 641, 652, 658, 659, 660, 663, 673, 674, 684, 689, 700, 710, 711, 714, 715, 725, 743, 758, 759, 762, 764, 774, 783, 807, 816, 835, 836, 837, 864, 876, 883, 893, 909, 913, 914, 923, 929, 930, 939, 956, 975, 982, 983, 1009, 1010, 1020, 1029, 1030, 1058, 1084, 1096, 1097, 1107, 1113, 1155],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Poland",
-                "quantity": 999
-              }
+              "kind": "add_units",
+              "provinces": [2488],
+              "country": "Armenia",
+              "unit_type": "Night-Equipped Infantry II",
+              "quantity": 1,
+              "must_control": false
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Romania"
-              }
+              "kind": "add_units",
+              "provinces": [2008],
+              "country": "Chechnya",
+              "unit_type": "Night-Equipped Infantry II",
+              "quantity": 2,
+              "must_control": false
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [1376, 1397, 1398, 1407, 1416, 1449, 1462, 1502, 1503, 1504, 1517, 1530, 1540, 1584, 1594, 1602, 1613, 1614, 1655, 1665, 1699, 1711, 1721, 1732, 1733, 1749, 1793, 1794, 1807, 1808, 1809, 1829, 1835, 1862, 1904, 1910, 1911, 1917, 1918, 1925, 1950],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Romania",
-                "quantity": 999
-              }
+              "kind": "add_units",
+              "provinces": [510],
+              "country": "Kamchatka",
+              "unit_type": "Night-Equipped Infantry II",
+              "quantity": 1,
+              "must_control": false
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Sakhalin"
-              }
+              "kind": "add_units",
+              "provinces": [1132],
+              "country": "Luxembourg",
+              "unit_type": "Night-Equipped Infantry II",
+              "quantity": 1,
+              "must_control": false
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [656, 818, 973, 1102, 1177, 1370],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Sakhalin",
-                "quantity": 999
-              }
+              "kind": "add_units",
+              "provinces": [868],
+              "country": "Tannu Tuva",
+              "unit_type": "Night-Equipped Infantry II",
+              "quantity": 1,
+              "must_control": false
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Tajikistan"
-              }
+              "kind": "remove_resources",
+              "resource": "manpower",
+              "percentage": true,
+              "quantity": 90
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [2461, 2592, 2629, 2637, 2663, 2664, 2752, 2805],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Tajikistan",
-                "quantity": 999
-              }
+              "kind": "remove_resources",
+              "resource": "materials",
+              "percentage": true,
+              "quantity": 90
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Tannu Tuva"
-              }
+              "kind": "remove_resources",
+              "resource": "fuel",
+              "percentage": true,
+              "quantity": 90
             },
             {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [723, 868],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Tannu Tuva",
-                "quantity": 999
-              }
+              "kind": "disband_faction",
+              "require_leader": true
             },
             {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Turkmenistan"
-              }
-            },
-            {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [2197, 2248, 2256, 2276, 2344, 2412, 2413, 2469, 2573, 2591, 2610, 2619, 2635, 2662, 2692, 2701, 2772, 2797, 2850, 2889, 2901],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Turkmenistan",
-                "quantity": 999
-              }
-            },
-            {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Ukraine"
-              }
-            },
-            {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [877, 885, 895, 902, 915, 916, 931, 933, 944, 951, 952, 957, 964, 969, 987, 994, 1015, 1031, 1040, 1059, 1060, 1061, 1062, 1074, 1075, 1076, 1077, 1090, 1091, 1098, 1099, 1100, 1118, 1136, 1137, 1146, 1149, 1150, 1156, 1157, 1158, 1159, 1160, 1164, 1173, 1174, 1179, 1196, 1204, 1211, 1216, 1217, 1229, 1234, 1235, 1236, 1244, 1245, 1252, 1267, 1274, 1283, 1292, 1300, 1311, 1312, 1314, 1326, 1327, 1328, 1334, 1356, 1360, 1361, 1377, 1378, 1379, 1392, 1399, 1408, 1425, 1426, 1431, 1432, 1438, 1439, 1469, 1482, 1489, 1490, 1505, 1511, 1541, 1557, 1567, 1595, 1615, 1623, 1679, 1683, 1712, 1758, 1781, 1810, 1842],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Ukraine",
-                "quantity": 999
-              }
-            },
-            {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Uzbekistan"
-              }
-            },
-            {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [1770, 1783, 1823, 1865, 1984, 1998, 2019, 2057, 2074, 2075, 2076, 2119, 2190, 2191, 2239, 2291, 2305, 2335, 2351, 2377, 2378, 2391, 2459, 2460, 2481, 2636, 2656, 2693],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Uzbekistan",
-                "quantity": 999
-              }
-            },
-            {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Yugoslavia"
-              }
-            },
-            {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [1664, 1671, 1672, 1673, 1678, 1697, 1698, 1710, 1720, 1731, 1739, 1757, 1769, 1787, 1822, 1833, 1834, 1841, 1849, 1854, 1876, 1877, 1884, 1909, 1931, 1932, 1936, 1968, 1973, 2006, 2014, 2032, 2033, 2056, 2065, 2088, 2097, 2110, 2117, 2125, 2145, 2172, 2188, 2189, 2245, 2255, 2267, 2303, 2348],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Yugoslavia",
-                "quantity": 999
-              }
-            },
-            {
-              "type": "release_country",
-              "rule_parameters": {
-                "released_country": "Zakytaishchyna"
-              }
-            },
-            {
-              "type": "transfer_units",
-              "rule_parameters": {
-                "provinces": [460, 538, 557, 581, 635, 667, 670, 738, 739, 740, 769, 770, 798, 840, 869, 870, 920, 924, 958, 966, 971, 972, 1005, 1006, 1012, 1013, 1087, 1101, 1109, 1141, 1152, 1168, 1176, 1189, 1219, 1230, 1238, 1260, 1269, 1287, 1315, 1364, 1369, 1394, 1410, 1436, 1458, 1521, 1534, 1561, 1609, 1666, 1667, 1674, 1784, 1791, 1844, 1868, 1902, 1943, 1944, 1978, 1985, 2011, 2036, 2067, 2079],
-                "source_country": "Soviet Union",
-                "unit_type": null,
-                "country": "Zakytaishchyna",
-                "quantity": 999
-              }
-            },
-            {
-              "type": "add_units",
-              "rule_parameters": {
-                "provinces": [2488],
-                "country": "Armenia",
-                "unit_type": "Night-Equipped Infantry II",
-                "quantity": 1
-              }
-            },
-            {
-              "type": "add_units",
-              "rule_parameters": {
-                "provinces": [2008],
-                "country": "Chechnya",
-                "unit_type": "Night-Equipped Infantry II",
-                "quantity": 2
-              }
-            },
-            {
-              "type": "add_units",
-              "rule_parameters": {
-                "provinces": [510],
-                "country": "Kamchatka",
-                "unit_type": "Night-Equipped Infantry II",
-                "quantity": 1
-              }
-            },
-            {
-              "type": "add_units",
-              "rule_parameters": {
-                "provinces": [1132],
-                "country": "Luxembourg",
-                "unit_type": "Night-Equipped Infantry II",
-                "quantity": 1
-              }
-            },
-            {
-              "type": "add_units",
-              "rule_parameters": {
-                "provinces": [868],
-                "country": "Tannu Tuva",
-                "unit_type": "Night-Equipped Infantry II",
-                "quantity": 1
-              }
-            },
-            {
-              "type": "remove_resources",
-              "rule_parameters": {
-                "resource": "manpower",
-                "percentage": true,
-                "quantity": 90
-              }
-            },
-            {
-              "type": "remove_resources",
-              "rule_parameters": {
-                "resource": "materials",
-                "percentage": true,
-                "quantity": 90
-              }
-            },
-            {
-              "type": "remove_resources",
-              "rule_parameters": {
-                "resource": "fuel",
-                "percentage": true,
-                "quantity": 90
-              }
-            },
-            {
-              "type": "disband_faction",
-              "rule_parameters": {
-                "require_leader": true
-              }
-            },
-            {
-              "type": "notify_players",
-              "rule_parameters": {
-                "message": "The Soviet Union has collapsed."
-              }
+              "kind": "notify_players",
+              "message": "The Soviet Union has collapsed."
             }
           ],
           "fire_once": true,
@@ -17884,9 +17636,10 @@
           ],
           "effects": [
             {
-              "kind": "set_variable",
+              "kind": "modify_variable",
               "variable": "Urals Stay at Peace",
-              "value": "Yes"
+              "value": "Yes",
+              "operation": "Set"
             }
           ]
         },
@@ -17907,9 +17660,10 @@
           ],
           "effects": [
             {
-              "kind": "set_variable",
+              "kind": "modify_variable",
               "variable": "Volga and Siberia Stay at Peace",
-              "value": "Yes"
+              "value": "Yes",
+              "operation": "Set"
             },
             {
               "kind": "grant_resources",
@@ -17935,9 +17689,10 @@
           ],
           "effects": [
             {
-              "kind": "set_variable",
+              "kind": "modify_variable",
               "variable": "Leningrad and Caucasus Stay at Peace",
-              "value": "Yes"
+              "value": "Yes",
+              "operation": "Set"
             }
           ]
         },
@@ -17989,7 +17744,8 @@
               "provinces": [550],
               "country": "Soviet Union",
               "unit_type": "IFV Night-Equipped Infantry II",
-              "quantity": 3
+              "quantity": 3,
+              "must_control": false
             }
           ]
         },
@@ -18018,7 +17774,8 @@
               "provinces": [550],
               "country": "Soviet Union",
               "unit_type": "Main Battle Tank IX",
-              "quantity": 2
+              "quantity": 2,
+              "must_control": false
             }
           ]
         },
@@ -18065,7 +17822,8 @@
               "provinces": [550],
               "country": "Soviet Union",
               "unit_type": "Night-Equipped Infantry II",
-              "quantity": 3
+              "quantity": 3,
+              "must_control": false
             }
           ]
         },
@@ -18112,14 +17870,16 @@
               "provinces": [550],
               "country": "Soviet Union",
               "unit_type": "Night-Equipped Infantry II",
-              "quantity": 5
+              "quantity": 5,
+              "must_control": false
             },
             {
               "kind": "add_units",
               "provinces": [623],
               "country": "Soviet Union",
               "unit_type": "Night-Equipped Infantry II",
-              "quantity": 5
+              "quantity": 5,
+              "must_control": false
             }
           ]
         },
@@ -18143,7 +17903,8 @@
               "provinces": [493],
               "country": "Soviet Union",
               "unit_type": "Light Tank XVIII",
-              "quantity": 5
+              "quantity": 5,
+              "must_control": false
             }
           ]
         },
@@ -18535,7 +18296,8 @@
               "provinces": [3083],
               "country": "Japanese Empire",
               "unit_type": "IFV Night-Equipped Infantry II",
-              "quantity": 3
+              "quantity": 3,
+              "must_control": false
             }
           ]
         },
@@ -18576,14 +18338,16 @@
               "provinces": [3083],
               "country": "Japanese Empire",
               "unit_type": "Main Battle Tank IX",
-              "quantity": 1
+              "quantity": 1,
+              "must_control": false
             },
             {
               "kind": "add_units",
               "provinces": [3083],
               "country": "Japanese Empire",
               "unit_type": "Light Tank XVIII",
-              "quantity": 1
+              "quantity": 1,
+              "must_control": false
             }
           ]
         },
@@ -18607,7 +18371,8 @@
               "provinces": [3083],
               "country": "Japanese Empire",
               "unit_type": "Destroyer XXIII",
-              "quantity": 1
+              "quantity": 1,
+              "must_control": false
             }
           ]
         },
@@ -22226,17 +21991,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "operator": "FACTION_INVITE",
-              "value": "United Kingdom"
+              "kind": "received_action",
+              "country": "United Kingdom",
+              "proposal": "FACTION_INVITE"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "United Kingdom",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false
+              "country": "United Kingdom"
             }
           ],
           "fire_once": false,
@@ -23258,17 +23023,46 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": ">=",
-              "value": "12"
+              "turn": 12
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "North Caucasus Military District, Volga Military District, Idel-Ural, Ural Republic, Siberian Military District",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "North Caucasus Military District"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Volga Military District"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Idel-Ural"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Ural Republic"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Siberian Military District"
             }
           ],
           "fire_once": true,
@@ -23278,13 +23072,13 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "12"
+              "turn": 12
             },
             {
               "chain": "AND",
-              "type": "Variable",
+              "kind": "scenario_variable",
               "variable": "Leningrad and Caucasus Stay at Peace",
               "operator": "==",
               "value": "No"
@@ -23292,10 +23086,11 @@
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Soviet Union",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Soviet Union"
             }
           ],
           "fire_once": true,
@@ -23408,17 +23203,46 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": ">=",
-              "value": "12"
+              "turn": 12
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Leningrad Military District, Volga Military District, Idel-Ural, Ural Republic, Siberian Military District",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Leningrad Military District"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Volga Military District"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Idel-Ural"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Ural Republic"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Siberian Military District"
             }
           ],
           "fire_once": true,
@@ -23428,13 +23252,13 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "12"
+              "turn": 12
             },
             {
               "chain": "AND",
-              "type": "Variable",
+              "kind": "scenario_variable",
               "variable": "Leningrad and Caucasus Stay at Peace",
               "operator": "==",
               "value": "No"
@@ -23442,10 +23266,11 @@
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Soviet Union",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Soviet Union"
             }
           ],
           "fire_once": true,
@@ -23558,17 +23383,46 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": ">=",
-              "value": "12"
+              "turn": 12
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Leningrad Military District, North Caucasus Military District, Idel-Ural, Ural Republic, Siberian Military District",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Leningrad Military District"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "North Caucasus Military District"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Idel-Ural"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Ural Republic"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Siberian Military District"
             }
           ],
           "fire_once": true,
@@ -23578,13 +23432,13 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "12"
+              "turn": 12
             },
             {
               "chain": "AND",
-              "type": "Variable",
+              "kind": "scenario_variable",
               "variable": "Volga and Siberia Stay at Peace",
               "operator": "==",
               "value": "No"
@@ -23592,10 +23446,11 @@
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Soviet Union",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Soviet Union"
             }
           ],
           "fire_once": true,
@@ -23708,17 +23563,46 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": ">=",
-              "value": "12"
+              "turn": 12
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Leningrad Military District, North Caucasus Military District, Volga Military District, Ural Republic, Siberian Military District",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Leningrad Military District"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "North Caucasus Military District"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Volga Military District"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Ural Republic"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Siberian Military District"
             }
           ],
           "fire_once": true,
@@ -23728,13 +23612,13 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "12"
+              "turn": 12
             },
             {
               "chain": "AND",
-              "type": "Variable",
+              "kind": "scenario_variable",
               "variable": "Urals Stay at Peace",
               "operator": "==",
               "value": "No"
@@ -23742,10 +23626,11 @@
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Soviet Union",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Soviet Union"
             }
           ],
           "fire_once": true,
@@ -23858,17 +23743,46 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": ">=",
-              "value": "12"
+              "turn": 12
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Leningrad Military District, North Caucasus Military District, Volga Military District, Idel-Ural, Siberian Military District",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Leningrad Military District"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "North Caucasus Military District"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Volga Military District"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Idel-Ural"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Siberian Military District"
             }
           ],
           "fire_once": true,
@@ -23878,13 +23792,13 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "12"
+              "turn": 12
             },
             {
               "chain": "AND",
-              "type": "Variable",
+              "kind": "scenario_variable",
               "variable": "Urals Stay at Peace",
               "operator": "==",
               "value": "No"
@@ -23892,10 +23806,11 @@
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Soviet Union",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Soviet Union"
             }
           ],
           "fire_once": true,
@@ -24008,17 +23923,46 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": ">=",
-              "value": "12"
+              "turn": 12
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Leningrad Military District, North Caucasus Military District, Volga Military District, Idel-Ural, Ural Republic",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Leningrad Military District"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "North Caucasus Military District"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Volga Military District"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Idel-Ural"
+            },
+            {
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
+              "message": "",
+              "ai_message": false,
+              "country": "Ural Republic"
             }
           ],
           "fire_once": true,
@@ -24028,13 +23972,13 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
+              "kind": "turn",
               "operator": "==",
-              "value": "12"
+              "turn": 12
             },
             {
               "chain": "AND",
-              "type": "Variable",
+              "kind": "scenario_variable",
               "variable": "Volga and Siberia Stay at Peace",
               "operator": "==",
               "value": "No"
@@ -24042,10 +23986,11 @@
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Soviet Union",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false
+              "ai_message": false,
+              "country": "Soviet Union"
             }
           ],
           "fire_once": true,
@@ -25534,7 +25479,58 @@
     "Northern Alliance": {},
     "Northern Cyprus": {},
     "Palau": {},
-    "Puntland": {}
+    "Puntland": {},
+    "W\u00fcrttemberg": {},
+    "Baden": {},
+    "Hesse-Kassel": {},
+    "Hesse-Darmstadt": {},
+    "Hanover": {},
+    "Oldenburg": {},
+    "Nassau": {},
+    "Salzburg": {},
+    "Saxon Duchies": {},
+    "Kingdom of Italy": {},
+    "Etruria": {},
+    "Lucca": {},
+    "Austrian Empire": {},
+    "Batavian Republic": {},
+    "Denmark-Norway": {},
+    "Moldavia": {},
+    "Algiers": {},
+    "Tunis": {},
+    "Tripoli": {},
+    "Egypt Eyalet": {},
+    "Qajar Persia": {},
+    "Hyderabad": {},
+    "Mysore": {},
+    "Awadh": {},
+    "Rajputana": {},
+    "Sindh": {},
+    "Ahom Kingdom": {},
+    "Kandy": {},
+    "Aceh": {},
+    "Johor": {},
+    "Sulu": {},
+    "Ainu": {},
+    "Maori": {},
+    "Asante": {},
+    "Dahomey": {},
+    "Oyo Empire": {},
+    "Hausa States": {},
+    "Segu": {},
+    "Kong Empire": {},
+    "Mossi Kingdoms": {},
+    "Wadai": {},
+    "Sennar": {},
+    "Oromo": {},
+    "Kongo": {},
+    "Luba": {},
+    "Bunyoro": {},
+    "Rozvi Empire": {},
+    "Xhosa": {},
+    "Sakalava": {},
+    "Comanche": {},
+    "Mapuche": {}
   },
   "factions": {
     "faction-9324d74bd32e4554b64438d1336c35f0": {
@@ -25568,8 +25564,8 @@
     }
   ],
   "tactical_player_unit_id": null,
-  "version": "v56",
-  "generated_at": "2026-12-27T18:40:31.035585",
+  "version": "v57",
+  "generated_at": "2026-12-31T23:46:41.938767",
   "date": {
     "day": 15,
     "month": 0,

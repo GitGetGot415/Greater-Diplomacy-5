@@ -235,7 +235,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -987,7 +987,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -1294,7 +1294,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -1433,7 +1433,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -1860,7 +1860,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -1912,7 +1912,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -2000,7 +2000,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -2054,7 +2054,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -2395,7 +2395,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -2464,7 +2464,7 @@
         "max_health": 3500,
         "speed": 2,
         "attack": 3600,
-        "defense": 200,
+        "defense": 200.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -2924,7 +2924,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -2976,7 +2976,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -3164,7 +3164,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -3318,7 +3318,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -3353,7 +3353,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -3405,7 +3405,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -3474,7 +3474,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -3594,7 +3594,7 @@
         "max_health": 3500,
         "speed": 2,
         "attack": 3600,
-        "defense": 200,
+        "defense": 200.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -3816,7 +3816,7 @@
         "max_health": 1540,
         "speed": 2,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -3970,7 +3970,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -4039,7 +4039,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -4160,7 +4160,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -4337,7 +4337,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -4508,7 +4508,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -4715,7 +4715,7 @@
         "max_health": 1540,
         "speed": 2,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -4869,7 +4869,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -4886,7 +4886,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -4903,7 +4903,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -4920,7 +4920,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -4937,7 +4937,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -4954,7 +4954,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -4971,7 +4971,7 @@
         "max_health": 3000,
         "speed": 2,
         "attack": 3000,
-        "defense": 175,
+        "defense": 175.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -5006,7 +5006,7 @@
         "max_health": 1540,
         "speed": 2,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -5229,7 +5229,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -5317,7 +5317,7 @@
         "max_health": 2200,
         "speed": 2,
         "attack": 1500,
-        "defense": 100,
+        "defense": 100.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -5334,7 +5334,7 @@
         "max_health": 2200,
         "speed": 2,
         "attack": 1500,
-        "defense": 100,
+        "defense": 100.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -5351,7 +5351,7 @@
         "max_health": 2200,
         "speed": 2,
         "attack": 1500,
-        "defense": 100,
+        "defense": 100.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -5368,7 +5368,7 @@
         "max_health": 1540,
         "speed": 2,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -5385,7 +5385,7 @@
         "max_health": 1540,
         "speed": 2,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -5402,7 +5402,7 @@
         "max_health": 1540,
         "speed": 2,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -5607,7 +5607,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -5624,7 +5624,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -5641,7 +5641,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -5658,7 +5658,7 @@
         "max_health": 1540,
         "speed": 2,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -5846,7 +5846,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -6445,7 +6445,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -6480,7 +6480,7 @@
         "max_health": 3500,
         "speed": 2,
         "attack": 3600,
-        "defense": 200,
+        "defense": 200.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -6549,7 +6549,7 @@
         "max_health": 1540,
         "speed": 2,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -6584,7 +6584,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -6757,7 +6757,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -6792,7 +6792,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -6916,7 +6916,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7210,7 +7210,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7227,7 +7227,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7244,7 +7244,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7261,7 +7261,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7278,7 +7278,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7295,7 +7295,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7312,7 +7312,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7329,7 +7329,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7346,7 +7346,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7363,7 +7363,7 @@
         "max_health": 3000,
         "speed": 1,
         "attack": 3000,
-        "defense": 350,
+        "defense": 350.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7466,7 +7466,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7483,7 +7483,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7500,7 +7500,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7654,7 +7654,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7706,7 +7706,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7741,7 +7741,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7861,7 +7861,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7878,7 +7878,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -7895,7 +7895,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -8100,7 +8100,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -8271,7 +8271,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -8357,7 +8357,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -8443,7 +8443,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -8563,7 +8563,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -8598,7 +8598,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -8650,7 +8650,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -8719,7 +8719,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -8975,7 +8975,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -9063,7 +9063,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -9132,7 +9132,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -9270,7 +9270,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -9373,7 +9373,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -9562,7 +9562,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -9631,7 +9631,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -9785,7 +9785,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -9871,7 +9871,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -9923,7 +9923,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -10111,7 +10111,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -10180,7 +10180,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -10249,7 +10249,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -10318,7 +10318,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -10457,7 +10457,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -10509,7 +10509,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -10526,7 +10526,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -10543,7 +10543,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -10578,7 +10578,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -10647,7 +10647,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -10682,7 +10682,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -10751,7 +10751,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -10839,7 +10839,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -10856,7 +10856,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -10993,7 +10993,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -11317,7 +11317,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -11454,7 +11454,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -11540,7 +11540,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -11557,7 +11557,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -11574,7 +11574,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -11780,7 +11780,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -11917,7 +11917,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -12003,7 +12003,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -12123,7 +12123,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -12431,7 +12431,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -12755,7 +12755,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -12790,7 +12790,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -12859,7 +12859,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -12996,7 +12996,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -13065,7 +13065,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -13082,7 +13082,7 @@
         "max_health": 2200,
         "speed": 2,
         "attack": 1500,
-        "defense": 100,
+        "defense": 100.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -13272,7 +13272,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -13392,7 +13392,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -13461,7 +13461,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -13617,7 +13617,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -13873,7 +13873,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -14010,7 +14010,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -14096,7 +14096,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -14644,7 +14644,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -14815,7 +14815,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -15195,7 +15195,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -16134,7 +16134,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -16271,7 +16271,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -16340,7 +16340,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -16462,7 +16462,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -16497,7 +16497,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -16601,7 +16601,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -16689,7 +16689,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -16811,7 +16811,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -16846,7 +16846,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -16863,7 +16863,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -16966,7 +16966,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -17634,7 +17634,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -17807,7 +17807,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",
@@ -18250,7 +18250,7 @@
         "max_health": 1540,
         "speed": 1,
         "attack": 320,
-        "defense": 0,
+        "defense": 0.0,
         "level": 0,
         "order": {
           "type": "MOVE",

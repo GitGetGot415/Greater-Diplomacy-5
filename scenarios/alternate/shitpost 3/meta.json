@@ -660,20 +660,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "2"
+              "turn": 2
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Crimea",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Crimea"
             }
           ],
           "fire_once": true,
@@ -683,27 +681,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "variable": "",
-              "operator": "==",
-              "value": "Crimea"
+              "kind": "country_exists",
+              "countries": ["Crimea"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Is At Peace",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_any_war",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Belarus",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Belarus"
             }
           ],
           "fire_once": true,
@@ -814,20 +808,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "Denmark"
+              "kind": "in_any_war",
+              "country": "Denmark"
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Denmark",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Denmark"
             }
           ],
           "fire_once": true,
@@ -1459,20 +1450,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "Belarus"
+              "kind": "in_any_war",
+              "country": "Belarus"
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Belarus",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Belarus"
             }
           ],
           "fire_once": true,
@@ -1588,20 +1576,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "Belarus"
+              "kind": "in_any_war",
+              "country": "Belarus"
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Belarus",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Belarus"
             }
           ],
           "fire_once": true,
@@ -3473,27 +3458,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "Ukraine"
+              "kind": "in_any_war",
+              "country": "Ukraine"
             },
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": ">",
-              "value": "6"
+              "turn": 6
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Ukraine",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Ukraine"
             }
           ],
           "fire_once": true,
@@ -3956,20 +3937,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": "Estonia"
+              "kind": "in_any_war",
+              "country": "Estonia"
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Estonia",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "The reclamation begins now!",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Estonia"
             }
           ],
           "fire_once": true,
@@ -4098,20 +4076,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Is At Peace",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_any_war",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Wales",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "your land is ours!",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Wales"
             }
           ],
           "fire_once": true,
@@ -4953,7 +4928,58 @@
     "Nauru": {},
     "Antigua and Barbuda": {},
     "Grenada": {},
-    "Saint Vincent and the Grenadines": {}
+    "Saint Vincent and the Grenadines": {},
+    "W\u00fcrttemberg": {},
+    "Baden": {},
+    "Hesse-Kassel": {},
+    "Hesse-Darmstadt": {},
+    "Hanover": {},
+    "Oldenburg": {},
+    "Nassau": {},
+    "Salzburg": {},
+    "Saxon Duchies": {},
+    "Kingdom of Italy": {},
+    "Etruria": {},
+    "Lucca": {},
+    "Austrian Empire": {},
+    "Batavian Republic": {},
+    "Denmark-Norway": {},
+    "Moldavia": {},
+    "Algiers": {},
+    "Tunis": {},
+    "Tripoli": {},
+    "Egypt Eyalet": {},
+    "Qajar Persia": {},
+    "Hyderabad": {},
+    "Mysore": {},
+    "Awadh": {},
+    "Rajputana": {},
+    "Sindh": {},
+    "Ahom Kingdom": {},
+    "Kandy": {},
+    "Aceh": {},
+    "Johor": {},
+    "Sulu": {},
+    "Ainu": {},
+    "Maori": {},
+    "Asante": {},
+    "Dahomey": {},
+    "Oyo Empire": {},
+    "Hausa States": {},
+    "Segu": {},
+    "Kong Empire": {},
+    "Mossi Kingdoms": {},
+    "Wadai": {},
+    "Sennar": {},
+    "Oromo": {},
+    "Kongo": {},
+    "Luba": {},
+    "Bunyoro": {},
+    "Rozvi Empire": {},
+    "Xhosa": {},
+    "Sakalava": {},
+    "Comanche": {},
+    "Mapuche": {}
   },
   "factions": {
     "faction-f11b1dbafe9f2e844f705852": {
@@ -5025,8 +5051,8 @@
   },
   "script_variables": [],
   "tactical_player_unit_id": null,
-  "version": "v56",
-  "generated_at": "2026-12-27T18:40:26.856096",
+  "version": "v57",
+  "generated_at": "2026-12-31T23:46:37.622319",
   "date": {
     "day": 15,
     "month": 0,

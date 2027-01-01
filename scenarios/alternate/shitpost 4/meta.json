@@ -856,27 +856,24 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "6"
+              "turn": 6
             },
             {
               "chain": "AND",
-              "type": "Not In Faction",
-              "variable": "",
-              "operator": "==",
-              "value": "Crimea"
+              "kind": "in_faction",
+              "country": "Crimea",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Crimea",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "we need you thank you very much",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Crimea"
             }
           ],
           "fire_once": true,
@@ -1451,20 +1448,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "1"
+              "turn": 1
             }
           ],
           "actions": [
             {
-              "type": "Send Custom Message",
-              "target": "Holy Britannian Empire",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "send_message",
               "message": "only in ohio!!! only in ohio!!!!!",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Holy Britannian Empire"
             }
           ],
           "fire_once": true,
@@ -2058,7 +2052,8 @@
               "provinces": [1408],
               "country": "Ordensstaat Burgund",
               "unit_type": "Jet Bomber I",
-              "quantity": 1
+              "quantity": 1,
+              "must_control": false
             }
           ],
           "prerequisites": ["5eaf31a4612c45a6bffe21ce06c60c5c"],
@@ -2077,7 +2072,8 @@
               "provinces": [1408],
               "country": "Ordensstaat Burgund",
               "unit_type": "Main Battle Tank III",
-              "quantity": 3
+              "quantity": 3,
+              "must_control": false
             }
           ]
         }
@@ -2454,28 +2450,25 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "4"
+              "turn": 4
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "SS Jeremiah O'Brien",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "i will eat you",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "SS Jeremiah O'Brien"
             },
             {
-              "type": "Declare War",
-              "target": "Burkina Faso",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "i will eat you",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Burkina Faso"
             }
           ],
           "fire_once": true,
@@ -2866,7 +2859,8 @@
               "provinces": [153],
               "country": "49ers",
               "unit_type": "WW2 Railroad Gun I",
-              "quantity": 1
+              "quantity": 1,
+              "must_control": false
             }
           ]
         }
@@ -3441,20 +3435,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "2"
+              "turn": 2
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Hokkaido",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "you know we gotta",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Hokkaido"
             }
           ],
           "fire_once": true,
@@ -3919,7 +3911,8 @@
               "provinces": [598],
               "country": "Hearts of San Francisco",
               "unit_type": "Main Battle Tank III",
-              "quantity": 3
+              "quantity": 3,
+              "must_control": false
             }
           ],
           "prerequisites": ["77e93cd925564d9ea481ebb57943e5cb"],
@@ -3968,7 +3961,8 @@
               "provinces": [598],
               "country": "Hearts of San Francisco",
               "unit_type": "Networked Infantry V",
-              "quantity": 5
+              "quantity": 5,
+              "must_control": false
             }
           ]
         },
@@ -3993,20 +3987,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "3"
+              "turn": 3
             }
           ],
           "actions": [
             {
-              "type": "Send Custom Message",
-              "target": "Holy Britannian Empire",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "send_message",
               "message": "interesting things will probably happen soon",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Holy Britannian Empire"
             }
           ],
           "fire_once": true,
@@ -4016,27 +4007,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "10"
+              "turn": 10
             },
             {
               "chain": "AND",
-              "type": "Is At Peace",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_any_war",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Holy Britannian Empire",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "i hope you prepared yourself",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Holy Britannian Empire"
             }
           ],
           "fire_once": true,
@@ -4146,7 +4133,58 @@
     "Nauru": {},
     "Antigua and Barbuda": {},
     "Grenada": {},
-    "Saint Vincent and the Grenadines": {}
+    "Saint Vincent and the Grenadines": {},
+    "W\u00fcrttemberg": {},
+    "Baden": {},
+    "Hesse-Kassel": {},
+    "Hesse-Darmstadt": {},
+    "Hanover": {},
+    "Oldenburg": {},
+    "Nassau": {},
+    "Salzburg": {},
+    "Saxon Duchies": {},
+    "Kingdom of Italy": {},
+    "Etruria": {},
+    "Lucca": {},
+    "Austrian Empire": {},
+    "Batavian Republic": {},
+    "Denmark-Norway": {},
+    "Moldavia": {},
+    "Algiers": {},
+    "Tunis": {},
+    "Tripoli": {},
+    "Egypt Eyalet": {},
+    "Qajar Persia": {},
+    "Hyderabad": {},
+    "Mysore": {},
+    "Awadh": {},
+    "Rajputana": {},
+    "Sindh": {},
+    "Ahom Kingdom": {},
+    "Kandy": {},
+    "Aceh": {},
+    "Johor": {},
+    "Sulu": {},
+    "Ainu": {},
+    "Maori": {},
+    "Asante": {},
+    "Dahomey": {},
+    "Oyo Empire": {},
+    "Hausa States": {},
+    "Segu": {},
+    "Kong Empire": {},
+    "Mossi Kingdoms": {},
+    "Wadai": {},
+    "Sennar": {},
+    "Oromo": {},
+    "Kongo": {},
+    "Luba": {},
+    "Bunyoro": {},
+    "Rozvi Empire": {},
+    "Xhosa": {},
+    "Sakalava": {},
+    "Comanche": {},
+    "Mapuche": {}
   },
   "factions": {
     "faction-d0ffe3c23eb44900849bc3d116e72644": {
@@ -4188,8 +4226,8 @@
   },
   "script_variables": [],
   "tactical_player_unit_id": null,
-  "version": "v56",
-  "generated_at": "2026-12-27T18:40:27.360638",
+  "version": "v57",
+  "generated_at": "2026-12-31T23:46:38.122051",
   "date": {
     "day": 15,
     "month": 0,

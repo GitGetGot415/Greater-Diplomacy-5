@@ -3522,7 +3522,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "1st Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -3759,7 +3761,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "2nd Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -4149,7 +4153,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "3rd Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -5103,7 +5109,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "4th Infantry Division (1800)"
       }
     ],
     "building_queue": [],
@@ -6402,7 +6410,9 @@
         "order": {
           "type": "MOVE",
           "path": []
-        }
+        },
+        "naval_unit": false,
+        "custom_name": "5th Infantry Division (1800)"
       }
     ],
     "building_queue": [],

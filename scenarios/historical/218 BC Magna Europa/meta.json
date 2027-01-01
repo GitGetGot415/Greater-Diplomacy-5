@@ -5999,7 +5999,7 @@
   "script_variables": [],
   "tactical_player_unit_id": null,
   "version": "v57",
-  "generated_at": "2026-12-31T23:45:34.507136",
+  "generated_at": "2026-12-31T23:46:27.488135",
   "date": {
     "day": 15,
     "month": 0,
@@ -6092,6 +6092,5 @@
     "turn": 0,
     "events": []
   },
-  "unit_event_read_turns": {},
-  "conversation_colors": {}
+  "unit_event_read_turns": {}
 }

@@ -405,35 +405,29 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1941-12-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1941-12-15"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "United Kingdom"
+              "kind": "at_war",
+              "countries": ["United Kingdom"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Received Action",
-              "variable": "",
-              "operator": "FACTION_INVITE",
-              "value": "United Kingdom"
+              "kind": "received_action",
+              "country": "United Kingdom",
+              "proposal": "FACTION_INVITE"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "United Kingdom",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "Sure",
-              "ai_generate": false,
-              "send_up_to": false
+              "country": "United Kingdom"
             }
           ],
           "fire_once": true,
@@ -443,42 +437,34 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1941-12-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1941-12-15"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "United Kingdom"
+              "kind": "at_war",
+              "countries": ["United Kingdom"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Not In Faction",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_faction",
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Is Faction Leader",
-              "variable": "",
-              "operator": "==",
-              "value": "United Kingdom"
+              "kind": "faction_leader",
+              "country": "United Kingdom"
             }
           ],
           "actions": [
             {
-              "type": "Join Faction",
-              "target": "United Kingdom",
-              "unit_type": "",
+              "kind": "draft_diplomacy",
+              "request": "JOIN_FACTION_REQ",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "United Kingdom"
             }
           ],
           "fire_once": true,
@@ -596,21 +582,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1938-01-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1938-01-15"
             }
           ],
           "actions": [
             {
-              "type": "Offer Volunteer Divisions",
-              "target": "Spanish Empire",
-              "unit_type": "",
-              "message": "1",
-              "ai_generate": false,
-              "send_up_to": false
+              "kind": "offer_volunteers",
+              "quantity": 1,
+              "up_to_capacity": false,
+              "country": "Spanish Empire"
             }
           ],
           "fire_once": true,
@@ -620,27 +602,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "variable": "",
-              "operator": "TRADE",
-              "value": "Austria"
+              "kind": "received_action",
+              "country": "Austria",
+              "proposal": "TRADE"
             },
             {
               "chain": "AND",
-              "type": "Is AI Controlled",
-              "variable": "",
-              "operator": "==",
-              "value": "Austria"
+              "kind": "player_controlled",
+              "country": "Austria",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "Austria",
-              "unit_type": "",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "country": "Austria"
             }
           ],
           "fire_once": true,
@@ -650,28 +628,24 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1938-09-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1938-09-15"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Czechoslovakia"
+              "kind": "at_war",
+              "countries": ["Czechoslovakia"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Czechoslovakia",
-              "unit_type": "",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Czechoslovakia"
             }
           ],
           "fire_once": true,
@@ -681,44 +655,40 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1939-06-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1939-06-15"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Poland"
+              "kind": "at_war",
+              "countries": ["Poland"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Poland",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Poland"
             },
             {
-              "type": "Spawn Unit",
-              "target": "German Reich",
+              "kind": "add_units",
+              "provinces": [336, 356, 410],
               "unit_type": "Medium Tank IV",
-              "message": "336, 356, 410",
-              "ai_generate": true,
-              "send_up_to": false
+              "quantity": 1,
+              "must_control": true,
+              "country": "German Reich"
             },
             {
-              "type": "Spawn Unit",
-              "target": "German Reich",
+              "kind": "add_units",
+              "provinces": [410, 336, 356],
               "unit_type": "Armored Car VI",
-              "message": "410, 336, 356",
-              "ai_generate": true,
-              "send_up_to": false
+              "quantity": 1,
+              "must_control": true,
+              "country": "German Reich"
             }
           ],
           "fire_once": true,
@@ -728,28 +698,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1939-12-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1939-12-15"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Denmark"
+              "kind": "at_war",
+              "countries": ["Denmark"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Request Land",
-              "target": "Denmark",
-              "unit_type": "",
-              "message": "228",
-              "ai_generate": true,
-              "send_up_to": false
+              "kind": "request_land",
+              "provinces": [228],
+              "become_puppet": true,
+              "country": "Denmark"
             }
           ],
           "fire_once": true,
@@ -759,28 +724,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1939-02-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1939-02-15"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Lithuania"
+              "kind": "at_war",
+              "countries": ["Lithuania"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Request Land",
-              "target": "Lithuania",
-              "unit_type": "",
-              "message": "211",
-              "ai_generate": false,
-              "send_up_to": false
+              "kind": "request_land",
+              "provinces": [211],
+              "become_puppet": false,
+              "country": "Lithuania"
             }
           ],
           "fire_once": true,
@@ -790,44 +750,36 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1939-05-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1939-05-15"
             },
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": "<",
-                "date": "1939-06-15"
-              }
+              "kind": "date",
+              "operator": "<",
+              "date": "1939-06-15"
             },
             {
               "chain": "AND",
-              "type": "country_owns_province",
-              "rule_parameters": {
-                "country": "Lithuania",
-                "provinces": [211]
-              }
+              "kind": "owns_province",
+              "country": "Lithuania",
+              "provinces": [211]
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Lithuania"
+              "kind": "at_war",
+              "countries": ["Lithuania"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Lithuania",
-              "unit_type": "",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Lithuania"
             }
           ],
           "fire_once": true,
@@ -837,41 +789,35 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Variable",
+              "kind": "scenario_variable",
               "variable": "Vienna Award",
               "operator": "==",
               "value": "1"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Romania"
+              "kind": "at_war",
+              "countries": ["Romania"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Not In Faction",
-              "variable": "",
-              "operator": "==",
-              "value": "Romania"
+              "kind": "in_faction",
+              "country": "Romania",
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Is Faction Leader",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "faction_leader"
             }
           ],
           "actions": [
             {
-              "type": "Invite to Faction",
-              "target": "Romania",
-              "unit_type": "",
+              "kind": "draft_diplomacy",
+              "request": "FACTION_INVITE",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Romania"
             }
           ],
           "fire_once": true,
@@ -881,44 +827,36 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1940-02-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1940-02-15"
             },
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": "<",
-                "date": "1940-03-15"
-              }
+              "kind": "date",
+              "operator": "<",
+              "date": "1940-03-15"
             },
             {
               "chain": "AND",
-              "type": "country_owns_province",
-              "rule_parameters": {
-                "country": "Denmark",
-                "provinces": [228]
-              }
+              "kind": "owns_province",
+              "country": "Denmark",
+              "provinces": [228]
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Denmark"
+              "kind": "at_war",
+              "countries": ["Denmark"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Denmark",
-              "unit_type": "",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Denmark"
             }
           ],
           "fire_once": true,
@@ -928,53 +866,48 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1940-01-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1940-01-15"
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Luxembourg",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Luxembourg"
             },
             {
-              "type": "Declare War",
-              "target": "Belgium",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Belgium"
             },
             {
-              "type": "Declare War",
-              "target": "Netherlands",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Netherlands"
             },
             {
-              "type": "Spawn Unit",
-              "target": "German Reich",
+              "kind": "add_units",
+              "provinces": [339, 397, 326, 336, 468, 508, 509, 410],
               "unit_type": "Medium Tank IV",
-              "message": "339, 397, 326, 336, 468, 508, 509, 410",
-              "ai_generate": true,
-              "send_up_to": false
+              "quantity": 1,
+              "must_control": true,
+              "country": "German Reich"
             },
             {
-              "type": "Spawn Unit",
-              "target": "German Reich",
+              "kind": "add_units",
+              "provinces": [339, 397, 326, 468, 508, 336, 509, 410],
               "unit_type": "Armored Car VI",
-              "message": "339, 397, 326, 468, 508, 336, 509, 410",
-              "ai_generate": true,
-              "send_up_to": false
+              "quantity": 1,
+              "must_control": true,
+              "country": "German Reich"
             }
           ],
           "fire_once": true,
@@ -984,37 +917,35 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1940-06-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1940-06-15"
             }
           ],
           "actions": [
             {
-              "type": "Spawn Unit",
-              "target": "German Reich",
+              "kind": "add_units",
+              "provinces": [339, 326, 336, 397, 410, 356],
               "unit_type": "Monoplane Bomber III",
-              "message": "339, 326, 336, 397, 410, 356",
-              "ai_generate": true,
-              "send_up_to": false
+              "quantity": 1,
+              "must_control": true,
+              "country": "German Reich"
             },
             {
-              "type": "Spawn Unit",
-              "target": "German Reich",
+              "kind": "add_units",
+              "provinces": [339, 397, 326, 336, 356, 410],
               "unit_type": "Monoplane Fighter III",
-              "message": "339, 397, 326, 336, 356, 410",
-              "ai_generate": true,
-              "send_up_to": false
+              "quantity": 1,
+              "must_control": true,
+              "country": "German Reich"
             },
             {
-              "type": "Spawn Unit",
-              "target": "German Reich",
+              "kind": "add_units",
+              "provinces": [397, 339, 326, 336, 356, 410],
               "unit_type": "Armored Car VI",
-              "message": "397, 339, 326, 336, 356, 410",
-              "ai_generate": true,
-              "send_up_to": false
+              "quantity": 1,
+              "must_control": true,
+              "country": "German Reich"
             }
           ],
           "fire_once": true,
@@ -1024,19 +955,16 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Turn Number",
-              "variable": "",
+              "kind": "turn",
               "operator": "==",
-              "value": "1"
+              "turn": 1
             }
           ],
           "actions": [
             {
-              "type": "queue_building",
-              "rule_parameters": {
-                "provinces": [326, 339, 397],
-                "building": "Factory Lvl 2"
-              }
+              "kind": "queue_building",
+              "provinces": [326, 339, 397],
+              "building": "Factory Lvl 2"
             }
           ],
           "fire_once": true,
@@ -1046,26 +974,21 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "variable": "",
-              "operator": "==",
-              "value": "Czechoslovakia"
+              "kind": "country_exists",
+              "countries": ["Czechoslovakia"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "grant_resources",
-              "rule_parameters": {
-                "resource": "manpower",
-                "quantity": 200000
-              }
+              "kind": "grant_resources",
+              "resource": "manpower",
+              "quantity": 200000
             },
             {
-              "type": "grant_resources",
-              "rule_parameters": {
-                "resource": "materials",
-                "quantity": 100000
-              }
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 100000
             }
           ],
           "fire_once": true,
@@ -1075,20 +998,16 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1941-01-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1941-01-15"
             }
           ],
           "actions": [
             {
-              "type": "grant_resources",
-              "rule_parameters": {
-                "resource": "materials",
-                "quantity": 100000
-              }
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 100000
             }
           ],
           "fire_once": true,
@@ -1098,27 +1017,24 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Variable",
+              "kind": "scenario_variable",
               "variable": "Vienna Award",
               "operator": "==",
               "value": "1"
             },
             {
               "chain": "AND",
-              "type": "Received Action",
-              "variable": "",
-              "operator": "JOIN_FACTION_REQ",
-              "value": "Romania"
+              "kind": "received_action",
+              "country": "Romania",
+              "proposal": "JOIN_FACTION_REQ"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "Romania",
-              "unit_type": "",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "country": "Romania"
             }
           ],
           "fire_once": true,
@@ -1128,67 +1044,60 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1941-05-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1941-05-15"
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Soviet Union",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Soviet Union"
             },
             {
-              "type": "Spawn Unit",
-              "target": "German Reich",
+              "kind": "add_units",
+              "provinces": [231, 268, 304, 411, 412, 349, 356, 269, 399, 274],
               "unit_type": "Medium Tank IV",
-              "message": "231, 268, 304, 411, 412, 349, 356, 269, 399, 274",
-              "ai_generate": true,
-              "send_up_to": false
+              "quantity": 1,
+              "must_control": true,
+              "country": "German Reich"
             },
             {
-              "type": "Spawn Unit",
-              "target": "German Reich",
+              "kind": "add_units",
+              "provinces": [268, 304, 356, 274, 412, 411, 349, 399, 269, 231],
               "unit_type": "Armored Car VI",
-              "message": "268, 304, 356, 274, 412, 411, 349, 399, 269, 231",
-              "ai_generate": true,
-              "send_up_to": false
+              "quantity": 1,
+              "must_control": true,
+              "country": "German Reich"
             },
             {
-              "type": "Spawn Unit",
-              "target": "German Reich",
+              "kind": "add_units",
+              "provinces": [268, 304, 356, 274, 412, 411, 349, 399, 269, 231],
               "unit_type": "Armored Car VI",
-              "message": "268, 304, 356, 274, 412, 411, 349, 399, 269, 231",
-              "ai_generate": true,
-              "send_up_to": false
+              "quantity": 1,
+              "must_control": true,
+              "country": "German Reich"
             },
             {
-              "type": "Spawn Unit",
-              "target": "German Reich",
+              "kind": "add_units",
+              "provinces": [268, 304, 356, 274, 412, 411, 349, 399, 269, 231],
               "unit_type": "Light Tank VI",
-              "message": "268, 304, 356, 274, 412, 411, 349, 399, 269, 231",
-              "ai_generate": true,
-              "send_up_to": false
+              "quantity": 1,
+              "must_control": true,
+              "country": "German Reich"
             },
             {
-              "type": "grant_resources",
-              "rule_parameters": {
-                "resource": "materials",
-                "quantity": 100000
-              }
+              "kind": "grant_resources",
+              "resource": "materials",
+              "quantity": 100000
             },
             {
-              "type": "grant_resources",
-              "rule_parameters": {
-                "resource": "fuel",
-                "quantity": 100000
-              }
+              "kind": "grant_resources",
+              "resource": "fuel",
+              "quantity": 100000
             }
           ],
           "fire_once": true,
@@ -1347,28 +1256,22 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1938-01-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1938-01-15"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "German Reich"
+              "kind": "at_war",
+              "countries": ["German Reich"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Send Trade Deal",
-              "target": "German Reich",
-              "unit_type": "",
-              "message": "509, 539, 560, 561, 581, 596, 601",
-              "ai_generate": false,
-              "send_up_to": false
+              "kind": "offer_land",
+              "provinces": [509, 539, 560, 561, 581, 596, 601],
+              "country": "German Reich"
             }
           ],
           "fire_once": true,
@@ -1648,21 +1551,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1938-01-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1938-01-15"
             }
           ],
           "actions": [
             {
-              "type": "Offer Volunteer Divisions",
-              "target": "Spain",
-              "unit_type": "",
-              "message": "1",
-              "ai_generate": false,
-              "send_up_to": false
+              "kind": "offer_volunteers",
+              "quantity": 1,
+              "up_to_capacity": false,
+              "country": "Spain"
             }
           ],
           "fire_once": true,
@@ -1672,28 +1571,24 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Poland"
+              "kind": "at_war",
+              "countries": ["Poland"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "countries_at_war",
-              "rule_parameters": {
-                "country": "German Reich",
-                "enemy": "Poland"
-              }
+              "kind": "at_war",
+              "country": "German Reich",
+              "countries": ["Poland"]
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Poland",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Poland"
             }
           ],
           "fire_once": true,
@@ -1703,58 +1598,50 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1940-01-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1940-01-15"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Lithuania"
+              "kind": "at_war",
+              "countries": ["Lithuania"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Latvia"
+              "kind": "at_war",
+              "countries": ["Latvia"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Estonia"
+              "kind": "at_war",
+              "countries": ["Estonia"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Lithuania",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Lithuania"
             },
             {
-              "type": "Declare War",
-              "target": "Latvia",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Latvia"
             },
             {
-              "type": "Declare War",
-              "target": "Estonia",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Estonia"
             }
           ],
           "fire_once": true,
@@ -1764,28 +1651,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1939-09-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1939-09-15"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Finland"
+              "kind": "at_war",
+              "countries": ["Finland"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Request Land",
-              "target": "Finland",
-              "unit_type": "",
-              "message": "84",
-              "ai_generate": false,
-              "send_up_to": false
+              "kind": "request_land",
+              "provinces": [84],
+              "become_puppet": false,
+              "country": "Finland"
             }
           ],
           "fire_once": true,
@@ -1795,44 +1677,36 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1939-11-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1939-11-15"
             },
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": "<",
-                "date": "1939-12-15"
-              }
+              "kind": "date",
+              "operator": "<",
+              "date": "1939-12-15"
             },
             {
               "chain": "AND",
-              "type": "country_owns_province",
-              "rule_parameters": {
-                "country": "Finland",
-                "provinces": [84]
-              }
+              "kind": "owns_province",
+              "country": "Finland",
+              "provinces": [84]
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Finland"
+              "kind": "at_war",
+              "countries": ["Finland"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Finland",
-              "unit_type": "",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Finland"
             }
           ],
           "fire_once": true,
@@ -1842,28 +1716,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1940-05-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1940-05-15"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Romania"
+              "kind": "at_war",
+              "countries": ["Romania"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Request Land",
-              "target": "Romania",
-              "unit_type": "",
-              "message": "536, 577",
-              "ai_generate": false,
-              "send_up_to": false
+              "kind": "request_land",
+              "provinces": [536, 577],
+              "become_puppet": false,
+              "country": "Romania"
             }
           ],
           "fire_once": true,
@@ -1873,44 +1742,36 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1940-07-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1940-07-15"
             },
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": "<",
-                "date": "1940-08-15"
-              }
+              "kind": "date",
+              "operator": "<",
+              "date": "1940-08-15"
             },
             {
               "chain": "AND",
-              "type": "country_owns_province",
-              "rule_parameters": {
-                "country": "Romania",
-                "provinces": [536, 577]
-              }
+              "kind": "owns_province",
+              "country": "Romania",
+              "provinces": [536, 577]
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Romania"
+              "kind": "at_war",
+              "countries": ["Romania"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Romania",
-              "unit_type": "",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Romania"
             }
           ],
           "fire_once": true,
@@ -2025,28 +1886,24 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Czechoslovakia"
+              "kind": "at_war",
+              "countries": ["Czechoslovakia"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "countries_at_war",
-              "rule_parameters": {
-                "country": "German Reich",
-                "enemy": "Czechoslovakia"
-              }
+              "kind": "at_war",
+              "country": "German Reich",
+              "countries": ["Czechoslovakia"]
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Czechoslovakia",
-              "unit_type": "",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Czechoslovakia"
             }
           ],
           "fire_once": true,
@@ -2056,28 +1913,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1940-07-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1940-07-15"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Romania"
+              "kind": "at_war",
+              "countries": ["Romania"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Request Land",
-              "target": "Romania",
-              "unit_type": "Supported Rifle Infantry III",
-              "message": "555, 526, 570",
-              "ai_generate": false,
-              "send_up_to": false
+              "kind": "request_land",
+              "provinces": [555, 526, 570],
+              "become_puppet": false,
+              "country": "Romania"
             }
           ],
           "fire_once": true,
@@ -2087,44 +1939,36 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1940-10-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1940-10-15"
             },
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": "<",
-                "date": "1940-11-15"
-              }
+              "kind": "date",
+              "operator": "<",
+              "date": "1940-11-15"
             },
             {
               "chain": "AND",
-              "type": "country_owns_province",
-              "rule_parameters": {
-                "country": "Romania",
-                "provinces": [526, 555, 570]
-              }
+              "kind": "owns_province",
+              "country": "Romania",
+              "provinces": [526, 555, 570]
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Romania"
+              "kind": "at_war",
+              "countries": ["Romania"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Romania",
-              "unit_type": "",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Romania"
             }
           ],
           "fire_once": true,
@@ -2134,27 +1978,22 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Occupying Tile",
-              "variable": "",
-              "operator": "==",
-              "value": "526, 555, 570"
+              "kind": "owns_province",
+              "provinces": [526, 555, 570]
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Romania"
+              "kind": "at_war",
+              "countries": ["Romania"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Set Variable",
-              "target": "Vienna Award",
-              "unit_type": "Set",
-              "message": "1",
-              "ai_generate": false,
-              "send_up_to": false
+              "kind": "modify_variable",
+              "variable": "Vienna Award",
+              "operation": "Set",
+              "value": "1"
             }
           ],
           "fire_once": true,
@@ -2270,21 +2109,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1938-01-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1938-01-15"
             }
           ],
           "actions": [
             {
-              "type": "Offer Volunteer Divisions",
-              "target": "Spanish Empire",
-              "unit_type": "",
-              "message": "1",
-              "ai_generate": false,
-              "send_up_to": false
+              "kind": "offer_volunteers",
+              "quantity": 1,
+              "up_to_capacity": false,
+              "country": "Spanish Empire"
             }
           ],
           "fire_once": true,
@@ -2294,28 +2129,24 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1939-03-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1939-03-15"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Albania"
+              "kind": "at_war",
+              "countries": ["Albania"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Albania",
-              "unit_type": "",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Albania"
             }
           ],
           "fire_once": true,
@@ -2428,28 +2259,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1940-07-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1940-07-15"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Romania"
+              "kind": "at_war",
+              "countries": ["Romania"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Request Land",
-              "target": "Romania",
-              "unit_type": "",
-              "message": "669",
-              "ai_generate": false,
-              "send_up_to": false
+              "kind": "request_land",
+              "provinces": [669],
+              "become_puppet": false,
+              "country": "Romania"
             }
           ],
           "fire_once": true,
@@ -2459,44 +2285,36 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1940-10-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1940-10-15"
             },
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": "<",
-                "date": "1940-11-15"
-              }
+              "kind": "date",
+              "operator": "<",
+              "date": "1940-11-15"
             },
             {
               "chain": "AND",
-              "type": "country_owns_province",
-              "rule_parameters": {
-                "country": "Romania",
-                "provinces": [669]
-              }
+              "kind": "owns_province",
+              "country": "Romania",
+              "provinces": [669]
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "Romania"
+              "kind": "at_war",
+              "countries": ["Romania"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Romania",
-              "unit_type": "",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Romania"
             }
           ],
           "fire_once": true,
@@ -2607,36 +2425,28 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1940-07-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1940-07-15"
             },
             {
               "chain": "AND",
-              "type": "received_land_request",
-              "rule_parameters": {
-                "country": "Hungary",
-                "provinces": [526, 555, 570]
-              }
+              "kind": "received_land_request",
+              "country": "Hungary",
+              "provinces": [526, 555, 570]
             },
             {
               "chain": "AND",
-              "type": "Not In Faction",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_faction",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "Hungary",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "country": "Hungary"
             }
           ],
           "fire_once": true,
@@ -2646,37 +2456,31 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Variable",
+              "kind": "scenario_variable",
               "variable": "Vienna Award",
               "operator": "==",
               "value": "1"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "German Reich"
+              "kind": "at_war",
+              "countries": ["German Reich"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Is In Faction",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_faction"
             },
             {
               "chain": "AND",
-              "type": "Not In Faction With",
-              "variable": "",
-              "operator": "==",
-              "value": "German Reich"
+              "kind": "in_faction_with",
+              "countries": ["German Reich"],
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "leave_faction",
-              "rule_parameters": {}
+              "kind": "leave_faction"
             }
           ],
           "fire_once": true,
@@ -2686,27 +2490,24 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Variable",
+              "kind": "scenario_variable",
               "variable": "Vienna Award",
               "operator": "==",
               "value": "1"
             },
             {
               "chain": "AND",
-              "type": "Received Action",
-              "variable": "",
-              "operator": "FACTION_INVITE",
-              "value": "German Reich"
+              "kind": "received_action",
+              "country": "German Reich",
+              "proposal": "FACTION_INVITE"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "German Reich",
-              "unit_type": "",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "country": "German Reich"
             }
           ],
           "fire_once": true,
@@ -2716,36 +2517,28 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1940-05-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1940-05-15"
             },
             {
               "chain": "AND",
-              "type": "received_land_request",
-              "rule_parameters": {
-                "country": "Soviet Union",
-                "provinces": [536, 577]
-              }
+              "kind": "received_land_request",
+              "country": "Soviet Union",
+              "provinces": [536, 577]
             },
             {
               "chain": "AND",
-              "type": "Not In Faction",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_faction",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "Soviet Union",
-              "unit_type": "",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "country": "Soviet Union"
             }
           ],
           "fire_once": true,
@@ -2755,36 +2548,28 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1940-07-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1940-07-15"
             },
             {
               "chain": "AND",
-              "type": "received_land_request",
-              "rule_parameters": {
-                "country": "Bulgaria",
-                "provinces": [669]
-              }
+              "kind": "received_land_request",
+              "country": "Bulgaria",
+              "provinces": [669]
             },
             {
               "chain": "AND",
-              "type": "Not In Faction",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_faction",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "Bulgaria",
-              "unit_type": "",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "country": "Bulgaria"
             }
           ],
           "fire_once": true,
@@ -2794,41 +2579,35 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Variable",
+              "kind": "scenario_variable",
               "variable": "Vienna Award",
               "operator": "==",
               "value": "1"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "German Reich"
+              "kind": "at_war",
+              "countries": ["German Reich"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Not In Faction",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_faction",
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Is Faction Leader",
-              "variable": "",
-              "operator": "==",
-              "value": "German Reich"
+              "kind": "faction_leader",
+              "country": "German Reich"
             }
           ],
           "actions": [
             {
-              "type": "Join Faction",
-              "target": "German Reich",
-              "unit_type": "",
+              "kind": "draft_diplomacy",
+              "request": "JOIN_FACTION_REQ",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "German Reich"
             }
           ],
           "fire_once": true,
@@ -2941,20 +2720,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "variable": "",
-              "operator": "SEND_VOLUNTEERS",
-              "value": "Soviet Union"
+              "kind": "received_action",
+              "country": "Soviet Union",
+              "proposal": "SEND_VOLUNTEERS"
             }
           ],
           "actions": [
             {
-              "type": "Accept Volunteer Divisions",
-              "target": "Soviet Union",
-              "unit_type": "",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "proposal": "SEND_VOLUNTEERS",
+              "country": "Soviet Union"
             }
           ],
           "fire_once": true,
@@ -4250,42 +4027,34 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1941-12-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1941-12-15"
             },
             {
               "chain": "AND",
-              "type": "At Peace With",
-              "variable": "",
-              "operator": "==",
-              "value": "United States of America"
+              "kind": "at_war",
+              "countries": ["United States of America"],
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Not In Faction",
-              "variable": "",
-              "operator": "==",
-              "value": "United States of America"
+              "kind": "in_faction",
+              "country": "United States of America",
+              "negate": true
             },
             {
               "chain": "AND",
-              "type": "Is Faction Leader",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "faction_leader"
             }
           ],
           "actions": [
             {
-              "type": "Invite to Faction",
-              "target": "United States of America",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "FACTION_INVITE",
               "message": "Would you like to join us?",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "United States of America"
             }
           ],
           "fire_once": true,
@@ -4295,28 +4064,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1941-12-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1941-12-15"
             },
             {
               "chain": "AND",
-              "type": "Received Action",
-              "variable": "",
-              "operator": "JOIN_FACTION_REQ",
-              "value": "United States of America"
+              "kind": "received_action",
+              "country": "United States of America",
+              "proposal": "JOIN_FACTION_REQ"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "United States of America",
-              "unit_type": "",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "country": "United States of America"
             }
           ],
           "fire_once": true,
@@ -4442,69 +4206,63 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1941-11-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1941-11-15"
             }
           ],
           "actions": [
             {
-              "type": "Declare War",
-              "target": "Philippines",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Philippines"
             },
             {
-              "type": "Declare War",
-              "target": "French Indochina",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "French Indochina"
             },
             {
-              "type": "Declare War",
-              "target": "British Raj",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "WAR_DECLARATION",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "British Raj"
             },
             {
-              "type": "Invite to Faction",
-              "target": "Thailand",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "draft_diplomacy",
+              "request": "FACTION_INVITE",
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "ai_message": false,
+              "country": "Thailand"
             },
             {
-              "type": "Spawn Unit",
-              "target": "Japan",
+              "kind": "add_units",
+              "provinces": [1066, 1166, 1039, 1319, 1250, 1409],
               "unit_type": "Armored Car VI",
-              "message": "1066, 1166, 1039, 1319, 1250, 1409",
-              "ai_generate": true,
-              "send_up_to": false
+              "quantity": 1,
+              "must_control": true,
+              "country": "Japan"
             },
             {
-              "type": "Spawn Unit",
-              "target": "Japan",
+              "kind": "add_units",
+              "provinces": [1250, 1409, 1319, 1166, 1066, 1039],
               "unit_type": "Monoplane Bomber III",
-              "message": "1250, 1409, 1319, 1166, 1066, 1039",
-              "ai_generate": true,
-              "send_up_to": false
+              "quantity": 1,
+              "must_control": true,
+              "country": "Japan"
             },
             {
-              "type": "Spawn Unit",
-              "target": "Japan",
+              "kind": "add_units",
+              "provinces": [1250, 1066, 1166, 1039, 1319, 1409],
               "unit_type": "Monoplane Fighter III",
-              "message": "1250, 1066, 1166, 1039, 1319, 1409",
-              "ai_generate": true,
-              "send_up_to": false
+              "quantity": 1,
+              "must_control": true,
+              "country": "Japan"
             }
           ],
           "fire_once": true,
@@ -5537,63 +5295,47 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1939-12-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1939-12-15"
             },
             {
               "chain": "AND",
-              "type": "received_land_request",
-              "rule_parameters": {
-                "country": "German Reich",
-                "provinces": [228],
-                "become_puppet": true
-              }
+              "kind": "received_land_request",
+              "country": "German Reich",
+              "provinces": [228],
+              "become_puppet": true
             },
             {
               "chain": "AND",
-              "type": "Not In Faction",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_faction",
+              "negate": true
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "German Reich",
-              "unit_type": "",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "country": "German Reich"
             },
             {
-              "type": "transfer_puppet",
-              "rule_parameters": {
-                "country": "Greenland",
-                "new_master": "United States of America"
-              }
+              "kind": "transfer_puppet",
+              "country": "Greenland",
+              "new_master": "United States of America"
             },
             {
-              "type": "release_as_neutral",
-              "rule_parameters": {
-                "country": "Greenland"
-              }
+              "kind": "release_as_neutral",
+              "country": "Greenland"
             },
             {
-              "type": "transfer_puppet",
-              "rule_parameters": {
-                "country": "Iceland",
-                "new_master": "United Kingdom"
-              }
+              "kind": "transfer_puppet",
+              "country": "Iceland",
+              "new_master": "United Kingdom"
             },
             {
-              "type": "release_as_neutral",
-              "rule_parameters": {
-                "country": "Iceland"
-              }
+              "kind": "release_as_neutral",
+              "country": "Iceland"
             }
           ],
           "fire_once": true,
@@ -5603,45 +5345,31 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Is Puppet",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "is_puppet"
             },
             {
               "chain": "OR",
-              "type": "Is At War",
-              "variable": "",
-              "operator": "==",
-              "value": ""
+              "kind": "in_any_war"
             }
           ],
           "actions": [
             {
-              "type": "transfer_puppet",
-              "rule_parameters": {
-                "country": "Greenland",
-                "new_master": "United States of America"
-              }
+              "kind": "transfer_puppet",
+              "country": "Greenland",
+              "new_master": "United States of America"
             },
             {
-              "type": "release_as_neutral",
-              "rule_parameters": {
-                "country": "Greenland"
-              }
+              "kind": "release_as_neutral",
+              "country": "Greenland"
             },
             {
-              "type": "transfer_puppet",
-              "rule_parameters": {
-                "country": "Iceland",
-                "new_master": "United Kingdom"
-              }
+              "kind": "transfer_puppet",
+              "country": "Iceland",
+              "new_master": "United Kingdom"
             },
             {
-              "type": "release_as_neutral",
-              "rule_parameters": {
-                "country": "Iceland"
-              }
+              "kind": "release_as_neutral",
+              "country": "Iceland"
             }
           ],
           "fire_once": true,
@@ -5752,29 +5480,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1939-09-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1939-09-15"
             },
             {
               "chain": "AND",
-              "type": "received_land_request",
-              "rule_parameters": {
-                "country": "Soviet Union",
-                "provinces": [84]
-              }
+              "kind": "received_land_request",
+              "country": "Soviet Union",
+              "provinces": [84]
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "Soviet Union",
-              "unit_type": "",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "country": "Soviet Union"
             }
           ],
           "fire_once": true,
@@ -6083,29 +5805,23 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "date",
-              "rule_parameters": {
-                "operator": ">=",
-                "date": "1939-02-15"
-              }
+              "kind": "date",
+              "operator": ">=",
+              "date": "1939-02-15"
             },
             {
               "chain": "AND",
-              "type": "received_land_request",
-              "rule_parameters": {
-                "country": "German Reich",
-                "provinces": [211]
-              }
+              "kind": "received_land_request",
+              "country": "German Reich",
+              "provinces": [211]
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "German Reich",
-              "unit_type": "",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "country": "German Reich"
             }
           ],
           "fire_once": true,
@@ -8327,20 +8043,17 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "variable": "",
-              "operator": "FACTION_INVITE",
-              "value": "Japan"
+              "kind": "received_action",
+              "country": "Japan",
+              "proposal": "FACTION_INVITE"
             }
           ],
           "actions": [
             {
-              "type": "Accept Proposal",
-              "target": "Japan",
-              "unit_type": "Supported Rifle Infantry III",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "country": "Japan"
             }
           ],
           "fire_once": true,
@@ -16113,20 +15826,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "variable": "",
-              "operator": "SEND_VOLUNTEERS",
-              "value": "German Reich"
+              "kind": "received_action",
+              "country": "German Reich",
+              "proposal": "SEND_VOLUNTEERS"
             }
           ],
           "actions": [
             {
-              "type": "Accept Volunteer Divisions",
-              "target": "German Reich",
-              "unit_type": "",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "proposal": "SEND_VOLUNTEERS",
+              "country": "German Reich"
             }
           ],
           "fire_once": true,
@@ -16136,20 +15847,18 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Received Action",
-              "variable": "",
-              "operator": "SEND_VOLUNTEERS",
-              "value": "Italy"
+              "kind": "received_action",
+              "country": "Italy",
+              "proposal": "SEND_VOLUNTEERS"
             }
           ],
           "actions": [
             {
-              "type": "Accept Volunteer Divisions",
-              "target": "Italy",
-              "unit_type": "",
+              "kind": "answer_proposal",
+              "accept": true,
               "message": "",
-              "ai_generate": false,
-              "send_up_to": false
+              "proposal": "SEND_VOLUNTEERS",
+              "country": "Italy"
             }
           ],
           "fire_once": true,
@@ -16159,20 +15868,16 @@
           "conditions": [
             {
               "chain": "AND",
-              "type": "Country Doesn't Exist",
-              "variable": "",
-              "operator": "==",
+              "kind": "country_exists",
+              "countries": ["Spain"],
+              "negate": true
+            }
+          ],
+          "actions": [
+            {
+              "kind": "edit_name",
+              "name_type": "name",
               "value": "Spain"
-            }
-          ],
-          "actions": [
-            {
-              "type": "Edit Name",
-              "target": "None",
-              "unit_type": "",
-              "message": "Spain",
-              "ai_generate": false,
-              "send_up_to": false
             }
           ],
           "fire_once": true,
@@ -25451,7 +25156,7 @@
   ],
   "tactical_player_unit_id": null,
   "version": "v57",
-  "generated_at": "2026-12-28T20:10:32.336133",
+  "generated_at": "2026-12-31T23:46:13.301340",
   "date": {
     "day": 15,
     "month": 0,
@@ -25665,6 +25370,5 @@
     "turn": 0,
     "events": []
   },
-  "unit_event_read_turns": {},
-  "conversation_colors": {}
+  "unit_event_read_turns": {}
 }
