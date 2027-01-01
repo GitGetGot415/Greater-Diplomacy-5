@@ -50,6 +50,10 @@ ALBUM_COVER_BOTTOM_MARGIN = 10
 MUSIC_LEFT_PANE_W = (ALBUM_MARGIN + ALBUM_COLUMNS * ALBUM_TILE_SIZE[0] + (ALBUM_COLUMNS - 1) * ALBUM_GAP
                      + ALBUM_GAP + MUSIC_SCROLLBAR_WIDTH + 5)
 song_y = 32
+# The scrolling lists start below the fixed top bar.
+ALBUM_LIST_TOP = 120
+TRACK_LIST_TOP = 200
+TRACK_LIST_X = MUSIC_LEFT_PANE_W + 20
 TRACK_SHUFFLE_TOGGLE_SIZE = (26, 26)
 TRACK_SHUFFLE_TOGGLE_GAP = 4
 TRACK_ALBUM_HEADER_HEIGHT = 32
@@ -236,292 +240,225 @@ class Music_Player(ScrollPanes, Screen):
 
     def refresh_ui(self):
         self.elements = []
+        self.pane("album").content_rect = pygame.Rect(0, ALBUM_LIST_TOP, MUSIC_LEFT_PANE_W, c.SCREEN_HEIGHT - ALBUM_LIST_TOP)
+        self.pane("track").content_rect = pygame.Rect(MUSIC_LEFT_PANE_W, TRACK_LIST_TOP, MUSIC_RIGHT_PANE_X - MUSIC_LEFT_PANE_W, c.SCREEN_HEIGHT - TRACK_LIST_TOP)
+        self._add_albums()
+        self._add_tracks()
+        # The fixed controls draw over the two scrolling lists.
+        self.elements.append(ScreenLayer(self, "draw_top_bar"))
+        self.elements.append(make_back_button(self.exit_screen))
+        self._add_playback_controls()
+        self._add_audio_controls()
+        self._add_starting_song_controls()
+        if self.preview:
+            self._lock_preview_controls()
 
-        self.pane("album").content_rect = pygame.Rect(0, 120, MUSIC_LEFT_PANE_W, c.SCREEN_HEIGHT - 120)
-        self.pane("track").content_rect = pygame.Rect(MUSIC_LEFT_PANE_W, 200, MUSIC_RIGHT_PANE_X - MUSIC_LEFT_PANE_W, c.SCREEN_HEIGHT - 200)
+    def _add_pane_button(self, pane, button):
+        """Add a button of a scrolling list. It gets clicks only below the fixed bar."""
+        top = self.pane(pane).content_rect.top
+        button.click_guard = lambda: pygame.mouse.get_pos()[1] >= top
+        button.pane = pane
+        self.elements.append(button)
+        return button
 
-        # --- 1. Left Column: Albums (Scrolling) ---
-        # Room above the first row so the delete buttons are not cut off.
-        y_offset = 120 + ALBUM_DELETE_OVERHANG + self.pane("album").value
-        album_content_h = ALBUM_DELETE_OVERHANG
-        
-        albums = self.album_display_order()
-        # A row has ALBUM_COLUMNS slots. Each slot holds one cover tile, or a
-        # stack of up to ALBUM_MAX_TEXT_STACK tiles without a cover.
-        slot_heights = [0] * ALBUM_COLUMNS
-        column = -1
-        text_stack = 0
-        slot_buttons = [[] for _ in range(ALBUM_COLUMNS)]
+    def _add_delete_button(self, button, position, size, callback):
+        """Put an X on a list button. Clicks on the X do not reach the button below it."""
+        delete = self._add_pane_button(button.pane, Button(*position, size, "red", "X", callback, font_preset="tiny"))
+        delete.apply_state(enabled=not self.preview, color="red")
+        guard = button.click_guard
+        button.hover_blocker = delete
+        button.click_guard = lambda: not delete.rect.collidepoint(pygame.mouse.get_pos()) and guard()
+
+    def _album_cover(self, album):
+        """The first picture in the album's folder that loads, or None."""
+        folder = self.album_directory(album)
+        if folder is None or not os.path.exists(folder):
+            return None
+        for file in os.listdir(folder):
+            if file.lower().endswith((".png", ".jpg", ".jpeg")):
+                try:
+                    picture = pygame.image.load(os.path.join(folder, file)).convert_alpha()
+                    return pygame.transform.smoothscale(picture, ALBUM_COVER_SIZE)
+                except (pygame.error, OSError) as error:
+                    print(f"[ERROR] Could not load icon {file} for {album}: {error}")
+        return None
+
+    def _add_album_tile(self, album, cover):
+        """Add one album, or the new-album tile for None. The caller positions it."""
+        if album is None:
+            tile = Button(0, 0, ALBUM_TEXT_TILE_SIZE, "blue", NEW_ALBUM_LABEL, self.start_new_album)
+        else:
+            tile = Button(0, 0, ALBUM_TILE_SIZE if cover else ALBUM_TEXT_TILE_SIZE,
+                          "green" if album in self.active_albums else "grey", album,
+                          lambda: self.toggle_album(album), image=cover, layout="vertical" if cover else "horizontal")
+        tile.fit_text = True
+        tile.image_bottom_margin = ALBUM_COVER_BOTTOM_MARGIN
+        tile.sound_kind = "select_category"
+        self._add_pane_button("album", tile)
+        if album is not None and queries.is_deletable_album(album):
+            # Sticks out of the tile's top-right corner.
+            self._add_delete_button(tile, (tile.rect.right - ALBUM_DELETE_BUTTON_SIZE[0] + ALBUM_DELETE_OVERHANG,
+                                           tile.rect.y - ALBUM_DELETE_OVERHANG),
+                                    ALBUM_DELETE_BUTTON_SIZE, lambda: self.start_delete_album(album))
+        return tile
+
+    def _add_albums(self):
+        """Lay the album tiles out in rows of ALBUM_COLUMNS slots.
+
+        A slot holds one tile with a cover, or a stack of up to ALBUM_MAX_TEXT_STACK tiles without one.
+        """
+        rows = []
         # None stands for the new-album tile, which always comes last.
-        tiles = albums + [None]
-        for album in tiles:
-            is_active = album is not None and album in self.active_albums
-            color = "green" if is_active else "grey"
-            
-            # --- IMPROVED COVER ART SEARCH ---
-            icon_img = None
-            album_dir = None if album is None else self.album_directory(album)
-            
-            if album_dir is not None and os.path.exists(album_dir):
-                # Search the album folder for ANY valid image file to use as the cover art
-                for file in os.listdir(album_dir):
-                    if file.lower().endswith(('.png', '.jpg', '.jpeg')):
-                        try:
-                            icon_path = os.path.join(album_dir, file)
-                            raw_img = pygame.image.load(icon_path).convert_alpha()
-                            icon_img = pygame.transform.smoothscale(raw_img, ALBUM_COVER_SIZE)
-                            break # Found an image, stop searching
-                        except (pygame.error, OSError) as e:
-                            print(f"[ERROR] Could not load icon {file} for {album}: {e}")
-            
-            # Only registers a click (sound included) when below the clipping header!
-            album_cb = self.start_new_album if album is None else (lambda a=album: self.toggle_album(a))
-            album_guard = lambda: pygame.mouse.get_pos()[1] >= 120
-
-            if icon_img is None and text_stack and text_stack < ALBUM_MAX_TEXT_STACK:
-                # Directly under the previous tile, which has no cover either.
-                text_stack += 1
+        for album in [*self.album_display_order(), None]:
+            cover = None if album is None else self._album_cover(album)
+            tile = self._add_album_tile(album, cover)
+            slot = rows[-1][-1] if rows else None
+            if cover is None and slot and slot[0].image is None and len(slot) < ALBUM_MAX_TEXT_STACK:
+                slot.append(tile)
+            elif rows and len(rows[-1]) < ALBUM_COLUMNS:
+                rows[-1].append([tile])
             else:
-                column += 1
-                if column == ALBUM_COLUMNS:
-                    y_offset += max(slot_heights)
-                    album_content_h += max(slot_heights)
-                    slot_heights = [0] * ALBUM_COLUMNS
-                    slot_buttons = [[] for _ in range(ALBUM_COLUMNS)]
-                    column = 0
-                text_stack = 0 if icon_img else 1
-            tile_x = ALBUM_MARGIN + column * (ALBUM_TILE_SIZE[0] + ALBUM_GAP)
-            tile_y = y_offset + slot_heights[column]
-            if icon_img:
-                btn = Button(tile_x, tile_y, ALBUM_TILE_SIZE, color, album,
-                             album_cb, image=icon_img, show_text=True, layout="vertical")
-            elif album is None:
-                btn = Button(tile_x, tile_y, ALBUM_TEXT_TILE_SIZE, "blue", NEW_ALBUM_LABEL, album_cb)
-            else:
-                btn = Button(tile_x, tile_y, ALBUM_TEXT_TILE_SIZE, color, album, album_cb)
-            slot_heights[column] += btn.height + ALBUM_GAP
-            btn.click_guard = album_guard
-            btn.fit_text = True
-            btn.image_bottom_margin = ALBUM_COVER_BOTTOM_MARGIN
-            btn.sound_kind = "select_category"
-            btn.pane = "album"
-            self.elements.append(btn)
-            slot_buttons[column].append(btn)
+                rows.append([[tile]])
 
-            if album is not None and queries.is_deletable_album(album):
-                # Sticks out of the tile's top-right corner, on top of it in z-order
-                # (appended after) and in click priority (the tile's guard
-                # refuses clicks that land inside the X).
-                delete_btn = Button(btn.rect.right - ALBUM_DELETE_BUTTON_SIZE[0] + ALBUM_DELETE_OVERHANG,
-                                    btn.rect.y - ALBUM_DELETE_OVERHANG,
-                                    ALBUM_DELETE_BUTTON_SIZE, "red", "X",
-                                    lambda a=album: self.start_delete_album(a), font_preset="tiny")
-                delete_btn.apply_state(enabled=not self.preview, color="red")
-                delete_btn.click_guard = album_guard
-                delete_btn.pane = "album"
-                self.elements.append(delete_btn)
-                btn.hover_blocker = delete_btn
-                btn.click_guard = lambda dbtn=delete_btn: (
-                    not dbtn.rect.collidepoint(pygame.mouse.get_pos()) and album_guard())
+        # Fill the last row's text slots from left to right before stacking, in the
+        # same visual order as the covers.
+        last_row = rows[-1]
+        covers = max((index + 1 for index, slot in enumerate(last_row) if slot[0].image is not None), default=0)
+        text_tiles = [tile for slot in last_row[covers:] for tile in slot]
+        columns = min(ALBUM_COLUMNS - covers, len(text_tiles))
+        if columns > 1:
+            last_row[covers:] = [text_tiles[index::columns] for index in range(columns)]
 
-        # Fill the last row's trailing text slots left to right before stacking.
-        # New Album follows every album in that same visual order.
-        first_text_column = 0
-        for index, buttons in enumerate(slot_buttons):
-            if buttons and buttons[0].image is not None:
-                first_text_column = index + 1
-        text_buttons = [btn for buttons in slot_buttons[first_text_column:] for btn in buttons]
-        stack_columns = min(ALBUM_COLUMNS - first_text_column, len(text_buttons))
-        if stack_columns > 1:
-            for target_column in range(first_text_column, first_text_column + stack_columns):
-                slot_heights[target_column] = 0
-            for index, btn in enumerate(text_buttons):
-                target_column = first_text_column + index % stack_columns
-                tile_x = ALBUM_MARGIN + target_column * (ALBUM_TILE_SIZE[0] + ALBUM_GAP)
-                tile_y = y_offset + slot_heights[target_column]
-                if btn.hover_blocker is not None:
-                    btn.hover_blocker.rect.move_ip(tile_x - btn.rect.x, tile_y - btn.rect.y)
-                btn.rect.topleft = (tile_x, tile_y)
-                slot_heights[target_column] += btn.height + ALBUM_GAP
+        # Room above the first row so the delete buttons are not cut off.
+        content_height = ALBUM_DELETE_OVERHANG
+        for row in rows:
+            top = ALBUM_LIST_TOP + self.pane("album").value + content_height
+            for column, slot in enumerate(row):
+                x, y = ALBUM_MARGIN + column * (ALBUM_TILE_SIZE[0] + ALBUM_GAP), top
+                for tile in slot:
+                    if tile.hover_blocker is not None:
+                        tile.hover_blocker.rect.move_ip(x - tile.rect.x, y - tile.rect.y)
+                    tile.rect.topleft = (x, y)
+                    y += tile.height + ALBUM_GAP
+            content_height += max(sum(tile.height + ALBUM_GAP for tile in slot) for slot in row)
+        self.pane("album").limit = min(0, c.SCREEN_HEIGHT - ALBUM_LIST_TOP - content_height - 20)
 
-        album_content_h += max(slot_heights)
-        # Calculate max boundary for Album scrolling
-        self.pane("album").limit = min(0, c.SCREEN_HEIGHT - 120 - album_content_h - 20)
+    def _add_track_divider(self, y, height, label=""):
+        """A line across the song list, with the album's name in its middle."""
+        width = c.SIZES["song"][0] + TRACK_SHUFFLE_TOGGLE_GAP + TRACK_SHUFFLE_TOGGLE_SIZE[0]
+        divider = pygame.Surface((width, height), pygame.SRCALPHA)
+        if label:
+            font = fonts.get("small")
+            text = font.render(fit_text(label, font, width - 4 * TRACK_ALBUM_LABEL_GAP), True, c.UI_TEXT_DIM)
+            rect = text.get_rect(center=divider.get_rect().center)
+            lines = ((0, rect.left - TRACK_ALBUM_LABEL_GAP, rect.centery),
+                     (rect.right + TRACK_ALBUM_LABEL_GAP, width - 1, rect.centery))
+            divider.blit(text, rect)
+        else:
+            lines = ((0, width - 1, height // 2),)
+        for left, right, line_y in lines:
+            pygame.draw.line(divider, c.UI_TEXT_DIM, (left, line_y), (right, line_y))
+        self._track_dividers.append((divider, divider.get_rect(topleft=(TRACK_LIST_X, y))))
 
-        # --- 2. Right Column: Tracks (Scrolling) ---
-        track_y = 200 + self.pane("track").value # Adjusted to start below new scrubber
-        track_content_h = 0
+    def _add_track(self, path, y):
+        """Add one song with its shuffle switch."""
+        song = Button(TRACK_LIST_X, y, "song", "orange" if self.controller.now_playing == path else "grey",
+                      os.path.basename(path), lambda: self.play_track(path))
+        song.fit_text = True
+        song.fit_single_line = True
+        song.sound_kind = "select_sub_category"
+        self._add_pane_button("track", song)
+
+        # A song that shuffle skips stays available for manual playback.
+        color = "grey" if self.controller.is_shuffle_disabled(path) else "green"
+        shuffle = Button(song.rect.right + TRACK_SHUFFLE_TOGGLE_GAP, y + (song_y - TRACK_SHUFFLE_TOGGLE_SIZE[1]) // 2,
+                         TRACK_SHUFFLE_TOGGLE_SIZE, color, "S", lambda: self.toggle_shuffle_exclusion(path),
+                         font_preset="tiny")
+        shuffle.apply_state(enabled=not self.preview, color=color)
+        self._add_pane_button("track", shuffle)
+
+        if queries.is_deletable_song(path):
+            self._add_delete_button(song, (song.rect.right - SONG_DELETE_BUTTON_SIZE[0], song.rect.y),
+                                    SONG_DELETE_BUTTON_SIZE, lambda: self.start_delete_song(path))
+
+    def _add_tracks(self):
+        """List the songs of the active albums, with a divider above each album."""
+        top = TRACK_LIST_TOP + self.pane("track").value
+        y = top
         self._track_dividers = []
         previous_album = None
-        header_width = c.SIZES["song"][0] + TRACK_SHUFFLE_TOGGLE_GAP + TRACK_SHUFFLE_TOGGLE_SIZE[0]
-        header_font = fonts.get("small")
-        
-        for track_path in self.playlist:
-            album = os.path.basename(os.path.dirname(track_path.replace("\\", "/")))
+        for path in self.playlist:
+            album = os.path.basename(os.path.dirname(path.replace("\\", "/")))
             if album != previous_album:
-                header = pygame.Surface((header_width, TRACK_ALBUM_HEADER_HEIGHT), pygame.SRCALPHA)
-                label = header_font.render(
-                    fit_text(album, header_font, header_width - 4 * TRACK_ALBUM_LABEL_GAP),
-                    True, c.UI_TEXT_DIM)
-                label_rect = label.get_rect(center=header.get_rect().center)
-                pygame.draw.line(header, c.UI_TEXT_DIM, (0, label_rect.centery),
-                                 (label_rect.left - TRACK_ALBUM_LABEL_GAP, label_rect.centery))
-                pygame.draw.line(header, c.UI_TEXT_DIM,
-                                 (label_rect.right + TRACK_ALBUM_LABEL_GAP, label_rect.centery),
-                                 (header_width - 1, label_rect.centery))
-                header.blit(label, label_rect)
-                self._track_dividers.append((
-                    header, header.get_rect(topleft=(MUSIC_LEFT_PANE_W + 20, track_y))))
-                track_y += TRACK_ALBUM_HEADER_HEIGHT
-                track_content_h += TRACK_ALBUM_HEADER_HEIGHT
+                self._add_track_divider(y, TRACK_ALBUM_HEADER_HEIGHT, album)
+                y += TRACK_ALBUM_HEADER_HEIGHT
                 previous_album = album
-            track_name = os.path.basename(track_path)
-            is_playing = (self.controller.now_playing == track_path)
-            excluded_from_shuffle = self.controller.is_shuffle_disabled(track_path)
-            color = "orange" if is_playing else "grey"
-            
-            # Only registers a click (sound included) when below the clipping header!
-            track_cb = lambda p=track_path: self.play_track(p)
-
-            # Excluding a track only removes it from automatic random
-            # selection; it must remain available for deliberate playback.
-            track_btn = Button(MUSIC_LEFT_PANE_W + 20, track_y, "song", color, track_name, track_cb)
-            track_btn.click_guard = lambda: pygame.mouse.get_pos()[1] >= 200
-            track_btn.fit_text = True
-            track_btn.fit_single_line = True
-            track_btn.sound_kind = "select_sub_category"
-            track_btn.pane = "track"
-            self.elements.append(track_btn)
-
-            # Keep the shuffle toggle separate from the manual playback button.
-            shuffle_toggle = Button(
-                track_btn.rect.right + TRACK_SHUFFLE_TOGGLE_GAP,
-                track_y + (song_y - TRACK_SHUFFLE_TOGGLE_SIZE[1]) // 2,
-                TRACK_SHUFFLE_TOGGLE_SIZE,
-                "grey" if excluded_from_shuffle else "green",
-                "S",
-                lambda p=track_path: self.toggle_shuffle_exclusion(p),
-                font_preset="tiny",
-            )
-            shuffle_toggle.apply_state(enabled=not self.preview, color="grey" if excluded_from_shuffle else "green")
-            shuffle_toggle.click_guard = lambda: pygame.mouse.get_pos()[1] >= 200
-            shuffle_toggle.pane = "track"
-            self.elements.append(shuffle_toggle)
-
-            if queries.is_deletable_song(track_path):
-                song_guard = track_btn.click_guard
-                delete_btn = Button(track_btn.rect.right - SONG_DELETE_BUTTON_SIZE[0], track_btn.rect.y,
-                                    SONG_DELETE_BUTTON_SIZE, "red", "X",
-                                    lambda p=track_path: self.start_delete_song(p), font_preset="tiny")
-                delete_btn.apply_state(enabled=not self.preview, color="red")
-                delete_btn.click_guard = song_guard
-                delete_btn.pane = "track"
-                self.elements.append(delete_btn)
-                track_btn.hover_blocker = delete_btn
-                track_btn.click_guard = lambda dbtn=delete_btn, guard=song_guard: (
-                    not dbtn.rect.collidepoint(pygame.mouse.get_pos()) and guard())
-            track_y += song_y
-            track_content_h += song_y
+            self._add_track(path, y)
+            y += song_y
 
         if self.playlist:
-            track_y += TRACK_ADD_SONG_DIVIDER_TOP_GAP
-            track_content_h += TRACK_ADD_SONG_DIVIDER_TOP_GAP
-            divider = pygame.Surface((header_width, TRACK_ADD_SONG_DIVIDER_HEIGHT), pygame.SRCALPHA)
-            pygame.draw.line(divider, c.UI_TEXT_DIM,
-                             (0, TRACK_ADD_SONG_DIVIDER_HEIGHT // 2),
-                             (header_width - 1, TRACK_ADD_SONG_DIVIDER_HEIGHT // 2))
-            self._track_dividers.append((
-                divider, divider.get_rect(topleft=(MUSIC_LEFT_PANE_W + 20, track_y))))
-            track_y += TRACK_ADD_SONG_DIVIDER_HEIGHT + TRACK_ADD_SONG_GAP
-            track_content_h += TRACK_ADD_SONG_DIVIDER_HEIGHT + TRACK_ADD_SONG_GAP
-
+            y += TRACK_ADD_SONG_DIVIDER_TOP_GAP
+            self._add_track_divider(y, TRACK_ADD_SONG_DIVIDER_HEIGHT)
+            y += TRACK_ADD_SONG_DIVIDER_HEIGHT + TRACK_ADD_SONG_GAP
         # Always the last row of the song list.
-        add_song_btn = Button(MUSIC_LEFT_PANE_W + 20, track_y, "song", "blue", ADD_SONG_LABEL,
-                              self.start_add_song, sound_kind=None)
-        add_song_btn.click_guard = lambda: pygame.mouse.get_pos()[1] >= 200
-        add_song_btn.pane = "track"
-        self.elements.append(add_song_btn)
-        track_content_h += song_y
+        self._add_pane_button("track", Button(TRACK_LIST_X, y, "song", "blue", ADD_SONG_LABEL,
+                                              self.start_add_song, sound_kind=None))
+        y += song_y
+        self.pane("track").limit = min(0, c.SCREEN_HEIGHT - TRACK_LIST_TOP - (y - top) - 20)
 
-        # Calculate max boundary for Track scrolling
-        self.pane("track").limit = min(0, c.SCREEN_HEIGHT - 200 - track_content_h - 20)
-
-        # --- 3. Top Layer: Fixed Overlay & Buttons ---
-        self.elements.append(ScreenLayer(self, "draw_top_bar"))
-        
-        self.elements.append(make_back_button(self.exit_screen))
-        # Anchored relative to the UI so it never scrolls away!
-        self.elements.append(Button(MUSIC_LEFT_PANE_W + 20, 80, "medium", "green", "Skip / Random Song",
+    def _add_playback_controls(self):
+        self.elements.append(Button(TRACK_LIST_X, 80, "medium", "green", "Skip / Random Song",
                                     self.play_track, sound_kind="skip_song"))
-        
-        # Add Pause Button
-        pause_text = "Play" if self.is_paused() else "Pause"
-        self.elements.append(Button(MUSIC_LEFT_PANE_W + 240, 80, "medium", "orange", pause_text,
+        self.elements.append(Button(MUSIC_LEFT_PANE_W + 240, 80, "medium", "orange", "Play" if self.is_paused() else "Pause",
                                     self.toggle_pause, sound_kind="toggle_pause"))
-        
-        # Add Progress Slider (Custom MusicScrubber)
-        self.progress_slider = MusicScrubber(
-            MUSIC_PROGRESS_X, MUSIC_PROGRESS_Y, *MUSIC_PROGRESS_SIZE,
-            self.scrub_music,
-        )
+        self.progress_slider = MusicScrubber(MUSIC_PROGRESS_X, MUSIC_PROGRESS_Y, *MUSIC_PROGRESS_SIZE, self.scrub_music)
         self.elements.append(self.progress_slider)
-        timeline_mode = self.controller.music_pitch_timeline
-        self.elements.append(make_choice_button(
-            MUSIC_TIMELINE_BUTTON_X, MUSIC_TIMELINE_BUTTON_Y, MUSIC_TIMELINE_BUTTON_SIZE, "Static",
-            timeline_mode == c.MUSIC_PITCH_TIMELINE_STATIC, self.set_static_pitch_timeline,
-            idle_color="grey", font_preset="tiny",
-        ))
-        self.elements.append(make_choice_button(
-            MUSIC_TIMELINE_BUTTON_X + MUSIC_TIMELINE_BUTTON_SIZE[0] + MUSIC_TIMELINE_BUTTON_GAP,
-            MUSIC_TIMELINE_BUTTON_Y, MUSIC_TIMELINE_BUTTON_SIZE, "Dynamic",
-            timeline_mode == c.MUSIC_PITCH_TIMELINE_DYNAMIC, self.set_dynamic_pitch_timeline,
-            idle_color="grey", font_preset="tiny",
-        ))
-        self.elements.append(make_info_button(
-            MUSIC_TIMELINE_HELP_BUTTON_X,
-            MUSIC_TIMELINE_HELP_BUTTON_Y,
-            self.show_timeline_and_queue_help,
-        ))
-        
-        # --- 4. Top Layer: Audio Sliders ---
-        slider_x = MUSIC_RIGHT_CONTROL_X
-        
-        self.elements.append(Slider(slider_x, 40, 200, "SFX Vol", self.controller.sfx_volume, self.set_sfx_volume))
-        self.elements.append(Slider(slider_x, 100, 200, "SFX Pitch", self.controller.sfx_pitch, self.set_sfx_pitch))
+        for index, (label, mode, callback) in enumerate((
+                ("Static", c.MUSIC_PITCH_TIMELINE_STATIC, self.set_static_pitch_timeline),
+                ("Dynamic", c.MUSIC_PITCH_TIMELINE_DYNAMIC, self.set_dynamic_pitch_timeline))):
+            self.elements.append(make_choice_button(
+                MUSIC_TIMELINE_BUTTON_X + index * (MUSIC_TIMELINE_BUTTON_SIZE[0] + MUSIC_TIMELINE_BUTTON_GAP),
+                MUSIC_TIMELINE_BUTTON_Y, MUSIC_TIMELINE_BUTTON_SIZE, label,
+                self.controller.music_pitch_timeline == mode, callback, idle_color="grey", font_preset="tiny"))
+        self.elements.append(make_info_button(MUSIC_TIMELINE_HELP_BUTTON_X, MUSIC_TIMELINE_HELP_BUTTON_Y,
+                                              self.show_timeline_and_queue_help))
 
-        self.elements.append(Slider(slider_x, 180, 200, "Music Vol", self.controller.music_volume, self.set_music_volume))
-        # BeepBox supports pitch in both desktop and web builds, independent
-        # of whether native SoLoud happens to power other audio formats.
-        self.elements.append(Slider(slider_x, 240, 200, "Music Pitch", self.controller.music_pitch, self.set_music_pitch))
+    def _add_audio_controls(self):
+        for y, label, value, callback in (
+                (40, "SFX Vol", self.controller.sfx_volume, self.set_sfx_volume),
+                (100, "SFX Pitch", self.controller.sfx_pitch, self.set_sfx_pitch),
+                (180, "Music Vol", self.controller.music_volume, self.set_music_volume),
+                (240, "Music Pitch", self.controller.music_pitch, self.set_music_pitch)):
+            self.elements.append(Slider(MUSIC_RIGHT_CONTROL_X, y, MUSIC_RIGHT_CONTROL_W, label, value, callback))
+        self.elements.append(Button(MUSIC_RIGHT_CONTROL_X, 300, "medium", "red", "Reset to Defaults", self.reset_audio_defaults))
 
-        # --- 5. Reset Audio Button ---
-        reset_y = 300
-        self.elements.append(Button(slider_x, reset_y, "medium", "red", "Reset to Defaults", self.reset_audio_defaults))
-
-        # The starting song is independent of active albums and shuffle exclusions.
+    def _add_starting_song_controls(self):
+        """The starting song does not depend on active albums or on the shuffle switches."""
         self.elements.append(ScreenLayer(self, "draw_starting_song_label"))
-        set_y = MUSIC_STARTING_SONG_Y + MUSIC_PIN_LABEL_GAP
-        set_button = Button(slider_x, set_y, MUSIC_PIN_BUTTON_SIZE, "blue", "Set as Starting Song",
+        y = MUSIC_STARTING_SONG_Y + MUSIC_PIN_LABEL_GAP
+        set_button = Button(MUSIC_RIGHT_CONTROL_X, y, MUSIC_PIN_BUTTON_SIZE, "blue", "Set as Starting Song",
                             self.set_starting_song, font_size=18)
-        set_button.apply_state(enabled=bool(self.controller.now_playing)
-                               and self.controller.now_playing != "None", color="blue")
-        clear_button = Button(slider_x, set_y + MUSIC_PIN_BUTTON_SIZE[1] + MUSIC_PIN_BUTTON_GAP,
+        set_button.apply_state(enabled=self.controller.now_playing not in (None, "", "None"), color="blue")
+        clear_button = Button(MUSIC_RIGHT_CONTROL_X, y + MUSIC_PIN_BUTTON_SIZE[1] + MUSIC_PIN_BUTTON_GAP,
                               MUSIC_PIN_BUTTON_SIZE, "red", "Clear Starting Song",
                               self.reset_starting_song, font_size=18)
         clear_button.apply_state(enabled=bool(self.controller.starting_song), color="red")
         self.elements.extend((set_button, clear_button))
         # A standalone game has no tactical battles to pick songs for.
         if not self.is_standalone:
-            self.elements.append(Button(slider_x, MUSIC_TACTICAL_SONGS_BUTTON_Y, MUSIC_PIN_BUTTON_SIZE,
+            self.elements.append(Button(MUSIC_RIGHT_CONTROL_X, MUSIC_TACTICAL_SONGS_BUTTON_Y, MUSIC_PIN_BUTTON_SIZE,
                                         "blue", "Tactical Songs", self.open_tactical_songs, font_size=18))
 
-        if self.preview:
-            locked_callbacks = {self.start_new_album, self.start_add_song, self.reset_audio_defaults, self.set_starting_song, self.reset_starting_song, self.set_static_pitch_timeline, self.set_dynamic_pitch_timeline}
-            for element in self.elements:
-                if isinstance(element, Slider):
-                    element.disabled = True
-                elif isinstance(element, Button) and element.callback in locked_callbacks:
-                    element.apply_state(enabled=False)
+    def _lock_preview_controls(self):
+        """A preview of a standalone game's player changes no songs and no audio settings."""
+        locked_callbacks = {self.start_new_album, self.start_add_song, self.reset_audio_defaults,
+                            self.set_starting_song, self.reset_starting_song,
+                            self.set_static_pitch_timeline, self.set_dynamic_pitch_timeline}
+        for element in self.elements:
+            if isinstance(element, Slider):
+                element.disabled = True
+            elif isinstance(element, Button) and element.callback in locked_callbacks:
+                element.apply_state(enabled=False)
 
     def is_paused(self):
         music = self.controller.music
