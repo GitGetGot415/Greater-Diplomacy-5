@@ -50,7 +50,7 @@ GIVE = "GIVE"
 
 _HIGHLIGHT_TAKE = (90, 220, 120)
 _HIGHLIGHT_GIVE = (235, 110, 110)
-#: A pick that changes nothing -- the baseline already hands it to the nation it
+#: A pick that changes nothing -- the baseline already hands it to the country it
 #: is assigned to. Drawn muted rather than hidden, so "why is this not counting"
 #: has an answer on screen.
 _HIGHLIGHT_MOOT = (140, 140, 140)
@@ -156,18 +156,18 @@ class Deal_Screen(MapOverlayScreen):
     LIST_ROWS = 7           #: shown at once; the wheel moves the window a row
     HINT_H = 16             #: the "N more" line under them, when there are more
 
-    def __init__(self, map_screen, target_nation, kind=deal_mod.KIND_PEACE):
+    def __init__(self, map_screen, target_country, kind=deal_mod.KIND_PEACE):
         super().__init__(map_screen, pygame.Rect(
             c.SCREEN_WIDTH // 2 - self.WIDTH // 2,
             c.SCREEN_HEIGHT - c.BOT_UI_HEIGHT - self.HEIGHT,
             self.WIDTH, self.HEIGHT))
-        self.target_nation = target_nation
+        self.target_country = target_country
         self.kind = kind
 
-        self.role = peace_scope.negotiation_role(self.player, target_nation,
+        self.role = peace_scope.negotiation_role(self.player, target_country,
                                                  map_screen.world.nation_data)
         self.my_side, self.their_side = peace_scope.deal_sides(
-            self.player, target_nation, map_screen.world.nation_data, self.role)
+            self.player, target_country, map_screen.world.nation_data, self.role)
 
         # One snapshot for the whole session. The map cannot change while this
         # screen is open, and building one per keystroke to re-price the deal
@@ -178,7 +178,7 @@ class Deal_Screen(MapOverlayScreen):
         self.reach = reach.index(map_screen.world.map_data)
         self._baseline = None
 
-        # {province id: the nation the player chose for it, or None for Auto}.
+        # {province id: the country the player chose for it, or None for Auto}.
         # A set until territory could be routed anywhere but the obvious place.
         self.take_ids = {}
         self.give_ids = {}
@@ -243,7 +243,7 @@ class Deal_Screen(MapOverlayScreen):
     def _load_existing_offer(self):
         """Reopens an offer already queued, so editing it starts from its terms."""
         pending = diplomacy_messages.get_pending(self.map_screen.world.nation_data,
-                                                 self.player, self.target_nation)
+                                                 self.player, self.target_country)
         self.is_editing = pending.get("action") in ("PEACE_TREATY", "TRADE")
         if not self.is_editing:
             return
@@ -286,7 +286,7 @@ class Deal_Screen(MapOverlayScreen):
                     "military_access", "note", "recipients")
 
     def _draft_key(self):
-        return (self.target_nation, self.kind)
+        return (self.target_country, self.kind)
 
     def _drafts(self):
         drafts = self.map_screen.deal_drafts
@@ -326,7 +326,7 @@ class Deal_Screen(MapOverlayScreen):
 
     def payer_of(self, side):
         """Who actually hands over the goods in that column."""
-        return self.player if side == GIVE else self.target_nation
+        return self.player if side == GIVE else self.target_country
 
     def cap_for(self, side, resource):
         """The most that column may move: one turn of the payer's output.
@@ -384,41 +384,41 @@ class Deal_Screen(MapOverlayScreen):
         for resource, take_attr, give_attr in (
                 ("materials", "take_mats_str", "give_mats_str"),
                 ("fuel", "take_fuel_str", "give_fuel_str")):
-            taken = deal_mod.capped(self._amount(take_attr), self.target_nation,
+            taken = deal_mod.capped(self._amount(take_attr), self.target_country,
                                     resource, self.world.economies)
             given = deal_mod.capped(self._amount(give_attr), self.player,
                                     resource, self.world.economies)
             if taken:
                 clauses.append(deal_mod.resources_clause(
-                    self.target_nation, self.player, resource, taken))
+                    self.target_country, self.player, resource, taken))
             if given:
                 clauses.append(deal_mod.resources_clause(
-                    self.player, self.target_nation, resource, given))
+                    self.player, self.target_country, resource, given))
 
         if self.vassalize:
-            clauses.append(deal_mod.puppet_clause(self.player, self.target_nation))
+            clauses.append(deal_mod.puppet_clause(self.player, self.target_country))
         if self.demilitarize:
-            clauses.append({"type": deal_mod.DEMILITARIZE, "nation": self.target_nation,
+            clauses.append({"type": deal_mod.DEMILITARIZE, "nation": self.target_country,
                             "turns": c.DEAL_DEMILITARIZE_TURNS})
         if self.military_access:
             clauses.append({"type": deal_mod.MILITARY_ACCESS,
-                            "grantor": self.target_nation, "grantee": self.player})
+                            "grantor": self.target_country, "grantee": self.player})
 
         agreement = deal_mod.new(self.kind, self.my_side, self.their_side, clauses)
         if self.is_peace:
             agreement = peace_scope.with_separate_peace_cost(
-                agreement, self.player, self.target_nation, self.map_screen.world.nation_data)
+                agreement, self.player, self.target_country, self.map_screen.world.nation_data)
         return agreement
 
     def would_receive(self, prov, side):
         """Who this province would actually go to if it were picked for `side`.
 
         The same routing _group_transfers does, for one province, so the reach
-        check below asks about the nation that would really end up with it --
+        check below asks about the country that would really end up with it --
         which with the recipient set to Auto is often not the player at all.
         """
         receiver_side = self.my_side if side == TAKE else self.their_side
-        anchor = self.player if side == TAKE else self.target_nation
+        anchor = self.player if side == TAKE else self.target_country
         chosen = self.recipients[side]
         if chosen in receiver_side:
             return chosen
@@ -445,7 +445,7 @@ class Deal_Screen(MapOverlayScreen):
         so worth nothing to their answer.
         """
         baseline = self.baseline_owners()
-        anchor = self.player if receiver_side is self.my_side else self.target_nation
+        anchor = self.player if receiver_side is self.my_side else self.target_country
 
         grouped = {}
         for prov_id, chosen in picks.items():
@@ -467,7 +467,7 @@ class Deal_Screen(MapOverlayScreen):
     def moot_picks(self):
         """Picked provinces whose term would move nothing.
 
-        Handing a province back to the nation it already belongs to is what a
+        Handing a province back to the country it already belongs to is what a
         peace does anyway, so naming it is not a concession -- and scoring it as
         one was an exploit: fill the give column with the land you are about to
         lose regardless and the AI reads it as generosity.
@@ -626,7 +626,7 @@ class Deal_Screen(MapOverlayScreen):
 
         The columns are {province id: recipient} rather than sets of ids, so
         that a demand can be split between allies -- and so a conquest can be
-        handed to a particular enemy nation rather than to whoever happens to be
+        handed to a particular enemy country rather than to whoever happens to be
         leading the other bloc.
         """
         self.picks_for(side)[int(prov_id)] = recipient
@@ -646,7 +646,7 @@ class Deal_Screen(MapOverlayScreen):
         # Land nobody on the receiving end can get to is not land that can
         # change hands. Refused at the click rather than at the verdict, so the
         # answer arrives while the player is still looking at the province --
-        # and named on the nation that would actually receive it, which with
+        # and named on the country that would actually receive it, which with
         # Auto is frequently an ally rather than the player.
         receiver = self.would_receive(prov, self.picking)
         pending = self._pending_ids(self.picking, receiver)
@@ -701,17 +701,17 @@ class Deal_Screen(MapOverlayScreen):
         self.active_input = None
         self.refresh_ui()
 
-    def choose_recipient(self, side, nation):
+    def choose_recipient(self, side, country):
         """Sets the column's recipient, and re-targets everything already picked.
 
         Re-targeting rather than applying only to the next click: a player who
         picks fourteen provinces and then decides they should go to an ally means
         those fourteen, not the fifteenth.
         """
-        self.recipients[side] = nation
+        self.recipients[side] = country
         picks = self.take_ids if side == TAKE else self.give_ids
         for prov_id in picks:
-            picks[prov_id] = nation
+            picks[prov_id] = country
         self.list_open = None
         self.refresh_ui()
 
@@ -811,17 +811,17 @@ class Deal_Screen(MapOverlayScreen):
         options = self.recipient_options(self.list_open)
         box = self.list_rect()
         window = options[self.list_scroll:self.list_scroll + self.LIST_ROWS]
-        for i, nation in enumerate(window):
+        for i, country in enumerate(window):
             self.elements.append(make_choice_button(
                 box.x + 6, box.y + 6 + i * self.LIST_ROW_H, "automation_option",
-                AUTO if nation is None else nation,
-                self.recipients[self.list_open] == nation,
-                lambda n=nation, s=self.list_open: self.choose_recipient(s, n),
+                AUTO if country is None else country,
+                self.recipients[self.list_open] == country,
+                lambda n=country, s=self.list_open: self.choose_recipient(s, n),
                 font_preset="small"))
 
     def _build_clause_toggles(self):
         """The terms that are on or off rather than a number."""
-        their_data = self.map_screen.world.nation_data.get(self.target_nation, {})
+        their_data = self.map_screen.world.nation_data.get(self.target_country, {})
         my_data = self.map_screen.world.nation_data.get(self.player, {})
         can_vassalize = not (their_data.get("master") or my_data.get("master"))
 
@@ -829,7 +829,7 @@ class Deal_Screen(MapOverlayScreen):
         if self.is_peace:
             toggles.append(("Demilitarize Them", "demilitarize", True))
         # A restored draft can hold a term that the rules refuse now, so it can still be turned off.
-        needs_access = queries.needs_military_access_request(self.player, self.target_nation, self.map_screen.world.nation_data)
+        needs_access = queries.needs_military_access_request(self.player, self.target_country, self.map_screen.world.nation_data)
         toggles.append(("Military Access", "military_access", needs_access or self.military_access))
 
         x = self._terms_x()
@@ -848,7 +848,7 @@ class Deal_Screen(MapOverlayScreen):
         nation_data = self.map_screen.world.nation_data
         return (deal_mod.validate(agreement, self.map_screen.world.map_data, nation_data,
                                   reach_index=self.reach)
-                + deal_mod.promised_elsewhere(agreement, self.target_nation,
+                + deal_mod.promised_elsewhere(agreement, self.target_country,
                                               nation_data[self.player].get("pending_diplomacy", {}),
                                               nation_data))
 
@@ -882,17 +882,17 @@ class Deal_Screen(MapOverlayScreen):
         self.verdict_slack = None
         if not self.is_peace:
             self.balance_terms = self._balance_terms(agreement)
-        if self.target_nation in self.map_screen.session.active_players:
+        if self.target_country in self.map_screen.session.active_players:
             self.verdict_text = "Another player decides this one for themselves."
             self.verdict_color = c.UI_TEXT_MUTED
             return
 
-        if (self.map_screen.world.nation_data[self.target_nation].get("scripted_events")
+        if (self.map_screen.world.nation_data[self.target_country].get("scripted_events")
                 and queries.get_scenario_flag("use_scripted_events", self.map_screen.world.scenario_settings)):
 
             action = "PEACE_TREATY" if self.is_peace else "TRADE"
             scripted_response = scripted_event_response_preview(
-                self.map_screen, self.target_nation, self.player, action, agreement)
+                self.map_screen, self.target_country, self.player, action, agreement)
             if scripted_response is not None:
                 if not self.is_peace:
                     self.balance_reading = self._balance_reading(agreement)
@@ -911,7 +911,7 @@ class Deal_Screen(MapOverlayScreen):
         # the whole point -- two implementations is how the old screen ended up
         # predicting the opposite of what happened.
         judge = ai_opinion.peace_answer if self.is_peace else ai_opinion.trade_verdict
-        verdict = judge(self.world, self.target_nation, self.player, agreement,
+        verdict = judge(self.world, self.target_country, self.player, agreement,
                         self.map_screen.world.scenario_settings)
 
         if not self.is_peace:
@@ -921,7 +921,7 @@ class Deal_Screen(MapOverlayScreen):
         self.verdict_dots = (filled, total)
         self.verdict_accepted = verdict.accepted
         self.verdict_slack = verdict.slack
-        # Told about them, not spoken by them. verdict.reason is the nation's own
+        # Told about them, not spoken by them. verdict.reason is the country's own
         # words about its own position -- right for the model's system prompt,
         # and printed here verbatim it put "59% of the leverage is ours" directly
         # under a bar reading "You 41%  Them 59%".
@@ -949,7 +949,7 @@ class Deal_Screen(MapOverlayScreen):
                                  f"{clause.get('resource')}")
             return ", ".join(items) or "nothing"
 
-        return (f"You give: {side(self.target_nation)}"
+        return (f"You give: {side(self.target_country)}"
                 f"      You receive: {side(self.player)}")
 
     def _balance_reading(self, agreement):
@@ -961,16 +961,16 @@ class Deal_Screen(MapOverlayScreen):
         happened.
         """
         gained, lost = ai_opinion.trade_balance(
-            self.world, self.target_nation, self.player, agreement,
+            self.world, self.target_country, self.player, agreement,
             self.map_screen.world.scenario_settings)
 
         if gained <= 0 and lost <= 0:
             return "Nothing is on the table yet."
         if lost <= 0:
-            return queries.get_country_display_name(self.target_nation, self.map_screen.world.nation_data) + " is being asked for nothing in return."
+            return queries.get_country_display_name(self.target_country, self.map_screen.world.nation_data) + " is being asked for nothing in return."
         if gained <= 0:
-            return queries.get_country_display_name(self.target_nation, self.map_screen.world.nation_data) + " is being offered nothing for it."
-        return (queries.get_country_display_name(self.target_nation, self.map_screen.world.nation_data) + " rates what you offer at "
+            return queries.get_country_display_name(self.target_country, self.map_screen.world.nation_data) + " is being offered nothing for it."
+        return (queries.get_country_display_name(self.target_country, self.map_screen.world.nation_data) + " rates what you offer at "
                 f"{ai_opinion.times_phrase(gained / lost)} what it would give up.")
 
     # ------------------------------------------------------------------ #
@@ -986,7 +986,7 @@ class Deal_Screen(MapOverlayScreen):
 
         action = peace_scope.PEACE_ACTION if self.is_peace else "TRADE"
         if self.is_peace:
-            available = availability(self.map_screen, self.player, self.target_nation, action)
+            available = availability(self.map_screen, self.player, self.target_country, action)
             if not available.allowed:
                 self.map_screen.show_feedback(available.reason)
                 return
@@ -997,7 +997,7 @@ class Deal_Screen(MapOverlayScreen):
         # whatever the player wrote, and is what the model is shown as their
         # government's own words.
         diplomacy_messages.set_pending(
-            self.map_screen.world.nation_data, self.player, self.target_nation, action,
+            self.map_screen.world.nation_data, self.player, self.target_country, action,
             parameters=agreement, note=self.note.strip(),
             message="\n".join(deal_mod.describe(agreement, viewer=self.player,
                                                 nation_data=self.map_screen.world.nation_data)))
@@ -1010,7 +1010,7 @@ class Deal_Screen(MapOverlayScreen):
 
     def revoke_offer(self):
         removed = diplomacy_messages.clear_pending(
-            self.map_screen.world.nation_data, self.player, self.target_nation,
+            self.map_screen.world.nation_data, self.player, self.target_country,
             only_actions=["PEACE_TREATY", "TRADE"])
         self._clear_draft()
         self.map_screen.show_feedback("Offer cancelled.")
@@ -1027,15 +1027,15 @@ class Deal_Screen(MapOverlayScreen):
 
         This used to join both bloc rosters in full and hand the result to
         draw_centered_title, which centres on the screen with no wrap, no
-        truncation and no clip -- so a fourteen-nation peace ran off both edges
+        truncation and no clip -- so a fourteen-country peace ran off both edges
         of the window at once. The rosters are named under the leverage bar
         instead, where there is room and where a long list can be trimmed.
         """
         if not self.is_peace:
             return f"{TRADE_DEAL_TITLE}: " + queries.get_country_display_name(
-                self.target_nation, self.map_screen.world.nation_data)
+                self.target_country, self.map_screen.world.nation_data)
         data = self.map_screen.world.nation_data
-        departing = peace_scope.departing_member(self.player, self.target_nation, data)
+        departing = peace_scope.departing_member(self.player, self.target_country, data)
         if departing:
             name = queries.get_country_display_name(departing, data)
             return f"Separate Peace: {name} Leaves Faction"
@@ -1045,7 +1045,7 @@ class Deal_Screen(MapOverlayScreen):
             count = len(self.my_side) + len(self.their_side)
             return f"Peace: {mine} vs {theirs} ({count} countries)"
         return "Peace Terms: " + queries.get_country_display_name(
-            self.target_nation, self.map_screen.world.nation_data)
+            self.target_country, self.map_screen.world.nation_data)
 
     def preview_map(self):
         """The map this deal starts from: the parties in color, the rest grey.
@@ -1283,13 +1283,13 @@ class Deal_Screen(MapOverlayScreen):
                        box.bottom - self.HINT_H, c.UI_TEXT_MUTED, width=box.width - 16)
 
 
-def open_deal_menu(map_screen, target_nation, kind=deal_mod.KIND_PEACE):
-    _run_pygame_sub_screen(map_screen, Deal_Screen(map_screen, target_nation, kind))
+def open_deal_menu(map_screen, target_country, kind=deal_mod.KIND_PEACE):
+    _run_pygame_sub_screen(map_screen, Deal_Screen(map_screen, target_country, kind))
 
 
-def open_peace_menu(map_screen, target_nation):
-    open_deal_menu(map_screen, target_nation, deal_mod.KIND_PEACE)
+def open_peace_menu(map_screen, target_country):
+    open_deal_menu(map_screen, target_country, deal_mod.KIND_PEACE)
 
 
-def open_trade_menu(map_screen, target_nation):
-    open_deal_menu(map_screen, target_nation, deal_mod.KIND_TRADE)
+def open_trade_menu(map_screen, target_country):
+    open_deal_menu(map_screen, target_country, deal_mod.KIND_TRADE)

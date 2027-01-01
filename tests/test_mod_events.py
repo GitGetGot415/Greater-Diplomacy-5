@@ -27,7 +27,7 @@ class ModEventCase(unittest.TestCase):
         app_harness.boot()
         self.context = load_map.load_backend_state(app_harness.SCENARIO_PATH, is_scenario=True, scenario_settings={"ai_disabled": True})
         self.world = self.context.world
-        self.countries = sorted(queries.get_living_nations(self.world.map_data))
+        self.countries = sorted(queries.get_living_countries(self.world.map_data))
         patcher = mock.patch.object(modding, "stop_mod")
         self.stop_mod = patcher.start()
         self.addCleanup(patcher.stop)

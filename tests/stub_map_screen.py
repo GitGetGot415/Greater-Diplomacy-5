@@ -205,7 +205,7 @@ class StubTimeManager:
 class StubMapScreen(MapDouble):
     """Minimal map_screen for the diplomacy engine."""
 
-    def __init__(self, nations, human_players=("A",)):
+    def __init__(self, countries, human_players=("A",)):
         self.world.nation_data = {}
         self.world.map_data = {}
         self.world.id_to_province = {}
@@ -219,7 +219,7 @@ class StubMapScreen(MapDouble):
         self.session.loading_status_text = ""
         self.session.progress["responsive_tasks"].total = 0
         self.session.progress["responsive_tasks"].completed = 0
-        # Each AI nation's menu of legal moves, held between the proactive
+        # Each AI country's menu of legal moves, held between the proactive
         # pass that builds it and the director pass that picks from it.
         self.session.proactive_choices = []
         self.session.progress["proactive_tasks"].total = 0
@@ -248,8 +248,8 @@ class StubMapScreen(MapDouble):
         self.political_map = None
         self.id_map = None
 
-        # What each nation produces a turn, which is what caps a treaty's
-        # payments (deal.resource_cap). A stub nation owns one province and
+        # What each country produces a turn, which is what caps a treaty's
+        # payments (deal.resource_cap). A stub country owns one province and
         # would really earn about a hundred materials, which would put every
         # round number a test wants to move over the ceiling; the default here
         # is deliberately generous so that only a test which sets it low is
@@ -257,11 +257,11 @@ class StubMapScreen(MapDouble):
         self.economies = {}
 
         self._next_prov_id = 1
-        for name in nations:
-            self._add_nation(name)
+        for name in countries:
+            self._add_country(name)
         fill_state_defaults(self)
 
-    def _add_nation(self, name):
+    def _add_country(self, name):
         self.world.nation_data[name] = {
             "name": name,
             "is_playable": True,
@@ -281,12 +281,12 @@ class StubMapScreen(MapDouble):
             "fuel": 1000,
         }
         self.set_income(name)
-        # One province each, so get_living_nations sees everyone as alive
+        # One province each, so get_living_countries sees everyone as alive
         self.add_province(name, cores=[name])
 
-    def set_income(self, nation, materials=5000, fuel=5000, manpower=5000):
-        """What `nation` produces a turn, before upkeep. See `economies`."""
-        self.economies[nation] = {
+    def set_income(self, country, materials=5000, fuel=5000, manpower=5000):
+        """What `country` produces a turn, before upkeep. See `economies`."""
+        self.economies[country] = {
             "total_inc": {"materials": materials, "fuel": fuel, "manpower": manpower}
         }
 
@@ -317,9 +317,9 @@ class StubMapScreen(MapDouble):
                 if other != prov_id and int(other) not in mine:
                     mine.append(int(other))
 
-    def home_of(self, nation):
-        """The first province this nation was given. See _add_nation."""
-        return next(p for p in self.world.map_data.values() if p["owner"] == nation)
+    def home_of(self, country):
+        """The first province this country was given. See _add_country."""
+        return next(p for p in self.world.map_data.values() if p["owner"] == country)
 
     def owner_of(self, prov_id):
         return self.world.id_to_province[prov_id]["owner"]

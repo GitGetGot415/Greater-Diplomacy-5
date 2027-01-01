@@ -29,7 +29,7 @@ def combat_winner_from_survivors(units, engaged):
     country that currently owns the province.  Volunteers are grouped under
     their temporary combat host, matching the side used by the resolver.
     """
-    ranked = queries.rank_combat_nations_by_health([
+    ranked = queries.rank_combat_countries_by_health([
         unit for unit in units if queries.get_unit_combat_owner(unit) in engaged])
     return ranked[0] if ranked else None
 
@@ -46,7 +46,7 @@ def estimated_combat_outcome(sides, nation_data, province=None, max_turns=100, g
     the current rules produce a stalemate, both sides survive without a hostile
     lane, or the estimate would exceed the safety limit.  ``turns`` is the
     number of future volleys until that result is reached.
-    ``winner_nation`` ranks surviving participants only after the battle ends.
+    ``winner_country`` ranks surviving participants only after the battle ends.
     It is ``None`` when no participant survives or the forecast cannot resolve combat.
     """
     return {key: value for key, value in simulate_combat(
@@ -82,11 +82,11 @@ def simulate_combat(sides, nation_data, province=None, max_turns=100, grounded_s
                        for side in simulated_sides]
 
     def result(winner_side, turns):
-        winner_nation = (
+        winner_country = (
             combat_winner_from_survivors(
                 [unit for side in simulated_sides for unit in side], engaged)
             if turns is not None else None)
-        return {"winner_side": winner_side, "winner_nation": winner_nation,
+        return {"winner_side": winner_side, "winner_nation": winner_country,
                 "turns": turns, "sides": simulated_sides}
 
     for turns in range(max_turns + 1):

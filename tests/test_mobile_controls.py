@@ -462,10 +462,10 @@ class SecondaryActionAvailabilityTests(unittest.TestCase):
         self.game.session.mode = MAP_EDITOR
         self.game.editor_selection_tool = "PAINT"
         self.game.editor_mode = "NATION"
-        self.game.brush_nation = "B"
+        self.game.brush_country = "B"
         with mock.patch.object(queries, "get_clicked_province", return_value=self.destination):
             self.assertTrue(map_input.has_secondary_map_action(self.game, (600, 350)))
-            self.game.brush_nation = "A"
+            self.game.brush_country = "A"
             self.assertFalse(map_input.has_secondary_map_action(self.game, (600, 350)))
             self.game.editor_mode = "CORE"
             self.destination["cores"] = ["A"]

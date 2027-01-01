@@ -28,7 +28,7 @@ def value(name, score, time=1, role=ai_unit_eval.ROLE_LINE):
 
 def legal_only(*names):
     """A stand-in prepare_production that accepts only these unit types."""
-    def check(_context, _nation, _prov, _queue, intent, **_kw):
+    def check(_context, _country, _prov, _queue, intent, **_kw):
         if intent["unit_type"] not in names:
             raise ValueError("That province cannot recruit this unit.")
     return patch.object(production_actions, "prepare_production", side_effect=check)
@@ -94,7 +94,7 @@ class PanicBuildTests(unittest.TestCase):
         """Runs the pass with these units on offer and returns the force counts by role."""
         candidates = {name: value(name, score) for score, name in enumerate(names, 1)}
 
-        def submit(_context, _nation, prov, queue, intent, **_kw):
+        def submit(_context, _country, prov, queue, intent, **_kw):
             prov[queue].append({"unit_type": intent["unit_type"], "turns_remaining": 1})
         with legal_only(*names), patch.object(production_actions, "submit_production", side_effect=submit):
             return ai_construction._panic_build_and_tally_forces(

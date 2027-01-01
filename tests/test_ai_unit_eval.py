@@ -3,7 +3,7 @@
 Deliberately built on a synthetic six-unit library, so
 that rebalancing unit_data.json -- which is exactly the thing this module exists
 to react to -- cannot break these tests. What is asserted here is the shape of
-the reasoning: fuel a nation hasn't got makes fuel units worthless, build time
+the reasoning: fuel a country hasn't got makes fuel units worthless, build time
 discounts value, defense pays off super-linearly but finitely, and a role that
 is already saturated stops winning.
 """
@@ -150,7 +150,7 @@ class ValuationTests(unittest.TestCase):
         more of them absorbs nothing and must be worth nothing.
 
         This used to be a flat bonus every unit collected, which made the
-        cheapest body in the game the best buy for any nation whose manpower was
+        cheapest body in the game the best buy for any country whose manpower was
         cheap -- the reason the USA filled its queues with militia.
         """
         values = ue.evaluate(list(SOAK_PAIR), SOAK_PAIR, context(volley=2000.0, stack=5.0))
@@ -176,7 +176,7 @@ class ValuationTests(unittest.TestCase):
                                    mat=300, man=1000, time=1),
                    "Regulars": unit(attack=410, defense=0, health=2550,
                                     mat=655, man=1000, time=2)}
-        # A nation whose manpower is far cheaper than its materials -- exactly
+        # A country whose manpower is far cheaper than its materials -- exactly
         # the price ratio that used to flip this the wrong way.
         prices = {"manpower": 2.5, "materials": 15.0, "fuel": 15.0}
         values = ue.evaluate(list(library), library, context(prices=prices))
@@ -511,8 +511,8 @@ class ThreatProfileTests(unittest.TestCase):
         from tests.combat_fixtures import StubBattleMap, unit
 
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
         prov = screen.add_province(
             "p1", "A", units=[unit("B", attack=10)
                               for _ in range(c.COMBAT_WIDTH * 3)])

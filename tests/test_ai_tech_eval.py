@@ -3,7 +3,7 @@
 The old order was `(years overdue, is it new, cost)`. Every already-historical
 tech ties at zero on the first term, so in practice the AI researched whichever
 brand-new tech was cheapest, with no notion of whether the thing it unlocked was
-any use -- an island power researched armour, a nation being overrun researched
+any use -- an island power researched armour, a country being overrun researched
 recruitment buildings, and neither ever noticed.
 
 Controlled unit, building, and research fixtures keep tuning out of these tests.
@@ -345,7 +345,7 @@ class CatchUpTests(unittest.TestCase):
     get_research_multiplier is the rate research_processor actually charges, and
     it only ever punishes being early: everything historical comes back a flat
     1.0, whether the world has had it for one year or fifty. Nothing anywhere
-    then pulled a lagging nation back towards the rest of the world, which is
+    then pulled a lagging country back towards the rest of the world, which is
     saves/AI IS FAR BEHIND ON RESEARCH -- France in 1920 on infantry_type 12 and
     resource_refining 11 with whole families still at zero.
     """

@@ -18,7 +18,7 @@ class SupplyPlanner:
         self.demand = {key: area.demand.copy() for key, area in self.network.areas.items()}
         self.projections = {}
         self.incoming = defaultdict(list)
-        self.enemies = set(queries.get_enemies(country, known.nations))
+        self.enemies = set(queries.get_enemies(country, known.countries))
         self.critical = self._critical_corridors() if self.enemies else set()
 
     def status(self, unit):
@@ -349,7 +349,7 @@ class SupplyPlanner:
             if owner == self.country:
                 friends.append(other)
             elif (owner in self.enemies and owner in self.known.occupants.get(province["id"], ())
-                  and queries.is_unit_visible_to(other, self.country, province, self.known.nations)):
+                  and queries.is_unit_visible_to(other, self.country, province, self.known.countries)):
                 enemies.append(other)
         if not friends or not enemies:
             return True
@@ -365,9 +365,9 @@ class SupplyPlanner:
                 elif (status := self.status(participant)) is not None:
                     profile["_supply_multiplier"] = status.readiness
                 profiles.append(profile)
-            battle = combat_rules.build_battle([profiles, enemies], self.known.nations,
+            battle = combat_rules.build_battle([profiles, enemies], self.known.countries,
                                                terrain=province.get("terrain"), tiles=(province, province))
-            incoming = combat_rules.projected_incoming_damage(battle, self.known.nations)
+            incoming = combat_rules.projected_incoming_damage(battle, self.known.countries)
             return (sum(min(enemy["health"], incoming.get(id(enemy), 0.0)) for enemy in enemies)
                     - sum(min(friend["health"], incoming.get(id(friend), 0.0)) for friend in profiles))
 

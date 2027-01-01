@@ -343,7 +343,7 @@ class SupplyDropOrderTests(TransportFixture, TestCase):
             self.order(self.target)
 
     def test_target_is_own_land_or_land_with_friendly_ground_units(self):
-        nations = self.game.world.nation_data
+        countries = self.game.world.nation_data
         sea = tile(self.game, 5, 36, water=True)
         foreign = tile(self.game, 6, 42, owner="B")
         queries.build_air_geometry(self.game)
@@ -353,9 +353,9 @@ class SupplyDropOrderTests(TransportFixture, TestCase):
         ally = wing(foreign, "Fixture Cargo", "C")
         with self.assertRaises(ValueError):
             self.order(foreign)
-        for nation, other in (("A", "C"), ("C", "A")):
-            nations[nation]["at_war_with"].remove(other)
-        nations["A"]["puppets"], nations["C"]["master"] = ["C"], "A"
+        for country, other in (("A", "C"), ("C", "A")):
+            countries[country]["at_war_with"].remove(other)
+        countries["A"]["puppets"], countries["C"]["master"] = ["C"], "A"
         self.assertEqual(self.order(foreign)["target_id"], foreign["id"])
         foreign["units"].remove(ally)
         wing(foreign, "Fixture Cargo", "A")

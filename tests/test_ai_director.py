@@ -167,7 +167,7 @@ class ValidationTests(NoNetworkTestCase):
                 self.assertNotRegex(text, rf"\b{pronoun}\b", action)
 
     def test_nothing_to_choose_between_is_not_worth_asking(self):
-        """On a large map this is most nations most turns, and skipping them is
+        """On a large map this is most countries most turns, and skipping them is
         the cheapest lever there is on what ABSOLUTE mode costs."""
         self.assertFalse(ai_director.should_consult(candidates(("TRADE", "B", 0.5))))
         self.assertFalse(ai_director.should_consult([]))
@@ -202,20 +202,20 @@ class EndToEndTests(NoNetworkTestCase):
         game = StubMapScreen(["A", "B", "C"], human_players=[])
         game.set_war("A", "B")
         game.set_war("A", "C")
-        for nation, country in game.world.nation_data.items():
-            country["war_durations"] = {enemy: ai_tuning.MIN_TURNS_FOR_PEACE
-                                        for enemy in country.get("at_war_with", ())}
-            if nation in ("B", "C"):
-                game.home_of(nation)["units"] = [{"owner": nation, "health": 100, "attack": 200}]
+        for country, record in game.world.nation_data.items():
+            record["war_durations"] = {enemy: ai_tuning.MIN_TURNS_FOR_PEACE
+                                       for enemy in record.get("at_war_with", ())}
+            if country in ("B", "C"):
+                game.home_of(country)["units"] = [{"owner": country, "health": 100, "attack": 200}]
         return game
 
     def run_pass(self, game):
         ai_diplomacy.process_basic_proactive_ai(game)
         asyncio.run(ai_diplomacy.finish_proactive_llm_tasks(game, ai_diplomacy.start_proactive_llm_tasks(game)))
 
-    def queued(self, game, nation):
+    def queued(self, game, country):
         return {t: i.get("action") for t, i in
-                (game.world.nation_data[nation].get("pending_diplomacy") or {}).items()}
+                (game.world.nation_data[country].get("pending_diplomacy") or {}).items()}
 
     def test_with_no_model_the_staff_choice_stands(self):
         self.set_mode("OFF")
@@ -235,8 +235,8 @@ class EndToEndTests(NoNetworkTestCase):
         skipped.session.force_skip_llm = True
         self.run_pass(skipped)
 
-        for nation in ("A", "B", "C"):
-            self.assertEqual(self.queued(skipped, nation), self.queued(baseline, nation), nation)
+        for country in ("A", "B", "C"):
+            self.assertEqual(self.queued(skipped, country), self.queued(baseline, country), country)
 
     def test_a_reply_can_change_which_action_is_taken(self):
         self.set_mode("CLAUDE", "ABSOLUTE")
@@ -327,13 +327,13 @@ class EndToEndTests(NoNetworkTestCase):
         broken.session.force_skip_llm = False
         self.run_pass(broken)
 
-        for nation in ("A", "B", "C"):
-            self.assertEqual(self.queued(broken, nation), self.queued(baseline, nation), nation)
+        for country in ("A", "B", "C"):
+            self.assertEqual(self.queued(broken, country), self.queued(baseline, country), country)
 
 
 class TierTests(NoNetworkTestCase):
-    def world_for(self, nations, human_players=()):
-        game = StubMapScreen(list(nations), human_players=list(human_players))
+    def world_for(self, countries, human_players=()):
+        game = StubMapScreen(list(countries), human_players=list(human_players))
         return ai_world.build(game), game
 
     def test_a_per_country_setting_beats_the_global_one(self):
@@ -422,7 +422,7 @@ class RetaliationTests(unittest.TestCase):
         from map_logic.ai import ai_opinion
         from map_logic.diplomacy import ai_reply_handling
 
-        world = SimpleNamespace(war_targets=lambda nation: {"B"})
+        world = SimpleNamespace(war_targets=lambda country: {"B"})
         for action_field, target_field in (("action", "action_target"), ("follow_up_action", "follow_up_target")):
             with self.subTest(field=action_field):
                 game = StubMapScreen(["A", "B"], human_players=[])

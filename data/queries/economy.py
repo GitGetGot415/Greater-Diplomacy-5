@@ -49,7 +49,7 @@ def empty_income_breakdown():
 
 def has_turn_economy(name, economies):
     """Whether the turn applies this entry's income. Unplayable entries never receive any."""
-    return name in economies and name not in c.UNPLAYABLE_NATIONS
+    return name in economies and name not in c.UNPLAYABLE_COUNTRIES
 
 
 def _add_province_income(breakdown, province_breakdown):
@@ -210,9 +210,9 @@ def is_constructing_building(province):
     return any(q.get("order_type") == "BUILDING" for q in province.get("building_queue", []))
 
 
-def get_factory_count(nation, map_data):
-    """Counts a nation's existing factories and new Basic Factories in progress."""
-    return count_factories(prov for prov in map_data.values() if prov.get("owner") == nation)
+def get_factory_count(country, map_data):
+    """Counts a country's existing factories and new Basic Factories in progress."""
+    return count_factories(prov for prov in map_data.values() if prov.get("owner") == country)
 
 
 def count_factories(provinces):
@@ -225,10 +225,10 @@ def count_factories(provinces):
     return count
 
 
-def has_core(nation, province):
-    """True if `nation` should be treated as cored on `province`.
+def has_core(country, province):
+    """True if `country` should be treated as cored on `province`.
 
-    Under the "Disable Cores" scenario rule, every nation counts as cored on
+    Under the "Disable Cores" scenario rule, every country counts as cored on
     every tile it owns -- no non-core penalties, and nothing left to manually
     core or decore. This only affects that own-territory reading; it doesn't
     touch the underlying `cores` list on the province, which other systems
@@ -236,7 +236,7 @@ def has_core(nation, province):
     """
     if c.DISABLE_CORES:
         return True
-    return nation in province.get("cores", [])
+    return country in province.get("cores", [])
 
 
 ADMINISTRATIVE_ACTIONS = {
@@ -331,36 +331,36 @@ def is_administrative_action_enabled(order_type, scenario_settings=None):
             and name not in get_category_setting(settings, "administrative_disabled", []))
 
 
-def nation_has_any_core(nation, map_data):
-    return any(nation in province.get("cores", []) for province in map_data.values())
+def country_has_any_core(country, map_data):
+    return any(country in province.get("cores", []) for province in map_data.values())
 
 
-def province_can_be_cored(nation, province, id_to_province, has_any_core):
-    """A nation's cores must grow from the coast or from its existing cores.
+def province_can_be_cored(country, province, id_to_province, has_any_core):
+    """A country's cores must grow from the coast or from its existing cores.
 
-    A nation with no cores at all can start anywhere. has_any_core comes from
-    nation_has_any_core, so a caller that checks many provinces scans the map once.
+    A country with no cores at all can start anywhere. has_any_core comes from
+    country_has_any_core, so a caller that checks many provinces scans the map once.
     """
     if not has_any_core or province.get("is_coastal", False):
         return True
     for neighbor_id in province.get("neighbors", []):
         neighbor = id_to_province.get(neighbor_id)
-        if neighbor and nation in neighbor.get("cores", []):
+        if neighbor and country in neighbor.get("cores", []):
             return True
     return False
 
 
-def province_has_garrison(nation, province):
-    return any(unit.get("owner") == nation for unit in province.get("units", []))
+def province_has_garrison(country, province):
+    return any(unit.get("owner") == country for unit in province.get("units", []))
 
 
-def _core_manpower_cost(nation, map_data):
+def _core_manpower_cost(country, map_data):
     """Manpower to core one more territory, before politics."""
-    core_count = sum(1 for p in map_data.values() if nation in p.get("cores", []))
+    core_count = sum(1 for p in map_data.values() if country in p.get("cores", []))
     return c.CORE_BASE_COST_MANPOWER + (c.CORE_SCALING_COST_MANPOWER * core_count)
 
 
-def get_core_cost(nation, map_data, scenario_settings, nation_data):
+def get_core_cost(country, map_data, scenario_settings, nation_data):
     """Calculates the cost to core a territory dynamically.
 
     The political axis scales the price and shifts the scenario's turns. The
@@ -368,22 +368,22 @@ def get_core_cost(nation, map_data, scenario_settings, nation_data):
     """
     turns = get_administrative_turns("CORE", scenario_settings)
     return {
-        "cost_manpower": int(round(_core_manpower_cost(nation, map_data)
-                                   * politics.axis_effect(nation_data, nation, "coring_cost"))),
+        "cost_manpower": int(round(_core_manpower_cost(country, map_data)
+                                   * politics.axis_effect(nation_data, country, "coring_cost"))),
         "cost_materials": 0,
         "cost_fuel": 0,
-        "time": max(1, turns + int(round(politics.axis_effect(nation_data, nation, "coring_turns")))),
+        "time": max(1, turns + int(round(politics.axis_effect(nation_data, country, "coring_turns")))),
         "group": "administration"
     }
 
 
-def get_remove_core_cost(nation, map_data, scenario_settings, nation_data):
+def get_remove_core_cost(country, map_data, scenario_settings, nation_data):
     """Returns the cost dictionary for removing foreign cores.
 
     The political axis scales the price. The scenario's turns apply unchanged.
     """
-    manpower_cost = max(0, _core_manpower_cost(nation, map_data) // 2)
-    multiplier = politics.axis_effect(nation_data, nation, "remove_core_cost")
+    manpower_cost = max(0, _core_manpower_cost(country, map_data) // 2)
+    multiplier = politics.axis_effect(nation_data, country, "remove_core_cost")
     return {
         "cost_manpower": int(round(manpower_cost * multiplier)),
         "cost_materials": int(round(max(0, manpower_cost // 2) * multiplier)),
@@ -393,8 +393,8 @@ def get_remove_core_cost(nation, map_data, scenario_settings, nation_data):
     }
 
 
-def find_nearby_matching_core_tiles(origin_id, core_nation, current_owner, id_to_province, max_distance):
-    """BFS from origin province to find tiles within max_distance that have core_nation as a core and are owned by current_owner."""
+def find_nearby_matching_core_tiles(origin_id, core_country, current_owner, id_to_province, max_distance):
+    """BFS from origin province to find tiles within max_distance that have core_country as a core and are owned by current_owner."""
     candidates = []
     visited = {origin_id}
     queue = [(origin_id, 0)]
@@ -425,7 +425,7 @@ def find_nearby_matching_core_tiles(origin_id, core_nation, current_owner, id_to
             
             # Check if this tile qualifies as a rebellion spread target
             if (n_id != origin_id 
-                and core_nation in n_prov.get("cores", []) 
+                and core_country in n_prov.get("cores", []) 
                 and n_prov.get("owner") == current_owner
                 and not n_prov.get("units", [])):
                 candidates.append(n_prov)
@@ -484,12 +484,12 @@ def basic_factory_cost(count):
     return {"cost_materials": x * 2, "cost_manpower": x, "cost_fuel": 0}
 
 
-def get_building_cost(b_name, nation, map_data, bldg_lib, nation_data, *, context=None, research=None, factory_count=None):
+def get_building_cost(b_name, country, map_data, bldg_lib, nation_data, *, context=None, research=None, factory_count=None):
     """Dynamically scales the building cost, bypassing the JSON for Basic Factories.
 
     Strategy and active policies scale fort prices. The Economic axis scales
     other building prices. Research adds building-specific increases.
-    Pass a nation to include its political effects. An explicit research mapping
+    Pass a country to include its political effects. An explicit research mapping
     prices hypothetical research levels. Orders record what they paid for refunds.
     A planning pass can pass its current factory count to reuse the same price rule.
 
@@ -498,16 +498,16 @@ def get_building_cost(b_name, nation, map_data, bldg_lib, nation_data, *, contex
     """
     stats = bldg_lib.get(b_name, {}).copy()
     if b_name in DYNAMIC_COST_BUILDINGS:
-        count = get_factory_count(nation, map_data) if factory_count is None else factory_count
+        count = get_factory_count(country, map_data) if factory_count is None else factory_count
         stats.update(basic_factory_cost(count))
-    if nation is None:
+    if country is None:
         multiplier = 1.0
     elif stats.get("group") == "fortification":
-        multiplier = politics.axis_policy_multiplier(nation_data, nation, "fort_cost")
+        multiplier = politics.axis_policy_multiplier(nation_data, country, "fort_cost")
     else:
-        multiplier = politics.axis_effect(nation_data, nation, "building_cost")
+        multiplier = politics.axis_effect(nation_data, country, "building_cost")
     if research is None:
-        research = (nation_data or {}).get(nation, {}).get("research", {})
+        research = (nation_data or {}).get(country, {}).get("research", {})
     if stats and research:
         tree = queries.get_tech_tree(bldg_lib if context is None else context)
         family = base_item_name_from_text(b_name)
@@ -523,7 +523,7 @@ def get_building_cost(b_name, nation, map_data, bldg_lib, nation_data, *, contex
 
 
 def _modify_resources(nation_data_block, costs_dict, is_refund=False):
-    """Unified helper to add or subtract resources from a nation."""
+    """Unified helper to add or subtract resources from a country."""
     modifier = 1 if is_refund else -1
     for res in c.ECON_RESOURCE_KEYS:
         new_val = nation_data_block.get(res, 0) + (costs_dict.get(f"cost_{res}", 0) * modifier)
@@ -563,7 +563,7 @@ def refund_queue_item(nation_data_block, item, owner=None, map_data=None, *, con
 
 
 def can_afford(nation_data_block, costs_dict):
-    """Returns True if the nation has enough resources to cover the costs."""
+    """Returns True if the country has enough resources to cover the costs."""
     return all(nation_data_block.get(res, 0) >= costs_dict.get(f"cost_{res}", 0) for res in c.ECON_RESOURCE_KEYS)
 
 
@@ -655,7 +655,7 @@ def get_building_output_modifiers(research, building_library=None, *, context=No
     """Prepare percentage multipliers and flat additions for each building output.
 
     `cache` is an optional dict for one pass over one building library.
-    Nations with the same output research then share one result, so do not change the result.
+    Countries with the same output research then share one result, so do not change the result.
     """
     if context is None:
         context = building_library
@@ -1002,7 +1002,7 @@ class ProvinceProduction:
     def income_conversions_by_province(self, owner, provinces):
         """Attribute national conscription and fuel conversions to owned land provinces."""
         country = self.nation_data.get(owner, {})
-        if owner in c.UNPLAYABLE_NATIONS or (get_conscription_rate(country) >= 1.0 and get_fuel_conversion_rate(country) <= 0):
+        if owner in c.UNPLAYABLE_COUNTRIES or (get_conscription_rate(country) >= 1.0 and get_fuel_conversion_rate(country) <= 0):
             return {}
         breakdown = empty_income_breakdown()
         for resource in ("manpower", "materials"):
@@ -1094,7 +1094,7 @@ def calculate_all_economies(map_data, nation_data, *, context=None, countries=No
 
     for province in map_data.values():
         owner = province.get("owner")
-        if owner in econ_data and owner not in c.UNPLAYABLE_NATIONS:
+        if owner in econ_data and owner not in c.UNPLAYABLE_COUNTRIES:
             _add_province_income(econ_data[owner]["breakdown"], production.breakdown(province))
 
         for unit in units_with_air_cargo(province.get("units", [])):
@@ -1178,19 +1178,19 @@ def format_number(value):
     return f"{sign}{text}{suffix}"
 
 
-def get_resource_hud_strings(context, include_net=False, target_nation=None):
+def get_resource_hud_strings(context, include_net=False, target_country=None):
     """Generates unified resource tracking strings and colors for all UI HUDs."""
     world_state = world_for(context)
     session_state = session_for(context)
 
-    if target_nation is None:
-        target_nation = session_state.player_country
+    if target_country is None:
+        target_country = session_state.player_country
 
     # A tactical division manages no resources, so its host country's stockpile is not shown.
-    if session_state.tactical_mode and session_state.player_unit and target_nation == session_state.player_country:
+    if session_state.tactical_mode and session_state.player_unit and target_country == session_state.player_country:
         return []
 
-    n_data = world_state.nation_data.get(target_nation, {})
+    n_data = world_state.nation_data.get(target_country, {})
     manpower = int(n_data.get("manpower", 0))
     materials = int(n_data.get("materials", 0))
     fuel = int(n_data.get("fuel", 0))
@@ -1206,7 +1206,7 @@ def get_resource_hud_strings(context, include_net=False, target_nation=None):
 
     # Only the planning map asks for net income. It prepares the projection
     # when the economy or player changes, before drawing the resource HUD.
-    if include_net and target_nation == session_state.player_country:
+    if include_net and target_country == session_state.player_country:
         cached = getattr(context, "econ_cache", None)
         if cached:
             total_inc, total_upkeep, _ = cached
@@ -1232,12 +1232,12 @@ def _economy_group(country, nation_data):
     return {*group, nation_data.get(country, {}).get("master", "")}
 
 
-def get_economy_projections(target_nation, map_data, nation_data, *, context=None):
-    """Pulls a specific nation's UI data from the unified calculator."""
+def get_economy_projections(target_country, map_data, nation_data, *, context=None):
+    """Pulls a specific country's UI data from the unified calculator."""
     if context is None:
         context = nation_data
-    all_econ = queries.calculate_all_economies(map_data, nation_data, context=context, countries=_economy_group(target_nation, nation_data))
-    p_econ = all_econ.get(target_nation, {})
+    all_econ = queries.calculate_all_economies(map_data, nation_data, context=context, countries=_economy_group(target_country, nation_data))
+    p_econ = all_econ.get(target_country, {})
     
     if not p_econ:
         return (

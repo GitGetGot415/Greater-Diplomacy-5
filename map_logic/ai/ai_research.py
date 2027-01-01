@@ -8,7 +8,7 @@ from map_logic.system32.research_processor import select_research
 
 
 def process_ai_research(context, *, countries=None):
-    """Automates research queueing for AI nations."""
+    """Automates research queueing for AI countries."""
     world_state = world_for(context)
     # REPLACED DISK I/O WITH CACHED QUERIES
     tech_tree = queries.get_tech_tree(context)
@@ -22,11 +22,11 @@ def process_ai_research(context, *, countries=None):
     # Content stays fixed during this pass. Validate its index once for all countries.
     research_index = queries.get_unit_research_index(unit_library)
 
-    ai_nations = queries.get_active_ai_nations(context) if countries is None else countries
+    ai_countries = queries.get_active_ai_countries(context) if countries is None else countries
 
-    for ai_name in ai_nations:
-        data = world_state.nation_data[ai_name]
-        econ = all_econ.get(ai_name, {})
+    for ai_country in ai_countries:
+        data = world_state.nation_data[ai_country]
+        econ = all_econ.get(ai_country, {})
 
         if countries is None and econ:
             # Preserve manually set budgets when a human automates queue selection.
@@ -54,20 +54,20 @@ def process_ai_research(context, *, countries=None):
             target_year = years[min(cur_lvl, len(years) - 1)]
             available_techs.append((tech_key, target_year, t_data["cost"], cur_lvl == 0))
 
-        # Order by what each tech is actually worth to THIS nation right now --
+        # Order by what each tech is actually worth to THIS country right now --
         # how much better the unit it unlocks is than what we already field, or
         # what the building or bonus adds, priced against our own scarcity.
         #
         # The old sort was (years overdue, is it new, cost). Every already
         # historical tech ties at zero on the first term, so it came down to
         # "cheapest brand-new tech", with no notion of whether the thing it
-        # unlocked was any use: an island power researched armour and a nation
+        # unlocked was any use: an island power researched armour and a country
         # being overrun researched recruitment buildings. The historical-pace
         # term survives, but as a multiplier on value rather than as the key.
         # Quality shifts the year the ahead-of-time penalty measures from.
-        current_year = queries.get_research_year(world_state.nation_data, ai_name, world_state.time_manager.year)
-        available_techs = _rank_for_nation(
-            available_techs, ai_name, data, econ, world,
+        current_year = queries.get_research_year(world_state.nation_data, ai_country, world_state.time_manager.year)
+        available_techs = _rank_for_country(
+            available_techs, ai_country, data, econ, world,
             unit_library, building_library, current_year, research_index=research_index)
 
         _fill_queue(data, available_techs, unit_library, tech_tree, research_index=research_index)
@@ -81,7 +81,7 @@ def _fill_queue(country, ranked, unit_library, tech_tree, *, research_index=None
     terrible way to play a war. At least one slot is reserved for the best tech
     that actually unlocks a unit, so armies keep modernising while industry
     grows. Which military tech that is still comes from the valuation, so a
-    nation facing armour and a nation facing militia make different choices.
+    country facing armour and a country facing militia make different choices.
     """
     queue = country.get("research_queue", [])
     research = country.get("research", {})
@@ -114,9 +114,9 @@ def _fill_queue(country, ranked, unit_library, tech_tree, *, research_index=None
         select_research(country, requested, tech_tree)
 
 
-def _rank_for_nation(available_techs, ai_name, data, econ, world,
-                     unit_library, building_library, current_year, *, research_index=None):
-    """Best-first order of the techs this nation could start next."""
+def _rank_for_country(available_techs, ai_country, data, econ, world,
+                      unit_library, building_library, current_year, *, research_index=None):
+    """Best-first order of the techs this country could start next."""
     if not available_techs:
         return available_techs
 
@@ -125,23 +125,23 @@ def _rank_for_nation(available_techs, ai_name, data, econ, world,
              if research_index is None else research_index)
     candidates = ai_unit_eval.buildable_units(research, unit_library, research_index=index)
     volley, enemy_def, enemy_stack = ai_unit_eval.threat_profile(
-        world, ai_name, unit_library, candidates)
+        world, ai_country, unit_library, candidates)
     air_pressure, air_enemy_def, air_enemy_stack = ai_unit_eval.air_threat_profile(
-        world, ai_name, unit_library)
+        world, ai_country, unit_library)
     prices = ai_unit_eval.resource_prices(econ, data)
-    frontline = len(world.land_border_tiles.get(ai_name, ())) if world else 1
+    frontline = len(world.land_border_tiles.get(ai_country, ())) if world else 1
 
     ctx = ai_unit_eval.context(
         prices, volley=volley, stack=max(1.0, queries.typical_lane_slots()),
         enemy_def=enemy_def, enemy_stack=enemy_stack,
         frontline=max(1, frontline),
         air_pressure=air_pressure, air_enemy_def=air_enemy_def, air_enemy_stack=air_enemy_stack,
-        coast=len(world.coast_tiles.get(ai_name, ())) if world else 0,
+        coast=len(world.coast_tiles.get(ai_country, ())) if world else 0,
         budget=ai_unit_eval.spending_budget(econ, data, prices),
         training=queries.get_unit_training(research, context=unit_library),
-        air_volley=ai_unit_eval.air_return_fire(world, ai_name, unit_library))
+        air_volley=ai_unit_eval.air_return_fire(world, ai_country, unit_library))
 
-    provinces = world.provs_by_owner.get(ai_name, ()) if world else ()
+    provinces = world.provs_by_owner.get(ai_country, ()) if world else ()
     built = ai_tech_eval.built_levels(provinces, building_library)
 
     return ai_tech_eval.rank_available(

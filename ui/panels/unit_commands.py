@@ -335,7 +335,7 @@ class UnitCommandControls(map_input.MapViewKeys, AircraftCommandControls, UnitCo
     def _command_blocked_silent(self, unit):
         """True if tactical mode forbids acting on this unit.
 
-        A tactical player pilots one specific unit, not their whole nation, so
+        A tactical player pilots one specific unit, not their whole country, so
         other units they own in the same stack must be rejected the same way
         foreign units are -- every order-issuing method needs this check, not
         just the buttons that call it.

@@ -14,12 +14,12 @@ from map_logic.territory import ownership
 
 def factory_objectives(context, country, visible, provinces_by_owner):
     """Visible completed factories, scored by lost and gained industrial output."""
-    nations = world_for(context).nation_data
-    own = queries.ProvinceProduction(nations, context)
-    foreign = (queries.ProvinceProduction({name: {"at_war_with": queries.get_enemies(name, nations)} for name in nations}, context)
+    countries = world_for(context).nation_data
+    own = queries.ProvinceProduction(countries, context)
+    foreign = (queries.ProvinceProduction({name: {"at_war_with": queries.get_enemies(name, countries)} for name in countries}, context)
                if visible is not None else own)
     scores = {}
-    for enemy in queries.get_enemies(country, nations):
+    for enemy in queries.get_enemies(country, countries):
         for province in provinces_by_owner.get(enemy, ()):
             tile = province["id"]
             if ((visible is not None and tile not in visible) or queries.is_water_province(province)
@@ -28,8 +28,8 @@ def factory_objectives(context, country, visible, provinces_by_owner):
             buildings = [name for name in province.get("buildings", ()) if own.library.get(name, {}).get("group") == "industry"]
             factory = dict(province, buildings=buildings, building_queue=())
             if visible is not None:
-                factory["units"] = queries.filter_visible_units(province.get("units", ()), country, province, nations)
-            recipient = ownership.conquest_owner(context, province, queries.get_faction_core_transfer_target(country, province, nations))
+                factory["units"] = queries.filter_visible_units(province.get("units", ()), country, province, countries)
+            recipient = ownership.conquest_owner(context, province, queries.get_faction_core_transfer_target(country, province, countries))
             loss = foreign.building_output(factory)
             producer = own if recipient == country else foreign
             gain = producer.building_output(dict(factory, owner=recipient, units=()))
@@ -254,7 +254,7 @@ def _patrol_protection_value(context, country, wings, threats, tile, unopposed_s
     world_state = world_for(context)
     if not wings:
         return 0.0
-    friendly = queries.get_all_friendly_nations(country, world_state.nation_data)
+    friendly = queries.get_all_friendly_countries(country, world_state.nation_data)
     garrison = [unit for unit in tile.get("units", ())
                 if unit.get("health", 0) > 0
                 and queries.get_unit_combat_owner(unit) in friendly]
@@ -445,7 +445,7 @@ class _AirOrders:
 
     def _unpack_or_cross(self, unit, base):
         """Move a transported aircraft toward a launch tile, or unpack it."""
-        if queries.is_nation_in_combat_here(self.country, base, self.world_state.nation_data):
+        if queries.is_country_in_combat_here(self.country, base, self.world_state.nation_data):
             return
         original = {"type": unit["original_type"]}
         radius = queries.air_order_radius(original, "AIR_ATTACK", context=self.context)
@@ -469,7 +469,7 @@ class _AirOrders:
     def _prepare(self, unit, base):
         """Evacuate, carry cargo, repair or upgrade one aircraft. Any other aircraft joins the pool."""
         if (not queries.is_air_unit(unit, context=self.context) or queries.is_water_province(base)
-                or queries.is_nation_in_combat_here(self.country, base, self.world_state.nation_data)):
+                or queries.is_country_in_combat_here(self.country, base, self.world_state.nation_data)):
             return
         can_transport = queries.air_unit_can_transport(unit, context=self.context)
         # Only evacuation and ferry flights consider landing outside this country.
@@ -671,7 +671,7 @@ def _safe_raid_targets(context, country, factories, known):
     if not factories:
         return {}
     provinces = known.provinces
-    enemies = set(queries.get_enemies(country, known.nations))
+    enemies = set(queries.get_enemies(country, known.countries))
     targets = {tile: value for tile, value in factories.items() if not known.occupants.get(tile, set()) & enemies}
     turns = 1 + queries.get_conversion_turns("AIR_DROP_RECOVERY", world_for(context).scenario_settings)
     land = provinces.keys() - known.water
@@ -686,7 +686,7 @@ def _safe_raid_targets(context, country, factories, known):
             recipient = targets[target][1]
             captured = dict(provinces[target], owner=recipient, _turn_start_owner=recipient)
             if any(near in reach and near not in stops and len(reach[near]) < budget
-                   and queries.can_unit_move_step(mover, provinces[near], captured, known.nations, context=context)
+                   and queries.can_unit_move_step(mover, provinces[near], captured, known.countries, context=context)
                    for near in captured.get("neighbors", ())):
                 targets.pop(target)
         return reach
@@ -734,7 +734,7 @@ def _air_transport_logistics(context, country, factories, known, actual_supply):
     """Share a country's raid candidates and friendly land routes across its transports."""
     supply = ai_supply.SupplyPlanner(actual_supply if actual_supply is not None else known, known, country)
     provinces = known.provinces
-    allies = queries.get_all_friendly_nations(country, known.nations)
+    allies = queries.get_all_friendly_countries(country, known.countries)
     visible = known.visible_provinces
     walkable = {tile: provinces[tile] for tile in known.for_country(country).province_area.keys() - known.water}
     guards = set(supply.critical)
@@ -743,14 +743,14 @@ def _air_transport_logistics(context, country, factories, known, actual_supply):
         if province["owner"] not in allies:
             continue
         neighbors = [provinces[near] for near in province.get("neighbors", ()) if near in provinces and near not in known.water]
-        if any(neighbor["owner"] in known.nations and neighbor["owner"] not in allies for neighbor in neighbors):
+        if any(neighbor["owner"] in known.countries and neighbor["owner"] not in allies for neighbor in neighbors):
             guards.add(tile)
         if not any((visible is None or neighbor["id"] in visible)
                    and (neighbor["owner"] in supply.enemies or known.occupants.get(neighbor["id"], set()) & supply.enemies)
                    for neighbor in neighbors):
             continue
         garrison = sum(len(known.land_units.get(ally, {}).get(tile, ())) for ally in allies)
-        capacity = combat_rules.nation_front_capacity(country, dict(province, units=known.visible_units.get(tile, ())), known.nations)
+        capacity = combat_rules.country_front_capacity(country, dict(province, units=known.visible_units.get(tile, ())), known.countries)
         if garrison < max(1, capacity):
             front.add(tile)
     return known, _safe_raid_targets(context, country, factories, known), walkable, front, guards, {}
@@ -767,7 +767,7 @@ def _air_ferry_order(context, cargo, base, repositions, known, walkable, front):
     if base["id"] in front:
         return None
     walker = cargo[0]
-    paths = (queries.find_unit_move_paths_to_destinations(walker, base, front, walkable, known.nations, context=context)
+    paths = (queries.find_unit_move_paths_to_destinations(walker, base, front, walkable, known.countries, context=context)
              if base["id"] in walkable else {})
     on_foot = {target: ceil(len(path) / speed) for target, path in paths.items()}
     current_best = min(on_foot.values(), default=inf)
@@ -790,7 +790,7 @@ def _air_ferry_order(context, cargo, base, repositions, known, walkable, front):
         if 1 + ceil((distance + 1) / speed) >= current_best:
             continue
         for earlier in incoming[tile]:
-            if earlier in nearest or not queries.can_unit_move_step(walker, walkable[earlier], walkable[tile], known.nations, context=context):
+            if earlier in nearest or not queries.can_unit_move_step(walker, walkable[earlier], walkable[tile], known.countries, context=context):
                 continue
             nearest[earlier] = front_tile, distance + 1
             unseen.discard(earlier)
@@ -829,7 +829,7 @@ def _assign_air_transport(context, country, plane, base, repositions, units_info
                   queries.air_distance_squared(context, base, tile), tile))
     for tile in raid:
         target = known.provinces[tile]
-        if (not queries.air_drop_target_is_legal(loaded, target, known.nations)
+        if (not queries.air_drop_target_is_legal(loaded, target, known.countries)
                 or not queries.air_target_in_range(context, loaded, base, "AIR_DROP", tile)):
             continue
         recipient = raid_targets[tile][1]

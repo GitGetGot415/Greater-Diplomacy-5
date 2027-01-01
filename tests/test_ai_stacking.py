@@ -8,7 +8,7 @@ total_units / targets: at width 2 it kept five on a tile where three could not
 fire, and at width 10 it kept trickling one at a time and never massed.
 
 Under the lane model the answer is per tile, not global: how many front slots a
-nation gets there depends on how many ways that fight splits, so the tests pass
+country gets there depends on how many ways that fight splits, so the tests pass
 a capacity dict rather than patching a constant. A tile is worth filling to a
 front rank AND the relief rank behind it -- bodies past that cannot reach a slot
 before the tile resolves, and under lanes they absorb nothing while they wait.
@@ -217,7 +217,7 @@ class CapacityIsRoomNotGarrisonTests(unittest.TestCase):
 
     Those fixtures hand the number in deliberately -- the property under test is
     "the width is read", not what it happens to be. Nothing therefore exercised
-    combat_rules.nation_front_capacity as the *producer*, and it was answering a
+    combat_rules.country_front_capacity as the *producer*, and it was answering a
     different question from the one _tile_depth asks: how many slots we were
     given, which _caps bounds by the units already standing there. A lone
     defender's tile reported one slot, saturated at two, and sorted behind a
@@ -227,8 +227,8 @@ class CapacityIsRoomNotGarrisonTests(unittest.TestCase):
     def tile(self, mine, theirs, terrain="hills"):
         from tests.combat_fixtures import StubBattleMap, unit
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
         units = [unit("A", attack=10) for _ in range(mine)]
         units += [unit("B", attack=10) for _ in range(theirs)]
         return screen, screen.add_province("p1", "A", units=units, terrain=terrain)
@@ -236,7 +236,7 @@ class CapacityIsRoomNotGarrisonTests(unittest.TestCase):
     def capacity(self, mine, theirs):
         from map_logic.system32 import combat_rules
         screen, prov = self.tile(mine, theirs)
-        return combat_rules.nation_front_capacity("A", prov, screen.world.nation_data)
+        return combat_rules.country_front_capacity("A", prov, screen.world.nation_data)
 
     def test_a_lone_defender_is_told_the_whole_lane_is_open_to_it(self):
         self.assertEqual(self.capacity(1, 8), queries.typical_lane_slots())
@@ -251,7 +251,7 @@ class CapacityIsRoomNotGarrisonTests(unittest.TestCase):
                     c.MIN_LANE_SLOTS_PER_SIDE,
                     combat_rules.combat_width_for_terrain(terrain) // 2)
                 self.assertEqual(
-                    combat_rules.nation_front_capacity(
+                    combat_rules.country_front_capacity(
                         "A", prov, screen.world.nation_data),
                     expected)
 
@@ -263,7 +263,7 @@ class CapacityIsRoomNotGarrisonTests(unittest.TestCase):
                 screen, prov = self.tile(1, c.COMBAT_WIDTH, terrain=terrain)
                 slots = combat_rules.lane_slots(
                     1, combat_rules.combat_width_for_terrain(terrain))
-                capacity = combat_rules.nation_front_capacity(
+                capacity = combat_rules.country_front_capacity(
                     "A", prov, screen.world.nation_data)
                 self.assertEqual(capacity, slots)
                 self.assertEqual(ai_movement_paths.tile_depth({"p1": capacity}, "p1"),
@@ -288,9 +288,9 @@ class CapacityIsRoomNotGarrisonTests(unittest.TestCase):
         from map_logic.system32 import combat_rules
 
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("ALLY", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A", "ALLY"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("ALLY", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A", "ALLY"])
         queries.set_country_faction(screen.world.nation_data, 'A', 'Fixture Coalition')
         queries.set_country_faction(screen.world.nation_data, 'ALLY', 'Fixture Coalition')
 
@@ -300,7 +300,7 @@ class CapacityIsRoomNotGarrisonTests(unittest.TestCase):
         prov = screen.add_province("p1", "A", units=units)
 
         self.assertLess(
-            combat_rules.nation_front_capacity("A", prov, screen.world.nation_data),
+            combat_rules.country_front_capacity("A", prov, screen.world.nation_data),
             queries.typical_lane_slots())
 
 
@@ -325,7 +325,7 @@ class ReserveFlowTests(unittest.TestCase):
 
         screen = StubBattleMap()
         for name, foe in (("A", "E"), ("E", "A")):
-            screen.add_nation(name, at_war_with=[foe])
+            screen.add_country(name, at_war_with=[foe])
             screen.world.nation_data[name]["is_playable"] = True
         screen.session.player_country = "HUMAN"
         screen.session.active_players = ["HUMAN"]

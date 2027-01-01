@@ -20,7 +20,7 @@ def sample_editor_values():
         {"id": 1, "owner": "A", "cores": ["A", "B"], "neighbors": [2, 4, 99]},
         {"id": 2, "owner": "A", "cores": ["B", "A"], "neighbors": [1, 3, 5]},
         {"id": 3, "owner": "B", "cores": ["A"], "neighbors": [2, 6]},
-        {"id": 4, "owner": c.WATER_NATIONS[0], "cores": ["A", "B"], "neighbors": [1, 7]},
+        {"id": 4, "owner": c.WATER_COUNTRIES[0], "cores": ["A", "B"], "neighbors": [1, 7]},
         {"id": 5, "owner": "A", "cores": [], "neighbors": [2]},
         {"id": 6, "owner": "A", "cores": ["A", "B"], "neighbors": [3]},
         {"id": 7, "owner": "A", "cores": ["A", "B"], "neighbors": [4]},
@@ -28,7 +28,7 @@ def sample_editor_values():
     for province in provinces:
         province.update(map_color=[province["id"], 0, 0], buildings=[], units=[], resources={})
     return dict(
-        mode=MAP_EDITOR, editor_mode="NATION", editor_selection_tool="PAINT", brush_nation="C",
+        mode=MAP_EDITOR, editor_mode="NATION", editor_selection_tool="PAINT", brush_country="C",
         id_to_province={p["id"]: p for p in provinces},
         map_data={str(tuple(p["map_color"])): p for p in provinces},
         nation_data={"A": {}, "B": {}, "C": {}},
@@ -95,13 +95,13 @@ class EditorPaintTests(unittest.TestCase):
         self.assertEqual(self.editor.world.id_to_province[2]["owner"], "A")
 
     def test_core_fill_add_remove_and_clear_keep_other_core_sets(self):
-        for nation, remove, expected in (("C", False, {"A", "B", "C"}),
-                                         ("A", True, {"B"}),
-                                         (c.UNOWNED_LAND_OWNERS[0], False, set())):
-            with self.subTest(nation=nation, remove=remove):
+        for country, remove, expected in (("C", False, {"A", "B", "C"}),
+                                          ("A", True, {"B"}),
+                                          (c.UNOWNED_LAND_OWNERS[0], False, set())):
+            with self.subTest(country=country, remove=remove):
                 editor = sample_editor()
                 editor.editor_mode = "CORE"
-                editor.brush_nation = nation
+                editor.brush_country = country
                 layers = ownership.apply_editor_territory_brush(editor, editor.world.id_to_province[1], remove)
                 self.assertEqual(layers, {"cores"})
                 for i in (1, 2):
@@ -110,7 +110,7 @@ class EditorPaintTests(unittest.TestCase):
                 self.assertEqual(editor.world.id_to_province[6]["cores"], ["A", "B"])
 
     def test_unchanged_fill_returns_no_layers(self):
-        self.editor.brush_nation = "A"
+        self.editor.brush_country = "A"
         self.assertEqual(ownership.apply_editor_territory_brush(self.editor, self.start), set())
 
     def test_only_editor_territory_and_cores_can_use_the_helper(self):
@@ -189,7 +189,7 @@ class EditorPaintInputTests(unittest.TestCase):
 
     def test_right_click_removes_a_core_region(self):
         self.game.editor_mode = "CORE"
-        self.game.brush_nation = "A"
+        self.game.brush_country = "A"
         self.send(1, pygame.MOUSEBUTTONDOWN, button=3)
         self.assertEqual(self.provinces[1]["cores"], ["B"])
         self.assertEqual(self.provinces[2]["cores"], ["B"])
@@ -198,7 +198,7 @@ class EditorPaintInputTests(unittest.TestCase):
     def test_right_click_still_picks_a_territory_owner(self):
         self.game.session.editor_redo_history.append("previous stroke")
         self.send(1, pygame.MOUSEBUTTONDOWN, button=3)
-        self.assertEqual(self.game.brush_nation, "A")
+        self.assertEqual(self.game.brush_country, "A")
         self.assertEqual(self.provinces[2]["owner"], "A")
         self.assertEqual(self.game.session.editor_history, [])
         self.assertEqual(self.game.session.editor_redo_history, ["previous stroke"])

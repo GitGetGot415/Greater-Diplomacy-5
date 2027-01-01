@@ -19,8 +19,8 @@ OCEAN_TERRAINS = ["ocean", "coastal_sea", "inland_sea"]
 
 # Owner groupings for logic and UI checks. OWNERLESS_OWNERS and
 # UNOWNED_LAND_OWNERS below are for land that nobody owns.
-WATER_NATIONS = ["Ocean", "Lakes"]
-UNPLAYABLE_NATIONS = ["None", "Unclaimed", "The Rot", "Ocean", "Lakes", "Spectator", "GLOBAL_EVENTS", "FACTION_WAR_MAPS"]
+WATER_COUNTRIES = ["Ocean", "Lakes"]
+UNPLAYABLE_COUNTRIES = ["None", "Unclaimed", "The Rot", "Ocean", "Lakes", "Spectator", "GLOBAL_EVENTS", "FACTION_WAR_MAPS"]
 # Map owners that are not countries, but that the map editor can paint and give units to.
 PAINTABLE_SPECIAL_OWNERS = ("Unclaimed", "The Rot")
 
@@ -136,7 +136,7 @@ BASIC_FACTORY_COST_MULTIPLIER = 1000
 
 # --- Research ---
 BASE_RESEARCH_POINTS_PER_DAY = 10
-RESEARCH_SLOTS = 3 # Number of techs a nation can research simultaneously
+RESEARCH_SLOTS = 3 # Number of techs a country can research simultaneously
 # The speed of a research one year before its date. It applies again for each more year.
 EARLY_RESEARCH_MULTIPLIER = 0.5
 # Faction partners that have already completed the exact tech level being
@@ -158,7 +158,7 @@ DEAL_DEMILITARIZE_TURNS = 6         # how long a demilitarization clause runs
 #: collected at whatever was in the bank. Anything could be bought with money
 #: that did not exist.
 #:
-#: A term is now capped at what a nation actually produces, and collected in
+#: A term is now capped at what a country actually produces, and collected in
 #: full: see deal.resource_cap and the payment loop in deal_effects.execute.
 #: One turn also bounds the debt that collection can leave behind, because the
 #: income arriving next turn is the same figure that set the ceiling.
@@ -180,7 +180,7 @@ DEAL_MAX_AMOUNT_DIGITS = 12
 FACTION_CHALLENGE_TURNS = 6
 FACTION_CHALLENGE_MARGIN = 1.5
 MAX_PUPPET_SIPHON = 0.50
-# A nation's strength is its army strength plus its weighted income per turn
+# A country's strength is its army strength plus its weighted income per turn
 # (never its stockpile) divided by this number. Faction leadership, the war score, the peace table,
 # and the AI's war checks all use it. A smaller number makes economy count more.
 ECONOMY_POWER_DIVISOR = 10
@@ -193,8 +193,8 @@ REL_MOD_RECENT_FACTION = -20
 REL_MOD_COMMON_ENEMY = 20
 # How a puppet and its master regard each other. Asymmetric on purpose: a
 # master is fonder of the puppet it installed than the puppet is of the master.
-REL_MOD_MASTER_OF = 50   # our view of a nation we puppeted
-REL_MOD_PUPPET_OF = 20   # our view of the nation that puppeted us
+REL_MOD_MASTER_OF = 50   # our view of a country we puppeted
+REL_MOD_PUPPET_OF = 20   # our view of the country that puppeted us
 #: How a deposed faction leader regards the member that took the chair. One-way
 #: on purpose, unlike walking out of a faction: the rest of the bloc did not
 #: lose anything, and did not have a say either.
@@ -215,7 +215,7 @@ FORT_DEFENSE_PER_LEVEL = 10
 # hostile powers standing on it -- and these three numbers decide how many units
 # get to be in those duels. See map_logic/system32/combat_rules.py.
 #
-# Width covers ground and sea combat across every lane, rather than each nation.
+# Width covers ground and sea combat across every lane, rather than each country.
 # Flying missions have no width limit. Terrain can override width in
 # combat_rules.combat_width_for_terrain.
 COMBAT_WIDTH = 16
@@ -335,7 +335,7 @@ RANDOM_SCENARIO_MIN_FACTORIES = 2 # Minimum factories a country should spawn wit
 # Economy Data
 # Shared resource ordering used across economy and UI calculations.
 # ECON_RESOURCE_KEYS is the canonical order for anything that touches all three;
-# TRADE_RESOURCE_KEYS is the subset nations can actually hand to each other.
+# TRADE_RESOURCE_KEYS is the subset countries can actually hand to each other.
 ECON_RESOURCE_KEYS = ("manpower", "materials", "fuel")
 TRADE_RESOURCE_KEYS = ("materials", "fuel")
 
@@ -423,7 +423,7 @@ GAME_VERSION = "v58"
 DEFAULT_FOG_OF_WAR_STRENGTH = get_starting_value("scenario_settings.json", "fog_of_war_strength")
 
 # Tournament spectators authenticate with this deliberately public key, but
-# receive the same no-territory fog perspective as a nation with no vision.
+# receive the same no-territory fog perspective as a country with no vision.
 # Keep this distinct from the ordinary all-seeing ``Spectator`` game mode.
 TOURNAMENT_SPECTATOR = "Tournament Spectator"
 TOURNAMENT_SPECTATOR_KEY = "Spectator"
@@ -582,7 +582,7 @@ DEAL_VALUE_TILE_BASE = 250.0        # a bare province with nothing on it
 DEAL_VALUE_BUILDING = 120.0         # per building standing on it
 DEAL_VALUE_RESOURCE_UNIT = 40.0     # per point of any NATURAL_RESOURCE_OUTPUTS deposit
 
-# A nation's own core land is worth far more to it than land it merely holds,
+# A country's own core land is worth far more to it than land it merely holds,
 # and land the receiver already has a claim on is cheaper to ask for -- which is
 # the whole remaining job of the claims system now that it no longer gates the
 # peace screen's buttons.
@@ -599,7 +599,7 @@ DEAL_VALUE_OCCUPIED_MULT = 0.6      # already under the receiver's guns
 #: goods into one figure, so on the save these were measured from, the German
 #: treasury of 33,000 materials read as 34% of the Netherlands -- about five of
 #: its core provinces -- and 14% of Hungary. A bare province now costs about
-#: 12,500 materials, which is more than most nations hold.
+#: 12,500 materials, which is more than most countries hold.
 DEAL_VALUE_RESOURCE_PRICES = {"materials": 0.02, "fuel": 0.05, "manpower": 0.03}
 DEAL_VALUE_VASSAL_FRACTION = 0.75   # of everything the subject owns
 DEAL_VALUE_DEMILITARIZE_PER_TURN = 60.0
@@ -795,7 +795,7 @@ INPUT_BORDER_ACTIVE = (255, 255, 255)
 # screens layered over the map sit beside the top UI bar instead.
 BACK_BTN_TOPLEFT = (20, 20)
 
-# Owner names that mean "nobody owns this". Deliberately NOT UNPLAYABLE_NATIONS:
+# Owner names that mean "nobody owns this". Deliberately NOT UNPLAYABLE_COUNTRIES:
 # that list also carries "The Rot"/"Spectator"/"GLOBAL_EVENTS"/"FACTION_WAR_MAPS"
 # and omits "", so substituting it would change which provinces count as empty.
 OWNERLESS_OWNERS = ("Unclaimed", "None", "Ocean", "Lakes")
@@ -1057,7 +1057,7 @@ UNIT_TECH_KEY_OVERRIDES = {
 
 # motorized_infantry/mechanized_infantry/infantry_fighting_vehicle (see
 # UNIT_TECH_KEY_OVERRIDES above) aren't leveled techs of their own - each is
-# unlocked by a one-time "vehicle" tech and then tracks the nation's own
+# unlocked by a one-time "vehicle" tech and then tracks the country's own
 # infantry_type year exactly (see queries.get_infantry_family_year).
 VEHICLE_INFANTRY_GATES = {
     "motorized_infantry": "trucks",
@@ -1126,10 +1126,10 @@ AI_WAR_DECLARATION_CHANCE = get_starting_value("scenario_settings.json", "ai_war
 # AI RECRUITMENT PREFERENCES
 # ==========================================
 
-# Fallbacks only. map_logic/ai/ai_unit_eval.py scores every unit the nation can
+# Fallbacks only. map_logic/ai/ai_unit_eval.py scores every unit the country can
 # actually build from its stats, so a change to unit_data.json changes what the AI
 # builds without anyone editing a list here. queries.get_best_offensive_unit and
-# get_best_naval_unit read these lists only for a nation with no research to score.
+# get_best_naval_unit read these lists only for a country with no research to score.
 #
 # For the record, what they used to do: get_best_preferred_unit walks them in
 # REVERSE, so the last entry won. That meant the AI always reached for Main
@@ -1157,7 +1157,7 @@ AI_NAVAL_UNIT_PREFERENCE = [
 # AI UNIT VALUATION (map_logic/ai/ai_unit_eval.py)
 # ==========================================
 # Weights for the stat-derived replacement for the lists above. They are applied
-# to values normalised against the mean of whatever the nation can currently
+# to values normalised against the mean of whatever the country can currently
 # build, so they stay meaningful after any rebalance of unit_data.json.
 
 # Waves deep a tile is worth reinforcing to: one front rank, and one relief rank
@@ -1189,7 +1189,7 @@ AI_UPKEEP_TARGETS = {
 
 
 # Proposals that require the target to explicitly Accept or Reject
-# Moves a nation makes about itself rather than at somebody. The distinction
+# Moves a country makes about itself rather than at somebody. The distinction
 # matters for rate limiting: a diplomatic cooldown is keyed (sender, target,
 # action), and these have no real target, so keying them on whoever the AI
 # happened to be talking to made their cooldown per-interlocutor -- i.e. no

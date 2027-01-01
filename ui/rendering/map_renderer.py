@@ -300,7 +300,7 @@ def draw_units_and_orders(map_screen, surface):
                     if map_screen.session.viewing_ai_moves:
                         path = path[:1]  # Later stops stay private, as for queued marches below.
                     order_arrows.draw_split_movement_path(surface, map_screen,
-                        unit_boxes.order_path_start(map_screen, unit, province), path, 1, map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR),
+                        unit_boxes.order_path_start(map_screen, unit, province), path, 1, map_screen.country_colors.get(owner, country_io.DEFAULT_COUNTRY_COLOR),
                         force_visible=force_vis)
             elif order.get("type") == "MOVE":
                 path = order.get("path", [])
@@ -315,8 +315,8 @@ def draw_units_and_orders(map_screen, surface):
                             continue
 
                     # Dynamically pull the color of the unit's owner (fallback to yellow)
-                    owner_color = map_screen.nation_colors.get(
-                        unit.get("owner", "Unclaimed"), country_io.DEFAULT_NATION_COLOR)
+                    owner_color = map_screen.country_colors.get(
+                        unit.get("owner", "Unclaimed"), country_io.DEFAULT_COUNTRY_COLOR)
 
                     order_arrows.draw_split_movement_path(surface, map_screen, province, path, speed, owner_color, force_visible=force_vis)
 

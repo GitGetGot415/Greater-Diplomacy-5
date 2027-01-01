@@ -157,10 +157,10 @@ class NavalContentTests(unittest.TestCase):
         for tech, locked, unlocked in research_lock_cases(self.tree, "NAVY"):
             for research, expected in ((locked, False), (unlocked, True)):
                 self.country.update(research=dict(research), research_queue=[])
-                with patch.object(queries, "get_active_ai_nations", return_value=["A"]), \
+                with patch.object(queries, "get_active_ai_countries", return_value=["A"]), \
                         patch.object(queries, "calculate_all_economies", return_value={}), \
                         patch.object(ai_research.ai_world, "for_screen", return_value=None), \
-                        patch.object(ai_research, "_rank_for_nation", return_value=[]) as rank:
+                        patch.object(ai_research, "_rank_for_country", return_value=[]) as rank:
                     ai_research.process_ai_research(self.context)
                 offered = {candidate[0] for candidate in rank.call_args.args[0]} if rank.call_args else set()
                 with self.subTest(tech=tech, expected=expected):
@@ -282,8 +282,8 @@ class NavalScreenTests(unittest.TestCase):
 
         controller, _ = app_harness.boot()
         game = app_harness.boot_map()
-        nations = copy.deepcopy(game.world.nation_data)
-        country = nations[game.session.player_country]
+        countries = copy.deepcopy(game.world.nation_data)
+        country = countries[game.session.player_country]
         tree = queries.get_tech_tree(game)
         cases = research_lock_cases(tree, "NAVY")
         if not cases:
@@ -291,7 +291,7 @@ class NavalScreenTests(unittest.TestCase):
         tech, locked, unlocked = cases[0]
         research = controller.states["RESEARCH"]
         try:
-            with app_harness.patch_map(game, nation_data=nations, tactical_mode=False):
+            with app_harness.patch_map(game, nation_data=countries, tactical_mode=False):
                 for complete, progress in ((False, locked), (True, unlocked)):
                     country["research"] = dict(progress)
                     country["research_queue"] = []
@@ -329,8 +329,8 @@ class NavalScreenTests(unittest.TestCase):
         controller, _ = app_harness.boot()
         game = app_harness.boot_map()
         country_id = game.session.player_country
-        nations = copy.deepcopy(game.world.nation_data)
-        country = nations[country_id]
+        countries = copy.deepcopy(game.world.nation_data)
+        country = countries[country_id]
         library, tree = queries.get_unit_library(game), queries.get_tech_tree(game)
         ships = [name for name, stats in library.items() if stats["metadata"]["family"] in SHIPS]
         for resource in c.ECON_RESOURCE_KEYS:
@@ -340,7 +340,7 @@ class NavalScreenTests(unittest.TestCase):
                         unit_queue=[], building_queue=[])
         research, production = controller.states["RESEARCH"], controller.states["PRODUCTION"]
         try:
-            with app_harness.patch_map(game, nation_data=nations, tactical_mode=False):
+            with app_harness.patch_map(game, nation_data=countries, tactical_mode=False):
                 for family, tech in SHIPS.items():
                     level = tree[tech]["max_lvl"]
                     name = next(name for name in ships
@@ -375,8 +375,8 @@ class NavalScreenTests(unittest.TestCase):
         controller, _ = app_harness.boot()
         game = app_harness.boot_map()
         country_id = game.session.player_country
-        nations = copy.deepcopy(game.world.nation_data)
-        country = nations[country_id]
+        countries = copy.deepcopy(game.world.nation_data)
+        country = countries[country_id]
         country["research"] = queries.edited_research_levels({}, "pre-dreadnought", 1, True)
         country["research_queue"] = []
         for resource in c.ECON_RESOURCE_KEYS:
@@ -386,7 +386,7 @@ class NavalScreenTests(unittest.TestCase):
                         unit_queue=[], building_queue=[])
         research, production = controller.states["RESEARCH"], controller.states["PRODUCTION"]
         try:
-            with app_harness.patch_map(game, nation_data=nations, tactical_mode=False):
+            with app_harness.patch_map(game, nation_data=countries, tactical_mode=False):
                 research.start_research(game)
                 research.set_category("NAVY")
                 for family, tech in SHIPS.items():

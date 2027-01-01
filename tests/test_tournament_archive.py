@@ -17,7 +17,7 @@ from cryptography.fernet import Fernet
 from data import constants as c, migrations, queries
 from data.multiplayer.tournament import files as io
 from data.map import history_io
-from tests.test_tournament_moves import Host, nation
+from tests.test_tournament_moves import Host, country
 from tests.stub_map_screen import synchronous_progress
 from tests.tournament_fixtures import fast_tournament_crypto
 
@@ -36,7 +36,7 @@ class TournamentArchiveTests(unittest.TestCase):
         queries.datetime.now.return_value.isoformat.return_value = "fixture-export-time"
         self.host = Host()
         self.keys = {f"Country{index}": f"player-key-{index}" for index in range(8)}
-        self.host.world.nation_data = {cid: nation(name=cid) for cid in self.keys}
+        self.host.world.nation_data = {country_id: country(name=country_id) for country_id in self.keys}
         self.host.session.player_country = next(iter(self.keys))
         self.host.session.active_players = list(self.keys)
         self.host.session.current_player_index = 0
@@ -46,12 +46,12 @@ class TournamentArchiveTests(unittest.TestCase):
         self.host.world.default_research = None
         self.host.world.map_data = {
             (index, 0, 0): {
-                "id": index, "json_key": str(index), "owner": cid,
+                "id": index, "json_key": str(index), "owner": country_id,
                 "neighbors": [], "center": [index, 0], "units": [],
-                "building_queue": [{"fixture": cid}], "unit_queue": [],
+                "building_queue": [{"fixture": country_id}], "unit_queue": [],
                 "orders": [], "resources": {"fixture": index}, "buildings": [],
             }
-            for index, cid in enumerate(self.keys, start=1)
+            for index, country_id in enumerate(self.keys, start=1)
         }
         self.host.world.raw_json_data = {
             row["json_key"]: copy.deepcopy(row) for row in self.host.world.map_data.values()}
@@ -103,11 +103,11 @@ class TournamentArchiveTests(unittest.TestCase):
         self.assertEqual(restored, canonical)
         _, restored = self.load_snapshot(path, c.TOURNAMENT_SPECTATOR_KEY)
         self.assertEqual(restored, io.build_tournament_spectator_save(self.host, canonical))
-        for cid, key in self.keys.items():
-            with self.subTest(country=cid):
+        for country_id, key in self.keys.items():
+            with self.subTest(country=country_id):
                 loaded, restored = self.load_snapshot(path, key)
                 self.assertEqual(restored, canonical)
-                self.assertEqual(loaded[1:3], ("PLAYER", cid))
+                self.assertEqual(loaded[1:3], ("PLAYER", country_id))
                 self.assertEqual(loaded[6], self.host.session.multiplayer_session_key)
                 self.assertEqual(loaded[4], {})
                 session = io.decrypt_dict(self.entry(payload, key)["enc_session"], key)
@@ -356,23 +356,23 @@ class TournamentArchiveTests(unittest.TestCase):
         self.assertEqual(full_path.stat().st_size - single_path.stat().st_size, expected_growth)
         self.assertEqual(full_path.stat().st_size, next_path.stat().st_size)
         self.assertEqual(full["verification_table"].keys(), repeated["verification_table"].keys())
-        for cid, key in self.keys.items():
+        for country_id, key in self.keys.items():
             self.assertEqual(self.entry(full, key), self.entry(repeated, key))
             loaded, restored = self.load_snapshot(next_path, key)
             self.assertEqual(loaded[6], self.host.session.multiplayer_session_key)
-            self.assertEqual(restored["nation_data"][cid]["inbox"], self.host.world.nation_data[cid]["inbox"])
+            self.assertEqual(restored["nation_data"][country_id]["inbox"], self.host.world.nation_data[country_id]["inbox"])
 
     @fast_tournament_crypto()
     def test_regenerated_key_still_opens_the_shared_snapshot(self):
         self.export()
-        cid = next(iter(self.keys))
-        previous_key = self.keys[cid]
-        self.host.session.multiplayer_pending_key_regen = {cid}
+        country_id = next(iter(self.keys))
+        previous_key = self.keys[country_id]
+        self.host.session.multiplayer_pending_key_regen = {country_id}
         path, payload = self.export("regenerated.gd5tour")
         self.assertNotIn(io.key_index(previous_key, io.read_key_salt(payload)), payload["verification_table"])
-        self.assertEqual(len(bytes.fromhex(self.keys[cid])), io.PLAYER_KEY_BYTES)
+        self.assertEqual(len(bytes.fromhex(self.keys[country_id])), io.PLAYER_KEY_BYTES)
         self.assertFalse(io.load_tournament(str(path), previous_key)[0])
-        loaded, restored = self.load_snapshot(path, self.keys[cid])
+        loaded, restored = self.load_snapshot(path, self.keys[country_id])
         self.assertEqual(loaded[6], self.host.session.multiplayer_session_key)
         self.assertEqual(restored, io.decrypt_dict(payload["game_data"], loaded[6]))
 
@@ -380,13 +380,13 @@ class TournamentArchiveTests(unittest.TestCase):
     def test_move_session_uses_the_shared_key(self):
         context = {"tournament_session": self.host.session.multiplayer_session_key,
                    "tournament_turn": self.host.world.time_manager.total_turns}
-        cid = next(iter(self.keys))
-        self.assertIsNone(io._move_context_error(self.host, context, cid))
-        self.assertIsNone(io._move_context_error(self.host, dict(context, country_id=cid), cid))
-        self.assertIsNone(io._move_context_error(self.host, {}, cid))
-        self.assertIsNotNone(io._move_context_error(self.host, dict(context, tournament_session="wrong-session"), cid))
-        self.assertIsNotNone(io._move_context_error(self.host, dict(context, tournament_turn=-1), cid))
-        self.assertIsNotNone(io._move_context_error(self.host, dict(context, country_id="Other"), cid))
+        country_id = next(iter(self.keys))
+        self.assertIsNone(io._move_context_error(self.host, context, country_id))
+        self.assertIsNone(io._move_context_error(self.host, dict(context, country_id=country_id), country_id))
+        self.assertIsNone(io._move_context_error(self.host, {}, country_id))
+        self.assertIsNotNone(io._move_context_error(self.host, dict(context, tournament_session="wrong-session"), country_id))
+        self.assertIsNotNone(io._move_context_error(self.host, dict(context, tournament_turn=-1), country_id))
+        self.assertIsNotNone(io._move_context_error(self.host, dict(context, country_id="Other"), country_id))
 
 
 if __name__ == "__main__":

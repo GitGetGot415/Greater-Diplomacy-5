@@ -70,11 +70,11 @@ def gather_ai_tasks(context):
     return ai_tasks
 
 
-def take_due_reactions(context, active_nations):
+def take_due_reactions(context, active_countries):
     """Reactions owed from the previous turn, without fallen countries or human recipients."""
     players = session_for(context).active_players
     return [task for task in lifecycle.take_reactions(world_for(context).nation_data)
-            if task["sender"] in active_nations and task["target"] in active_nations and task["target"] not in players]
+            if task["sender"] in active_countries and task["target"] in active_countries and task["target"] not in players]
 
 
 def _get_fallback_ai_result(task, nation_data=None, world=None, map_data=None,
@@ -117,7 +117,7 @@ def _get_fallback_ai_result(task, nation_data=None, world=None, map_data=None,
     }
 
 
-async def execute_ai_tasks(context, ai_tasks, active_nations_list):
+async def execute_ai_tasks(context, ai_tasks, active_countries_list):
     """Runs every gathered AI task through the LLM batch runner (or straight to
     its canned fallback) and returns the {(sender, target, action): reply} map
     Passes 1/2 read back from."""
@@ -149,11 +149,11 @@ async def execute_ai_tasks(context, ai_tasks, active_nations_list):
     def call(task):
         if task["action"] == "CUSTOM_MSG":
             return ai_handler.process_custom_message(
-                world_state.nation_data, active_nations_list, task["target"], task["sender"],
+                world_state.nation_data, active_countries_list, task["target"], task["sender"],
                 task["content"], human_players, my_turn_id, current_date=current_date,
                 world=verdict_world)
         return ai_handler.evaluate_diplomatic_proposal(
-            world_state.nation_data, world_state.map_data, active_nations_list, task["target"],
+            world_state.nation_data, world_state.map_data, active_countries_list, task["target"],
             task["sender"], task["action"], task.get("content", ""),
             human_players, my_turn_id, world=verdict_world,
             scenario_settings=scenario_settings, note=task.get("note", ""),
@@ -206,7 +206,7 @@ async def execute_ai_tasks(context, ai_tasks, active_nations_list):
     # budget. At MAJOR immersion 177 of those 192 proposals are answered from
     # the rules in microseconds without a network call anywhere -- and they were
     # being abandoned by a deadline that exists to bound *model* time, so a slow
-    # local llama3 answering twelve nations left a hundred and eighty proposals
+    # local llama3 answering twelve countries left a hundred and eighty proposals
     # resolved by a fallback verdict instead of the evaluation they were owed.
     #
     # This only decides which queue a task joins. Both queues run the same
@@ -298,7 +298,7 @@ class _Retaliation:
         """The leader's own line for the move it just decided to make.
 
         Every handler had the reply in hand as reply["message"] and
-        threw it away for a hardcoded constant, so a nation the model had just
+        threw it away for a hardcoded constant, so a country the model had just
         driven into a peace offer announced it in the same words as one running
         off the canned table. A war declaration is the exception: its message
         field carries the wargoal rather than prose, which is the same exception
@@ -316,10 +316,10 @@ def _retaliate_war_declaration(move):
     # every prerequisite the proactive pass enforces -- the waiting
     # period at the start of a game, the requirement to share a border,
     # the need for a wargoal at all -- and went to war with WARGOAL_NO_CB
-    # on a nation the AI might not even be able to reach. Next turn's
+    # on a country the AI might not even be able to reach. Next turn's
     # candidate generation drains this and puts it through the same
     # legality and desirability checks as everything else, so a demand
-    # that survives is one the nation could legitimately have made.
+    # that survives is one the country could legitimately have made.
     nation_data = move.world_state.nation_data
     requests = nation_data[move.country].setdefault("ai_requests", [])
     requests.append({
@@ -345,7 +345,7 @@ def _retaliate_join_wars(move):
         move.queue("JOIN_WARS", move.target, move.worded("PROACTIVE_JOIN_WAR"))
     else:
         # Asking to join a non-faction-mate's war used to silently expand
-        # into a declaration on every one of that nation's enemies at once.
+        # into a declaration on every one of that country's enemies at once.
         # Filed as requests, one per enemy, each judged on its own merits.
         requests = nation_data[move.country].setdefault("ai_requests", [])
         for enemy in queries.get_enemies(move.target, nation_data):
@@ -376,7 +376,7 @@ def _retaliate_peace(move):
     nation_data = move.world_state.nation_data
     # You cannot stop a war you are not fighting. This branch had none of
     # the checks its neighbours above have, and get_valid_target falls back
-    # to `default_target` -- the nation whose message is being answered --
+    # to `default_target` -- the country whose message is being answered --
     # so a model reply of {"action": "PEACE_TREATY", "target": "NONE"} to a
     # faction-mate's call to arms queued a peace offer at that
     # faction-mate, in peacetime. Accepting it ran finalize_neutral, which
@@ -393,11 +393,11 @@ def _retaliate_peace(move):
 def _retaliate_call_to_arms(move):
     # The one branch in this chain that checked nothing at all. Its
     # neighbours test faction, war state and negotiating rights; this queued
-    # whatever the model said, so a nation in no faction and at war with
+    # whatever the model said, so a country in no faction and at war with
     # nobody could call the player to arms, and a puppet could call its own
     # master into wars that were the master's to begin with.
     #
-    # war_calls decides which of the pair the two nations' war lists
+    # war_calls decides which of the pair the two countries' war lists
     # actually support. A puppet asking for aid it cannot need is a puppet
     # that meant "let us join you", so that is what it sends -- with the
     # wording that goes with it, rather than "we request your aid" arriving
@@ -429,7 +429,7 @@ def _retaliate_disband_faction(move):
 _RETALIATION_HANDLERS = handlers_for("retaliation_handler", globals())
 
 
-def process_ai_retaliation(context, active_nations_list, delayed_responses, country_name, reply_dict, default_target=None):
+def process_ai_retaliation(context, active_countries_list, delayed_responses, country_name, reply_dict, default_target=None):
     """Processes reactive diplomatic actions appended by the LLM.
 
     New proposals it decides to send land in `delayed_responses` for
@@ -446,7 +446,7 @@ def process_ai_retaliation(context, active_nations_list, delayed_responses, coun
     def get_valid_target(raw_target):
         if not raw_target or raw_target == "NONE": return default_target if default_target else "NONE"
         clean_target = raw_target.strip().lower()
-        for n in active_nations_list:
+        for n in active_countries_list:
             if n.lower() == clean_target: return n
             if world_state.nation_data.get(n, {}).get("name", "").lower() == clean_target: return n
         return default_target if default_target else "NONE"
@@ -465,10 +465,10 @@ def process_ai_retaliation(context, active_nations_list, delayed_responses, coun
         follow_up = "NONE"
         reply_dict["follow_up_action"] = "NONE"
 
-    # A move a nation makes about itself is rate-limited against itself.
+    # A move a country makes about itself is rate-limited against itself.
     # get_valid_target falls back to whoever the AI was answering, so keying the
     # cooldown on `act_target` made LEAVE_FACTION's limit per-interlocutor: a
-    # nation blocked from leaving after talking to one neighbour could leave the
+    # country blocked from leaving after talking to one neighbour could leave the
     # next turn by answering a different one, which is no limit at all.
     if ai_action in c.SELF_TARGETED_ACTIONS:
         act_target = country_name

@@ -175,13 +175,13 @@ class BattleSimulationTests(unittest.TestCase):
         self.assertEqual(ship, before)
 
     def test_campaign_trucks_join_both_sides_and_preserve_current_stats_and_damage(self):
-        nations = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
+        countries = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
         trucks = [rules.create_battle_unit("Fixture Ship I", owner, self.library)
-                  for owner in nations]
+                  for owner in countries]
         trucks[0].update(health=120, max_health=400, attack=17, defense=3, speed=2)
         before = copy.deepcopy(trucks)
         province = {"terrain": "plains", "units": trucks}
-        friendly, enemy = campaign.campaign_forces(trucks[0], province, nations, self.library)
+        friendly, enemy = campaign.campaign_forces(trucks[0], province, countries, self.library)
         self.assertEqual((friendly, enemy), ([trucks[0]], [trucks[1]]))
         rosters = [campaign.campaign_roster(side, self.library) for side in (friendly, enemy)]
         simulation = combat.BattleSimulation(self.library, *rosters)
@@ -772,22 +772,22 @@ class BattleSimulationTests(unittest.TestCase):
                 self.assertEqual(units[2]["health"], 125 if winner == 0 else 0)
 
     def test_artillery_sits_out_campaign_battles_and_only_the_losers_is_destroyed(self):
-        nations = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
+        countries = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
         player, foe = (queries.create_unit_dict("Fixture I", owner, self.library) for owner in ("Fixture A", "Fixture B"))
         our_gun, their_gun = (queries.create_unit_dict("Fixture Gun I", owner, self.library)
                               for owner in ("Fixture A", "Fixture B"))
         tile = [our_gun, player, their_gun, foe]
         province = {"units": list(tile)}
-        self.assertEqual(campaign.campaign_forces(player, province, nations, self.library), ([player], [foe]))
-        artillery = campaign.campaign_artillery(player, province, nations, self.library)
+        self.assertEqual(campaign.campaign_forces(player, province, countries, self.library), ([player], [foe]))
+        artillery = campaign.campaign_artillery(player, province, countries, self.library)
         self.assertEqual(artillery, ([our_gun], [their_gun]))
         # Hostile artillery alone is an encounter with no enemy army: the player wins without a battle.
         lone = {"units": [our_gun, player, their_gun]}
-        self.assertEqual(campaign.campaign_forces(player, lone, nations, self.library), ([player], []))
-        campaign.win_against_artillery(player, lone, nations)
+        self.assertEqual(campaign.campaign_forces(player, lone, countries, self.library), ([player], []))
+        campaign.win_against_artillery(player, lone, countries)
         self.assertEqual(lone["units"], [our_gun, player])
         self.assertEqual(their_gun["health"], 0)
-        self.assertIsNone(campaign.campaign_forces(player, {"units": [player, our_gun]}, nations, self.library))
+        self.assertIsNone(campaign.campaign_forces(player, {"units": [player, our_gun]}, countries, self.library))
         for winner, survivor, destroyed in ((0, our_gun, their_gun), (1, their_gun, our_gun)):
             with self.subTest(winner=winner):
                 for unit in tile:
@@ -834,10 +834,10 @@ class BattleSimulationTests(unittest.TestCase):
             self.assertEqual(campaign.normal_game_forecast(roster("Fixture II", "Second Country", 2), weak),
                              (winner, turns))
             self.assertEqual(campaign.normal_game_forecast(weak, strong)[0], 1)
-            nations = {rules.FORECAST_NATIONS[0]: {"at_war_with": [rules.FORECAST_NATIONS[1]]}}
+            countries = {rules.FORECAST_COUNTRIES[0]: {"at_war_with": [rules.FORECAST_COUNTRIES[1]]}}
             expected = combat_forecast.estimated_combat_outcome(
-                [[dict(unit, owner=nation) for unit in side]
-                 for nation, side in zip(rules.FORECAST_NATIONS, (strong, weak))], nations)
+                [[dict(unit, owner=country) for unit in side]
+                 for country, side in zip(rules.FORECAST_COUNTRIES, (strong, weak))], countries)
         self.assertEqual((winner, turns), (expected["winner_side"], expected["turns"]))
         self.assertEqual(winner, 0)
         self.assertGreaterEqual(turns, 1)
@@ -2522,7 +2522,7 @@ class CustomBattleScreenTests(unittest.TestCase):
         from tests.combat_fixtures import StubBattleMap
         map_screen = StubBattleMap()
         for name, enemy in (("Fixture A", "Fixture B"), ("Fixture B", "Fixture A")):
-            map_screen.add_nation(name, at_war_with=[enemy])
+            map_screen.add_country(name, at_war_with=[enemy])
         player = queries.create_unit_dict("Fixture II", "Fixture A", self.library)
         allies = [queries.create_unit_dict(name, "Fixture A", self.library) for name in ally_types]
         enemy = queries.create_unit_dict("Fixture I", "Fixture B", self.library)
@@ -2724,7 +2724,7 @@ class CustomBattleScreenTests(unittest.TestCase):
             with self.subTest(player_dies=player_dies):
                 game = StubBattleMap()
                 for name, enemy in (("Fixture A", "Fixture B"), ("Fixture B", "Fixture A")):
-                    game.add_nation(name, at_war_with=[enemy])
+                    game.add_country(name, at_war_with=[enemy])
                 player = queries.create_unit_dict("Fixture II", "Fixture A", self.library)
                 foe = queries.create_unit_dict("Fixture I", "Fixture B", self.library)
                 province = game.add_province("p1", "Fixture A", units=[player, foe])
@@ -2769,34 +2769,34 @@ class CustomBattleScreenTests(unittest.TestCase):
         self.assertEqual(only_artillery["units"], [gun])  # No replacement division is spawned.
 
     def test_campaign_forces_lead_with_the_player_unit_and_need_a_land_enemy(self):
-        nations = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
+        countries = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
         player = queries.create_unit_dict("Fixture II", "Fixture A", self.library)
         ally = queries.create_unit_dict("Fixture I", "Fixture A", self.library)
         ally["health"] = ally["max_health"] / 2
         foe = queries.create_unit_dict("Fixture I", "Fixture B", self.library)
         ship = queries.create_unit_dict("Fixture Ship I", "Fixture B", self.library)
         province = {"units": [ally, player, foe, ship]}
-        friendly, enemy = campaign.campaign_forces(player, province, nations, self.library)
+        friendly, enemy = campaign.campaign_forces(player, province, countries, self.library)
         self.assertEqual(friendly, [player, ally])
         self.assertEqual(enemy, [foe])
         roster = campaign.campaign_roster(friendly, self.library)
         self.assertEqual(roster[1]["health"] / roster[1]["max_health"], 0.5)
-        self.assertIsNone(campaign.campaign_forces(player, {"units": [player, ally]}, nations, self.library))
-        self.assertIsNone(campaign.campaign_forces(player, {"units": [player, ship]}, nations, self.library))
+        self.assertIsNone(campaign.campaign_forces(player, {"units": [player, ally]}, countries, self.library))
+        self.assertIsNone(campaign.campaign_forces(player, {"units": [player, ship]}, countries, self.library))
 
     def test_unit_training_raises_health_only_for_its_country_in_campaign_battles(self):
         family = queries.get_unit_metadata("Fixture I", self.library)["family"]
         base = self.library["Fixture I"]["health"]
         tree = {"training": {"max_lvl": 1, "unit_training": {"unit_families": [family], "turns": 1, "health": 60}}}
-        nations = {"Fixture A": {"research": {"training": 1}}, "Fixture B": {"research": {}}}
+        countries = {"Fixture A": {"research": {"training": 1}}, "Fixture B": {"research": {}}}
         with patch.object(queries, "get_tech_tree", return_value=tree), \
                 patch.object(queries.economy, "get_base_item_name", return_value=family):
-            units = [queries.create_unit_dict("Fixture I", owner, self.library, nations) for owner in nations]
+            units = [queries.create_unit_dict("Fixture I", owner, self.library, countries) for owner in countries]
             units[0]["health"] /= 2
-            rosters = [campaign.campaign_roster([unit], self.library, nation_data=nations) for unit in units]
+            rosters = [campaign.campaign_roster([unit], self.library, nation_data=countries) for unit in units]
             self.assertEqual([(entry["health"], entry["max_health"]) for (entry,) in rosters],
                              [((base + 60) / 2, base + 60), (base, base)])
-            simulation = combat.BattleSimulation(self.library, *rosters, nation_data=nations)
+            simulation = combat.BattleSimulation(self.library, *rosters, nation_data=countries)
             for division, health in zip(simulation.divisions, ((base + 60) / 2, base)):
                 self.assertAlmostEqual(sum(fighter.data["health"] for fighter in division), health)
             self.assertAlmostEqual(simulation.division_health_fraction(0), 0.5)
@@ -2805,7 +2805,7 @@ class CustomBattleScreenTests(unittest.TestCase):
             self.assertAlmostEqual(sum(fighter.data["health"] for fighter in custom.divisions[0]), base)
 
     def test_at_sea_ships_and_deployable_convoys_fight_a_naval_campaign_battle(self):
-        nations = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
+        countries = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
 
         def unit(name, owner, cargo=False):
             made = queries.create_unit_dict(name, owner, self.library)
@@ -2818,7 +2818,7 @@ class CustomBattleScreenTests(unittest.TestCase):
         ally_convoy["health"] = ally_convoy["max_health"] / 2
         foe_ship, foe_gun, foe_plane = unit("Fixture Ship I", "Fixture B"), unit("Fixture Gun I", "Fixture B", cargo=True), unit("Fixture Plane I", "Fixture B")
         sea = {"terrain": "ocean", "units": [ally_convoy, player, foe_gun, ally_ship, foe_plane, foe_ship]}
-        friendly, enemy = campaign.campaign_forces(player, sea, nations, self.library)
+        friendly, enemy = campaign.campaign_forces(player, sea, countries, self.library)
         self.assertEqual(friendly, [player, ally_convoy, ally_ship])
         self.assertEqual(enemy, [foe_ship])
         roster = campaign.campaign_roster(friendly + enemy, self.library, "ocean")
@@ -2828,21 +2828,21 @@ class CustomBattleScreenTests(unittest.TestCase):
         self.assertTrue(simulation.naval and simulation.controlled.naval)
         self.assertEqual(simulation.controlled.shape, rules.unit_shape("Fixture Ship I", self.library))
         # A division carried by a convoy also fights at sea.
-        self.assertIs(campaign.campaign_forces(ally_convoy, sea, nations, self.library)[0][0], ally_convoy)
+        self.assertIs(campaign.campaign_forces(ally_convoy, sea, countries, self.library)[0][0], ally_convoy)
         # Undeployable cargo alone gives no naval battle; the normal campaign combat applies.
-        self.assertIsNone(campaign.campaign_forces(player, {"terrain": "ocean", "units": [player, foe_gun, foe_plane]}, nations, self.library))
+        self.assertIsNone(campaign.campaign_forces(player, {"terrain": "ocean", "units": [player, foe_gun, foe_plane]}, countries, self.library))
         # A warship never fights a land battle.
         foe_foot = unit("Fixture I", "Fixture B")
-        self.assertIsNone(campaign.campaign_forces(player, {"terrain": "plains", "units": [player, foe_foot]}, nations, self.library))
+        self.assertIsNone(campaign.campaign_forces(player, {"terrain": "plains", "units": [player, foe_foot]}, countries, self.library))
 
     def test_campaign_forces_limit_both_armies_and_keep_the_player_first(self):
-        nations = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
+        countries = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
         player = queries.create_unit_dict("Fixture II", "Fixture A", self.library)
         cap = c.CUSTOM_BATTLE_MAX_UNITS_PER_SIDE
         allies = [queries.create_unit_dict("Fixture I", "Fixture A", self.library) for _ in range(cap + 1)]
         enemies = [queries.create_unit_dict("Fixture I", "Fixture B", self.library) for _ in range(cap + 1)]
         province = {"units": [*allies, *enemies, player]}
-        friendly, enemy = campaign.campaign_forces(player, province, nations, self.library)
+        friendly, enemy = campaign.campaign_forces(player, province, countries, self.library)
         self.assertEqual(friendly, [player, *allies[:cap - 1]])
         self.assertEqual(enemy, enemies[:cap])
         self.assertEqual(province["units"], [*allies, *enemies, player])
@@ -2853,10 +2853,10 @@ class CustomBattleScreenTests(unittest.TestCase):
             with self.subTest(winner=winner), patch.object(c, "CUSTOM_BATTLE_MAX_UNITS_PER_SIDE", 2), patch(
                     "data.queries.get_unit_library", return_value=self.library):
                 game = StubBattleMap()
-                game.add_nation("Fixture A", at_war_with=["Fixture B", "Fixture C"])
-                game.add_nation("Fixture B", at_war_with=["Fixture A"])
-                game.add_nation("Fixture C", at_war_with=["Fixture A"])
-                game.add_nation("Neutral")
+                game.add_country("Fixture A", at_war_with=["Fixture B", "Fixture C"])
+                game.add_country("Fixture B", at_war_with=["Fixture A"])
+                game.add_country("Fixture C", at_war_with=["Fixture A"])
+                game.add_country("Neutral")
                 player = queries.create_unit_dict("Fixture II", "Fixture A", self.library)
                 friends = [player, *[queries.create_unit_dict("Fixture I", "Fixture A", self.library)
                                      for _ in range(3)]]
@@ -2905,8 +2905,8 @@ class CustomBattleScreenTests(unittest.TestCase):
             with self.subTest(reverse_order=reverse_order), patch(
                     "data.queries.get_unit_library", return_value=self.library):
                 game = StubBattleMap()
-                game.add_nation("Fixture A", at_war_with=["Fixture B"])
-                game.add_nation("Fixture B", at_war_with=["Fixture A"])
+                game.add_country("Fixture A", at_war_with=["Fixture B"])
+                game.add_country("Fixture B", at_war_with=["Fixture A"])
                 player = queries.create_unit_dict("Fixture II", "Fixture A", self.library)
                 attackers = [queries.create_unit_dict("Fixture I", "Fixture B", self.library) for _ in range(2)]
                 province = game.add_province("p1", "Fixture A", units=[player])
@@ -2942,14 +2942,14 @@ class CustomBattleScreenTests(unittest.TestCase):
 
     def test_map_offers_one_tactical_preview_per_turn_for_a_fighting_land_unit(self):
         from screens.game.map import Map
-        nations = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
+        countries = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
         player = queries.create_unit_dict("Fixture II", "Fixture A", self.library)
         foe = queries.create_unit_dict("Fixture I", "Fixture B", self.library)
         province = {"id": 1, "units": [player, foe]}
         fake = map_double(
             tactical_mode=True, player_unit=player, mode=LOCAL_PLAY,
             _tactical_battle_turn=None, time_manager=SimpleNamespace(total_turns=4),
-            map_data={"key": province}, nation_data=nations, tactical_battle_request=None, go_to=Mock())
+            map_data={"key": province}, nation_data=countries, tactical_battle_request=None, go_to=Mock())
         with patch("data.queries.get_unit_library", return_value=self.library):
             Map.open_tactical_battle(fake)
             Map.open_tactical_battle(fake)
@@ -2965,18 +2965,18 @@ class CustomBattleScreenTests(unittest.TestCase):
 
     def test_map_wins_at_once_when_only_hostile_artillery_shares_the_tile(self):
         from screens.game.map import Map
-        nations = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
+        countries = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
         player = queries.create_unit_dict("Fixture II", "Fixture A", self.library)
         gun = queries.create_unit_dict("Fixture Gun I", "Fixture B", self.library)
         plane = queries.create_unit_dict("Fixture Plane I", "Fixture B", self.library)
         ship = queries.create_unit_dict("Fixture Ship I", "Fixture B", self.library)
         neutral = queries.create_unit_dict("Fixture I", "Neutral", self.library)
-        nations["Neutral"] = {"at_war_with": []}
+        countries["Neutral"] = {"at_war_with": []}
         province = {"id": 1, "units": [player, gun, plane, ship, neutral]}
         fake = map_double(
             tactical_mode=True, player_unit=player, mode=LOCAL_PLAY,
             _tactical_battle_turn=None, time_manager=SimpleNamespace(total_turns=4),
-            map_data={"key": province}, nation_data=nations, tactical_battle_request=None, go_to=Mock())
+            map_data={"key": province}, nation_data=countries, tactical_battle_request=None, go_to=Mock())
         with patch("data.queries.get_unit_library", return_value=self.library), \
                 patch("screens.game.map.player_setup.settle_tactical_tile") as settle:
             Map.open_tactical_battle(fake)
@@ -2984,7 +2984,7 @@ class CustomBattleScreenTests(unittest.TestCase):
         self.assertIsNone(fake.tactical_battle_request)
         self.assertEqual(province["units"], [player, neutral])
         self.assertTrue(all(unit["health"] == 0 for unit in (gun, plane, ship)))
-        self.assertFalse(queries.is_province_in_active_combat(province, nations))
+        self.assertFalse(queries.is_province_in_active_combat(province, countries))
         self.assertEqual(player["health"], player["max_health"])
         settle.assert_called_once_with(fake, province)
 
@@ -2997,7 +2997,7 @@ class CustomBattleScreenTests(unittest.TestCase):
             with self.subTest(tactical=tactical, foe=foe_type):
                 screen = StubBattleMap()
                 for name, enemy in (("Fixture A", "Fixture B"), ("Fixture B", "Fixture A")):
-                    screen.add_nation(name, at_war_with=[enemy])
+                    screen.add_country(name, at_war_with=[enemy])
                 player = queries.create_unit_dict("Fixture II", "Fixture A", self.library)
                 foe = queries.create_unit_dict(foe_type, "Fixture B", self.library)
                 screen.add_province("p1", "Fixture A", units=[player, foe])
@@ -3009,7 +3009,7 @@ class CustomBattleScreenTests(unittest.TestCase):
                 self.assertEqual(damaged, not tactical)
 
     def test_retreat_routes_skip_enemy_units_enemy_land_and_blocked_edges(self):
-        nations = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
+        countries = {"Fixture A": {"at_war_with": ["Fixture B"]}, "Fixture B": {"at_war_with": ["Fixture A"]}}
         unit = {"type": "Fixture I", "owner": "Fixture A"}
         foe = {"type": "Fixture I", "owner": "Fixture B"}
         tiles = {1: {"id": 1, "neighbors": [2, 3, 4, 5], "units": [unit, foe]},
@@ -3019,7 +3019,7 @@ class CustomBattleScreenTests(unittest.TestCase):
                  5: {"id": 5, "owner": "Fixture B", "units": []}}
         with patch("data.queries.movement.can_unit_move_step",
                    side_effect=lambda _unit, _here, dest, *_args, **_kw: dest["id"] != 4):
-            routes = queries.find_retreat_routes(unit, tiles[1], tiles, nations)
+            routes = queries.find_retreat_routes(unit, tiles[1], tiles, countries)
         self.assertEqual(routes, {2: [2]})
 
     def test_selection_square_groups_cards_and_edits_them_together(self):

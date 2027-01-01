@@ -16,7 +16,7 @@ import data.constants as c
 def _selected_diplomacy_target(context):
     """Validate the current selection before a country callback uses it."""
     target = (context.selected_province or {}).get("owner")
-    if (target is None or target in c.UNPLAYABLE_NATIONS
+    if (target is None or target in c.UNPLAYABLE_COUNTRIES
             or target not in context.world.nation_data):
         context.show_feedback("Select a country before using diplomacy.")
         return None
@@ -50,7 +50,7 @@ def handle_declare_war(context):
         return
 
     # This is also the peace button -- map_buttons.py relabels it "Offer Peace"
-    # against a nation we are already fighting, without changing the callback.
+    # against a country we are already fighting, without changing the callback.
     # So the war gates below have to come *after* that hand-off, not before it:
     # a puppet asking for peace used to be told it "can only declare war on
     # their master", which is a true sentence about a thing it was not doing.
@@ -83,7 +83,7 @@ def open_peace_offer(context):
     if target is None:
         return
 
-    # Puppets, and now blocs: a nation inside a faction at war cannot pick off
+    # Puppets, and now blocs: a country inside a faction at war cannot pick off
     # one member of the other side, and only a leader speaks for its own. See
     # map_logic/diplomacy/peace_scope.py for the full set of rules -- the point
     # of routing every refusal through one function is that the player is told
@@ -143,7 +143,7 @@ def handle_specific_action(context, action_type):
         invites_to_cancel = []
         
         # Scan through the pending diplomacy dict safely
-        for other_nation, info in list(player_pending.items()):
+        for other_country, info in list(player_pending.items()):
             act = info.get("action", "") if isinstance(info, dict) else info
             tns = info.get("turns", 0) if isinstance(info, dict) else 0
             
@@ -151,7 +151,7 @@ def handle_specific_action(context, action_type):
                 if tns > 0:
                     has_blocking_action = True
                 else:
-                    invites_to_cancel.append(other_nation)
+                    invites_to_cancel.append(other_country)
             elif act in ["JOIN_WARS", "CALL_TO_ARMS"]:
                 has_blocking_action = True
         
@@ -218,7 +218,7 @@ def _answer_incoming_request(context, target, verdict, custom_msg):
     """Shared plumbing for the Accept / Reject buttons.
 
     Answers live in their own channel, so queueing one never disturbs an offer we
-    already have travelling towards the same nation.
+    already have travelling towards the same country.
     """
     if not can_edit_diplomacy(context):
         return None
@@ -344,7 +344,7 @@ def _handle_faction_assist(context, action, at_war_msg, not_allied_msg, leaving_
         context.show_feedback(not_allied_msg)
         return
 
-    # A nation on its way out of the faction cannot commit it to anything.
+    # A country on its way out of the faction cannot commit it to anything.
     self_action, self_turns = queries.get_diplomatic_status(context.session.player_country, context.session.player_country, context.world.nation_data)
     if self_action in ["DISBAND_FACTION", "LEAVE_FACTION"]:
         context.show_feedback(leaving_msg)

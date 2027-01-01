@@ -20,7 +20,7 @@ the same sentence either way; the only thing peace adds is that the war ends.
 
     {"v": 1,
      "kind": "PEACE" | "TRADE",
-     "sides": {"a": [nation, ...], "b": [nation, ...]},   # a proposed it
+     "sides": {"a": [country, ...], "b": [country, ...]},   # a proposed it
      "clauses": [{"type": ..., ...}, ...]}
 
 Clauses are flat dicts -- no nesting below the clause itself. That is not
@@ -28,7 +28,7 @@ tidiness: queries.build_save_dict dumps nation_data wholesale, and
 turn_processor.snapshot_history copies it only two levels deep, so anything
 deeper than a clause would be *aliased* between the live game and every history
 snapshot. For the same reason a queued deal is treated as immutable: `with_clauses`
-and `without_nation` return new deals rather than mutating in place. Editing an
+and `without_country` return new deals rather than mutating in place. Editing an
 offer replaces it outright.
 
 Stdlib and `data` only, so the AI layers and the screens can both import it.
@@ -58,8 +58,8 @@ RESOURCES = "RESOURCES"              # one-off stockpile transfer (reparations)
 VASSALIZE = "VASSALIZE"              # subject becomes master's puppet
 DEMILITARIZE = "DEMILITARIZE"        # may not raise new units for N turns
 MILITARY_ACCESS = "MILITARY_ACCESS"  # grantor opens their borders to grantee
-FACTION_EXIT = "FACTION_EXIT"        # nation leaves whatever faction it is in
-WAR_EXIT = "WAR_EXIT"                # nation drops out of a war with a third party
+FACTION_EXIT = "FACTION_EXIT"        # country leaves whatever faction it is in
+WAR_EXIT = "WAR_EXIT"                # country drops out of a war with a third party
 
 CLAUSE_TYPES = (WHITE_PEACE, TILES, RESOURCES, VASSALIZE, DEMILITARIZE,
                 MILITARY_ACCESS, FACTION_EXIT, WAR_EXIT)
@@ -154,23 +154,23 @@ def white_peace_deal(proposer, target, side_a=None, side_b=None):
 # ==========================================
 
 def parties(deal):
-    """Every nation bound by the deal, proposer's side first."""
+    """Every country bound by the deal, proposer's side first."""
     sides = deal.get("sides", {})
     return list(sides.get("a", [])) + list(sides.get("b", []))
 
 
-def side_of(deal, nation):
-    """"a", "b", or None if this nation is not a party."""
+def side_of(deal, country):
+    """"a", "b", or None if this country is not a party."""
     sides = deal.get("sides", {})
-    if nation in sides.get("a", []):
+    if country in sides.get("a", []):
         return "a"
-    if nation in sides.get("b", []):
+    if country in sides.get("b", []):
         return "b"
     return None
 
 
-def opponents_of(deal, nation):
-    side = side_of(deal, nation)
+def opponents_of(deal, country):
+    side = side_of(deal, country)
     if side is None:
         return []
     return list(deal["sides"]["b" if side == "a" else "a"])
@@ -185,8 +185,8 @@ def ends_war(deal):
     return deal.get("kind") == KIND_PEACE
 
 
-def affected_nations(deal):
-    """Nations that are *giving something up*, in deal order.
+def affected_countries(deal):
+    """Countries that are *giving something up*, in deal order.
 
     These are the ones a faction leader can bind and who therefore get a say --
     see peace_scope's ratification round.
@@ -200,14 +200,14 @@ def affected_nations(deal):
     return losers
 
 
-def gives_only_provinces(deal, nation, ids, *, becomes_puppet=False):
-    """Whether these provinces are everything `nation` gives up in this deal, no more and no fewer.
+def gives_only_provinces(deal, country, ids, *, becomes_puppet=False):
+    """Whether these provinces are everything `country` gives up in this deal, no more and no fewer.
 
     With `becomes_puppet`, the deal must also make it a puppet. Without it, the deal must not.
     """
     given, puppeted = set(), False
     for clause in clauses(deal):
-        if _clause_giver(clause) != nation:
+        if _clause_giver(clause) != country:
             continue
         if clause.get("type") == VASSALIZE:
             puppeted = True
@@ -218,19 +218,19 @@ def gives_only_provinces(deal, nation, ids, *, becomes_puppet=False):
     return given == set(ids) and puppeted == becomes_puppet
 
 
-def without_nation(deal, nation):
-    """A copy with every clause that takes something from `nation` struck out.
+def without_country(deal, country):
+    """A copy with every clause that takes something from `country` struck out.
 
     Used when a bound faction member refuses to ratify: the rest of the treaty
     still stands, that member's share of it does not.
     """
     kept = [clause for clause in clauses(deal)
-            if nation not in (clause.get("from"), clause.get("subject"),
-                              clause.get("nation"), clause.get("grantor"))]
+            if country not in (clause.get("from"), clause.get("subject"),
+                               clause.get("nation"), clause.get("grantor"))]
     stripped = with_clauses(deal, kept)
     for key in ("a", "b"):
-        if nation in stripped["sides"][key]:
-            stripped["sides"][key].remove(nation)
+        if country in stripped["sides"][key]:
+            stripped["sides"][key].remove(country)
     return stripped
 
 
@@ -389,7 +389,7 @@ def receiver_ids_by_recipient(deal):
 def promised_elsewhere(deal, target, pending, nation_data):
     """Sentences for each other open offer that names a province this deal names.
 
-    A nation may put a province in only one of its open offers at a time, so
+    A country may put a province in only one of its open offers at a time, so
     two accepted offers cannot both promise the same land. `pending` is the
     sender's pending_diplomacy. Its offer to `target` is the one this deal
     replaces, so it does not count.
@@ -417,7 +417,7 @@ def _out_of_reach(clause, map_data, reach_index=None, pending=()):
 
     Judged on the *receiver* of each term rather than on whoever drafted the
     deal, which is what closes the obvious way round it: handing unreachable
-    land to a puppet or an ally is that nation's reach to satisfy, not yours.
+    land to a puppet or an ally is that country's reach to satisfy, not yours.
 
     `pending` is every id the rest of the deal also hands this receiver (see
     reach.py) -- so a demand does not fail just because the province that
@@ -477,7 +477,7 @@ def tile_value_between(prov, giver, receiver, nation_data, perspective=RECEIVER)
 
     Left in, the two discounts compounded: a core the receiver claimed and
     occupied came out at 2.0 x 0.5 x 0.6 = 0.6, cheaper than a bare tile the
-    giver did not even core. Worse, nation_total_value -- the denominator every
+    giver did not even core. Worse, country_total_value -- the denominator every
     demand is measured against -- has no receiver to apply them for, so the same
     land was priced high as part of the country and low as part of the demand.
     That gap is a large part of why the United Kingdom agreed to hand over the
@@ -511,7 +511,7 @@ def original_owner(prov, prewar):
     """Who this province belonged to before the shooting started.
 
     The inverse of queries.was_original_owner, which answers the same question
-    one nation at a time; asking it per nation per province would be a sweep per
+    one country at a time; asking it per country per province would be a sweep per
     belligerent. Same two rules in the same order: the pre-war snapshot if there
     is one, otherwise cores. A province with several cores resolves to the first,
     which load_map treats as the primary one.
@@ -556,7 +556,7 @@ class _DealLandIndex:
         self.current_owners = {}
         self.occupations = []
         self.provinces_by_country = defaultdict(list)
-        self.nation_values = {}
+        self.country_values = {}
         for province, holder, original in self.rows:
             self.current_owners[int(province["id"])] = holder
             self.provinces_by_country[holder].append(province)
@@ -635,50 +635,50 @@ def baseline_owners(deal, map_data, nation_data):
     return live
 
 
-def nation_total_value(nation, map_data, nation_data):
-    """What a nation amounts to, for measuring how much of itself a deal costs it.
+def country_total_value(country, map_data, nation_data):
+    """What a country amounts to, for measuring how much of itself a deal costs it.
 
     Land only, and priced the way *losing* it would be priced -- core multiplier
     and all. Three deliberate choices:
 
-    Stockpiles are not counted. A nation is its territory; its treasury is
+    Stockpiles are not counted. A country is its territory; its treasury is
     recoverable and, at the prices above, a full warchest can outweigh a core
     province, which made giving one up read as a quarter of the country rather
     than a third of it.
 
     The core multiplier is applied here as well as in tile_value_between so the
     two sides of the fraction are measured the same way. Without it a demand for
-    two core provinces comes out as a larger share of the nation than the nation
+    two core provinces comes out as a larger share of the country than the country
     is worth to itself, and every serious demand rounds to total.
 
-    A nation is worth its *homeland* -- what it holds now, plus what has been
+    A country is worth its *homeland* -- what it holds now, plus what has been
     taken from it in the war -- and not merely what it still holds. Counting only
     current holdings made a country worth less the worse the war went for it, so
-    the same province read as a third of a nation that had lost nothing and as
+    the same province read as a third of a country that had lost nothing and as
     all of one that was down to its last two, and every demand looked more
     outrageous the more justified it had become. It also put this figure in a
     different currency from war_score.occupation, which has always measured the
     pre-war homeland -- and the AI compares the two directly.
 
-    Never zero: a nation reduced to one province still has to be able to say that
+    Never zero: a country reduced to one province still has to be able to say that
     giving up that province would be everything.
     """
     index = _active_land_index(map_data, nation_data)
     if index is not None:
-        if nation in index.nation_values:
-            return index.nation_values[nation]
-        provinces = index.provinces_by_country.get(nation, ())
+        if country in index.country_values:
+            return index.country_values[country]
+        provinces = index.provinces_by_country.get(country, ())
     else:
         prewar = prewar_index(nation_data)
         provinces = (prov for prov in map_data.values()
-                     if prov.get("owner") == nation or original_owner(prov, prewar) == nation)
+                     if prov.get("owner") == country or original_owner(prov, prewar) == country)
     total = 0.0
     for prov in provinces:
-        total += tile_value_between(prov, nation, None, nation_data)
+        total += tile_value_between(prov, country, None, nation_data)
 
     total = max(total, c.DEAL_VALUE_TILE_BASE)
     if index is not None:
-        index.nation_values[nation] = total
+        index.country_values[country] = total
     return total
 
 
@@ -689,7 +689,7 @@ def tile_moves(clause, map_data, nation_data, baseline=None):
     calls itself. It was read straight off clause["from"], which is only right
     when the giver still holds the ground -- and a demand is usually for ground
     the *demander* is standing on, which is what winning a war looks like. The
-    screen named the occupier, so the term read as a nation giving a province to
+    screen named the occupier, so the term read as a country giving a province to
     itself, and the side it was actually taken from never saw it in their books.
 
     Provinces the baseline already hands to the receiver are not moves at all
@@ -735,7 +735,7 @@ def clause_value(clause, map_data, nation_data, perspective=RECEIVER):
 
     if kind == VASSALIZE:
         subject = clause.get("subject")
-        return nation_total_value(subject, map_data, nation_data) * c.DEAL_VALUE_VASSAL_FRACTION
+        return country_total_value(subject, map_data, nation_data) * c.DEAL_VALUE_VASSAL_FRACTION
 
     if kind == DEMILITARIZE:
         return float(clause.get("turns", 0)) * c.DEAL_VALUE_DEMILITARIZE_PER_TURN
@@ -780,8 +780,8 @@ def _clause_giver(clause):
 _LAND_CLAUSES = (TILES, VASSALIZE)
 
 
-def ledger(deal, nation, map_data, nation_data, whole_side=True):
-    """Everything this deal moves for `nation`, kept in four separate columns.
+def ledger(deal, country, map_data, nation_data, whole_side=True):
+    """Everything this deal moves for `country`, kept in four separate columns.
 
     {"given_land", "given_other", "got_land", "got_other"}, all non-negative.
 
@@ -794,8 +794,8 @@ def ledger(deal, nation, map_data, nation_data, whole_side=True):
     Territory is booked province by province against the deal's baseline, so a
     term is worth what it changes rather than what it claims to be.
     """
-    side = side_of(deal, nation)
-    mine = set(deal["sides"][side]) if (whole_side and side) else {nation}
+    side = side_of(deal, country)
+    mine = set(deal["sides"][side]) if (whole_side and side) else {country}
     baseline = baseline_owners(deal, map_data, nation_data)
 
     book = {"given_land": 0.0, "given_other": 0.0, "got_land": 0.0, "got_other": 0.0}
@@ -818,8 +818,8 @@ def ledger(deal, nation, map_data, nation_data, whole_side=True):
     return book
 
 
-def resource_flows(deal, nation):
-    """({resource: amount} coming to `nation`, {resource: amount} leaving it).
+def resource_flows(deal, country):
+    """({resource: amount} coming to `country`, {resource: amount} leaving it).
 
     Both dicts always carry every tradeable resource, so a caller can price them
     without worrying about which keys happen to be present.
@@ -834,24 +834,24 @@ def resource_flows(deal, nation):
         if resource not in receive:
             continue
         amount = float(clause.get("amount", 0) or 0)
-        if clause.get("to") == nation:
+        if clause.get("to") == country:
             receive[resource] += amount
-        if clause.get("from") == nation:
+        if clause.get("from") == country:
             give[resource] += amount
     return receive, give
 
 
-def resource_cap(nation, resource, economies):
-    """The most `nation` may move in one deal: DEAL_MAX_RESOURCE_TURNS of output.
+def resource_cap(country, resource, economies):
+    """The most `country` may move in one deal: DEAL_MAX_RESOURCE_TURNS of output.
 
-    A term is only real if the nation can actually deliver it, and one turn's
+    A term is only real if the country can actually deliver it, and one turn's
     production is the honest measure of that. Without a ceiling the number in the
     box was pure theatre: a player could promise 99,999,999 materials, have the
     offer priced on the promise, and then pay whatever happened to be in the bank
     -- because both halves of paying clamped to the stockpile. The cap and that
     clamp are two sides of one rule, and the clamp is the half that is going.
 
-    Raw output, not output minus upkeep: a nation running a deficit can still
+    Raw output, not output minus upkeep: a country running a deficit can still
     sell what it digs up this turn. `economies` is what
     queries.calculate_all_economies returns, which every caller already has --
     the screen and the AI both read world.economies, computed once per turn --
@@ -862,48 +862,48 @@ def resource_cap(nation, resource, economies):
     """
     if not economies:
         return None
-    income = (economies.get(nation) or {}).get("total_inc") or {}
+    income = (economies.get(country) or {}).get("total_inc") or {}
     return max(0, int(float(income.get(resource, 0) or 0) * c.DEAL_MAX_RESOURCE_TURNS))
 
 
-def capped(amount, nation, resource, economies):
+def capped(amount, country, resource, economies):
     """`amount`, trimmed to what resource_cap allows. See it for why."""
-    ceiling = resource_cap(nation, resource, economies)
+    ceiling = resource_cap(country, resource, economies)
     return int(amount) if ceiling is None else max(0, min(int(amount), ceiling))
 
 
-def vassalizes(deal, nation):
-    """Whether any clause hands `nation` over to somebody as a subject."""
-    return any(clause.get("type") == VASSALIZE and clause.get("subject") == nation
+def vassalizes(deal, country):
+    """Whether any clause hands `country` over to somebody as a subject."""
+    return any(clause.get("type") == VASSALIZE and clause.get("subject") == country
                for clause in clauses(deal))
 
 
-def side_worth(deal, nation, map_data, nation_data, whole_side=True):
-    """What the nation -- or its whole side -- amounts to. Never zero."""
-    side = side_of(deal, nation)
-    bloc = deal["sides"][side] if (whole_side and side) else [nation]
-    return max(1.0, sum(nation_total_value(member, map_data, nation_data)
+def side_worth(deal, country, map_data, nation_data, whole_side=True):
+    """What the country -- or its whole side -- amounts to. Never zero."""
+    side = side_of(deal, country)
+    bloc = deal["sides"][side] if (whole_side and side) else [country]
+    return max(1.0, sum(country_total_value(member, map_data, nation_data)
                         for member in bloc))
 
 
-def net_value(deal, nation, map_data, nation_data, whole_side=True):
-    """What the deal is worth to `nation`. Positive means it comes out ahead.
+def net_value(deal, country, map_data, nation_data, whole_side=True):
+    """What the deal is worth to `country`. Positive means it comes out ahead.
 
-    `whole_side=True` counts what the nation's allies gain and lose too, which
+    `whole_side=True` counts what the country's allies gain and lose too, which
     is what a faction leader weighing a bloc treaty cares about; a member being
     asked to ratify wants only its own column, so it passes False.
     """
-    book = ledger(deal, nation, map_data, nation_data, whole_side)
+    book = ledger(deal, country, map_data, nation_data, whole_side)
     return (book["got_land"] + book["got_other"]
             - book["given_land"] - book["given_other"])
 
 
-def losses(deal, nation, map_data, nation_data, baseline=None):
-    """Every province this deal takes off `nation`, as province dicts.
+def losses(deal, country, map_data, nation_data, baseline=None):
+    """Every province this deal takes off `country`, as province dicts.
 
     The same book ledger keeps, without the prices -- who loses what is decided
     by tile_moves against the deal's baseline, so a term is read for the change
-    it makes rather than for the nation its `from` field happens to name.
+    it makes rather than for the country its `from` field happens to name.
     """
     if baseline is None:
         baseline = baseline_owners(deal, map_data, nation_data)
@@ -912,12 +912,12 @@ def losses(deal, nation, map_data, nation_data, baseline=None):
         if clause.get("type") != TILES:
             continue
         for loser, _taker, prov in tile_moves(clause, map_data, nation_data, baseline):
-            if loser == nation:
+            if loser == country:
                 yield prov
 
 
-def is_home_ground(nation, prov):
-    """Whether this province is `nation`'s own country rather than a holding.
+def is_home_ground(country, prov):
+    """Whether this province is `country`'s own land rather than a holding.
 
     Its core, or a province it is part-way through coring -- ground it has
     already paid to make permanently its own. A conquest it has not started
@@ -925,31 +925,31 @@ def is_home_ground(nation, prov):
 
     Reads the cores list directly rather than through queries.has_core, as the
     rest of this module's valuation does: under the Disable Cores scenario rule
-    has_core answers True for every owned tile, which would make every nation's
+    has_core answers True for every owned tile, which would make every country's
     entire territory unsellable in a game that has no cores in it at all.
     """
-    if nation in prov.get("cores", []):
+    if country in prov.get("cores", []):
         return True
     return any(order.get("order_type") == "CORE"
                for order in prov.get("building_queue", []) or [])
 
 
-def homeland_losses(deal, nation, map_data, nation_data):
-    """The provinces this deal takes off `nation` that are its own country.
+def homeland_losses(deal, country, map_data, nation_data):
+    """The provinces this deal takes off `country` that are its own land.
 
-    What a nation will not sell in peacetime, however good the price. A peace
+    What a country will not sell in peacetime, however good the price. A peace
     treaty is a different matter and does not ask this: losing core land is what
     losing a war means.
     """
-    return [prov for prov in losses(deal, nation, map_data, nation_data)
-            if is_home_ground(nation, prov)]
+    return [prov for prov in losses(deal, country, map_data, nation_data)
+            if is_home_ground(country, prov)]
 
 
-def occupied_fraction(deal, nation, map_data, nation_data, whole_side=True, *, prewar_only=False):
-    """How much of `nation` -- or its whole side -- the other side is standing on.
+def occupied_fraction(deal, country, map_data, nation_data, whole_side=True, *, prewar_only=False):
+    """How much of `country` -- or its whole side -- the other side is standing on.
 
     Priced exactly the way demand_fraction prices a loss, because the two get
-    compared directly: what may be demanded of a nation is capped by how much of
+    compared directly: what may be demanded of a country is capped by how much of
     it the demander actually holds.
 
     That comparison used to be made against war_score.between's occupation
@@ -961,10 +961,10 @@ def occupied_fraction(deal, nation, map_data, nation_data, whole_side=True, *, p
     United Kingdom, cored). Demanding two provinces out of the twenty-two it was
     already holding was refused outright.
     """
-    side = side_of(deal, nation)
+    side = side_of(deal, country)
     if side is None:
         return 0.0
-    mine = set(deal["sides"][side]) if whole_side else {nation}
+    mine = set(deal["sides"][side]) if whole_side else {country}
     theirs = set(deal["sides"]["b" if side == "a" else "a"])
     index = _active_land_index(map_data, nation_data)
     rows = index.rows if index is not None else _province_owners(map_data, prewar_index(nation_data))
@@ -977,21 +977,21 @@ def occupied_fraction(deal, nation, map_data, nation_data, whole_side=True, *, p
             if holder in theirs:
                 held += value
 
-    worth = max(1.0, homeland) if prewar_only else side_worth(deal, nation, map_data, nation_data, whole_side)
+    worth = max(1.0, homeland) if prewar_only else side_worth(deal, country, map_data, nation_data, whole_side)
     return max(0.0, min(1.0, held / worth))
 
 
-def demand_fraction(deal, nation, map_data, nation_data, whole_side=True):
-    """How much of itself this deal asks `nation` to give up, 0..1.
+def demand_fraction(deal, country, map_data, nation_data, whole_side=True):
+    """How much of itself this deal asks `country` to give up, 0..1.
 
     Zero when the deal is neutral or favourable. This is the number the AI
     weighs its leverage against.
     """
-    net = net_value(deal, nation, map_data, nation_data, whole_side)
+    net = net_value(deal, country, map_data, nation_data, whole_side)
     if net >= 0:
         return 0.0
 
-    worth = side_worth(deal, nation, map_data, nation_data, whole_side)
+    worth = side_worth(deal, country, map_data, nation_data, whole_side)
     return max(0.0, min(1.0, -net / worth))
 
 
@@ -1006,17 +1006,17 @@ def _tile_word(count):
 def describe(deal, viewer=None, nation_data=None):
     """The terms in words, as a list of lines for a message thread or a panel.
 
-    `viewer` is whose point of view to write from; without one the nations are
+    `viewer` is whose point of view to write from; without one the countries are
     named outright, which is what a spectator reading someone else's treaty
     needs -- "You receive" is a lie when the reader is neither party.
     """
     if not is_deal(deal):
         return []
 
-    def name(nation):
-        if viewer and nation == viewer:
+    def name(country):
+        if viewer and country == viewer:
             return "you"
-        return queries.get_country_display_name(nation, nation_data)
+        return queries.get_country_display_name(country, nation_data)
 
     lines = []
     for clause in clauses(deal):
@@ -1054,7 +1054,7 @@ def describe(deal, viewer=None, nation_data=None):
                          f"against {name(clause.get('against', ''))}.")
 
     # One line per side rather than one line naming everybody. A treaty between
-    # two coalitions can bind thirty nations, and this used to join all of them
+    # two coalitions can bind thirty countries, and this used to join all of them
     # into a single string that the treaty viewer then blitted into a 460-pixel
     # box with no wrapping and no clip.
     for key, label in (("a", "Signed by"), ("b", "Against")):
@@ -1068,7 +1068,7 @@ def describe(deal, viewer=None, nation_data=None):
 
 
 def roster(members, limit=c.DEAL_NAMES_SHOWN, tail="+{n} more"):
-    """A list of nations as a phrase, with a count once it stops being readable.
+    """A list of countries as a phrase, with a count once it stops being readable.
 
     Lives here rather than at either caller because a treaty between blocs is
     read in two places -- the builder's status line and the treaty viewer's

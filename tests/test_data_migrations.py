@@ -225,9 +225,9 @@ class OlderFormatTests(unittest.TestCase):
     def test_old_direct_alliances_do_not_affect_current_friendship_queries(self):
         countries = {"A": {"allied_with": ["OLD"], "faction": "Pact", "puppets": ["SUB"]},
                      "B": {"faction": "Pact"}, "SUB": {"master": "A"}, "OLD": {}}
-        self.assertEqual(queries.get_all_friendly_nations("A", countries), {"A", "B", "SUB"})
+        self.assertEqual(queries.get_all_friendly_countries("A", countries), {"A", "B", "SUB"})
         with queries.diplomacy_snapshot():
-            self.assertEqual(queries.get_all_friendly_nations("A", countries), {"A", "B", "SUB"})
+            self.assertEqual(queries.get_all_friendly_countries("A", countries), {"A", "B", "SUB"})
 
     def test_delta_history_round_trip_keeps_converted_snapshots(self):
         history = {"1": {"nation_data": {"A": {"allied_with": ["B"], "faction": "Pact", "future": 3}}},

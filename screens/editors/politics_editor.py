@@ -3,7 +3,7 @@ import pygame
 import data.constants as c
 from ui.background_styles import EDITOR_PANEL_STYLES
 from data import queries
-from ui.navigation.screen import EditorSliderScreen, NationListOverlayScreen
+from ui.navigation.screen import EditorSliderScreen, CountryListOverlayScreen
 from ui.widgets.ui_elements import Button, Slider, draw_political_compass, make_back_button
 from ui.rendering.font_manager import fonts
 from map_logic import politics
@@ -63,7 +63,7 @@ class Politics_Edit_Screen(EditorSliderScreen):
         return (self.country_id in self.map_screen.world.nation_data
                 and (queries.can_bulk_edit_map(self.map_screen)
                      or queries.can_use_spectator_country_actions(self.map_screen))
-                and self.country_id in queries.get_living_nations(self.map_screen.world.map_data))
+                and self.country_id in queries.get_living_countries(self.map_screen.world.map_data))
 
     def _reading(self, axis):
         value = self.values[axis["id"]]
@@ -151,7 +151,7 @@ class Politics_Edit_Screen(EditorSliderScreen):
         surface.blit(self._preview, self.panel_rect)
 
 
-class Politics_List_Screen(NationListOverlayScreen):
+class Politics_List_Screen(CountryListOverlayScreen):
     PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_SPECIAL
     PANEL_STYLE = EDITOR_PANEL_STYLES["politics_list"]
     PANEL_TITLE = "Starting Politics"
@@ -169,6 +169,6 @@ class Politics_List_Screen(NationListOverlayScreen):
         # then reads as a heat map of who has centralised, and an untouched
         # map opens uniformly yellow because centrist *is* a position.
         button = Button(x, y, "list_row", politics.palette(politics.value(nation_data, country_id)),
-                        f"{country_name}  |  {positions}", lambda cid=country_id: self.edit(cid))
+                        f"{country_name}  |  {positions}", lambda chosen=country_id: self.edit(chosen))
         button.fit_text = button.fit_single_line = True
         return button

@@ -115,7 +115,7 @@ def boot_map():
 
     game_map = main.Map(load_path=SCENARIO_PATH, is_scenario=True, num_players=1)
 
-    living = sorted(queries.get_living_nations(game_map.world.map_data))
+    living = sorted(queries.get_living_countries(game_map.world.map_data))
     game_map.session.player_country = living[0]
     game_map.session.active_players = [living[0]]
     game_map.selected_province = next(p for p in game_map.world.map_data.values()

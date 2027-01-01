@@ -131,7 +131,7 @@ class _UnitRoster:
         self.right_edge = x + width
         self.y = y
         # Who is actually fighting whom, read off the same rule the turn
-        # resolves by. A nation can stand in the middle of a battle on military
+        # resolves by. A country can stand in the middle of a battle on military
         # access without being in it, and listing it as a side -- with its top
         # units highlighted as the ones dealing damage -- was simply untrue.
         self.is_combat, self.battle, self.rows = map_screen._unit_roster_cache[province["id"]]
@@ -219,10 +219,10 @@ class _UnitRoster:
         """
         nation_data = self.map_screen.world.nation_data
         name_x = flag_icons.draw_flag_centered(self.surface, country, nation_data, self.text_x, self.y, self.font.get_height())
-        color = self.map_screen.nation_colors.get(country, country_io.DEFAULT_NATION_COLOR)
+        color = self.map_screen.country_colors.get(country, country_io.DEFAULT_COUNTRY_COLOR)
         title = self.font.render(f"{queries.get_country_display_name(country, nation_data)}:", True, color)
         self.surface.blit(title, (name_x, self.y))
-        # The split is the thing worth reading at a glance: a nation with
+        # The split is the thing worth reading at a glance: a country with
         # forty units and six in the front rank is not fielding forty.
         if front_ids or reserve_count:
             tally = self.font.render(f"{len(front_ids)} front / {reserve_count} reserve", True, c.UI_TEXT_MUTED)
@@ -243,7 +243,7 @@ class _UnitRoster:
                           f"  of {lane.slots}", c.UI_TEXT_MUTED, 20)
             for side in (lane.a, lane.b):
                 for member in side.members:
-                    self.draw_side(member.nation, [*member.front, *member.reserve],
+                    self.draw_side(member.country, [*member.front, *member.reserve],
                                    {id(unit) for unit in member.front}, len(member.reserve))
 
         # Everyone else is here by military access, by a war that is not
@@ -295,7 +295,7 @@ def _terrain_picture(terrain):
 
 def _prepare_owner_portrait(map_screen, owner_id):
     portrait = _Blits()
-    if owner_id in c.UNPLAYABLE_NATIONS:
+    if owner_id in c.UNPLAYABLE_COUNTRIES:
         return portrait
 
     owner = map_screen.world.nation_data.get(owner_id, {})

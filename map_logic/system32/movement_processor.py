@@ -13,7 +13,7 @@ from map_logic.diplomacy import war_actions
 from map_logic.diplomacy.diplomacy_events import log_global_event
 
 
-def process_dead_nations(context):
+def process_dead_countries(context):
     """Removes defunct units, wars, and access grants, preserving faction exiles.
 
     The units of a defeated puppet go to the nearest master that still exists.
@@ -26,15 +26,15 @@ def process_dead_nations(context):
     from map_logic.diplomacy.faction_actions import disband_exhausted_factions
     disband_exhausted_factions(world_state.map_data, world_state.nation_data)
 
-    active_nations = queries.get_politically_active_nations(
+    active_countries = queries.get_politically_active_countries(
         world_state.map_data, world_state.nation_data)
 
     successors = {}
-    for nation in world_state.nation_data:
-        if nation not in active_nations:
-            master = next((master for master in queries.iter_masters(nation, world_state.nation_data) if master in active_nations), None)
+    for country in world_state.nation_data:
+        if country not in active_countries:
+            master = next((master for master in queries.iter_masters(country, world_state.nation_data) if master in active_countries), None)
             if master:
-                successors[nation] = master
+                successors[country] = master
     if successors:
         ownership.transfer_units(context, successors)
 
@@ -45,7 +45,7 @@ def process_dead_nations(context):
             owner = unit.get("owner")
             # Faction-backed governments in exile retain their armies. They
             # remain on the map until a faction member restores their land.
-            if owner in c.UNPLAYABLE_NATIONS or owner in active_nations:
+            if owner in c.UNPLAYABLE_COUNTRIES or owner in active_countries:
                 surviving_units.append(unit)
 
         # Overwrite the province units with only the survivors
@@ -53,17 +53,17 @@ def process_dead_nations(context):
 
     # 2. Clean up wars and access after post-combat captures changed who remains
     # politically active.
-    queries.cleanup_ghost_wars(world_state.nation_data, active_nations)
-    war_actions.reconcile_retired_military_access(world_state.nation_data, active_nations)
+    queries.cleanup_ghost_wars(world_state.nation_data, active_countries)
+    war_actions.reconcile_retired_military_access(world_state.nation_data, active_countries)
 
-    for nation, data in list(world_state.nation_data.items()):
+    for country, data in list(world_state.nation_data.items()):
         # --- Master Independence on Collapse ---
         master = data.get("master", "")
-        if master and master not in active_nations:
+        if master and master not in active_countries:
             # Local import: avoids a circular import with map_logic.diplomacy.puppet_actions.
             from map_logic.diplomacy.puppet_actions import break_puppet_link
-            break_puppet_link(world_state.nation_data, master, nation)
-            log_global_event(world_state.nation_data, f"{nation} has achieved independence following the collapse of {master}!")
+            break_puppet_link(world_state.nation_data, master, country)
+            log_global_event(world_state.nation_data, f"{country} has achieved independence following the collapse of {master}!")
 
 def process_unit_maintenance_orders(context, order_types=None):
     """Processes 1-turn timers for maintenance orders (conversions, disbands, repairs, upgrades).
@@ -358,7 +358,7 @@ def _move_step(context, moving_units, step, active_ids):
                 order["path"] = []
             # ------------------------------------------------------------
 
-            # Only conquer if there are NO defenders from an enemy nation
+            # Only conquer if there are NO defenders from an enemy country
             if not defenders:
                 if dest_owner == "Unclaimed" or dest_owner in player_data.get("at_war_with", []):
                     # Prevent capturing water tiles via movement
@@ -454,7 +454,7 @@ def process_movement(context):
             if id(unit) not in pinned:
                 continue
             province = world_state.id_to_province[unit["_current_province_id"]]
-            if queries.is_nation_in_combat_here(queries.get_unit_combat_owner(unit), province, world_state.nation_data):
+            if queries.is_country_in_combat_here(queries.get_unit_combat_owner(unit), province, world_state.nation_data):
                 unit_actions.clear_move_path(unit)
                 unit["_skip_remaining_steps"] = True
             else:
@@ -469,7 +469,7 @@ def process_movement(context):
 
         for unit in moving_units:
             province = world_state.id_to_province[unit["_current_province_id"]]
-            if queries.is_nation_in_combat_here(
+            if queries.is_country_in_combat_here(
                     queries.get_unit_combat_owner(unit), province, world_state.nation_data):
                 if id(unit) in pinned:
                     unit_actions.clear_move_path(unit)
@@ -499,7 +499,7 @@ def send_unit_home(context, province, unit):
     world_state = world_for(context)
     home_prov = nearest_owned_province(province["id"], unit["owner"], world_state.id_to_province)
     if home_prov is None:
-        return False  # nation holds no territory to return the unit to
+        return False  # country holds no territory to return the unit to
 
     province["units"].remove(unit)
     unit["_current_province_id"] = home_prov["id"]
@@ -565,7 +565,7 @@ def process_stranded_units(context):
 
     for province in list(world_state.map_data.values()):
         owner = province.get("owner")
-        if owner in c.UNPLAYABLE_NATIONS:
+        if owner in c.UNPLAYABLE_COUNTRIES:
             continue
 
         units = province.get("units", [])
@@ -576,7 +576,7 @@ def process_stranded_units(context):
         for unit in units:
             unit_owner = unit.get("owner")
             unit_side = queries.get_unit_combat_owner(unit)
-            if not unit_owner or unit_side == owner or unit_owner in c.UNPLAYABLE_NATIONS:
+            if not unit_owner or unit_side == owner or unit_owner in c.UNPLAYABLE_COUNTRIES:
                 continue
 
             # Naval units follow separate coastal-access rules; only land armies exile here.

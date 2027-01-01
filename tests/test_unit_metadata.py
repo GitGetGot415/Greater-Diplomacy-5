@@ -73,7 +73,7 @@ class UnitMetadataTests(unittest.TestCase):
         with ExitStack() as stack:
             for name, result in (("get_tech_tree", tree), ("get_unit_library", library),
                                  ("get_building_library", {}), ("calculate_all_economies", {}),
-                                 ("get_active_ai_nations", ["A", "B"])):
+                                 ("get_active_ai_countries", ["A", "B"])):
                 stack.enter_context(patch.object(queries, name, return_value=result))
             stack.enter_context(patch.object(ai_research.ai_world, "for_screen", return_value=None))
             checks = stack.enter_context(patch.object(queries, "get_unit_research_index",

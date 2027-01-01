@@ -104,7 +104,7 @@ class View_Peace_Treaty_Screen(MapOverlayScreen):
 
         They were blitted raw into a 460px box with the height derived from the
         line count and no clip at either edge. A treaty between two blocs names
-        every nation bound by it on one line and emits a cede line per giver, so
+        every country bound by it on one line and emits a cede line per giver, so
         the text ran off the right of the panel, off the right of the window, and
         past the bottom of the screen at about twenty-six terms.
         """

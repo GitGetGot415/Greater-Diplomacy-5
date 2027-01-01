@@ -324,7 +324,7 @@ class Realtime_Host_Setup(_RealtimeScreen):
             settings = copy.deepcopy(self.settings)
             settings.update(starting_defaults.get_starting_default("game_setup"))
             server_map = load_backend_state(self.scenario_path, is_scenario=True, scenario_settings=settings)
-            countries = queries.get_active_playable_nations(server_map.world.map_data, server_map.world.nation_data)
+            countries = queries.get_active_playable_countries(server_map.world.map_data, server_map.world.nation_data)
             if self.capacity is None:
                 self.capacity = min(MAX_PLAYER_CAPACITY, len(countries))
             config = RealtimeConfig(self.scenario_path, settings, self.capacity,
@@ -745,8 +745,8 @@ class Realtime_Lobby(_RealtimeLobby):
         try:
             settings = copy.deepcopy(self.session.config.scenario_settings)
             replacement_map = load_backend_state(path, is_scenario=True, scenario_settings=settings)
-            countries = queries.get_active_playable_nations(replacement_map.world.map_data,
-                                                             replacement_map.world.nation_data)
+            countries = queries.get_active_playable_countries(replacement_map.world.map_data,
+                                                               replacement_map.world.nation_data)
             default_capacity = min(MAX_PLAYER_CAPACITY, len(countries))
             self.session.reconfigure_lobby(
                 self.session.host_id, path, settings, countries,

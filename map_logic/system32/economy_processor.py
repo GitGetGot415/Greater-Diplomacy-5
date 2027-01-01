@@ -83,8 +83,8 @@ class _Rebellion:
         if reb_id not in world_state.nation_data[owner].get("at_war_with", []):
             world_state.nation_data[owner].setdefault("at_war_with", []).append(reb_id)
 
-        if hasattr(context, 'nation_colors'):
-            context.nation_colors[reb_id] = tuple(self.color)
+        if hasattr(context, 'country_colors'):
+            context.country_colors[reb_id] = tuple(self.color)
 
         militia_name = (queries.get_best_preferred_unit(reb_data["research"], self.unit_library, ["Militia"], context=context)
                         or queries.get_unit_for_family_year(self.unit_library, "Militia", c.DEFAULT_EQUIPMENT_YEAR, context=context))

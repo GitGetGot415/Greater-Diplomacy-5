@@ -3,7 +3,7 @@
 Three things this pins down:
 
   * A leader's settlement ends the war for every member of both blocs. It used
-    to end it for exactly two nations, so a faction could be left half at war.
+    to end it for exactly two countries, so a faction could be left half at war.
   * A member bound by terms it did not agree to may refuse, at the price of its
     faction -- and the rest of the treaty still stands.
   * The reported bug: an AI inside a faction offering peace to a
@@ -42,7 +42,7 @@ def two_blocs(human_players=("A",)):
     for ours in ("A", "S"):
         for theirs in ("G", "T"):
             game.set_war(ours, theirs)
-    # One shared frontier between all four. Land only moves to a nation that
+    # One shared frontier between all four. Land only moves to a country that
     # can reach it (map_logic/diplomacy/reach.py), and a bloc of islands could
     # not cede anything to anybody.
     game.border(*[p["id"] for p in game.world.map_data.values()])
@@ -309,16 +309,16 @@ class AcceptingBlocRatificationTests(unittest.TestCase):
         self.assertEqual(self.game.owner_of(self.at_stake["id"]), "A")
 
     def test_a_refusing_members_puppet_keeps_its_war_and_occupation(self):
-        self.game._add_nation("P")
+        self.game._add_country("P")
         world = self.game.world
-        nations = world.nation_data
-        puppet_actions.assign_puppet(world.map_data, nations, "T", "P")
+        countries = world.nation_data
+        puppet_actions.assign_puppet(world.map_data, countries, "T", "P")
         occupied = self.game.add_province("P", cores=["A"])
-        mine, theirs = peace_scope.deal_sides("A", "G", nations)
+        mine, theirs = peace_scope.deal_sides("A", "G", countries)
         self.deal = deal.new(deal.KIND_PEACE, mine, theirs, deal.clauses(self.deal))
         self.reach_acceptance()
-        self.assertTrue(ratification.pending_for(nations, "T"))
-        ratification.answer(nations, "T", ratification.REFUSE)
+        self.assertTrue(ratification.pending_for(countries, "T"))
+        ratification.answer(countries, "T", ratification.REFUSE)
         self.game.run_turn()
 
         self.assertFalse(at_war(self.game, "A", "G"))
@@ -546,7 +546,7 @@ class LeaderToMemberPeaceTests(unittest.TestCase):
 
 
 class AlliesAreNotTrucedTests(unittest.TestCase):
-    """No two nations in the same faction should hold a truce against each other.
+    """No two countries in the same faction should hold a truce against each other.
 
     Found by running the 1939 scenario for forty turns and asserting it. Joining
     a faction you were at war with a member of goes through settle_with_faction,
@@ -584,11 +584,11 @@ class AlliesAreNotTrucedTests(unittest.TestCase):
         for _ in range(6):
             game.run_turn()
 
-        for nation, data in game.world.nation_data.items():
+        for country, data in game.world.nation_data.items():
             for other in data.get("truces", {}):
                 self.assertFalse(
-                    queries.are_in_same_faction(nation, other, game.world.nation_data),
-                    f"{nation} holds a truce against its own ally {other}")
+                    queries.are_in_same_faction(country, other, game.world.nation_data),
+                    f"{country} holds a truce against its own ally {other}")
 
 
 class FactionMatePeaceTests(unittest.TestCase):
@@ -601,7 +601,7 @@ class FactionMatePeaceTests(unittest.TestCase):
     def retaliate(self, sender, target, default_target="A"):
         """One model reply, as _process_pass2_delayed_actions delivers it.
 
-        `default_target` is the nation whose proposal the sender is answering --
+        `default_target` is the country whose proposal the sender is answering --
         which is what an unresolvable target silently became.
         """
         ai_reply_handling.process_ai_retaliation(

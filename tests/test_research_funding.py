@@ -206,7 +206,7 @@ class ResearchFundingTests(unittest.TestCase):
         country = {"materials": 10, "research_queue": [project(str(i), 300) for i in range(c.RESEARCH_SLOTS)]}
         game = map_double(player_country="A", nation_data={"A": country})
         ai_cost = queries.get_research_funding_cost(ai_tuning.AI_RESEARCH_FUNDING_RATE, 100)
-        with patch.object(queries, "get_active_ai_nations", return_value=["A"]), \
+        with patch.object(queries, "get_active_ai_countries", return_value=["A"]), \
                 patch.object(queries, "get_tech_tree", return_value={"fixture": {"max_lvl": 1}}), \
                 patch.object(queries, "calculate_all_economies", return_value={"A": economy(100, 10)}) as calculate, \
                 patch.object(ai_research.ai_world, "for_screen", return_value=None):

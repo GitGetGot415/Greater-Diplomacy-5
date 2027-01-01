@@ -36,8 +36,8 @@ class DealScreenTestCase(app_harness.MapTestCase):
         # earlier modules move provinces around on it -- so who owns what is
         # settled here, from the live map, rather than cached from whatever the
         # scenario looked like when it was first loaded.
-        landed = [n for n in sorted(queries.get_living_nations(self.map.world.map_data))
-                  if n not in c.UNPLAYABLE_NATIONS and n in self.map.world.nation_data]
+        landed = [n for n in sorted(queries.get_living_countries(self.map.world.map_data))
+                  if n not in c.UNPLAYABLE_COUNTRIES and n in self.map.world.nation_data]
         self.assertGreaterEqual(len(landed), 2, "need two nations holding land")
         self.player, self.enemy = landed[0], landed[1]
 
@@ -45,11 +45,11 @@ class DealScreenTestCase(app_harness.MapTestCase):
         self.map.session.active_players = [self.player]
         self.map.selected_province = self.my_province()
 
-        for nation in (self.player, self.enemy):
-            data = self.map.world.nation_data[nation]
+        for country in (self.player, self.enemy):
+            data = self.map.world.nation_data[country]
             data["at_war_with"] = []
             data["pending_diplomacy"] = {}
-            queries.set_country_faction(self.map.world.nation_data, nation, "")
+            queries.set_country_faction(self.map.world.nation_data, country, "")
             data["master"] = ""
             data.setdefault("war_durations", {})
         link_war(self.map.world.nation_data, self.player, self.enemy)
@@ -191,7 +191,7 @@ class AmountFieldTests(DealScreenTestCase):
         self.assertIn("trimmed to", screen._notice()[0])
 
     def test_the_ceiling_belongs_to_whoever_pays_out_of_that_column(self):
-        """Both directions. Demanding a nation's whole treasury for a token is
+        """Both directions. Demanding a country's whole treasury for a token is
         the same unpayable term as promising one, seen from the other side."""
         screen = self.screen()
         self.assertEqual(screen.payer_of(deal_screen.GIVE), self.player)
@@ -244,8 +244,8 @@ class BalanceLineTests(DealScreenTestCase):
         At peace: this fixture puts the two at war, and an AI refuses every
         trade from an enemy whatever it is worth (see the test below).
         """
-        for nation, other in ((self.player, self.enemy), (self.enemy, self.player)):
-            self.map.world.nation_data[nation]["at_war_with"].remove(other)
+        for country, other in ((self.player, self.enemy), (self.enemy, self.player)):
+            self.map.world.nation_data[country]["at_war_with"].remove(other)
         screen = self.trade()
         gained, lost = ai_opinion.trade_balance(
             screen.world, self.enemy, self.player, screen.build_deal())
@@ -308,7 +308,7 @@ class PickingTests(DealScreenTestCase):
         screen = self.screen()
         remote = next((p for p in self.map.world.map_data.values()
                        if p.get("owner") not in (self.player, self.enemy)
-                       and p.get("owner") not in c.UNPLAYABLE_NATIONS
+                       and p.get("owner") not in c.UNPLAYABLE_COUNTRIES
                        and not screen.reach.reachable(self.player, p)), None)
         if remote is None:
             self.skipTest("this scenario has nowhere the player cannot reach")
@@ -373,17 +373,17 @@ class AssemblyTests(DealScreenTestCase):
         self.assertNotIn(deal_mod.WHITE_PEACE, kinds)
 
     def test_access_can_only_be_asked_for_when_it_is_missing(self):
-        nations = self.map.world.nation_data
+        countries = self.map.world.nation_data
 
         def button(screen):
             return next(element for element in screen.elements if getattr(element, "text", None) == "Military Access")
 
-        nations[self.player]["at_war_with"], nations[self.enemy]["at_war_with"] = [], []
-        nations[self.enemy]["military_access"] = []
+        countries[self.player]["at_war_with"], countries[self.enemy]["at_war_with"] = [], []
+        countries[self.enemy]["military_access"] = []
         self.assertFalse(button(self.screen(deal_mod.KIND_TRADE)).disabled)
 
-        nations[self.enemy]["military_access"] = [self.player]
-        self.addCleanup(nations[self.enemy].update, military_access=[])
+        countries[self.enemy]["military_access"] = [self.player]
+        self.addCleanup(countries[self.enemy].update, military_access=[])
         screen = self.screen(deal_mod.KIND_TRADE)
         self.assertTrue(button(screen).disabled)
         # A term from an older draft can still be taken out.
@@ -682,8 +682,8 @@ class OccupiedLandTests(DealScreenTestCase):
         super().setUp()
         from map_logic.diplomacy import war_actions
 
-        for nation in (self.player, self.enemy):
-            war_actions.save_own_pre_war_map(self.map.world.map_data, self.map.world.nation_data, nation)
+        for country in (self.player, self.enemy):
+            war_actions.save_own_pre_war_map(self.map.world.map_data, self.map.world.nation_data, country)
         self.conquered = self.their_province()
         self.conquered["owner"] = self.player
 
@@ -730,7 +730,7 @@ class OccupiedLandTests(DealScreenTestCase):
         self.assertLess(demanded.verdict_slack, nothing.verdict_slack)
 
     def test_a_pick_that_changes_nothing_is_called_out(self):
-        """Giving a province back to the nation it already belongs to is what a
+        """Giving a province back to the country it already belongs to is what a
         peace does anyway. Shown as moot rather than silently scoring zero."""
         screen = self.screen()
         screen.pick(deal_screen.GIVE, self.conquered["id"])

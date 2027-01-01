@@ -256,7 +256,7 @@ class CombatDisplayTests(unittest.TestCase):
         c.BATTLE_DISPLAY_MODE = mode
         with mock.patch.object(queries, "get_combat_predictions",
                                return_value=[self.prediction]), \
-             mock.patch.object(queries, "get_all_friendly_nations",
+             mock.patch.object(queries, "get_all_friendly_countries",
                                return_value={"A"}), \
              mock.patch.object(queries, "is_province_in_active_combat",
                                return_value=True), \
@@ -388,7 +388,7 @@ class CombatDisplayTests(unittest.TestCase):
 
         with mock.patch.object(queries, "get_combat_predictions",
                                return_value=[self.prediction]), \
-             mock.patch.object(queries, "get_all_friendly_nations",
+             mock.patch.object(queries, "get_all_friendly_countries",
                                return_value=set()), \
              mock.patch.object(queries, "is_province_in_active_combat",
                                return_value=True):

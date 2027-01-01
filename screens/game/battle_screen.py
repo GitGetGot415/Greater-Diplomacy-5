@@ -9,7 +9,7 @@ player with no units here):
 
   - which enemy a unit faces, when more than one is standing here. The default
     is the heaviest front first, which is usually right and occasionally very
-    wrong -- a nation that would rather finish off a weak neighbour than trade
+    wrong -- a country that would rather finish off a weak neighbour than trade
     with the strong one has no other way to say so.
   - where a unit stands in the queue for the front rank. Holding a damaged unit
     back lets a fresh one take its slot, and a reserve takes no damage while

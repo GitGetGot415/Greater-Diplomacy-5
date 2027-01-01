@@ -91,7 +91,7 @@ class FocusTreeEditorScreen(FocusTreeScreen):
 
     def pick_tree(self):
         world = self.map_screen.world
-        country_ids = sorted(queries.get_living_nations(world.map_data) & world.nation_data.keys())
+        country_ids = sorted(queries.get_living_countries(world.map_data) & world.nation_data.keys())
         entries = [("Default Tree", None)]
         for label, country_id in queries.country_picker_items(country_ids, world.nation_data):
             if world.nation_data[country_id].get("focus_tree"):

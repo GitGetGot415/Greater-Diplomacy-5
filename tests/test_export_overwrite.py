@@ -248,7 +248,7 @@ class ExportOverwriteTests(unittest.TestCase):
 
         game = app_harness.boot_map()
         self.addCleanup(render_buttons, game)
-        player = next(cid for cid, data in game.world.nation_data.items()
+        player = next(country_id for country_id, data in game.world.nation_data.items()
                       if isinstance(data, dict) and data.get("is_playable"))
         turn = game.world.time_manager.total_turns
         destination = self.downloads / f"Turn_{turn}_{player}.gd5move"

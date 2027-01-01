@@ -301,7 +301,7 @@ def open_focus_tree(map_screen):
     if not focus_trees.enabled(map_screen.world):
         return
     if map_screen.session.is_spectator:
-        country_ids = queries.get_living_nations(map_screen.world.map_data)
+        country_ids = queries.get_living_countries(map_screen.world.map_data)
         items = queries.country_picker_items(sorted(country_ids), map_screen.world.nation_data)
         items = [item for item in items if focus_trees.tree_for(map_screen.world, item[1])]
         if items:

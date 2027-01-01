@@ -13,15 +13,15 @@ AI_RESEARCH_FUNDING_RATE = 0.10
 # ==========================================
 # What the AI weighs a demand against: its opponent's leverage, plus its own
 # appetite for getting out. Leverage takes this share and appetite the rest. A
-# cautious nation wants a bigger cushion before it signs, which is what the
+# cautious country wants a bigger cushion before it signs, which is what the
 # margin scales with.
 AI_PEACE_LEVERAGE_SHARE = 0.6
 AI_PEACE_MARGIN_BASE = 0.08
 AI_PEACE_MARGIN_CAUTION = 0.12
 
-#: What a nation still expects to win by fighting on, as a share of its own
+#: What a country still expects to win by fighting on, as a share of its own
 #: leverage. This is the price of *stopping*, and it did not exist: peace itself
-#: was free, so a nation overrunning its enemy would sign a white peace for one
+#: was free, so a country overrunning its enemy would sign a white peace for one
 #: material and call it a gain. A winner now has to be offered more than the war
 #: is still worth to it.
 #:
@@ -46,7 +46,7 @@ AI_PEACE_PRIZE_W = 0.5
 #: leverage bar, because the bar is a *share* and two sides who have taken
 #: nothing from each other still read 0.5 each.
 AI_PEACE_LAND_ALLOWANCE = 1.25
-#: Floor, so a nation who is not winning can still ask for a token indemnity.
+#: Floor, so a country who is not winning can still ask for a token indemnity.
 AI_PEACE_MIN_ALLOWANCE = 0.03
 
 #: How much of a territorial demand a payment is allowed to buy off. Materials
@@ -73,7 +73,7 @@ AI_VERDICT_BANDS = (
 # the faction and fighting on alone, so the bar is not high.
 AI_RATIFY_STRICTNESS = 0.8
 
-#: Leverage a nation needs before it asks for land rather than the status quo.
+#: Leverage a country needs before it asks for land rather than the status quo.
 #: Below this an army that has taken a few tiles offers a white peace instead of
 #: a demand it would only be refused for.
 #:
@@ -95,7 +95,7 @@ AI_EXPEDITION_WEIGHT = 5
 # ==========================================
 # AI PERSONALITY (map_logic/ai/ai_personality.py)
 # ==========================================
-# What counts as a trait worth mentioning when describing a nation: at least
+# What counts as a trait worth mentioning when describing a country: at least
 # this far from the average of 0.5, in either direction.
 AI_TRAIT_NOTABLE_MARGIN = 0.18
 
@@ -111,7 +111,7 @@ AI_CLAIM_COOLDOWN = 12 # How many turns the AI waits before trying to fabricate 
 # War used to be two thresholds and nothing else. These turn the same
 # quantities into degrees, and add the things the old logic had no way to say:
 # that we like them, that we are already fighting two wars, that we promised not
-# to. The odds terms and the appetite terms each sum to 1.0, so a nation with
+# to. The odds terms and the appetite terms each sum to 1.0, so a country with
 # perfect odds and maximum appetite sits at 2.0 before restraint pulls it back.
 
 # How the two halves of the decision trade off. They are averaged rather than
@@ -142,7 +142,7 @@ AI_WAR_REENTRY_POWER_RATIO = 2.0
 # Lower than the war bar: fabricating a claim is a step toward a war, taken
 # before the odds are settled, and it is how a war becomes legal at all.
 AI_CLAIM_DESIRE_THRESHOLD = 0.45
-AI_WAR_LOAD_SATURATION = 3.0    # wars at which a nation counts as fully committed
+AI_WAR_LOAD_SATURATION = 3.0    # wars at which a country counts as fully committed
 
 # Peace. Losing and cautious push toward the table.
 #
@@ -150,14 +150,14 @@ AI_WAR_LOAD_SATURATION = 3.0    # wars at which a nation counts as fully committ
 # war had run, which by itself pushed any war older than twenty-five turns
 # toward a settlement whoever was winning it. Nobody asked for the mechanic and
 # it was doing real damage -- at 0.35 it was the second-heaviest weight here,
-# so a nation overrunning its enemy would sue for peace on the strength of the
-# calendar. Its weight is redistributed rather than replaced: a nation wants out
+# so a country overrunning its enemy would sue for peace on the strength of the
+# calendar. Its weight is redistributed rather than replaced: a country wants out
 # of a war because it is losing one, not because it is bored of it.
 AI_PEACE_LOSING_SHARE = 0.8  # losing takes this share of peace appetite; caution takes the rest
-# How strongly losing its homeland pushes a nation toward peace, on top of
+# How strongly losing its homeland pushes a country toward peace, on top of
 # losing the military balance. The two combine as independent pressures --
 # losing = 1 - (1 - military) * (1 - AI_W_PEACE_OCCUPIED * occupied) -- so a
-# nation with its land intact judges by its army exactly as before, while one
+# country with its land intact judges by its army exactly as before, while one
 # whose heartland is overrun wants out even with an army still in the field.
 # `occupied` is war_score's value-weighted share of the pre-war homeland the
 # enemy side holds, the same figure under the war-score bar.
@@ -185,19 +185,19 @@ AI_TRADE_GOODWILL_DISCOUNT = 0.5
 AI_ALLY_RELATION_SHARE = 0.5
 AI_ALLIANCE_DESIRE_THRESHOLD = 0.55
 
-# How many proposals one nation may have in flight at once. The pass used to
+# How many proposals one country may have in flight at once. The pass used to
 # allow exactly one per target with no comparison between them, so whichever
 # section ran first won the slot.
 AI_MAX_ACTIONS_PER_TURN = 3
 
-# Proposing a trade. Stock counts toward what a nation can spare, spread over
+# Proposing a trade. Stock counts toward what a country can spare, spread over
 # this many turns, so a full warehouse is tradeable but not all at once.
 AI_TRADE_STOCK_TURNS = 20.0
 AI_TRADE_OFFER_FRACTION = 0.5
 #: Below this an offer is too small to be worth sending. A *value*, priced in
 #: the proposer's own materials, not a count of units: 250 fuel and 250 materials
 #: are nothing like the same offer, and reading it as a count quietly barred
-#: fuel-rich nations from proposing anything at all.
+#: fuel-rich countries from proposing anything at all.
 AI_TRADE_MIN_AMOUNT = 250
 
 # How big an ask is, as a share of what the other side can spare -- and how much
@@ -205,8 +205,8 @@ AI_TRADE_MIN_AMOUNT = 250
 # else in it, so every AI on the map requested the identical amount of the same
 # player and the offers read as one copy-pasted message.
 AI_TRADE_ASK_BASE_SHARE = 0.35  # a reasonable opening ask
-# How far each pressure moves the ask: a pushy nation asks for more (ambition,
-# centred on 0.5), a nation that likes you asks for less, and a nation
+# How far each pressure moves the ask: a pushy country asks for more (ambition,
+# centred on 0.5), a country that likes you asks for less, and a country
 # genuinely short of the resource pushes harder.
 AI_TRADE_ASK_SWING = 0.30
 AI_TRADE_ASK_MIN_SHARE = 0.05
@@ -214,7 +214,7 @@ AI_TRADE_MAX_SHARE = 0.60       # never ask for more of their surplus than this
 AI_TRADE_JITTER = 0.25
 #: What the AI is willing to pay, as a multiple of what it is getting, priced in
 #: its own scarcity terms. Base 1.0 is a straight swap of value for value; a
-#: nation genuinely short of something will pay over the odds for it, up to the
+#: country genuinely short of something will pay over the odds for it, up to the
 #: ceiling.
 #:
 #: Nothing capped this before, and nothing even compared the two halves: the
@@ -223,7 +223,7 @@ AI_TRADE_JITTER = 0.25
 #: thousands would offer all of them for whatever trickle of fuel its neighbour
 #: could spare. 12,000 materials for 40 fuel is a real offer from a real save.
 #: The rate tops out at base plus the full need premium, so the haggling
-#: wobble (stable per pair per turn) never pays more than a nation in full need.
+#: wobble (stable per pair per turn) never pays more than a country in full need.
 AI_TRADE_EXCHANGE_BASE = 1.0
 AI_TRADE_EXCHANGE_NEED = 0.35
 # Offers are round numbers, not spreadsheet output. Largest step the amount can
@@ -235,8 +235,8 @@ AI_TRADE_ROUNDING_LADDER = (1000, 500, 100, 50, 25, 10, 5)
 # ==========================================
 # --- What the AI aims for (map_logic/ai/ai_politics.py) ---
 # The AI picks a target position on each axis and walks toward it, rather than
-# picking a direction and running to the wall. Two nations in the same war end
-# up in different places, and a nation that has arrived stops.
+# picking a direction and running to the wall. Two countries in the same war end
+# up in different places, and a country that has arrived stops.
 
 # Political: fully authoritarian, for fast and cheap coring, once this share of
 # its land is uncored. Less uncored land leaves it proportionally nearer the
@@ -257,7 +257,7 @@ POLITICS_AI_OCCUPIED_SHARE_FOR_DEFENSE = 0.25
 # ==========================================
 # LLM DIRECTOR (map_logic/ai/ai_director.py)
 # ==========================================
-# Per-country override of whether a nation is model-driven, stored on
+# Per-country override of whether a country is model-driven, stored on
 # nation_data so it saves with everything else. AUTO defers to the global
 # immersion level.
 AI_TIER_AUTO = "AUTO"
@@ -283,7 +283,7 @@ AI_VERDICT_OVERRIDE_MAX_CONFIDENCE = 0.85
 AI_REQUEST_LIFETIME = 3          # turns a filed request stays worth acting on
 
 # How much the leader having asked for it counts. Enough to break a tie, not
-# enough to carry a war the nation has no appetite for.
+# enough to carry a war the country has no appetite for.
 AI_LLM_REQUEST_BONUS = 0.25
 
 # How each action reads in a prompt or an event log.
@@ -326,7 +326,7 @@ AI_ACTION_EFFECT_ENEMY = {
     "REQ_MILITARY_ACCESS": "your enemies",
 }
 
-#: Proposals that mirror one another. A nation is not offered one to a country
+#: Proposals that mirror one another. A country is not offered one to a country
 #: whose mirror of it is already waiting for its answer (see
 #: ai_candidates.mirrors_waiting_proposal): it answers that one instead.
 AI_MIRRORED_PROPOSALS = {
@@ -346,10 +346,10 @@ AI_MIRRORED_PROPOSALS = {
 # Baseline desirability for actions with no appetite function of their own.
 # Access is cheap to ask for and often the difference between being able to
 # fight a shared war at all -- but it is a tactical convenience, and loses to
-# anything that changes who a nation's friends are.
+# anything that changes who a country's friends are.
 AI_SCORE_MILITARY_ACCESS = 0.55
 
-# A nation at war with no allies at all wants that fixed more than it wants
+# A country at war with no allies at all wants that fixed more than it wants
 # anything else, whatever it happens to think of the only bloc on offer.
 AI_SCORE_DEFENSIVE_FACTION = 0.78
 AI_SCORE_CALL_TO_ARMS = 0.50
@@ -387,7 +387,7 @@ MIN_TURNS_FOR_PEACE = 6 # Turns that must occur before the ai agrees to peace
 # FACTION LEADERSHIP
 # ==========================================
 #: How ambitious an AI has to be to take the chair when it could. A content
-#: nation stays a follower even at the head of the strongest army in the bloc.
+#: country stays a follower even at the head of the strongest army in the bloc.
 AI_CLAIM_LEADERSHIP_AMBITION = 0.45
 
 # ==========================================
@@ -409,7 +409,7 @@ AI_REPAIR_HEALTH_FRACTION = 0.4
 # arguably right here, but a unit at 95% is not worth a turn out of the line.
 AI_REPAIR_ON_SITE_FRACTION = 0.8
 
-# Share of a nation's ground and naval units that may be on a repair trip at
+# Share of a country's ground and naval units that may be on a repair trip at
 # once (at least one). The repair trip is the only order in the AI that
 # deliberately moves a unit AWAY from the war, so it is capped rather than
 # trusted: without this a bad turn at the front would rout an entire army into
@@ -460,7 +460,7 @@ AI_AIR_BASE_LASTING_TURNS = 3
 # attack this turn, when aircraft choose their targets.
 AI_STRIKE_SUPPORT_WEIGHT = 4.0
 
-# How much interceptor attack a nation wants over the attack of the enemy aircraft
+# How much interceptor attack a country wants over the attack of the enemy aircraft
 # that could strike it, both as they fight in the air (ai_unit_eval.air_threat_profile).
 # At 1 an interception about trades evenly, so this stays above it.
 AI_AIR_COVER_MARGIN = 1.5
@@ -492,7 +492,7 @@ AI_MIN_DAMAGE_FRACTION = 0.10
 # arriving now. 0.5 = value scales with the square root of build time.
 AI_TIME_EXPONENT = 0.5
 
-# Turns of upkeep counted against a unit's purchase price. A nation past its
+# Turns of upkeep counted against a unit's purchase price. A country past its
 # upkeep targets also buys only what its stock can run for this long (see
 # ai_construction._can_sustain). Keep it well above AI_DISBAND_RUNWAY_TURNS, or
 # the AI buys units and then disbands them.
@@ -504,7 +504,7 @@ AI_UPKEEP_HORIZON = 20
 AI_MISSILE_STAGING_TURNS = 3
 
 # Floor on how scarce a resource can get, so pricing saturates instead of
-# dividing by zero when a nation has no income and no stockpile of something.
+# dividing by zero when a country has no income and no stockpile of something.
 AI_MIN_RESOURCE_SLACK = 0.05
 
 # Army composition. Targets are per frontline tile; a role at its target is
@@ -537,7 +537,7 @@ AI_BOMBARD_SPEND_RATIO = 0.25
 # are cheap and had set the price of this role, got a share of their own.
 AI_AIR_SPEND_RATIO = 0.5
 AI_MISSILE_SPEND_RATIO = 0.05
-AI_MIN_ROLE_TARGET = 2.0    # even a landlocked one-province nation wants a couple of each
+AI_MIN_ROLE_TARGET = 2.0    # even a landlocked one-province country wants a couple of each
 
 # A unit is ASSAULT when this much of its combat value comes from attack rather
 # than from staying alive and taking up space; everything else on land is a LINE
@@ -558,7 +558,7 @@ AI_SLOT_QUALITY_EXPONENT = 1.25
 # the best option overall -- the AI has better uses for the resources.
 AI_MARGINAL_FLOOR = 0.15
 
-# Saving up. If the best unit the nation cannot yet afford is worth more than
+# Saving up. If the best unit the country cannot yet afford is worth more than
 # this much more than the best it can, it banks the turn's budget instead --
 # but only when income after upkeep closes the gap. In war, wait only if the
 # preferred unit is expected to be affordable next turn.
@@ -572,13 +572,13 @@ AI_WAR_SAVE_UP_TURNS = 1
 # limit, so slow units stay possible. Keep it at 1 or more, or the AI buys nothing.
 AI_MAX_UNIT_QUEUE_TURNS = 4
 
-# Fallback for how hard the enemy hits when a nation is at peace and has no
+# Fallback for how hard the enemy hits when a country is at peace and has no
 # frontline to measure, expressed as a multiple of the mean buildable attack.
 AI_PEACETIME_THREAT_MULTIPLIER = 3.0
 
 # How few turns of stockpile a resource must be down to before the AI will give
 # up a unit over it. AI_UPKEEP_TARGETS is a ratio of upkeep to income, which
-# says nothing about whether a nation can actually pay -- and a nation losing a
+# says nothing about whether a country can actually pay -- and a country losing a
 # war fails it by definition, because the income is what the enemy is taking.
 # France in saves/"france disbanding their tanks despite losing" was 36% over
 # its materials target with 20,526 materials banked, about 25 turns of reserve,
@@ -617,9 +617,9 @@ AI_MAX_BUILDINGS_PER_TURN = 2
 # What a building may not eat into: after paying, every resource must still
 # have at least this many turns of runway (stockpile over net drain, see
 # ai_construction._runway). It replaces a flat materials threshold, which was
-# years of income to a small nation and loose change to a great power. Tied to
+# years of income to a small country and loose change to a great power. Tied to
 # the runway below which the AI starts giving units up, so a building never
-# leaves the nation short enough to disband over it.
+# leaves the country short enough to disband over it.
 AI_CONSTRUCTION_RESERVE_TURNS = AI_DISBAND_RUNWAY_TURNS
 
 # Stock thresholds for the AI's two economy conversions, conscription (manpower into
@@ -652,7 +652,7 @@ AI_TECH_ECONOMY_HORIZON = 30.0
 # How hard a tech the world has already had pulls at an AI that has not got it.
 #
 # get_research_multiplier only ever punished being EARLY -- it returns a flat 1.0
-# for anything historical, so a family a nation is a decade behind on scored
+# for anything historical, so a family a country is a decade behind on scored
 # exactly like one it was on schedule for, and nothing anywhere pulled it back
 # towards the rest of the world. Combined with repeatable economic and infantry
 # lines winning on raw value forever, that is how saves/AI IS FAR BEHIND ON
@@ -668,9 +668,9 @@ AI_TECH_OVERDUE_CAP = 20
 
 # How many years early a tech may be and still be treated as a real option.
 # Progress halves per year early, so at eight the thing already costs 256 times
-# its sticker price and a nation would not finish it inside the scenario. Past
+# its sticker price and a country would not finish it inside the scenario. Past
 # this it sorts behind everything reachable rather than being removed, because a
-# nation with nothing else available should still pick it -- but it must never
+# country with nothing else available should still pick it -- but it must never
 # beat an on-schedule tech, which it could when the on-schedule one happened to
 # be worth exactly zero and this one was worth an epsilon.
 AI_TECH_EARLY_HORIZON = 8

@@ -1,6 +1,6 @@
 """A verdict has two audiences and used to have one voice.
 
-`verdict.reason` is a nation's own words about its own position, which is right
+`verdict.reason` is a country's own words about its own position, which is right
 where it goes: ai_evaluation feeds it to the model as that leader's private
 reasoning, in the first person, about itself.
 
@@ -31,8 +31,8 @@ class Fixture(unittest.TestCase):
         self.game = StubMapScreen(["A", "B"])
         self.mine = [self.game.add_province("A", cores=["A"]) for _ in range(6)]
         self.theirs = [self.game.add_province("B", cores=["B"]) for _ in range(6)]
-        for nation in ("A", "B"):
-            war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, nation)
+        for country in ("A", "B"):
+            war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, country)
         self.game.set_war("A", "B")
         self.at_war_for(20)
         self.world = ai_world.for_screen(self.game)
@@ -78,7 +78,7 @@ class VoiceTests(Fixture):
 
     def test_a_demand_is_described_to_the_side_making_it(self):
         """"you hold 7% of THEIR land and are asking for 36% of THEIR country"
-        -- the sentence the player sees, about the nation refusing."""
+        -- the sentence the player sees, about the country refusing."""
         self.overrun(1)
         told = ai_opinion.reason_about(self.demand(5))
         self.assertIn("their", told)

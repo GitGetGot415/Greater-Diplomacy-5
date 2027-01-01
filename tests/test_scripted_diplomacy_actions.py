@@ -586,13 +586,13 @@ class ScriptedDiplomacyActionTests(unittest.TestCase):
 
     def test_authored_war_target_never_turns_on_the_own_side(self):
         integrated, autonomous = {"puppet_type": "Integrated"}, {"puppet_type": "Autonomous"}
-        nations = {"M": {}, "I": {**integrated, "master": "M"}, "J": {**integrated, "master": "I"},
-                   "S": {**autonomous, "master": "M"}, "X": {}, "Lost": {**integrated, "master": ""}}
+        countries = {"M": {}, "I": {**integrated, "master": "M"}, "J": {**integrated, "master": "I"},
+                     "S": {**autonomous, "master": "M"}, "X": {}, "Lost": {**integrated, "master": ""}}
         for sender, target, expected in (("X", "I", "M"), ("X", "J", "M"), ("X", "S", "S"), ("X", "M", "M"),
                                          ("X", "Lost", "Lost"), ("X", "Missing", "Missing"),
                                          ("M", "I", "I"), ("S", "I", "I")):
             with self.subTest(sender=sender, target=target):
-                self.assertEqual(action_definitions.authored_war_target(sender, target, nations), expected)
+                self.assertEqual(action_definitions.authored_war_target(sender, target, countries), expected)
 
     def test_transfer_puppet_to_an_attacker_ends_their_war(self):
         world = self.game.world
@@ -836,8 +836,8 @@ class ScriptedMessageWritingTests(unittest.TestCase):
     def write(self, answer):
         from map_logic.ai import ai_handler
 
-        async def generate(_nation_data, _active, nation, target, *args, **kwargs):
-            self.asked.append((nation, target))
+        async def generate(_nation_data, _active, country, target, *args, **kwargs):
+            self.asked.append((country, target))
             return answer
         patcher = patch.object(ai_handler, "generate_proactive_text", generate)
         patcher.start()

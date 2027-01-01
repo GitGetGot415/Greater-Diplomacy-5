@@ -38,7 +38,7 @@ class MapPanelScrollTests(unittest.TestCase):
         # which is the state the map starts a scenario in.
         self.map.selected_province = next(
             province for province in self.map.world.map_data.values()
-            if province.get("owner") not in c.UNPLAYABLE_NATIONS)
+            if province.get("owner") not in c.UNPLAYABLE_COUNTRIES)
         self.map.session.selection_mode = False
         self.map.refresh_ui()
         self.map.draw(self.surface)
@@ -189,7 +189,7 @@ class MapPanelScrollTests(unittest.TestCase):
         current = self.map.selected_province
         replacement = next(province for province in self.map.world.map_data.values()
                            if (province is not current
-                               and province.get("owner") not in c.UNPLAYABLE_NATIONS))
+                               and province.get("owner") not in c.UNPLAYABLE_COUNTRIES))
         original_mode = self.map.secondary_mode
         original_pos = pygame.Vector2(self.map.camera.pos)
         original_target_pos = pygame.Vector2(self.map.camera.target_pos)

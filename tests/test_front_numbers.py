@@ -50,31 +50,31 @@ class FrontNumberTests(unittest.TestCase):
     def fronts(self, land, wars, units, factions=None, show_flags=False, **options):
         """Return {country or faction: [label]}. land has the owner of each column, and units has the units of each column."""
         world = self.world(len(land), **options)
-        nations = {name: {"faction": (factions or {}).get(name)} for name in {*land, *(factions or {})}}
+        countries = {name: {"faction": (factions or {}).get(name)} for name in {*land, *(factions or {})}}
         for first, second in wars:
-            nations[first].setdefault("at_war_with", []).append(second)
+            countries[first].setdefault("at_war_with", []).append(second)
         owners = {color: land[color[0]] for color in world.map_data}
         placed = {(column, 0, 0): group for column, group in units.items()}
-        names = {queries.get_country_faction_id(nations, name) or name: (factions or {}).get(name, name) for name in nations}
-        turn = front_numbers._Turn(world, owners, placed, nations)
+        names = {queries.get_country_faction_id(countries, name) or name: (factions or {}).get(name, name) for name in countries}
+        turn = front_numbers._Turn(world, owners, placed, countries)
         found, = front_numbers.FrontNumbers(world, [], show_flags, hide_empty=False)._choose([turn])
         labels = {}
         for front in found:
             places = front_numbers._numbers(front.values)
-            for side, soldiers, place, countries in zip(front.sides, front.soldiers, places, front.countries):
-                labels.setdefault(names[side], []).append({"soldiers": soldiers, "cx": place[0], "countries": list(countries)})
+            for side, soldiers, place, flags in zip(front.sides, front.soldiers, places, front.countries):
+                labels.setdefault(names[side], []).append({"soldiers": soldiers, "cx": place[0], "countries": list(flags)})
         return labels
 
     def history(self, columns, turns, wars=(("A", "B"),), short_turns=0, **options):
         """The numbers of several turns. Each turn has the owner of each column, or of each province color, and the units."""
         world = self.world(columns, **options)
-        nations = {name: {} for turn in turns for name in "ABC"}
+        countries = {name: {} for turn in turns for name in "ABC"}
         for first, second in wars:
-            nations[first].setdefault("at_war_with", []).append(second)
+            countries[first].setdefault("at_war_with", []).append(second)
         recorded = []
         for land, units in turns:
             owners = land if isinstance(land, dict) else {color: land[color[0]] for color in world.map_data}
-            recorded.append((owners, {(column, 0, 0): group for column, group in units.items()}, nations if land != PEACE else {}))
+            recorded.append((owners, {(column, 0, 0): group for column, group in units.items()}, countries if land != PEACE else {}))
         return front_numbers.FrontNumbers(world, recorded, show_flags=True, short_turns=short_turns)
 
     @staticmethod
@@ -174,8 +174,8 @@ class FrontNumberTests(unittest.TestCase):
         # Both get smaller first. If they cannot, the one with fewer soldiers moves away.
         world = self.world(6)
         owners = {color: "AABBCC"[color[0]] for color in world.map_data}
-        nations = {"A": {"at_war_with": ["B"]}, "B": {}, "C": {"at_war_with": ["B"]}}
-        turn = front_numbers._Turn(world, owners, {(1, 0, 0): [unit("A")], (4, 0, 0): [unit("C", 50)]}, nations)
+        countries = {"A": {"at_war_with": ["B"]}, "B": {}, "C": {"at_war_with": ["B"]}}
+        turn = front_numbers._Turn(world, owners, {(1, 0, 0): [unit("A")], (4, 0, 0): [unit("C", 50)]}, countries)
         for smallest in (1 / 1000, 1 / 5):
             with self.subTest(smallest=smallest), mock.patch.multiple(
                     front_numbers, HEIGHT_SCALE=1 / 5, MIN_HEIGHT=smallest, MAX_MOVE=100, SHARE_GAP=NEVER):
@@ -274,7 +274,7 @@ class FrontNumberTests(unittest.TestCase):
         # A holds the first column. Its beachhead is beside the sea in the last column.
         columns = 9
         world = self.world(columns, water=(columns - 1,))
-        nations = {"A": {"at_war_with": ["B", "C"]}, "B": {}, "C": {}}
+        countries = {"A": {"at_war_with": ["B", "C"]}, "B": {}, "C": {}}
 
         def fronts(landed, held=1, distance=columns, sea=True, defenders=0, other_enemy=False):
             place = columns - 2 if sea else columns - 3
@@ -283,7 +283,7 @@ class FrontNumberTests(unittest.TestCase):
             units = {(0, 0, 0): [unit("A")] * 2, (1, 0, 0): [unit("B")], (place, 0, 0): [unit("A")] * landed,
                      (place - 1, 0, 0): [unit("B")] * defenders}
             with mock.patch.multiple(front_numbers, BEACHHEAD_LAND=2, BEACHHEAD_DISTANCE=distance, MIN_HEIGHT=1 / 1000, HEIGHT_SCALE=1 / 1000):
-                return len(front_numbers.FrontNumbers(world, [(owners, units, nations)]).tracks)
+                return len(front_numbers.FrontNumbers(world, [(owners, units, countries)]).tracks)
 
         self.assertEqual(fronts(1), 1)
         self.assertEqual(fronts(1, held=0), 1)
@@ -395,8 +395,8 @@ class FrontNumberTests(unittest.TestCase):
         apart = {(x, y, 0): "A" if x < 2 else "C" if y in (1, 2) else "B" for x, y, _zero in world.map_data}
         joined = {color: "B" if owner == "C" else owner for color, owner in apart.items()}
         units = {(0, 0, 0): [unit("A")], (0, 3, 0): [unit("A", 50)]}
-        nations = {"A": {"at_war_with": ["B"]}, "B": {}, "C": {}}
-        turns = [(owners, units, nations) for owners in (apart, apart, joined, joined)]
+        countries = {"A": {"at_war_with": ["B"]}, "B": {}, "C": {}}
+        turns = [(owners, units, countries) for owners in (apart, apart, joined, joined)]
         with mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 1000, MIN_HEIGHT=1 / 1000, SHARE_GAP=NEVER):
             numbers = front_numbers.FrontNumbers(world, turns)
         for position, count in ((0, 2), (0.9, 2), (1, 1), (1.5, 1), (2, 1), (2.5, 1)):
@@ -417,8 +417,8 @@ class FrontNumberTests(unittest.TestCase):
         for name, (before, after), units, enemies, expected in (
                 ("split", (whole, parts), near, "B", (1500, 1500)), ("merge", (parts, whole), near, "B", (1500, 1500)),
                 ("end", (between, alone), far, "BC", (1500, 1000)), ("start", (alone, between), far, "BC", (1000, 1500))):
-            nations = {"A": {"at_war_with": list(enemies)}, "B": {}, "C": {}}
-            turns = [(owners, units, nations) for owners in (before, before, before, after, after, after)]
+            countries = {"A": {"at_war_with": list(enemies)}, "B": {}, "C": {}}
+            turns = [(owners, units, countries) for owners in (before, before, before, after, after, after)]
             with mock.patch.multiple(front_numbers, HEIGHT_SCALE=1 / 1000, MIN_HEIGHT=1 / 1000, SHARE_GAP=1000, SPLIT_GAP=1000, KEEP_DISTANCE=0):
                 numbers = front_numbers.FrontNumbers(self.world(max(x for x, _y, _zero in before) + 1), turns, show_flags=True, short_turns=0)
             self.assertTrue(any(len(group) > 1 for track in numbers.tracks for groups in track.groups for group in groups), name)
@@ -592,21 +592,21 @@ class FrontNumberTests(unittest.TestCase):
         for kind, master, flags in ((c.PUPPET_TYPE_INTEGRATED, "A", ["A", "C"]), (c.PUPPET_TYPE_AUTONOMOUS, "A", ["C", "P", "A"]),
                                     (c.PUPPET_TYPE_INTEGRATED, "P", ["C", "P", "A"])):
             with self.subTest(kind=kind, master=master):
-                nations = {**{name: {"at_war_with": ["B"], "faction": "Pact"} for name in "ACP"}, "B": {}}
-                nations["P"] = {**nations["P"], "master": master, "puppet_type": kind}
+                countries = {**{name: {"at_war_with": ["B"], "faction": "Pact"} for name in "ACP"}, "B": {}}
+                countries["P"] = {**countries["P"], "master": master, "puppet_type": kind}
                 # The soldiers of the master and the puppet count together.
                 units = {(1, 0, 0): [unit("P", 40), unit("A", 30), unit("C", 50)]}
-                front, = front_numbers.FrontNumbers(world, [(owners, units, nations)], show_flags=True).tracks
-                self.assertIn(flags, [list(countries) for countries in front.countries[0]])
+                front, = front_numbers.FrontNumbers(world, [(owners, units, countries)], show_flags=True).tracks
+                self.assertIn(flags, [list(flag_row) for flag_row in front.countries[0]])
 
     def test_flags_keep_their_order_when_the_armies_change(self):
         world = self.world(4)
         owners = {color: "AABB"[color[0]] for color in world.map_data}
-        nations = {**{name: {"at_war_with": ["B"], "faction": "Pact"} for name in "ACD"}, "B": {}}
-        turns = [(owners, {(1, 0, 0): group}, nations) for group in (
+        countries = {**{name: {"at_war_with": ["B"], "faction": "Pact"} for name in "ACD"}, "B": {}}
+        turns = [(owners, {(1, 0, 0): group}, countries) for group in (
             [unit("A", 90), unit("C", 50)], [unit("A", 10), unit("C"), unit("D")], [unit("D")])]
         front, = front_numbers.FrontNumbers(world, turns, show_flags=True).tracks
-        self.assertEqual([next(list(countries) for countries in sides if "A" in countries) for sides in front.countries],
+        self.assertEqual([next(list(flag_row) for flag_row in sides if "A" in flag_row) for sides in front.countries],
                          [["A", "C"], ["A", "C", "D"], ["A", "D"]])
 
     def test_flags_do_not_cover_each_other_or_the_number(self):
@@ -645,8 +645,8 @@ class FrontNumberTests(unittest.TestCase):
     def test_the_flags_of_a_front_follow_its_soldiers_between_turns(self):
         world = self.world(4)
         owners = {color: "AABB"[color[0]] for color in world.map_data}
-        nations = {**{name: {"at_war_with": ["B"], "faction": "Pact"} for name in "AC"}, "B": {}}
-        turns = [(owners, {(1, 0, 0): [unit("A", most), unit("C", 100 - most)]}, nations) for most in (90, 10, 10)]
+        countries = {**{name: {"at_war_with": ["B"], "faction": "Pact"} for name in "AC"}, "B": {}}
+        turns = [(owners, {(1, 0, 0): [unit("A", most), unit("C", 100 - most)]}, countries) for most in (90, 10, 10)]
         numbers = front_numbers.FrontNumbers(world, turns, show_flags=True)
         sizes = []
         for position in (0, 0.5, 0.999, 1, 1.5, 2):

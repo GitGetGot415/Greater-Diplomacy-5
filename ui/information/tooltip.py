@@ -80,7 +80,7 @@ def _province_header_lines(map_screen, prov, owner_id):
         viewpoint = map_screen._relations_viewpoint
         score = map_screen._relations_scores.get(owner_id)
         if (score is not None and not is_water and viewpoint != owner_id
-                and viewpoint in map_screen.world.nation_data and viewpoint not in c.UNPLAYABLE_NATIONS):
+                and viewpoint in map_screen.world.nation_data and viewpoint not in c.UNPLAYABLE_COUNTRIES):
             name = queries.get_country_display_name(viewpoint, map_screen.world.nation_data)
             signed_score = f"{score:+d}" if score else "0"
             lines.append(f"{name}'s opinion: {signed_score}")
@@ -187,7 +187,7 @@ def _economy_lines(map_screen, prov, owner_id, is_visible):
             f"+{queries.format_number(tile_yields['materials'])} Materials, "
             f"+{queries.format_number(tile_yields['fuel'])} Fuel"
         )
-        if not is_core and owner_id not in c.UNPLAYABLE_NATIONS:
+        if not is_core and owner_id not in c.UNPLAYABLE_COUNTRIES:
             lines.append("  *(Non-Core Penalties Applied)*")
 
         lines.extend(_conversion_lines(map_screen, owner_id, prov))

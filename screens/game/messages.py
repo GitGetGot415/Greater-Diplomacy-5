@@ -374,9 +374,9 @@ class Messages_Screen(Screen):
 
     def _forward_targets(self, message):
         """Returns living countries this player can send the message to."""
-        active_nations = {
+        active_countries = {
             prov.get("owner") for prov in self.map_screen.world.map_data.values()
-            if prov.get("owner") not in c.UNPLAYABLE_NATIONS
+            if prov.get("owner") not in c.UNPLAYABLE_COUNTRIES
         }
         sender = message.get("sender", "") if isinstance(message, dict) else ""
         return [
@@ -384,7 +384,7 @@ class Messages_Screen(Screen):
             if data.get("is_playable")
             and country != self.map_screen.session.player_country
             and country != sender
-            and country in active_nations
+            and country in active_countries
         ]
 
     def open_forward_picker(self, message):
@@ -669,7 +669,7 @@ class Messages_Screen(Screen):
         if not self.map_screen: return
         nation_data = self.map_screen.world.nation_data
         player = self.map_screen.session.player_country
-        self._active_contacts = {country for country in queries.get_living_nations(self.map_screen.world.map_data)
+        self._active_contacts = {country for country in queries.get_living_countries(self.map_screen.world.map_data)
                                  if country != player and nation_data.get(country, {}).get("is_playable")}
         self.thread_rect = pygame.Rect(MSG_LEFT_PANE_W, MSG_HEADER_H,
                                        c.SCREEN_WIDTH - MSG_LEFT_PANE_W,

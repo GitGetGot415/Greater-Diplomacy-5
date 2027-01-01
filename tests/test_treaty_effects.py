@@ -21,8 +21,8 @@ from map_logic.diplomacy import action_definitions, diplomacy_messages, diplomac
 
 
 class TreatyEffectTests(unittest.TestCase):
-    def world(self, *nations):
-        return StubMapScreen(nations or ("A", "B"))
+    def world(self, *countries):
+        return StubMapScreen(countries or ("A", "B"))
 
     def apply(self, host, action, proposer="A", accepter="B", params=None):
         return treaty_effects.apply_treaty_effect(host, action, proposer, accepter, params)

@@ -360,8 +360,8 @@ class VolunteerOrderTests(unittest.TestCase):
         self.enterContext(patch.object(queries, "get_unit_library", return_value={"Fixture Rifles": {"naval_unit": False, "cost_materials": 10}}))
         self.screen = GridScreen({1: ("Dorvik", [2]), 2: ("Avaria", [1, 3]), 3: ("Avaria", [2, 4]), 4: ("Bruland", [3]), 5: ("Cirenia", [])},
                                  scenario_settings={"fog_of_war": False})
-        self.nations = self.screen.world.nation_data
-        self.nations["Dorvik"] = {"at_war_with": []}
+        self.countries = self.screen.world.nation_data
+        self.countries["Dorvik"] = {"at_war_with": []}
         self.volunteer = dict(fixture_unit("Cirenia"), volunteer_host="Avaria", volunteer_origin_id=5)
 
     def plan(self, *countries, humans=("Player",)):
@@ -392,22 +392,22 @@ class VolunteerOrderTests(unittest.TestCase):
 
     def test_the_donor_pays_for_repairs_at_the_hosts_factory(self):
         self.volunteer.update(health=1, max_health=100)
-        self.nations["Cirenia"]["materials"] = self.nations["Avaria"]["materials"] = 100
+        self.countries["Cirenia"]["materials"] = self.countries["Avaria"]["materials"] = 100
         self.screen.place(3, self.volunteer)
         with patch.object(queries, "has_industry", return_value=True):
             self.plan("Cirenia", "Avaria")
         self.assertEqual(self.volunteer["order"]["type"], "REPAIR")
-        self.assertLess(self.nations["Cirenia"]["materials"], 100)
-        self.assertEqual(self.nations["Avaria"]["materials"], 100)
+        self.assertLess(self.countries["Cirenia"]["materials"], 100)
+        self.assertEqual(self.countries["Avaria"]["materials"], 100)
 
     def test_a_volunteer_boards_by_its_hosts_battles_even_while_its_donor_fights_the_host(self):
         port = self.screen.world.id_to_province[3]
         port["is_coastal"] = True
-        self.nations["Cirenia"]["at_war_with"] = ["Avaria"]
+        self.countries["Cirenia"]["at_war_with"] = ["Avaria"]
         self.screen.place(3, self.volunteer, fixture_unit("Avaria"))
         order = {"type": "CONVERT", "turns_left": 1, "to": "Convoy"}
         self.assertEqual(unit_actions.canonical_order(self.screen, "Cirenia", port, self.volunteer, order)["to"], "Convoy")
-        self.nations["Cirenia"]["at_war_with"] = []
+        self.countries["Cirenia"]["at_war_with"] = []
         self.screen.place(3, fixture_unit("Bruland"))
         with self.assertRaisesRegex(ValueError, "combat"):
             unit_actions.canonical_order(self.screen, "Cirenia", port, self.volunteer, order)

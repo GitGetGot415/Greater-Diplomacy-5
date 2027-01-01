@@ -9,13 +9,13 @@ from map_logic.system32 import combat_forecast
 
 
 class Crossings:
-    """Matches one nation's convoys, and the units that want to board, to goals.
+    """Matches one country's convoys, and the units that want to board, to goals.
 
     Boarding and sailing share this, so a unit does not board for a goal its
     convoy would then refuse. A goal is a destination with room, weighed by the
     standing penalties of _build_target_assignments. The units assigned to it
     count only against its room, and pulls toward battles and gaps not at all:
-    neither justifies turning around at sea. Only this nation's own land does,
+    neither justifies turning around at sea. Only this country's own land does,
     where it is about to fall and a convoy can help in time (rescues). Tiles
     that are not enemy land and can be walked to are no reason to cross.
 
@@ -24,55 +24,55 @@ class Crossings:
     sent there hold it against every visible enemy that could attack it next
     turn or is free to march there within AI_LANDING_THREAT_TURNS. Counting
     only next turn's sent landings to coasts where a larger army stood a few
-    tiles inland. Enemies that already face this nation or a friend are not
+    tiles inland. Enemies that already face this country or a friend are not
     free: counting them too refused a third of the landings.
 
     A site the first convoys captured stays a goal of the ones behind them while
     such enemies threaten it. Of two equally close goals, the one next to land
-    that this nation or a friend holds comes first.
+    that this country or a friend holds comes first.
     """
 
-    def __init__(self, context, ai_name, ctx, route_ids, water_ids, neighbor_ids):
-        self.context, self.ai_name, self.ctx = context, ai_name, ctx
+    def __init__(self, context, ai_country, ctx, route_ids, water_ids, neighbor_ids):
+        self.context, self.ai_country, self.ctx = context, ai_country, ctx
         self.world = world_for(context)
         self.route_ids, self.water_ids, self.neighbor_ids = route_ids, water_ids, neighbor_ids
         self.sea_ids = route_ids & water_ids
         self.battles = ctx["active_battles"] | set(ctx["lost_battles"])
-        self.friends = {ai_name, *ctx["friendly_nations"]}
+        self.friends = {ai_country, *ctx["friendly_countries"]}
         self._marches = None
         self._held, self._routes, self._walkable, self._steps = {}, {}, {}, {}
         self.garrisons = defaultdict(list)
         sailing_to = set()
-        for unit, prov in ai_world.for_screen(context).units_by_side.get(ai_name, ()):
+        for unit, prov in ai_world.for_screen(context).units_by_side.get(ai_country, ()):
             if ai_movement_paths.holds_land(self.context, unit):
                 self.garrisons[prov["id"]].append(unit)
             elif (goal := ctx.get("convoy_goals", {}).get(id(unit))) is not None:
                 sailing_to.add(goal)
         self.tiles = {tile for tile in ctx["target_destinations"] if tile not in ctx.get("new_fights", ())}
-        self.tiles |= {tile for tile in sailing_to if self.world.id_to_province[tile].get("owner") == ai_name and self.threats(tile)}
+        self.tiles |= {tile for tile in sailing_to if self.world.id_to_province[tile].get("owner") == ai_country and self.threats(tile)}
         self.sent = defaultdict(list)
         assignments, stacks, bonuses = ctx["target_assignments"], ctx["target_stacks"], ctx.get("factory_bonuses", {})
         self.penalty = {tile: max(0, assignments.get(tile, 0) - stacks.get(tile, 0)) - bonuses.get(tile, 0)
                         - (ai_tuning.AI_LANDING_SUPPORT_BONUS if self.supported(tile) else 0) for tile in self.tiles}
 
     def hostile(self, tile):
-        return queries.are_at_war(self.ai_name, self.world.id_to_province[tile].get("owner"), self.world.nation_data)
+        return queries.are_at_war(self.ai_country, self.world.id_to_province[tile].get("owner"), self.world.nation_data)
 
     def supported(self, tile):
-        """Whether `tile`, or land next to it, belongs to this nation or a friend."""
+        """Whether `tile`, or land next to it, belongs to this country or a friend."""
         return any(near not in self.water_ids and self.world.id_to_province[near].get("owner") in self.friends
                    for near in (tile, *self.neighbor_ids.get(tile, ())))
 
     def _tied_down(self, tile):
-        """Whether enemy land units on `tile` already fight, or face land units of this nation or a friend."""
+        """Whether enemy land units on `tile` already fight, or face land units of this country or a friend."""
         if tile in self.battles:
             return True
         return any(ai_movement_paths.holds_land(self.context, unit) and queries.get_unit_combat_owner(unit) in self.friends
                    for near in (tile, *self.neighbor_ids.get(tile, ())) for unit in self.world.id_to_province[near].get("units", ()))
 
     def threats(self, tile):
-        """The visible enemies that could attack `tile` before long, if it is enemy land or this nation's own."""
-        if self.world.id_to_province[tile].get("owner") != self.ai_name and not self.hostile(tile):
+        """The visible enemies that could attack `tile` before long, if it is enemy land or this country's own."""
+        if self.world.id_to_province[tile].get("owner") != self.ai_country and not self.hostile(tile):
             return ()
         if self._marches is None:
             self._marches = defaultdict(list)
@@ -154,14 +154,14 @@ class Crossings:
     def arrivals(self, unit, start, tiles, avoid=frozenset()):
         """{tile: (turns, goal, path)} for the home `tiles` where `unit`, a convoy, can help within AI_RETREAT_NEARBY_TURNS.
 
-        It lands on the tile, or on this nation's land next to it, outside
+        It lands on the tile, or on this country's land next to it, outside
         `avoid`, and walks the last step.
         """
         sites = defaultdict(set)
         for tile in tiles:
             for near in (tile, *self.neighbor_ids.get(tile, ())):
                 if (near not in self.water_ids and near not in self.battles and near not in avoid
-                        and self.world.id_to_province[near].get("owner") == self.ai_name):
+                        and self.world.id_to_province[near].get("owner") == self.ai_country):
                     sites[near].add(tile)
         speed = max(1, queries.unit_movement_speed(unit))
         found = {}
@@ -245,12 +245,12 @@ class Crossings:
 
 
 class _Front:
-    """One stretch of a nation's border with its enemies, and the strength it needs."""
+    """One stretch of a country's border with its enemies, and the strength it needs."""
 
     def __init__(self, tiles):
         self.tiles = tiles
         self.marches = {}  # {tile: land steps to the front} without entering enemy land
-        self.held = 0.0  # Strength of this nation's and its friends' units near the front
+        self.held = 0.0  # Strength of this country's and its friends' units near the front
         self.missing = 0.0  # Strength still wanted, less what is already on its way
         self.spare = 0.0  # Strength near the front beyond what it needs
 
@@ -274,8 +274,8 @@ class Redeployment:
     enough at the border. That uses only what a player could see.
     """
 
-    def __init__(self, context, ai_name, units_info, ctx, reserved, water_ids, neighbor_ids):
-        self.context, self.ai_name, self.units_info = context, ai_name, units_info
+    def __init__(self, context, ai_country, units_info, ctx, reserved, water_ids, neighbor_ids):
+        self.context, self.ai_country, self.units_info = context, ai_country, units_info
         self.ctx, self.reserved = ctx, reserved
         self.water_ids, self.neighbor_ids = water_ids, neighbor_ids
         self.world = world_for(context)
@@ -286,7 +286,7 @@ class Redeployment:
         self.hostiles = ctx["hostile_positions"] if self.fronts else []
         if self.fronts:
             self._measure()
-            self.borders = ai_world.for_screen(context).quiet_borders(ai_name)
+            self.borders = ai_world.for_screen(context).quiet_borders(ai_country)
 
     def _find_fronts(self):
         guard = self.ctx["front"]
@@ -306,7 +306,7 @@ class Redeployment:
     def _measure(self):
         world = ai_world.for_screen(self.context)
         turns = ai_tuning.AI_FRONT_REACH_TURNS
-        friends = [(unit, prov["id"]) for side in sorted({self.ai_name, *self.ctx["friendly_nations"]})
+        friends = [(unit, prov["id"]) for side in sorted({self.ai_country, *self.ctx["friendly_countries"]})
                    for unit, prov in world.units_by_side.get(side, ()) if unit.get("health", 0) > 0 and ai_movement_paths.holds_land(self.context, unit)]
         for front in self.fronts:
             reach = dict(queries.tiles_in_reach(front.tiles, self.neighbor_ids.get, None, self.land_ids.__contains__))
@@ -331,17 +331,17 @@ class Redeployment:
                        queries.air_target_in_range(self.context, unit, self.world.id_to_province[base], "AIR_ATTACK", tile) for tile in tiles))
 
     def _secure(self, front):
-        """Whether this nation is losing no fight and lacks no guard on `front`."""
+        """Whether this country is losing no fight and lacks no guard on `front`."""
         guard = self.ctx["front"]
         beside = {near for tile in front.tiles for near in self.neighbor_ids.get(tile, ())}
         return not (front.tiles & set(self.ctx["lost_battles"]) or beside & guard.given_up or any(guard.shortfall(tile) for tile in front.tiles))
 
     def _unseen(self, front):
-        """The strength this nation believes the enemies at `front` have out of its sight. All of it could be near."""
-        world, nations = ai_world.for_screen(self.context), self.world.nation_data
+        """The strength this country believes the enemies at `front` have out of its sight. All of it could be near."""
+        world, countries = ai_world.for_screen(self.context), self.world.nation_data
         enemies = {self.world.id_to_province[near].get("owner") for tile in front.tiles for near in self.neighbor_ids.get(tile, ())
                    if near not in self.water_ids and self.crossings.hostile(near)}
-        return sum(world.unseen_military(self.ai_name, enemy) for enemy in sorted(enemies & nations.keys()))
+        return sum(world.unseen_military(self.ai_country, enemy) for enemy in sorted(enemies & countries.keys()))
 
     def short(self):
         return [front for front in self.fronts if front.missing > 0]
@@ -359,7 +359,7 @@ class Redeployment:
                 and order.get("type") in (None, "MOVE") and not order.get("path") and queries.unit_movement_speed(unit) > 0
                 and prov["id"] not in self.crossings.battles and (supply is None or prov["id"] not in supply.critical)
                 and not queries.unit_is_air_drop_recovering(unit)
-                and not queries.is_nation_in_combat_here(self.ai_name, prov, self.world.nation_data))
+                and not queries.is_country_in_combat_here(self.ai_country, prov, self.world.nation_data))
 
     def _march(self, unit, prov, distances):
         """Orders this turn's steps down `distances`. False if no legal step gets closer."""
@@ -372,7 +372,7 @@ class Redeployment:
                 break
             here = min(closer, key=lambda tile: (distances[tile], self.ctx["target_stacks"].get(tile, 0), str(tile)))
             path.append(here)
-        if not path or not ai_movement_paths.order_move(self.context, self.ai_name, prov, unit, path):
+        if not path or not ai_movement_paths.order_move(self.context, self.ai_country, prov, unit, path):
             return False
         self.reserved.add(id(unit))
         ai_front_guard.book_reserved_land_order(self.ctx.get("supply"), self.ctx, unit, prov, path)
@@ -470,7 +470,7 @@ class Redeployment:
     def way_home(self, unit, start):
         """(front, landing tile, path) to the front that is short and soonest reached by sea, or None.
 
-        `unit` is a land unit or a convoy at `start`. It lands on this nation's
+        `unit` is a land unit or a convoy at `start`. It lands on this country's
         own land and walks on from there. Time at sea counts
         AI_SEA_PATH_PENALTY_MULTIPLIER times, as in every other choice between
         land and sea.
@@ -485,7 +485,7 @@ class Redeployment:
         options = []
         if short := self.short():
             sea = dict(queries.tiles_in_reach((start,), self.neighbor_ids.get, None, self.crossings.sea_ids.__contains__))
-            for prov in ai_world.for_screen(self.context).provs_by_owner.get(self.ai_name, ()):
+            for prov in ai_world.for_screen(self.context).provs_by_owner.get(self.ai_country, ()):
                 tile = prov["id"]
                 if not prov.get("is_coastal") or tile in self.crossings.battles or tile == start:
                     continue
@@ -555,7 +555,7 @@ class Redeployment:
                 if home is None:
                     continue
                 try:
-                    ai_movement_paths.give_order(self.context, self.ai_name, prov, unit, {"type": "CONVERT", "turns_left": 1, "to": "Convoy"})
+                    ai_movement_paths.give_order(self.context, self.ai_country, prov, unit, {"type": "CONVERT", "turns_left": 1, "to": "Convoy"})
                 except ValueError:
                     continue
                 self.reserved.add(id(unit))

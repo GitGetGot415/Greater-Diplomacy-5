@@ -43,8 +43,8 @@ class RestoreOccupiedTests(unittest.TestCase):
                          self.mine["id"], self.also_mine["id"],
                          self.theirs["id"], self.also_theirs["id"])
 
-        for nation in ("A", "B"):
-            war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, nation)
+        for country in ("A", "B"):
+            war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, country)
         self.game.set_war("A", "B")
         self.theirs["owner"] = "A"
         self.also_theirs["owner"] = "A"
@@ -80,7 +80,7 @@ class RestoreOccupiedTests(unittest.TestCase):
     def test_a_third_party_is_not_this_treaty_s_business(self):
         """C is not in the deal. Land A took from C stays taken -- the treaty
         settles one war, not every war on the map."""
-        self.game._add_nation("C")
+        self.game._add_country("C")
         theirs = self.game.add_province("C")
         war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, "C")
         self.game.set_war("A", "C")
@@ -246,9 +246,9 @@ class PreWarSnapshotTests(unittest.TestCase):
         self.game = StubMapScreen(["A", "B"])
         self.prov = self.game.add_province("A")
 
-    def snapshot(self, nation):
-        war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, nation)
-        return self.game.world.nation_data.get("WAR_PRE_MAPS", {}).get(nation)
+    def snapshot(self, country):
+        war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, country)
+        return self.game.world.nation_data.get("WAR_PRE_MAPS", {}).get(country)
 
     def test_a_nation_with_no_faction_gets_one(self):
         mine = {str(p["id"]): "A" for p in self.game.world.map_data.values()
@@ -282,7 +282,7 @@ class PreWarSnapshotTests(unittest.TestCase):
         self.assertIn("A", self.game.world.nation_data.get("WAR_PRE_MAPS", {}))
 
     def test_a_member_walking_out_mid_war_takes_its_borders_with_it(self):
-        """A separate peace is a nation leaving its faction, and the faction's
+        """A separate peace is a country leaving its faction, and the faction's
         snapshot was the only record of where its borders had been. Deleting its
         share on the way out left the pre-war owner to be guessed from cores at
         the exact moment a treaty needed to know it."""

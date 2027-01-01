@@ -39,10 +39,10 @@ class LetterTestCase(PatchTestCase):
         self.game.session.force_skip_llm = False
         self.prompts = []
 
-    def set_friendly_relations(self, nation, other):
+    def set_friendly_relations(self, country, other):
         world = self.game.world
-        score = queries.get_relation_score(nation, other, world.nation_data, world.id_to_province)
-        queries.add_temporary_modifier(nation, other, "general", ai_tuning.AI_RELATION_FACTION_THRESHOLD - score, world.nation_data)
+        score = queries.get_relation_score(country, other, world.nation_data, world.id_to_province)
+        queries.add_temporary_modifier(country, other, "general", ai_tuning.AI_RELATION_FACTION_THRESHOLD - score, world.nation_data)
 
     def stub(self, answers):
         """`answers` maps a writer to a function of its user prompt, or to a reply."""
@@ -66,8 +66,8 @@ class LetterTestCase(PatchTestCase):
         diplomacy_messages.set_pending(self.game.world.nation_data, sender, receiver, f"MSG:{text}",
                                        turns=1, message=text)
 
-    def letters_to(self, nation):
-        return [m for m in self.game.world.nation_data[nation]["inbox"]
+    def letters_to(self, country):
+        return [m for m in self.game.world.nation_data[country]["inbox"]
                 if m.get(ai_letters.LETTER) and not m["sender"].startswith("To: ")]
 
     def write(self, sender, receiver, text):
@@ -242,8 +242,8 @@ class ValidationTests(LetterTestCase):
                                      {"to": "A", "text": "Talking to ourselves."},
                                      {"to": "Atlantis", "text": "Lost at sea."}]}})
         self.run_letters()
-        for nation in ("A", "B", "C"):
-            self.assertEqual(self.letters_to(nation), [])
+        for country in ("A", "B", "C"):
+            self.assertEqual(self.letters_to(country), [])
 
     def test_all_letters_are_delivered_including_multiple_to_the_same_country(self):
         self.game = StubMapScreen(["A", "B", "C", "D", "E"], human_players=[])
@@ -459,8 +459,8 @@ class InitiativeTests(LetterTestCase):
         """Faction members already move through each other's territory, so the
         request asks for nothing. The UK and France asked anyway, then refused."""
         from map_logic.diplomacy.action_definitions import availability
-        for nation in ("A", "B"):
-            queries.set_country_faction(self.game.world.nation_data, nation, 'Pact')
+        for country in ("A", "B"):
+            queries.set_country_faction(self.game.world.nation_data, country, 'Pact')
         verdict = availability(self.game, "A", "B", "REQ_MILITARY_ACCESS")
         self.assertFalse(verdict.allowed)
         bag = ac.Collector("A", {}, context=self.game)
@@ -535,7 +535,7 @@ class InitiativeTests(LetterTestCase):
 
         self.game.set_war("A", "C")
         self.game.set_war("B", "C")
-        a, b, c = (self.game.home_of(nation)["id"] for nation in ("A", "B", "C"))
+        a, b, c = (self.game.home_of(country)["id"] for country in ("A", "B", "C"))
         self.game.border(b, c)
         world = ai_world.build(self.game)
         self.assertFalse(world.access_improves_route("A", "B", "C"))

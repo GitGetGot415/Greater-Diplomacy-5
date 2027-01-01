@@ -14,7 +14,7 @@ from tests.test_ai_responses import lines_for
 from tests.diplomacy_fixtures import trade_terms
 
 
-def nation(**over):
+def country(**over):
     base = {"at_war_with": [], "claims": [], "puppets": [],
             "master": "", "puppet_type": "", "faction": "", "is_faction_leader": False,
             "temp_modifiers": {}, "pending_diplomacy": {},
@@ -25,8 +25,8 @@ def nation(**over):
 
 class VerdictTestCase(unittest.TestCase):
     def setUp(self):
-        self.nation_data = {"Avaria": nation(), "Borland": nation()}
-        # Three provinces each, so a peace deal can ask for a piece of a nation
+        self.nation_data = {"Avaria": country(), "Borland": country()}
+        # Three provinces each, so a peace deal can ask for a piece of a country
         # rather than only for all of it -- demanding somebody's last province
         # is demanding they cease to exist, and is refused on those grounds
         # however badly the war is going.
@@ -87,7 +87,7 @@ class ShapeTests(VerdictTestCase):
         self.assertTrue(v.reason)
 
     def test_but_a_settlement_with_nothing_to_settle_is_certain(self):
-        """Two nations not at war have no close call to report. This was a
+        """Two countries not at war have no close call to report. This was a
         judgement call at 0.4-ish confidence, which invited the model to
         second-guess a question that was never open."""
         v = self.verdict("PEACE_TREATY")
@@ -144,8 +144,8 @@ class FactionTests(VerdictTestCase):
     def test_faction_mates_get_help(self):
         self.nation_data["Avaria"]["faction"] = "Entente"
         self.nation_data["Borland"]["faction"] = "Entente"
-        self.nation_data["Carrow"] = nation()
-        self.nation_data["Dunmar"] = nation()
+        self.nation_data["Carrow"] = country()
+        self.nation_data["Dunmar"] = country()
         self.nation_data["Avaria"]["at_war_with"] = ["Carrow"]
         self.nation_data["Borland"]["at_war_with"] = ["Dunmar"]
         self.assertTrue(self.accepts("JOIN_WARS"))
@@ -220,17 +220,17 @@ class FactionWarTests(VerdictTestCase):
         self.viewers = set()
         self.nation_data["Avaria"]["temp_modifiers"] = {"Borland": {"general": 1000}}
 
-        def nation_power(_context, country, _world=None, viewer=None):
+        def country_power(_context, country, _world=None, viewer=None):
             self.viewers.add(viewer)
             return self.power[country]
-        patcher = patch.object(war_score, "nation_power", side_effect=nation_power)
+        patcher = patch.object(war_score, "country_power", side_effect=country_power)
         patcher.start()
         self.addCleanup(patcher.stop)
 
-    def war(self, country, **enemies):
+    def war(self, name, **enemies):
         for enemy, power in enemies.items():
-            self.nation_data.setdefault(enemy, nation())["at_war_with"].append(country)
-            self.nation_data[country]["at_war_with"].append(enemy)
+            self.nation_data.setdefault(enemy, country())["at_war_with"].append(name)
+            self.nation_data[name]["at_war_with"].append(enemy)
             self.power[enemy] = power
 
     def test_a_country_at_peace_refuses_a_war_the_two_would_lose(self):
@@ -270,7 +270,7 @@ class FactionWarTests(VerdictTestCase):
 
     def test_the_wars_of_the_whole_faction_count(self):
         self.nation_data["Borland"].update(faction="Pact", is_faction_leader=True)
-        self.nation_data["Dunmar"] = nation(faction="Pact")
+        self.nation_data["Dunmar"] = country(faction="Pact")
         self.power["Dunmar"] = 1
         self.war("Dunmar", Carrow=900)
         self.assertIn("Carrow", self.verdict("FACTION_INVITE").reason)
@@ -339,7 +339,7 @@ class PeaceTestCase(VerdictTestCase):
 class PeaceTests(PeaceTestCase):
     def test_a_demand_for_land_is_weighed_rather_than_refused_outright(self):
         """Was: refused unconditionally, which is why no AI war ever ended with
-        territory changing hands. A nation being ground down for a hundred turns
+        territory changing hands. A country being ground down for a hundred turns
         by a stronger enemy now gives up a province to stop it.
 
         The province it gives up is the one already under enemy guns. That is not

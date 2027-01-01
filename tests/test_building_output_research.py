@@ -426,14 +426,14 @@ class OutputBonusTests(unittest.TestCase):
         provinces = {1: tile}
         stockpiles = dict.fromkeys(c.ECON_RESOURCE_KEYS, 5000)
         country = {**stockpiles, "at_war_with": ["B"], "mat_to_fuel_slider": 1, "conscription_slider": 1}
-        nations = {"A": country, "B": {"at_war_with": ["A"]}, "C": {}}
-        game = map_double(map_data=provinces, nation_data=nations, player_country="A",
+        countries = {"A": country, "B": {"at_war_with": ["A"]}, "C": {}}
+        game = map_double(map_data=provinces, nation_data=countries, player_country="A",
                           hovered_province=tile, secondary_mode="ECONOMY", base_layer="POLITICAL",
                           _presentation_cache_revision=0, _tooltip_building_stamp=None)
         unit_library = {kind: {f"cost_{resource}": 1000 for resource in c.ECON_RESOURCE_KEYS}}
 
         def economy():
-            return queries.calculate_all_economies(provinces, nations, context=game)["A"]
+            return queries.calculate_all_economies(provinces, countries, context=game)["A"]
 
         with (patch.object(queries, "get_unit_library", return_value=unit_library),
               patch.object(queries, "get_max_fuel_conversion", return_value=1),
@@ -515,32 +515,32 @@ class OutputBonusTests(unittest.TestCase):
                 self.assertAlmostEqual(research, base_research * politics.effect_at("research", position))
 
     def test_shared_sweep_tables_give_each_nation_its_own_research_output(self):
-        # One economy sweep shares building tables between nations with the same
-        # output research. Each nation must still get its uncached building output.
-        research_by_nation = {"A": {"first": 1, "recruit": 1}, "B": {"first": 1, "recruit": 1},
-                              "C": {"first": 2}, "D": {"first": 9}, "E": {"recruit": 1, "first": 1},
-                              "F": {}, "G": {"first": 1, "recruit": 1}}
+        # One economy sweep shares building tables between countries with the same
+        # output research. Each country must still get its uncached building output.
+        research_by_country = {"A": {"first": 1, "recruit": 1}, "B": {"first": 1, "recruit": 1},
+                               "C": {"first": 2}, "D": {"first": 9}, "E": {"recruit": 1, "first": 1},
+                               "F": {}, "G": {"first": 1, "recruit": 1}}
         map_data = {}
-        for index, name in enumerate(research_by_nation):
+        for index, name in enumerate(research_by_country):
             province = self.province()
             province["owner"], province["cores"] = name, [name]
             map_data[index] = province
-        nation_data = {name: {"research": research} for name, research in research_by_nation.items()}
+        nation_data = {name: {"research": research} for name, research in research_by_country.items()}
         report = queries.calculate_all_economies(map_data, nation_data)
-        for index, (name, research) in enumerate(research_by_nation.items()):
+        for index, (name, research) in enumerate(research_by_country.items()):
             expected = queries.get_province_building_output(map_data[index], research, self.library)
-            with self.subTest(nation=name):
+            with self.subTest(country=name):
                 for res in c.ECON_RESOURCE_KEYS:
                     self.assertEqual(report[name]["breakdown"][res]["buildings"], expected[res])
 
         cache = {}
-        shared = queries.get_building_output_modifiers(research_by_nation["A"], self.library, cache=cache)
-        self.assertIs(queries.get_building_output_modifiers(research_by_nation["B"], self.library, cache=cache),
+        shared = queries.get_building_output_modifiers(research_by_country["A"], self.library, cache=cache)
+        self.assertIs(queries.get_building_output_modifiers(research_by_country["B"], self.library, cache=cache),
                       shared)
-        self.assertIsNot(queries.get_building_output_modifiers(research_by_nation["C"], self.library, cache=cache),
+        self.assertIsNot(queries.get_building_output_modifiers(research_by_country["C"], self.library, cache=cache),
                          shared)
-        self.assertEqual(queries.get_building_output_modifiers(research_by_nation["D"], self.library, cache=cache),
-                         queries.get_building_output_modifiers(research_by_nation["C"], self.library))
+        self.assertEqual(queries.get_building_output_modifiers(research_by_country["D"], self.library, cache=cache),
+                         queries.get_building_output_modifiers(research_by_country["C"], self.library))
 
     def test_ai_values_the_actual_increment_on_owned_buildings(self):
         province = self.province(False)
@@ -846,7 +846,7 @@ class OutputResearchScreenTests(unittest.TestCase):
 
     def setUp(self):
         self.enterContext(patch.object(self.game.world, "nation_data", copy.deepcopy(self.game.world.nation_data)))
-        self.country = next(iter(queries.get_living_nations(self.game.world.map_data)))
+        self.country = next(iter(queries.get_living_countries(self.game.world.map_data)))
         self.enterContext(patch.object(self.game.session, "player_country", self.country))
         self.enterContext(patch.object(self.game.session, "mode", LOCAL_PLAY))
         self.enterContext(patch.object(self.game.session, "tactical_mode", False))

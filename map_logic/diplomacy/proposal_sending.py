@@ -33,7 +33,7 @@ def decline_cooldown(context, sender, target, action):
     """Records that `target` said no, so the AI waits before asking again.
 
     Stamped when a proposal actually fails rather than when it is sent, so a
-    nation keeps offering help every turn until it is genuinely turned down.
+    country keeps offering help every turn until it is genuinely turned down.
     """
     world_state = world_for(context)
     if action in BILATERAL_ACTIONS:
@@ -48,7 +48,7 @@ def _hold_offer_escrow(context, sender, target, info):
     """Takes what an offer promises out of the sender's hands as it leaves.
 
     Held on the entry itself as `escrow`, so the refund knows what was actually
-    taken rather than re-reading what was promised -- a nation that promised
+    taken rather than re-reading what was promised -- a country that promised
     more than it had escrowed less, and refunding the promise would have minted
     the difference.
 
@@ -121,11 +121,11 @@ def _send_justify_wargoal(send):
     # Remove old claims that are currently owned by the target to allow unclaiming
     current_claims = world.nation_data[send.country].get("claims", [])
     new_claims = []
-    for cid in current_claims:
-        prov = world.id_to_province.get(cid)
+    for country_id in current_claims:
+        prov = world.id_to_province.get(country_id)
         if prov and prov.get("owner") == send.target:
             continue # Drop it so it can be overwritten
-        new_claims.append(cid)
+        new_claims.append(country_id)
 
     new_claims.extend(prov_ids)
     world.nation_data[send.country]["claims"] = list(set(new_claims))

@@ -102,8 +102,8 @@ class ConscriptionCombatTests(unittest.TestCase):
 
     def game(self):
         game = StubBattleMap()
-        game.add_nation("A", at_war_with=["B"])
-        game.add_nation("B", at_war_with=["A"])
+        game.add_country("A", at_war_with=["B"])
+        game.add_country("B", at_war_with=["A"])
         game.world.nation_data["A"]["conscription_slider"] = 0.25
         return game
 
@@ -158,17 +158,17 @@ class ConscriptionCombatTests(unittest.TestCase):
             stats.pop("bombard_attack", None)
             stats.update(own)
             game = self.game()
-            nations = game.world.nation_data
+            countries = game.world.nation_data
             gun, defender = (queries.create_unit_dict(name, owner, library) for owner in "AB")
             gun["order"] = {"type": "BOMBARD", "target_id": "p2"}
             origin = game.add_province("p1", "A", units=[gun])
             target = game.add_province("p2", "B", units=[defender])
             origin["neighbors"], target["neighbors"] = ["p2"], ["p1"]
             attack = own.get("bombard_attack", stats["attack"])
-            expected = attack * (1.0 + queries.get_conscription_damage_bonus(nations["A"]))
+            expected = attack * (1.0 + queries.get_conscription_damage_bonus(countries["A"]))
             with self.subTest(own=own):
-                self.assertAlmostEqual(unit_roster_row(gun, origin, nations, False)["bombard"][0], expected)
-                forecast = combat_processor.forecast_barrages(target, {"A": [gun]}, nations)
+                self.assertAlmostEqual(unit_roster_row(gun, origin, countries, False)["bombard"][0], expected)
+                forecast = combat_processor.forecast_barrages(target, {"A": [gun]}, countries)
                 combat_processor.process_bombardments(game)
                 self.assertAlmostEqual(defender["max_health"] - defender["health"], expected)
                 self.assertAlmostEqual(forecast[id(defender)], defender["health"])

@@ -18,7 +18,7 @@ from map_logic.ai import ai_evaluation
 from map_logic.diplomacy import treaty_effects
 
 
-def nation(**over):
+def country(**over):
     base = {"at_war_with": [], "claims": [], "puppets": [],
             "master": "", "puppet_type": "", "faction": "", "is_faction_leader": False,
             "temp_modifiers": {}, "pending_diplomacy": {}, "inbox": [],
@@ -29,10 +29,10 @@ def nation(**over):
 
 class CanNegotiateTests(unittest.TestCase):
     def setUp(self):
-        self.nation_data = {"Free": nation(),
-                            "Subject": nation(master="Overlord",
-                                              puppet_type=c.PUPPET_TYPE_AUTONOMOUS),
-                            "Overlord": nation(puppets=["Subject"])}
+        self.nation_data = {"Free": country(),
+                            "Subject": country(master="Overlord",
+                                               puppet_type=c.PUPPET_TYPE_AUTONOMOUS),
+                            "Overlord": country(puppets=["Subject"])}
 
     def test_an_independent_nation_may_settle_with_anyone(self):
         self.assertTrue(queries.can_negotiate_peace("Free", "Overlord", self.nation_data))
@@ -56,9 +56,9 @@ class EngineBackstopTests(unittest.TestCase):
     """apply_treaty_effect is where all thirteen paths converge."""
 
     def setUp(self):
-        self.nation_data = {"Free": nation(at_war_with=["Subject"]),
-                            "Subject": nation(master="Overlord", at_war_with=["Free"]),
-                            "Overlord": nation(puppets=["Subject"])}
+        self.nation_data = {"Free": country(at_war_with=["Subject"]),
+                            "Subject": country(master="Overlord", at_war_with=["Free"]),
+                            "Overlord": country(puppets=["Subject"])}
         self.map_data = {"1": {"id": 1, "owner": "Free", "cores": ["Free"],
                                "neighbors": [], "units": []}}
 
@@ -92,9 +92,9 @@ class AIVerdictTests(unittest.TestCase):
     """The AI must not agree terms it has no authority to agree."""
 
     def setUp(self):
-        self.nation_data = {"Avaria": nation(at_war_with=["Borland"]),
-                            "Borland": nation(at_war_with=["Avaria"]),
-                            "Overlord": nation()}
+        self.nation_data = {"Avaria": country(at_war_with=["Borland"]),
+                            "Borland": country(at_war_with=["Avaria"]),
+                            "Overlord": country()}
         self.map_data = {
             "1": {"id": 1, "owner": "Avaria", "cores": ["Avaria"], "neighbors": [2], "units": []},
             "2": {"id": 2, "owner": "Borland", "cores": ["Borland"], "neighbors": [1], "units": []},
@@ -143,9 +143,9 @@ class RefusalWordingTests(unittest.TestCase):
             self.said.append(text)
 
     def screen(self, at_war):
-        nd = {"Subject": nation(master="Overlord", puppet_type=c.PUPPET_TYPE_AUTONOMOUS),
-              "Overlord": nation(puppets=["Subject"]),
-              "Free": nation()}
+        nd = {"Subject": country(master="Overlord", puppet_type=c.PUPPET_TYPE_AUTONOMOUS),
+              "Overlord": country(puppets=["Subject"]),
+              "Free": country()}
         if at_war:
             nd["Subject"]["at_war_with"] = ["Free"]
             nd["Free"]["at_war_with"] = ["Subject"]

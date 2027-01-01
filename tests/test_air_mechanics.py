@@ -1440,8 +1440,8 @@ class AirGroundTransportTests(unittest.TestCase):
 
     def test_ground_combat_spares_neutrals_and_air_convoys_at_sea(self):
         self.game.world.nation_data["C"]["at_war_with"] = []
-        for nation in ("A", "B"):
-            self.game.world.nation_data[nation]["at_war_with"].remove("C")
+        for country in ("A", "B"):
+            self.game.world.nation_data[country]["at_war_with"].remove("C")
         aircraft = wing(self.base)
         neutral = wing(self.base, owner="C")
         tank = wing(self.base, "WW1 Tank I", "B")
@@ -1895,8 +1895,8 @@ class GroupAirMissionSelectionTests(unittest.TestCase):
             with patch.object(queries, "air_unit_can_launch", wraps=queries.air_unit_can_launch) as launch:
                 self.assertEqual(self.screen._batch_command_candidates("MISSION"), expected)
             self.assertEqual(launch.call_count, 2)
-            with patch.object(queries, "is_nation_in_combat_here",
-                              wraps=queries.is_nation_in_combat_here) as combat, \
+            with patch.object(queries, "is_country_in_combat_here",
+                              wraps=queries.is_country_in_combat_here) as combat, \
                     patch.object(queries, "has_industry", return_value=True):
                 self.assertEqual(self.screen._batch_command_candidates("REPAIR"), expected)
             self.assertEqual(combat.call_count, 2)

@@ -4,7 +4,7 @@ Terms used to be a string like "Demand Claims (Territories demanded: 12, 44 +
 cores)", read back with a regex and matched with str.startswith in three
 different places that did not agree with each other. The two things that matter
 here are that a deal never lies about itself -- validate catches a term naming a
-nation that is not party to it, or a province its giver does not hold -- and
+country that is not party to it, or a province its giver does not hold -- and
 that every old shape still loads, because a save can have one travelling.
 """
 
@@ -68,7 +68,7 @@ class AffectedNationTests(unittest.TestCase):
             deal.tiles_clause("B", "A", [3]),
             deal.resources_clause("C", "A", "materials", 500),
         ])
-        self.assertEqual(deal.affected_nations(agreement), ["B", "C"])
+        self.assertEqual(deal.affected_countries(agreement), ["B", "C"])
 
     def test_without_nation_strips_only_that_nations_terms(self):
         """What a faction member's refusal to ratify does: their column comes
@@ -77,7 +77,7 @@ class AffectedNationTests(unittest.TestCase):
             deal.tiles_clause("B", "A", [3]),
             deal.tiles_clause("C", "A", [4]),
         ])
-        remaining = deal.without_nation(agreement, "C")
+        remaining = deal.without_country(agreement, "C")
 
         self.assertEqual(len(deal.clauses(remaining)), 1)
         self.assertEqual(deal.clauses(remaining)[0]["from"], "B")
@@ -161,9 +161,9 @@ class ValidationTests(unittest.TestCase):
 
         for label, change in (("grant", {"B": {"military_access": ["A"]}}), ("puppet", {"A": {"puppets": ["B"]}, "B": {"master": "A"}})):
             with self.subTest(label=label):
-                nations = {**self.nation_data, **change}
-                self.assertEqual(deal.validate(agreement, self.map_data, nations),
-                                 [deal.access_already_available(deal.clauses(agreement)[0], nations)])
+                countries = {**self.nation_data, **change}
+                self.assertEqual(deal.validate(agreement, self.map_data, countries),
+                                 [deal.access_already_available(deal.clauses(agreement)[0], countries)])
 
 
 class ReadTermsTests(unittest.TestCase):
@@ -325,7 +325,7 @@ class DescriptionTests(unittest.TestCase):
         self.assertTrue(any("Signed by: Ally, Other" in line for line in lines), lines)
 
     def test_a_long_roster_stops_naming_everybody(self):
-        """It used to join thirty nations into one line, which the treaty viewer
+        """It used to join thirty countries into one line, which the treaty viewer
         then blitted into a 460-pixel box with no wrapping and no clip."""
         crowd = [f"N{i}" for i in range(20)]
         agreement = deal.new(deal.KIND_PEACE, ["A"], crowd, [deal.white_peace()])

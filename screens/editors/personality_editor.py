@@ -1,6 +1,6 @@
-"""Editing what an AI nation is like -- see screens/editors/__init__.py.
+"""Editing what an AI country is like -- see screens/editors/__init__.py.
 
-Personality drives war appetite, peace terms, who a nation will ally with and
+Personality drives war appetite, peace terms, who a country will ally with and
 whether it keeps a promise, but until this screen there was no way to set it
 short of hand-editing a scenario JSON: ai_personality_overrides had a reader,
 two tests and no writer at all. Without an override the traits are procedural,
@@ -16,7 +16,7 @@ import pygame
 import data.constants as c
 from ui.background_styles import EDITOR_PANEL_STYLES
 from data import queries
-from ui.navigation.screen import EditorSliderScreen, NationListOverlayScreen
+from ui.navigation.screen import EditorSliderScreen, CountryListOverlayScreen
 from ui.widgets.ui_elements import Button, Slider, TextField
 from ui.rendering.font_manager import fonts
 from map_logic.ai import ai_personality
@@ -142,7 +142,7 @@ class Personality_Edit_Screen(EditorSliderScreen):
         surface.blit(summary, (p.x + 30, p.bottom - 90))
 
 
-class Personality_List_Screen(NationListOverlayScreen):
+class Personality_List_Screen(CountryListOverlayScreen):
     PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_SPECIAL
     PANEL_STYLE = EDITOR_PANEL_STYLES["personality_list"]
     PANEL_TITLE = "AI Personalities"
@@ -157,4 +157,4 @@ class Personality_List_Screen(NationListOverlayScreen):
         country_name = self.country_label(country_id)
         label = f"[AUTHORED] {country_name}" if authored else country_name
         return Button(x, y, "list_row", "green" if authored else "blue", label,
-                      lambda cid=country_id: self.edit(cid))
+                      lambda chosen=country_id: self.edit(chosen))

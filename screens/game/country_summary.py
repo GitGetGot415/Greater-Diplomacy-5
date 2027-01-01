@@ -214,6 +214,6 @@ class CountrySummaryScreen(Screen):
 
 def open_country_summary(map_screen, country_id):
     """Open a country inspection without changing the selected tile or player."""
-    if country_id not in map_screen.world.nation_data or country_id in c.UNPLAYABLE_NATIONS:
+    if country_id not in map_screen.world.nation_data or country_id in c.UNPLAYABLE_COUNTRIES:
         return
     screen_runner._run_pygame_sub_screen(map_screen, CountrySummaryScreen(map_screen, country_id))

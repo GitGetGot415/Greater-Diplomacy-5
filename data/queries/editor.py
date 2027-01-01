@@ -23,7 +23,7 @@ def editor_brush_supports_fill(mode):
 
 def get_editor_paint_region(province, id_to_province, mode):
     """Return connected land with the same owner or core set as the clicked tile."""
-    if not editor_brush_supports_fill(mode) or province.get("owner") in c.WATER_NATIONS:
+    if not editor_brush_supports_fill(mode) or province.get("owner") in c.WATER_COUNTRIES:
         return []
 
     def tile_type(tile):
@@ -41,7 +41,7 @@ def get_editor_paint_region(province, id_to_province, mode):
                 continue
             visited.add(neighbor_id)
             neighbor = id_to_province.get(neighbor_id)
-            if (neighbor is not None and neighbor.get("owner") not in c.WATER_NATIONS
+            if (neighbor is not None and neighbor.get("owner") not in c.WATER_COUNTRIES
                     and tile_type(neighbor) == source_type):
                 pending.append(neighbor)
     return region
@@ -320,7 +320,7 @@ def editor_unit_owner_choices(context):
     """Return (label, ID) picker rows for every country that can own placed units."""
     nation_data = world_for(context).nation_data
     country_ids = sorted((country_id for country_id in nation_data
-                          if country_id not in c.UNPLAYABLE_NATIONS),
+                          if country_id not in c.UNPLAYABLE_COUNTRIES),
                          key=lambda country_id: queries.get_country_display_name(
                              country_id, nation_data).lower())
     return queries.country_picker_items(country_ids, nation_data)
@@ -332,7 +332,7 @@ def transfer_editor_units(context, units, country_id):
     Orders are cleared because the previous owner planned them.
     """
     world_state = world_for(context)
-    if country_id not in world_state.nation_data or country_id in c.UNPLAYABLE_NATIONS:
+    if country_id not in world_state.nation_data or country_id in c.UNPLAYABLE_COUNTRIES:
         raise ValueError("Select a country that can own units.")
     units = [unit for unit in units if unit.get("order") or any(
         member.get("owner") != country_id for member in units_with_air_cargo([unit]))]

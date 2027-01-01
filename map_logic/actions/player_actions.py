@@ -429,7 +429,7 @@ class PlayerActions:
                 continue
             province = self._province(province_id)
             owner = province.get("owner")
-            if owner == country_id or owner in c.UNPLAYABLE_NATIONS:
+            if owner == country_id or owner in c.UNPLAYABLE_COUNTRIES:
                 raise PlayerActionError("Claims must target a foreign playable province.")
             if province_id in claims:
                 raise PlayerActionError("That province is already claimed.")
@@ -482,7 +482,7 @@ class PlayerActions:
 
     def _apply_appearance(self, country_id, appearance):
         queries.apply_country_appearance(self.world.nation_data, country_id, appearance)
-        self.context.nation_colors[country_id] = tuple(self.world.nation_data[country_id]["color"])
+        self.context.country_colors[country_id] = tuple(self.world.nation_data[country_id]["color"])
 
     def _validate_country_appearance(self, country_id: str, command: dict[str, Any]) -> dict[str, Any]:
         """Allow identity changes without allowing a client to alter gameplay data."""

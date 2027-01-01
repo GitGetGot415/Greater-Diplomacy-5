@@ -126,7 +126,7 @@ class EditorScreenSmokeTests(app_harness.MapTestCase):
         self.map.world.ai_war_waits = {}
         try:
             screen = se._AIWarWaitScreen(self.map, self.map)
-            everyone, country = (cid for _label, cid in (item[:2] for item in screen.country_items[:2]))
+            everyone, country = (country_id for _label, country_id in (item[:2] for item in screen.country_items[:2]))
             self.assertEqual(everyone, scenario_options.ALL_COUNTRIES)
             for chosen, text in ((everyone, "1941-01-01"), (country, "20"), (country, "1939-09-01")):
                 screen.select(chosen)

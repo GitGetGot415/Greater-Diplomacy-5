@@ -116,8 +116,8 @@ def repair_faction_rosters(nation_data):
         attacked its own puppet: the puppet became independent, but the normal
         faction-leave guard had refused to move it first.
 
-    Membership is cleared; nothing else about the nation is touched, and no
-    nation is deleted. Each repair is logged, so a roster changing between one
+    Membership is cleared; nothing else about the country is touched, and no
+    country is deleted. Each repair is logged, so a roster changing between one
     session and the next is traceable rather than mysterious.
     """
     # Local import: avoids a circular import with data.queries.

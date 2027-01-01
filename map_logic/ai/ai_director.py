@@ -1,4 +1,4 @@
-"""Lets the model decide which of a nation's legal options it actually takes.
+"""Lets the model decide which of a country's legal options it actually takes.
 
 Until now the model wrote prose. Every decision -- accept or reject, declare war
 or not, who to ally with -- was made in Python before it was ever called, and
@@ -13,7 +13,7 @@ country that does not exist, or start a war the rules forbid, because those
 never make it onto the menu. That invariant is what makes this safe to hand to a
 language model at all, and tests/test_ai_candidates.py guards it.
 
-One call per nation per turn, not one per action. And because the same reply
+One call per country per turn, not one per action. And because the same reply
 carries the wording, this call replaces the whole separate proactive-text batch
 that used to run afterwards: strictly fewer requests per turn than before, while
 doing considerably more.
@@ -53,24 +53,24 @@ def _clashes(candidate, chosen):
 
 
 def should_consult(candidates, wants_prose=False):
-    """Whether this nation is worth a request.
+    """Whether this country is worth a request.
 
     Nothing to choose between means nothing to ask about, and on a large map
-    that is most nations most turns -- the cheapest lever there is on what
+    that is most countries most turns -- the cheapest lever there is on what
     ABSOLUTE mode costs.
 
     But the same reply carries the wording, so this was quietly deciding two
-    things at once. A nation with exactly one legal option sent its canned line
+    things at once. A country with exactly one legal option sent its canned line
     at every immersion level, including ABSOLUTE, whose entire purpose is that
     the world writes its own diplomacy: saves/generic message despite absolute
     ai is almost nothing but "We accept your proposal." Where the level would
-    have written prose for this nation anyway, ask -- the choice is a formality
+    have written prose for this country anyway, ask -- the choice is a formality
     and the wording is the point.
     """
     return len(candidates) > 1 or (wants_prose and len(candidates) > 0)
 
 
-def _terms(candidate, nation, nation_data):
+def _terms(candidate, country, nation_data):
     """A trade's or treaty's terms as this country's own offer, or "".
 
     Without them the model wrote its message to an offer it could not see:
@@ -79,29 +79,29 @@ def _terms(candidate, nation, nation_data):
     answered its own trade offer with "We are interested in your proposal".
     """
     params = candidate.payload.get("parameters")
-    lines = deal.describe(params, viewer=nation, nation_data=nation_data)
+    lines = deal.describe(params, viewer=country, nation_data=nation_data)
     return f" -- your offer: {'; '.join(lines)}" if lines else ""
 
 
-def build_prompt(world, nation, candidates, limit, personality_note="", nation_data=None):
+def build_prompt(world, country, candidates, limit, personality_note="", nation_data=None):
     """The menu, as the leader's staff would put it.
 
     The system half deliberately names nobody. ai_handler._combined_prompt now
     sends it after the world context, but when it went first, a single "You
-    are the leader of X" at the top made every nation's prompt differ from its
+    are the leader of X" at the top made every country's prompt differ from its
     first line and cost a local model a full re-read of the whole world --
     around 13 of the 15 seconds a call takes. Who is being addressed is
-    established in the context's own per-nation tail instead, which sits after
-    everything the nations share.
+    established in the context's own per-country tail instead, which sits after
+    everything the countries share.
     """
 
     lines = []
     for cand in candidates:
         lines.append(f"  [{cand.cid}] {ai_candidates.describe(cand)}"
-                     f"{_terms(cand, nation, nation_data)}")
+                     f"{_terms(cand, country, nation_data)}")
     lines.append(f"  [{ai_tuning.AI_DIRECTOR_NONE_CID}] do nothing this turn")
 
-    custom_voice = bool(ai_personality.llm_behavior(nation_data, nation))
+    custom_voice = bool(ai_personality.llm_behavior(nation_data, country))
     system = (
         f"You are the leader of a nation in a grand strategy game, named below. "
         f"Your staff has prepared the options at the end. All of them are legal and "
@@ -127,7 +127,7 @@ def build_prompt(world, nation, candidates, limit, personality_note="", nation_d
         '"messages": {"0": "the message you send to that option\'s country"}}\n'
         "Every index in \"picks\" must appear in \"messages\"."
     )
-    user = (f"{personality_note}You are the leader of {nation}.\n"
+    user = (f"{personality_note}You are the leader of {country}.\n"
             "Your options:\n" + "\n".join(lines) + "\n\nChoose.")
     return system, user
 
@@ -136,7 +136,7 @@ def reply_schema(candidates, limit):
     """The JSON schema of build_prompt's reply.
 
     Ollama enforces it while it generates (see ai_handler.call_ollama). A pick
-    can only be one of this nation's option IDs or "do nothing", so a pick
+    can only be one of this country's option IDs or "do nothing", so a pick
     always names an option on the menu. At least one pick is required, which
     makes "do nothing" an explicit choice. Each message is optional and can be
     keyed only by an option ID.
@@ -202,7 +202,7 @@ def messages_from(reply):
     return {str(key): value for key, value in messages.items() if ai_prompts.usable_message_text(value)}
 
 
-def parse(raw_reply, candidates, limit, nation=None, nation_data=None):
+def parse(raw_reply, candidates, limit, country=None, nation_data=None):
     """(chosen candidates, {cid: message}) from one provider reply."""
     reply = raw_reply
     if isinstance(reply, str):

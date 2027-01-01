@@ -114,7 +114,7 @@ class TimelapseMap:
         self.world = SimpleNamespace(
             map_data=map_data, id_to_province={province["id"]: province for province in map_data.values()},
             nation_data={}, loop_map=loop_map, map_w=map_w, map_h=map_h)
-        self.nation_colors = {}
+        self.country_colors = {}
         # The label search skips these provinces on a map screen.
         self.extreme_hidden_provinces = frozenset()
         self.camera = None
@@ -255,7 +255,7 @@ class TimelapseMap:
                 frame.blit(picture, picture.get_rect(**{anchor: (left + x, caption.centery)}))
             left += column_width
 
-    def _nations(self, index):
+    def _countries(self, index):
         return self.turns[index][1].get("nation_data", {})
 
     def _show_owners(self, owners):
@@ -291,14 +291,14 @@ class TimelapseMap:
         for index in range(len(self)):
             provinces = self.turns[index][1].get("provinces", {})
             units = {color: provinces.get(key, {}).get("units") for color, key in self.json_keys.items()}
-            turns.append((self._owners(index), units, self._nations(index)))
+            turns.append((self._owners(index), units, self._countries(index)))
         return front_numbers.FrontNumbers(self.world, turns, show_flags, hide_empty, short_turns, soldiers_per_manpower)
 
     def _find_wars(self):
         wars, going_on = [], {}
         for index in range(len(self) + 1):
-            nations = self._nations(index) if index < len(self) else {}
-            pairs = {tuple(sorted((country, enemy))) for country in nations for enemy in queries.get_enemies(country, nations)}
+            countries = self._countries(index) if index < len(self) else {}
+            pairs = {tuple(sorted((country, enemy))) for country in countries for enemy in queries.get_enemies(country, countries)}
             for pair in sorted(going_on.keys() - pairs):
                 wars.append((*pair, going_on.pop(pair), index))
             for pair in pairs - going_on.keys():
@@ -367,17 +367,17 @@ class TimelapseMap:
 
     def _colors(self, index, factions):
         """Return the color of each country on a turn. factions uses the colors of the factions map."""
-        nations = self._nations(index)
-        colors = country_io.nation_colors_from(nations)
+        countries = self._countries(index)
+        colors = country_io.country_colors_from(countries)
         if factions:
-            get_color = refresh_map.faction_view_colors(nations, colors)
-            colors = {country: get_color(country) for country in nations}
+            get_color = refresh_map.faction_view_colors(countries, colors)
+            colors = {country: get_color(country) for country in countries}
         return colors
 
     def _draw_turn(self, index, factions):
         """Return the full-size map of one turn."""
         self._show_owners(self._owners(index))
-        self.nation_colors = self._colors(index, factions)
+        self.country_colors = self._colors(index, factions)
         # Fill the water before scaling. Scaling mixes the color key into the coast.
         full_map = pygame.Surface(self.id_map.get_size(), depth=32)
         full_map.fill(c.OCEAN_DARK_BLUE)
@@ -396,8 +396,8 @@ class TimelapseMap:
         entered it, from a country that is still an enemy, is gone, or never owned it.
         """
         def at_war(turn, first, second):
-            nations = self._nations(turn)
-            return any(two in nations.get(one, {}).get("at_war_with", ()) for one, two in ((first, second), (second, first)))
+            countries = self._countries(turn)
+            return any(two in countries.get(one, {}).get("at_war_with", ()) for one, two in ((first, second), (second, first)))
 
         entered = {}
         for color, key in self.json_keys.items():
@@ -695,12 +695,12 @@ class TimelapseMap:
                     self.name_places[instant_events] = self._find_name_places(instant_events)
             places = self.name_places[instant_events]
             if smooth:
-                self.names.show_smooth(places, index, turns, weights, self._nations)
+                self.names.show_smooth(places, index, turns, weights, self._countries)
             else:
                 following = index + 1 if share else index
                 new = places.before_events(following) if share else places.after_events(index)
                 self.names.show((places, index, following), places.after_events(index), new,
-                                {**self._nations(following), **self._nations(index)}, share)
+                                {**self._countries(following), **self._countries(index)}, share)
             self.names.base_layer = "FACTIONS" if factions else "POLITICAL"
             self.names.draw(picture, area)
         if show_fronts:
@@ -880,19 +880,19 @@ class _MovingNames:
         self.moves = []
         self.shown_names = {}
 
-    def show(self, key, old, new, nations, share):
+    def show(self, key, old, new, countries, share):
         """Show the names at a share of the time between two turns. key names the turns, so one turn is matched once."""
         if key != self.key:
             self.key = key
             self.moves = [(blob, None, 0) for blob in old] if old is new else self._match(old, new)
-            self._set_names([blob for blob, _change, _fade in self.moves], nations)
+            self._set_names([blob for blob, _change, _fade in self.moves], countries)
         for shown, (blob, change, fade) in zip(self.country_text_blobs, self.moves):
             if change:
                 shown.update((field, blob[field] + change[field] * share) for field in self.FOLLOWED)
             shown["opacity"] = round(255 * (share if fade > 0 else 1 - share if fade else 1))
 
-    def show_smooth(self, name_places, turn, turns, weights, nations_of):
-        """Show each name at the mix of its places on several turns. nations_of returns the countries of a turn."""
+    def show_smooth(self, name_places, turn, turns, weights, countries_of):
+        """Show each name at the mix of its places on several turns. countries_of returns the countries of a turn."""
         key = name_places, "smooth", turn, *turns
         if key != self.key:
             self.key = key
@@ -911,21 +911,21 @@ class _MovingNames:
             jumps = np.cumsum(after - before, axis=1)
             shown = turns.index(turn)
             self.moves = after - jumps + jumps[:, shown:shown + 1]
-            nations = {}
+            countries = {}
             for number in sorted(turns, key=lambda number: -abs(number - turn)):
-                nations.update(nations_of(number))
-            self._set_names(blobs, nations)
+                countries.update(countries_of(number))
+            self._set_names(blobs, countries)
         if self.country_text_blobs:
             for shown, (*place, opacity) in zip(self.country_text_blobs, np.einsum("nti,t->ni", self.moves, weights).tolist()):
                 shown.update(zip(self.BLENDED, place), opacity=round(255 * max(0, min(opacity, 1))))
                 # The mix gives 0.9999 for one province, and the label code hides a name with less than one.
                 shown["count"] = round(shown["count"])
 
-    def _set_names(self, blobs, nations):
-        self.world.nation_data = nations
+    def _set_names(self, blobs, countries):
+        self.world.nation_data = countries
         # The label code recognizes a list by its id. The earlier list still exists here, so the ids differ.
         self.country_text_blobs = [dict(blob) for blob in blobs]
-        names = {blob["owner"]: [nations.get(blob["owner"], {}).get(field) for field in ("name", "faction")] for blob in blobs}
+        names = {blob["owner"]: [countries.get(blob["owner"], {}).get(field) for field in ("name", "faction")] for blob in blobs}
         if any(owner not in self.shown_names or self.shown_names[owner] != name for owner, name in names.items()):
             country_names.clear_country_name_cache(self)
             self.shown_names = names

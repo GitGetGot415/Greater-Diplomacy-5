@@ -462,7 +462,7 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
             continue
 
         unit_count = len(owner_units)
-        owner_color = map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR)
+        owner_color = map_screen.country_colors.get(owner, country_io.DEFAULT_COUNTRY_COLOR)
 
         # --- TACTICAL MODE INVERSION ---
         is_player_tactical = map_screen.session.tactical_mode and map_screen.session.player_unit is best_unit

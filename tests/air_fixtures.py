@@ -81,14 +81,14 @@ def install_air_fixture(case):
 
 
 def world():
-    nations = {name: {"name": name, "is_playable": True,
+    countries = {name: {"name": name, "is_playable": True,
         "at_war_with": [other for other in ("A", "B", "C") if other != name],
         "research": {}, "materials": 100000, "fuel": 100000, "manpower": 100000}
         for name in ("A", "B", "C")}
     time_manager = TimeHandler(start_year=1939)
     time_manager.day = 1
     time_manager.total_turns = 4
-    return map_double(map_data={}, id_to_province={}, nation_data=nations,
+    return map_double(map_data={}, id_to_province={}, nation_data=countries,
         id_map=pygame.Surface((2400, 32)), scenario_settings={}, tactical_mode=False,
         player_unit=None, player_country="A", loop_map=False, active_players=["A"],
         current_player_index=0, script_variables={}, default_research={},
@@ -135,8 +135,8 @@ def runtime_map(*, force_editor=False):
         target.world.time_manager = TimeHandler(start_year=1939)
         target.world.time_manager.total_turns = 4
         target.session.player_country = "Editor" if force_editor else "A"
-        target.nation_colors = {"A": (80, 100, 120), "B": (140, 160, 180), "C": (200, 220, 240)}
-        for name, color in target.nation_colors.items():
+        target.country_colors = {"A": (80, 100, 120), "B": (140, 160, 180), "C": (200, 220, 240)}
+        for name, color in target.country_colors.items():
             target.world.nation_data[name]["color"] = color
         runtime_rules.rebuild(target)
         queries.build_air_geometry(target)

@@ -57,8 +57,8 @@ class OrderResetTests(unittest.TestCase):
         planner would just get the order overwritten a moment later."""
         busy = unit({"type": "DISBAND", "turns_left": 1})
         free = unit({"type": "MOVE", "path": [7]})
-        nation_units, _ = self.reset([busy, free])
-        collected = [u for u, _prov in nation_units["Avaria"]]
+        country_units, _ = self.reset([busy, free])
+        collected = [u for u, _prov in country_units["Avaria"]]
         self.assertEqual(collected, [free])
 
     def test_an_ordinary_move_order_is_still_cleared(self):
@@ -185,7 +185,7 @@ ASSIGNMENT_KEYS = ("target_destinations", "naval_destinations",
 
 
 def empty_ctx(**over):
-    ctx = {"unsafe_waters": set(), "friendly_nations": {"Avaria"}, "war_borders": set(),
+    ctx = {"unsafe_waters": set(), "friendly_countries": {"Avaria"}, "war_borders": set(),
            "peace_borders": set(), "coastal_borders": set(), "unclaimed_targets": set(),
            "active_battles": set(), "lost_battles": {}, "at_war": True}
     ctx.update({key: [] if key.endswith("destinations") else {} for key in ASSIGNMENT_KEYS})

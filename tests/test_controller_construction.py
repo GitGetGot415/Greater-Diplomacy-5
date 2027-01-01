@@ -195,7 +195,7 @@ class ControllerConstructionTests(app_harness.AppTestCase):
         self.assertEqual(editor_map.session.player_country, "Editor")
         update_button_states(editor_map)
 
-        self.assertTrue(editor_map.btn_ed_nation.visible)
+        self.assertTrue(editor_map.btn_ed_country.visible)
         self.assertFalse(editor_map.btn_declare_war.visible)
 
     def test_map_help_button_reopens_the_navigation_tutorial(self):

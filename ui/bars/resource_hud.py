@@ -59,7 +59,7 @@ def draw_bottom_text(map_screen, surface):
         surface.blit(hud_font.render(text, True, color), (HUD_START_X + (i * HUD_SPACING), hud_y))
 
 
-def draw_resource_bar(surface, map_screen, target_nation=None, start_x=None):
+def draw_resource_bar(surface, map_screen, target_country=None, start_x=None):
     """Draws the full-width resource bar pinned to the bottom of a sub-screen.
 
     The Production and Orders screens both show this exact bar; keeping it
@@ -77,7 +77,7 @@ def draw_resource_bar(surface, map_screen, target_nation=None, start_x=None):
                                  gradient_strength=style["gradient_strength"])
 
     res_font = fonts.get("production_hud")
-    resources = queries.get_resource_hud_strings(map_screen, include_net=False, target_nation=target_nation)
+    resources = queries.get_resource_hud_strings(map_screen, include_net=False, target_country=target_country)
     x0 = BAR_START_X if start_x is None else start_x
     for i, (text, color) in enumerate(resources):
         surface.blit(res_font.render(text, True, color),

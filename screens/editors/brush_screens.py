@@ -473,7 +473,7 @@ class Clear_Map_Screen(EditorOverlayScreen):
                             prov_data["units"] = []
                     elif opt == "all units from (x) country outside its land":
                         # Water tiles have no country owner, so ships at sea are kept.
-                        if owner != c_val and owner not in c.WATER_NATIONS:
+                        if owner != c_val and owner not in c.WATER_COUNTRIES:
                             prov_data["units"] = [u for u in prov_data.get("units", []) if u.get("owner") != c_val]
                     elif opt == "all (x) units":
                         prov_data["units"] = [u for u in prov_data.get("units", []) if u.get("type") != u_val]

@@ -192,7 +192,7 @@ def compact_army_groups(map_screen, combat_unit_ids):
                 [unit for unit, _province in domain_records])
             if not best_unit:
                 continue
-            owner_color = map_screen.nation_colors.get(player_country, country_io.DEFAULT_NATION_COLOR)
+            owner_color = map_screen.country_colors.get(player_country, country_io.DEFAULT_COUNTRY_COLOR)
             icon = compact_army_group_icon(army, best_unit, owner_color, player_country,
                                            box_size, len(units), zoom=map_screen.camera.zoom)
             groups.append({"army": army, "units": units,
@@ -320,7 +320,7 @@ def compact_area_unit_groups(map_screen, combat_unit_ids, organized_unit_object_
         # obvious and can be manipulated without a marker covering it.
         if any(is_selected(unit) for unit in units):
             continue
-        owner_color = map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR)
+        owner_color = map_screen.country_colors.get(owner, country_io.DEFAULT_COUNTRY_COLOR)
         icon = compact_army_group_icon(None, cluster["best_unit"], owner_color, owner,
                                        box_size, len(units), zoom=map_screen.camera.zoom)
         groups.append({"army": None, "units": units,

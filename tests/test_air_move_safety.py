@@ -196,14 +196,14 @@ class AirMissionPlanningTests(unittest.TestCase):
 
     def test_allied_land_is_guarded_against_the_enemies_we_share(self):
         ally = tile(self.game, 3, 50, owner="D")
-        nations = self.game.world.nation_data
-        nations["D"] = dict(nations["A"], name="D", at_war_with=["B"])
+        countries = self.game.world.nation_data
+        countries["D"] = dict(countries["A"], name="D", at_war_with=["B"])
         for name in ("A", "D"):
-            queries.set_country_faction(nations, name, "Pact")
+            queries.set_country_faction(countries, name, "Pact")
         with patch.dict(self.game.world.scenario_settings, {"fog_of_war": False}):
             self.assertNotIn(ally["id"], ai_world.for_screen(self.game).air_threats("A"))
             self.assertEqual(ai_world.for_screen(self.game).air_threats("A", allies=True)[ally["id"]], [self.incoming])
-            nations["D"]["at_war_with"] = []
+            countries["D"]["at_war_with"] = []
             self.assertNotIn(ally["id"], ai_world.for_screen(self.game).air_threats("A", allies=True))
 
     def threats(self, **settings):

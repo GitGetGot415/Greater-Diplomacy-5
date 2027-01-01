@@ -1,15 +1,15 @@
-"""Every nation asked in one turn must send the same prompt prefix.
+"""Every country asked in one turn must send the same prompt prefix.
 
 A local model re-reads a prompt from the first token that differs from the last
 one it saw, and the world picture is around ninety percent of what we send. So
-naming the nation in the opening line, and weaving its own relation scores
-through the politics block, made twelve nations pay the full cost twelve times:
+naming the country in the opening line, and weaving its own relation scores
+through the politics block, made twelve countries pay the full cost twelve times:
 measured against llama3 on the 1941 map, 179s for twelve majors, of which 156s
 was re-reading a world that had not changed. Reordered so the shared part comes
 first, the same twelve cost 28s and fit inside the default 45s turn budget.
 
 Nothing about that is visible from reading the prompt, and any future edit that
-puts a nation's name back at the top would silently undo it. Hence this file.
+puts a country's name back at the top would silently undo it. Hence this file.
 """
 
 import asyncio
@@ -22,36 +22,36 @@ from unittest.mock import patch
 from data import queries
 from map_logic.ai import ai_candidates as ac, ai_director, ai_evaluation, ai_handler, ai_letters, ai_personality, ai_prompts
 
-NATIONS = ["Alpha", "Beta", "Gamma", "Delta"]
+COUNTRIES = ["Alpha", "Beta", "Gamma", "Delta"]
 
 
 def nation_data():
     data = {}
-    for i, n in enumerate(NATIONS):
+    for i, n in enumerate(COUNTRIES):
         data[n] = {
             "manpower": 1000 * (i + 1), "materials": 500 * (i + 1),
-            "at_war_with": [NATIONS[(i + 1) % len(NATIONS)]],
+            "at_war_with": [COUNTRIES[(i + 1) % len(COUNTRIES)]],
             "faction": "Bloc" if i % 2 == 0 else "",
-            "relations": {other: (i + 1) * 10 for other in NATIONS if other != n},
+            "relations": {other: (i + 1) * 10 for other in COUNTRIES if other != n},
         }
     return data
 
 
-def prompt_for(nation, data):
+def prompt_for(country, data):
     """The whole thing, in the order ai_diplomacy actually sends it."""
-    context = ai_evaluation.get_world_context(data, set(NATIONS), nation)
-    bag = ac.Collector(nation, {})
-    for other in NATIONS:
-        if other != nation:
+    context = ai_evaluation.get_world_context(data, set(COUNTRIES), country)
+    bag = ac.Collector(country, {})
+    for other in COUNTRIES:
+        if other != country:
             bag.add(ac.make("TRADE", other, 0.5, "because"))
-    system, user = ai_director.build_prompt(None, nation, bag.ranked(), 3)
+    system, user = ai_director.build_prompt(None, country, bag.ranked(), 3)
     return f"{system}\n\n{context}\n{user}"
 
 
 class SharedPrefixTests(unittest.TestCase):
     def setUp(self):
         self.data = nation_data()
-        self.prompts = [prompt_for(n, self.data) for n in NATIONS]
+        self.prompts = [prompt_for(n, self.data) for n in COUNTRIES]
 
     def test_most_of_the_prompt_is_identical_across_nations(self):
         shared = os.path.commonprefix(self.prompts)
@@ -63,7 +63,7 @@ class SharedPrefixTests(unittest.TestCase):
     def test_the_combat_model_is_shared_world_knowledge(self):
         """How war works is the same for everyone, so it belongs in the prefix.
 
-        Put in the per-phase tail instead it would be re-read once per nation
+        Put in the per-phase tail instead it would be re-read once per country
         per phase, which is the cost the rest of this file exists to prevent.
         """
         shared = os.path.commonprefix(self.prompts)
@@ -72,29 +72,29 @@ class SharedPrefixTests(unittest.TestCase):
     def test_the_world_picture_is_inside_the_shared_part(self):
         shared = os.path.commonprefix(self.prompts)
         self.assertIn("--- GLOBAL POLITICS ---", shared)
-        for nation in NATIONS:
-            self.assertIn(f"- {nation}:", shared,
+        for country in COUNTRIES:
+            self.assertIn(f"- {country}:", shared,
                           "a nation's standing in the world is not shared prefix")
 
     def test_no_nation_is_named_before_the_shared_part_ends(self):
         """The failure this file exists for: one "You are X" at the top costs
         the entire saving, and nothing else would notice."""
         shared = os.path.commonprefix(self.prompts)
-        for nation in NATIONS:
-            self.assertNotIn(f"You are the leader of {nation}", shared)
+        for country in COUNTRIES:
+            self.assertNotIn(f"You are the leader of {country}", shared)
 
     def test_each_nation_is_still_told_who_it_is(self):
-        for nation, prompt in zip(NATIONS, self.prompts):
-            self.assertIn(f"You are the leader of {nation}.", prompt)
+        for country, prompt in zip(COUNTRIES, self.prompts):
+            self.assertIn(f"You are the leader of {country}.", prompt)
 
     def test_each_nation_still_gets_its_own_economy(self):
-        for nation, prompt in zip(NATIONS, self.prompts):
-            self.assertIn(f"{self.data[nation]['manpower']} Manpower", prompt)
+        for country, prompt in zip(COUNTRIES, self.prompts):
+            self.assertIn(f"{self.data[country]['manpower']} Manpower", prompt)
 
     def test_each_nation_still_gets_its_own_opinions(self):
         tails = [p[len(os.path.commonprefix(self.prompts)):] for p in self.prompts]
-        self.assertEqual(len(set(tails)), len(NATIONS), "the tails are not distinct")
-        for nation, tail in zip(NATIONS, tails):
+        self.assertEqual(len(set(tails)), len(COUNTRIES), "the tails are not distinct")
+        for country, tail in zip(COUNTRIES, tails):
             self.assertIn("How you regard the others", tail)
 
     def test_the_politics_block_does_not_depend_on_who_is_asking(self):
@@ -107,7 +107,7 @@ class SharedPrefixTests(unittest.TestCase):
     def test_the_order_is_stable_between_calls(self):
         """Sets iterate in whatever order they please; an unstable listing would
         break the shared prefix at random and be maddening to diagnose."""
-        again = [prompt_for(n, self.data) for n in NATIONS]
+        again = [prompt_for(n, self.data) for n in COUNTRIES]
         self.assertEqual(again, self.prompts)
 
     def test_the_politics_block_is_sorted_rather_than_merely_consistent(self):
@@ -126,7 +126,7 @@ class StandingTests(unittest.TestCase):
 
     def setUp(self):
         self.data = nation_data()
-        self.context = ai_evaluation.get_world_context(self.data, set(NATIONS), "Alpha")
+        self.context = ai_evaluation.get_world_context(self.data, set(COUNTRIES), "Alpha")
         self.tail = self.context[self.context.index(ai_prompts.SHARED_CONTEXT_END):]
 
     def test_its_faction_members_are_named_as_allies(self):
@@ -146,7 +146,7 @@ class StandingTests(unittest.TestCase):
         self.data["Alpha"]["inbox"] = [{"sender": sender, "action": "WAR_DECLARATION",
                                         "date": date, "content": "War."}]
         self.data["Alpha"]["war_durations"] = {"Beta": duration}
-        return ai_evaluation.get_world_context(self.data, set(NATIONS), "Alpha",
+        return ai_evaluation.get_world_context(self.data, set(COUNTRIES), "Alpha",
                                                current_date="15 October, 1939 AD")
 
     def test_it_is_told_who_began_each_war(self):
@@ -166,19 +166,19 @@ class StandingTests(unittest.TestCase):
     def test_without_a_date_or_a_declaration_the_line_is_plain(self):
         self.data["Alpha"]["inbox"] = [{"sender": "Beta", "action": "WAR_DECLARATION",
                                         "date": "30 September, 1939 AD"}]
-        context = ai_evaluation.get_world_context(self.data, set(NATIONS), "Alpha")
+        context = ai_evaluation.get_world_context(self.data, set(COUNTRIES), "Alpha")
         self.assertIn("You are at war with: Beta.", context)
         self.assertIsNone(ai_evaluation.war_origin(self.data, "Alpha", "Gamma",
                                                    "15 October, 1939 AD"))
 
     def test_a_reply_names_its_target_with_their_relationship(self):
-        for nation in NATIONS:
-            self.data[nation]["at_war_with"] = []
+        for country in COUNTRIES:
+            self.data[country]["at_war_with"] = []
         self.data["Alpha"]["at_war_with"] = ["Beta"]
         self.data["Beta"]["at_war_with"] = ["Alpha"]
-        context = ai_evaluation.get_world_context(self.data, set(NATIONS), "Alpha", "Beta")
+        context = ai_evaluation.get_world_context(self.data, set(COUNTRIES), "Alpha", "Beta")
         self.assertIn("You are currently communicating with Beta (at war with you).", context)
-        context = ai_evaluation.get_world_context(self.data, set(NATIONS), "Alpha", "Gamma")
+        context = ai_evaluation.get_world_context(self.data, set(COUNTRIES), "Alpha", "Gamma")
         self.assertIn("You are currently communicating with Gamma (in your faction).", context)
 
     def test_a_reply_names_its_targets_own_wars(self):
@@ -186,9 +186,9 @@ class StandingTests(unittest.TestCase):
         self.data["Alpha"]["at_war_with"] = ["Beta"]
         self.data["Beta"]["at_war_with"] = ["Alpha", "Delta"]
         self.data["Gamma"]["at_war_with"] = ["Delta"]
-        context = ai_evaluation.get_world_context(self.data, set(NATIONS), "Alpha", "Gamma")
+        context = ai_evaluation.get_world_context(self.data, set(COUNTRIES), "Alpha", "Gamma")
         self.assertIn("communicating with Gamma (in your faction; at war with Delta).", context)
-        context = ai_evaluation.get_world_context(self.data, set(NATIONS), "Alpha", "Beta")
+        context = ai_evaluation.get_world_context(self.data, set(COUNTRIES), "Alpha", "Beta")
         self.assertIn("communicating with Beta (at war with you; also at war with Delta).",
                       context)
 
@@ -199,7 +199,7 @@ class StandingTests(unittest.TestCase):
         self.assertIn(ai_prompts.CONDUCT_RULE, ai_prompts.action_rules_and_schema("proposal", "x"))
 
     def test_a_country_outside_any_faction_is_told_so(self):
-        context = ai_evaluation.get_world_context(self.data, set(NATIONS), "Beta")
+        context = ai_evaluation.get_world_context(self.data, set(COUNTRIES), "Beta")
         self.assertIn("You are in no faction.", context)
 
     def test_its_neighbors_come_from_the_turns_world(self):
@@ -207,7 +207,7 @@ class StandingTests(unittest.TestCase):
         from types import SimpleNamespace
         world = SimpleNamespace(scenario_settings={}, neighbors={"Alpha": {"Beta", "Ocean"}},
                                 sea_targets={"Alpha": {"Beta": {1}, "Gamma": {2}}})
-        context = ai_evaluation.get_world_context(self.data, set(NATIONS), "Alpha", world=world)
+        context = ai_evaluation.get_world_context(self.data, set(COUNTRIES), "Alpha", world=world)
         tail = context[context.index(ai_prompts.SHARED_CONTEXT_END):]
         self.assertIn("Your neighbors: Beta.", tail)
         self.assertIn("Across nearby water: Gamma.", tail)
@@ -216,7 +216,7 @@ class StandingTests(unittest.TestCase):
         from types import SimpleNamespace
         world = SimpleNamespace(scenario_settings={}, neighbors={}, sea_targets={})
         self.assertIn("You border no country by land.",
-                      ai_evaluation.get_world_context(self.data, set(NATIONS), "Alpha", world=world))
+                      ai_evaluation.get_world_context(self.data, set(COUNTRIES), "Alpha", world=world))
 
     def test_no_geography_is_claimed_without_a_world(self):
         self.assertNotIn("neighbors", self.tail)
@@ -225,9 +225,9 @@ class StandingTests(unittest.TestCase):
         self.data["Beta"]["master"] = "Alpha"
         self.data["Alpha"]["puppets"] = ["Beta"]
         self.assertIn("Your puppet states: Beta.",
-                      ai_evaluation.get_world_context(self.data, set(NATIONS), "Alpha"))
+                      ai_evaluation.get_world_context(self.data, set(COUNTRIES), "Alpha"))
         self.assertIn("You are a puppet state of Alpha.",
-                      ai_evaluation.get_world_context(self.data, set(NATIONS), "Beta"))
+                      ai_evaluation.get_world_context(self.data, set(COUNTRIES), "Beta"))
 
 
 class RelationTrimTests(unittest.TestCase):
@@ -236,12 +236,12 @@ class RelationTrimTests(unittest.TestCase):
         base_score = queries.get_relation_score("Alpha", "Delta", data)
         queries.add_temporary_modifier("Alpha", "Delta", "general", -base_score, data)
         scores = {other: queries.get_relation_score("Alpha", other, data)
-                  for other in NATIONS if other != "Alpha"}
+                  for other in COUNTRIES if other != "Alpha"}
         neutral = [n for n, s in scores.items() if s == 0]
         notable = [n for n, s in scores.items() if s != 0]
         self.assertTrue(neutral, f"fixture produced no neutral relations: {scores}")
 
-        context = ai_evaluation.get_world_context(data, set(NATIONS), "Alpha")
+        context = ai_evaluation.get_world_context(data, set(COUNTRIES), "Alpha")
         listed = context[context.index("How you regard"):]
         for n in neutral:
             self.assertNotIn(f"- {n}: 0", listed, f"{n} is neutral and should be omitted")
@@ -251,21 +251,21 @@ class RelationTrimTests(unittest.TestCase):
     def test_the_model_is_told_what_an_omission_means(self):
         """Trimming the neutral entries only works if the absence is defined."""
         data = nation_data()
-        context = ai_evaluation.get_world_context(data, set(NATIONS), "Alpha")
+        context = ai_evaluation.get_world_context(data, set(COUNTRIES), "Alpha")
         header = context[context.index("How you regard"):]
         self.assertIn("neutral", header.split("\n- ")[0])
 
     def test_a_nation_with_no_opinions_at_all_still_builds(self):
         data = nation_data()
         data["Alpha"]["relations"] = {}
-        context = ai_evaluation.get_world_context(data, set(NATIONS), "Alpha")
+        context = ai_evaluation.get_world_context(data, set(COUNTRIES), "Alpha")
         self.assertIn("You are the leader of Alpha", context)
 
 
 class AcrossPhasesTests(unittest.TestCase):
     """The same saving, one level up: a turn is three phases, not one batch.
 
-    Directing nations, writing letters and answering proposals each build their
+    Directing countries, writing letters and answering proposals each build their
     own system half, and Ollama used to put that half in front of the world --
     so the three phases shared their first eight characters and each one paid to
     read the whole world again. That is nine seconds of a fifteen-second share,
@@ -293,19 +293,19 @@ class AcrossPhasesTests(unittest.TestCase):
         data = nation_data()
         prompts = []
 
-        for nation in NATIONS[:2]:
-            context = ai_evaluation.get_world_context(data, set(NATIONS), nation)
-            bag = ac.Collector(nation, {})
-            bag.add(ac.make("TRADE", NATIONS[-1], 0.5, "because"))
-            system, user = ai_director.build_prompt(None, nation, bag.ranked(), 3)
+        for country in COUNTRIES[:2]:
+            context = ai_evaluation.get_world_context(data, set(COUNTRIES), country)
+            bag = ac.Collector(country, {})
+            bag.add(ac.make("TRADE", COUNTRIES[-1], 0.5, "because"))
+            system, user = ai_director.build_prompt(None, country, bag.ranked(), 3)
             prompts.append(self.combined(system, f"{context}\n{user}"))
 
-        context = ai_evaluation.get_world_context(data, set(NATIONS), "Alpha", "Beta")
+        context = ai_evaluation.get_world_context(data, set(COUNTRIES), "Alpha", "Beta")
         prompts.append(self.combined(
             ai_prompts.get_bilateral_system_prompt(True, False, "friendly", 1.0),
             f"{context}\nThey offer a trade. Provide your response."))
 
-        context = ai_evaluation.get_world_context(data, set(NATIONS), "Gamma", "Delta")
+        context = ai_evaluation.get_world_context(data, set(COUNTRIES), "Gamma", "Delta")
         prompts.append(self.combined(
             ai_prompts.get_custom_message_system_prompt(),
             f"{context}\nMessage from Delta: 'hello'"))
@@ -314,8 +314,8 @@ class AcrossPhasesTests(unittest.TestCase):
 
     def test_a_turns_phases_share_the_world_they_are_all_looking_at(self):
         """Asserted as "the whole world head is inside the shared prefix"
-        rather than as a percentage: four toy nations make the world small
-        next to the per-nation tail, so a ratio here would measure the fixture.
+        rather than as a percentage: four toy countries make the world small
+        next to the per-country tail, so a ratio here would measure the fixture.
         On the 1941 map the same structure comes out at 84% shared against 0%
         with the halves the other way round.
         """
@@ -347,7 +347,7 @@ class AcrossPhasesTests(unittest.TestCase):
 class VoiceStillStatedTests(unittest.TestCase):
     def test_the_director_prompt_still_states_the_voice(self):
         """Moving text between the two halves must not lose the rule that stops
-        a nation talking about itself in the third person."""
+        a country talking about itself in the third person."""
         system, _user = ai_director.build_prompt(None, "Alpha", [], 3)
         self.assertIn(ai_prompts.VOICE_RULE, system)
 
@@ -367,7 +367,7 @@ class CustomBehaviorTests(unittest.TestCase):
         for country in ("Alpha", "Beta"):
             with self.subTest(country=country):
                 director, _ = ai_director.build_prompt(None, country, [], 1, nation_data=self.data)
-                letters, context = ai_letters.build_prompt(world, country, [], NATIONS, NATIONS, "Today")
+                letters, context = ai_letters.build_prompt(world, country, [], COUNTRIES, COUNTRIES, "Today")
                 if country == "Alpha":
                     self.assertIn(self.guidance, context)
                     for system in (director, letters):
@@ -377,7 +377,7 @@ class CustomBehaviorTests(unittest.TestCase):
                     self.assertNotIn(self.guidance, context)
                     for system in (director, letters):
                         self.assertIn("first person plural", system)
-        self.assertNotIn(self.guidance, ai_evaluation.get_world_context(self.data, NATIONS, "Beta", "Alpha"))
+        self.assertNotIn(self.guidance, ai_evaluation.get_world_context(self.data, COUNTRIES, "Beta", "Alpha"))
 
     def test_custom_guidance_reaches_every_reply_and_cannot_change_a_fixed_verdict(self):
         rejection = ai_evaluation.Verdict(False, 1.0, "Terms are unavailable.")
@@ -389,13 +389,13 @@ class CustomBehaviorTests(unittest.TestCase):
             for action in ("TRADE", "WAR_DECLARATION"):
                 with self.subTest(action=action):
                     reply = asyncio.run(ai_evaluation.evaluate_diplomatic_proposal(
-                        self.data, {}, NATIONS, "Alpha", "Beta", action))
+                        self.data, {}, COUNTRIES, "Alpha", "Beta", action))
                     self.assertFalse(reply["accepted"])
                     self.assertEqual(reply["message"], "0101")
-            reply = asyncio.run(ai_evaluation.process_custom_message(self.data, NATIONS, "Alpha", "Beta", "Hello."))
+            reply = asyncio.run(ai_evaluation.process_custom_message(self.data, COUNTRIES, "Alpha", "Beta", "Hello."))
             self.assertEqual(reply["message"], "0101")
             self.assertEqual(asyncio.run(ai_evaluation.generate_proactive_text(
-                self.data, NATIONS, "Alpha", "Beta", "a trade offer")), "0101")
+                self.data, COUNTRIES, "Alpha", "Beta", "a trade offer")), "0101")
 
         self.assertEqual(provider.call_count, 4)
         for call in provider.call_args_list:
@@ -408,7 +408,7 @@ class CustomBehaviorTests(unittest.TestCase):
         with (patch.object(ai_handler, "_aborted", return_value=False),
               patch.object(ai_evaluation.ai_settings, "get_ai_mode", return_value="OFF"),
               patch.object(ai_handler, "_run_provider") as provider):
-            reply = asyncio.run(ai_evaluation.process_custom_message(self.data, NATIONS, "Alpha", "Beta", "Hello."))
+            reply = asyncio.run(ai_evaluation.process_custom_message(self.data, COUNTRIES, "Alpha", "Beta", "Hello."))
         provider.assert_not_called()
         self.assertFalse(reply["llm"])
 

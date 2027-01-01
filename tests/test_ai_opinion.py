@@ -1,8 +1,8 @@
 """Covers personality, durable grudges, and opinion-driven decisions.
 
-Between them these are what stop every AI nation reasoning identically. The
+Between them these are what stop every AI country reasoning identically. The
 cases that matter most are the ones the old logic could not express at all: that
-good relations make a nation less likely to attack you, that a war can end with
+good relations make a country less likely to attack you, that a war can end with
 land changing hands, that a trade can be fair, and that a betrayal is still
 remembered a decade later.
 """
@@ -180,10 +180,10 @@ class WarDesireTests(unittest.TestCase):
     def desire(self, a="Avaria", b="Carrow"):
         return ai_opinion.war_desire(self.world, a, b, self.settings)
 
-    def set_traits(self, nation, **traits):
+    def set_traits(self, country, **traits):
         base = {t: 0.5 for t in ai_personality.TRAITS}
         base.update(traits)
-        ai_personality.set_authored(self.nation_data, nation, base)
+        ai_personality.set_authored(self.nation_data, country, base)
 
     def rebuild(self):
         self.world = ai_world.AIWorld(self.map_data, self.nation_data, self.id_to_province)
@@ -345,7 +345,7 @@ class PeaceTests(unittest.TestCase):
         """War weariness is gone, and this is what it did.
 
         It was 0.35 of peace_appetite against 0.5 for actually losing, and it
-        counted turns, so a hundred-turn war a nation was comfortably winning
+        counted turns, so a hundred-turn war a country was comfortably winning
         read as more reason to settle than a short one it was losing. Appetite
         answers "how is this war going" now, and nothing else.
         """
@@ -357,9 +357,9 @@ class PeaceTests(unittest.TestCase):
         self.assertEqual(ai_opinion.peace_appetite(self.world, "Avaria", "Borland"), early)
 
 
-def trade_appetite(world, nation, sender, receive, give, prices):
-    """Net goods value of a trade to `nation`, in its own price terms."""
-    gained, lost = ai_opinion._goods_flow(world, nation, sender, receive, give, prices, None)
+def trade_appetite(world, country, sender, receive, give, prices):
+    """Net goods value of a trade to `country`, in its own price terms."""
+    gained, lost = ai_opinion._goods_flow(world, country, sender, receive, give, prices, None)
     return gained - lost
 
 
@@ -368,8 +368,8 @@ class TradeTests(unittest.TestCase):
         self.world, self.map_data, self.nation_data, self.id_to_province = build_world()
         self.prices = {"materials": 1.0, "manpower": 1.0, "fuel": 5.0}
 
-    def appetite(self, receive, give, nation="Avaria", sender="Carrow"):
-        return trade_appetite(self.world, nation, sender, receive, give,
+    def appetite(self, receive, give, country="Avaria", sender="Carrow"):
+        return trade_appetite(self.world, country, sender, receive, give,
                                          self.prices)
 
     def test_a_pure_gift_is_welcome(self):

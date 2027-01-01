@@ -13,7 +13,7 @@ def campaign_sides(player_unit, province, nation_data):
     """Every living unit on the tile on the player's side (player's unit first) and on the enemy side."""
     country = queries.get_unit_combat_owner(player_unit)
     enemies = queries.get_enemies(country, nation_data)
-    friends = {country, *queries.get_all_friendly_nations(country, nation_data)}
+    friends = {country, *queries.get_all_friendly_countries(country, nation_data)}
     units = [unit for unit in province.get("units", []) if unit.get("health", 0) > 0]
     friendly = ([unit for unit in units if unit is player_unit]
                 + [unit for unit in units if unit is not player_unit
@@ -160,10 +160,10 @@ def normal_game_forecast(friendly, enemy, terrain=None):
     conscription do not apply. Unit damage modifiers for ``terrain`` do apply. ``turns`` is
     None when the forecast finds no end.
     """
-    nation_data = {nation: {"at_war_with": [other]}
-                   for nation, other in zip(rules.FORECAST_NATIONS, reversed(rules.FORECAST_NATIONS))}
-    sides = [[dict(unit, owner=nation, attack=unit["attack"] * combat_rules.terrain_damage_multiplier(unit, {"terrain": terrain}))
-              for unit in roster] for nation, roster in zip(rules.FORECAST_NATIONS, (friendly, enemy))]
+    nation_data = {country: {"at_war_with": [other]}
+                   for country, other in zip(rules.FORECAST_COUNTRIES, reversed(rules.FORECAST_COUNTRIES))}
+    sides = [[dict(unit, owner=country, attack=unit["attack"] * combat_rules.terrain_damage_multiplier(unit, {"terrain": terrain}))
+              for unit in roster] for country, roster in zip(rules.FORECAST_COUNTRIES, (friendly, enemy))]
     outcome = combat_forecast.estimated_combat_outcome(sides, nation_data)
     return outcome["winner_side"], outcome["turns"]
 

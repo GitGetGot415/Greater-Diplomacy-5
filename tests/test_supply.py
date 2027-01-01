@@ -54,8 +54,8 @@ class SupplyFixture(TestCase):
         self.enterContext(patch.object(c, "UPKEEP_MODIFIERS", dict.fromkeys(c.ECON_RESOURCE_KEYS, 1)))
         self.enterContext(patch.object(c, "SUPPLY_ATTRITION_RATE", 0.10))
         axis_effect = politics.axis_effect
-        self.enterContext(patch.object(politics, "axis_effect", side_effect=lambda nations, owner, effect:
-                                       1.0 if effect == "unit_upkeep" else axis_effect(nations, owner, effect)))
+        self.enterContext(patch.object(politics, "axis_effect", side_effect=lambda countries, owner, effect:
+                                       1.0 if effect == "unit_upkeep" else axis_effect(countries, owner, effect)))
         self.enterContext(patch.object(queries.ProvinceProduction, "breakdown", side_effect=lambda tile: {
             "core": dict(zip(c.ECON_RESOURCE_KEYS, tile["test_output"])),
         }))
@@ -68,8 +68,8 @@ class SupplyTests(SupplyFixture):
         factory = province(3, "A", [2], coast=True, output=(0, 1900, 0))
         unit = division(front, speed=5)
         world = game(front, sea, factory)
-        nation = world.world.nation_data["A"]
-        nation.update(mat_to_fuel_slider=0.75, conscription_slider=1)
+        country = world.world.nation_data["A"]
+        country.update(mat_to_fuel_slider=0.75, conscription_slider=1)
         with (patch.object(c, "COUNTRY_BASE_YIELDS", {"manpower": 0, "materials": 100, "fuel": 0}),
               patch.object(c, "FUEL_CONVERSION_RATIO", 0.1),
               patch.object(queries, "get_max_fuel_conversion", return_value=0.5)):
@@ -93,7 +93,7 @@ class SupplyTests(SupplyFixture):
             self.assertEqual(snapshot.fractions(unit, network=blocked)[2], 0.025)
             division(sea, "B", kind="Supply Test Ship")
             self.assertEqual(queries.SupplySnapshot(world).fractions(unit)[2], 0.025)
-            nation["mat_to_fuel_slider"] = 0
+            country["mat_to_fuel_slider"] = 0
             self.assertEqual(queries.SupplySnapshot(world).fractions(unit)[2], 0)
 
     def test_supply_conversion_uses_economy_rounding_and_conscription_income(self):
@@ -325,11 +325,11 @@ class SupplyTests(SupplyFixture):
         factories = province(3, "A", [2], output=(30, 40, 50))
         unit = division(front)
         world = game(front, bridge, factories)
-        nations = world.world.nation_data
-        nations["D"] = {"puppets": ["A"]}
-        nations["A"]["master"] = "D"
+        countries = world.world.nation_data
+        countries["D"] = {"puppets": ["A"]}
+        countries["A"]["master"] = "D"
         self.assertEqual(queries.SupplySnapshot(world).fractions(unit), (0, 0, 0))
-        nations["C"]["military_access"] = ["D"]
+        countries["C"]["military_access"] = ["D"]
         self.assertEqual(queries.SupplySnapshot(world).fractions(unit), (0.3, 0.4, 0.5))
 
     def test_allies_share_only_surplus_after_domestic_upkeep(self):
@@ -622,7 +622,7 @@ class SupplyTests(SupplyFixture):
                     foreign = division(tile, "B" if in_combat else "C", kind="Supply Test Infantry")
                     world = game(tile)
                     world.font = world.small_font = font
-                    world.nation_colors = {}
+                    world.country_colors = {}
                     queries.prepare_presentation_supply(world)
                     sidebar_info.prepare_unit_roster(world, tile)
                     _, battle, rows = world._unit_roster_cache[tile["id"]]

@@ -83,11 +83,11 @@ def validate_battle_choices(context, unit, stance, target):
     """Shared local-draft, tournament-host and real-time battle validation."""
     if stance not in (None, "RESERVE"):
         raise ValueError("Invalid combat stance.")
-    nations = world_for(context).nation_data
+    countries = world_for(context).nation_data
     # Volunteers command as their donor, but fight their host's enemies.
     if target is not None and (
-            not isinstance(target, str) or target not in nations
-            or not queries.are_at_war(queries.get_unit_combat_owner(unit), target, nations)):
+            not isinstance(target, str) or target not in countries
+            or not queries.are_at_war(queries.get_unit_combat_owner(unit), target, countries)):
         raise ValueError("Invalid battle lane target.")
 
 
@@ -227,7 +227,7 @@ def _in_combat(context, country_id, province, cache):
     key = (country_id, id(province))
     if cache is not None and key in cache:
         return cache[key]
-    result = queries.is_nation_in_combat_here(country_id, province, world_for(context).nation_data)
+    result = queries.is_country_in_combat_here(country_id, province, world_for(context).nation_data)
     if cache is not None:
         cache[key] = result
     return result

@@ -380,7 +380,7 @@ def build_save_payload(parsed, base_map_dir=None):
         raise GD4TranslationError("the bundled GD5 GD4 base map is unavailable") from error
 
     # The bundled map can reference unused catalog countries with empty
-    # records. Restore their colors/defaults before GD4 assigns those nations
+    # records. Restore their colors/defaults before GD4 assigns those countries
     # land or uses them as templates for custom imported countries.
     queries.merge_country_templates(base_meta["nation_data"])
 

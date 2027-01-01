@@ -226,7 +226,7 @@ def normalize_armies(nation_data, map_data):
     live_by_commander = army_unit_ids_by_commander(map_data, nation_data, include_held=True)
     for country_id, country in (nation_data or {}).items():
         if (country_id in ("GLOBAL_EVENTS", "FACTION_WAR_MAPS")
-                or country_id in c.UNPLAYABLE_NATIONS or not isinstance(country, dict)):
+                or country_id in c.UNPLAYABLE_COUNTRIES or not isinstance(country, dict)):
             continue
         raw_armies = country.get("armies", [])
         if not isinstance(raw_armies, list):
@@ -424,7 +424,7 @@ def update_army_presentation(country_id, army_id, name, symbol, symbol_color, sy
 
     Membership remains untouched.  This is the one mutation path used by the
     map UI, while multiplayer validates the same schema before it reaches a
-    canonical nation record.
+    canonical country record.
     """
     if army_id == c.UNASSIGNED_ARMY_ID:
         return None

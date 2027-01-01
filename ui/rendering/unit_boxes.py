@@ -129,7 +129,7 @@ def cache_box(key, build):
     return box
 
 
-#: The border + colorized symbol art for one (unit type, nation color,
+#: The border + colorized symbol art for one (unit type, country color,
 #: inverted) combination, before the per-turn unit count is drawn on top.
 #: Unlike UNIT_BOXES this key excludes `count` and `size` -- a stack's count
 #: changes almost every turn on an active front, which used to invalidate the
@@ -182,14 +182,14 @@ def _get_box_template(symbol_name, border_color, inverted, owner=None, counted=T
 
 
 def unit_box(symbol_name, border_color, count, inverted, size, owner=None):
-    """One nation's box: its color, the unit it leads with, and how many.
+    """One country's box: its color, the unit it leads with, and how many.
 
     A `count` of None draws a narrower box without a number, for a single unit.
 
     Drawn at UNIT_BOX_WIDTH x UNIT_BOX_HEIGHT and supersampled down to `size`,
     which is what keeps it crisp at any zoom. `inverted` is the tactical-mode
     player's own division, drawn black on white so they can find themselves.
-    `owner` is the stack's nation id, so a style with nation-specific art
+    `owner` is the stack's country id, so a style with country-specific art
     (see symbol_loader.py) draws the right one.
     """
     def build():

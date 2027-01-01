@@ -161,8 +161,8 @@ def build_gallery_rows(style, country=None, level_display="default", show_all_ar
     unrestricted art -- the same view every country without its own
     dedicated pictures gets. Two countries can produce different cell counts
     for the same family: a family collapses to as many cells as it has
-    distinct pictures *for that country*, so a family with nation-specific
-    eras only gains extra cells for the nations that have them.
+    distinct pictures *for that country*, so a family with country-specific
+    eras only gains extra cells for the countries that have them.
 
     A non-classic style only lists what it actually draws differently: a run
     that resolves all the way through to classic (nothing in `style` covers

@@ -1,7 +1,7 @@
 """Covers leverage -- who is winning, as a number.
 
 There was no such thing before: will_ai_accept_peace flipped on
-ai_thinks_it_can_win, a judgement about future prospects, so a nation sitting on
+ai_thinks_it_can_win, a judgement about future prospects, so a country sitting on
 half its enemy's territory had exactly as much claim at the table as one that
 had taken nothing.
 

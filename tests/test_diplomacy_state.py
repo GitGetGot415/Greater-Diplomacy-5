@@ -1,9 +1,9 @@
-"""Covers the small shared edits to a nation's diplomatic bookkeeping.
+"""Covers the small shared edits to a country's diplomatic bookkeeping.
 
 Each of these was written out three or four times across the diplomatic
 agreement actions with a different guard style, and
 the odd one out was always the one that could raise. The cases here are the
-ones that used to differ between copies: a nation that has never been given the
+ones that used to differ between copies: a country that has never been given the
 key at all, and a list that is already in the state being asked for.
 """
 
@@ -23,7 +23,7 @@ class WarListTests(unittest.TestCase):
 
     def test_link_war_survives_a_nation_with_no_war_list(self):
         """join_faction_wars indexed nation_data directly here and raised
-        KeyError for a nation that had never been to war."""
+        KeyError for a country that had never been to war."""
         data = {"A": {"at_war_with": []}}
         war_actions.link_war(data, "A", "Newcomer")
         self.assertEqual(data["Newcomer"]["at_war_with"], ["A"])
@@ -217,11 +217,11 @@ class MeetingEngagementTests(unittest.TestCase):
                                     "order": {"type": "MOVE", "path": [1]}}]},
         }
 
-    def nations(self):
+    def countries(self):
         return {"A": {"at_war_with": ["B"]}, "B": {"at_war_with": ["A"]}}
 
     def test_a_head_on_swap_is_found_once(self):
-        pairs = combat_rules.find_meeting_pairs(self.board(), self.nations())
+        pairs = combat_rules.find_meeting_pairs(self.board(), self.countries())
         self.assertEqual(pairs, [(1, 2)])
 
     def test_nations_not_at_war_just_pass_each_other(self):
@@ -231,7 +231,7 @@ class MeetingEngagementTests(unittest.TestCase):
     def test_a_unit_that_is_not_moving_starts_nothing(self):
         board = self.board()
         board[2]["units"][0]["order"] = {"type": "BOMBARD", "target_id": 1}
-        self.assertEqual(combat_rules.find_meeting_pairs(board, self.nations()), [])
+        self.assertEqual(combat_rules.find_meeting_pairs(board, self.countries()), [])
 
     def test_the_sides_are_the_units_actually_crossing(self):
         board = self.board()
@@ -244,11 +244,11 @@ class MeetingEngagementTests(unittest.TestCase):
     def test_hotseat_hides_moves_the_viewer_did_not_order(self):
         """visible_to is why a prediction can be narrower than the resolution:
         the player must not be shown an enemy's orders."""
-        pairs = combat_rules.find_meeting_pairs(self.board(), self.nations(), visible_to={"A"})
+        pairs = combat_rules.find_meeting_pairs(self.board(), self.countries(), visible_to={"A"})
         self.assertEqual(pairs, [])
 
     def test_the_resolver_sees_everything(self):
-        pairs = combat_rules.find_meeting_pairs(self.board(), self.nations(), visible_to=None)
+        pairs = combat_rules.find_meeting_pairs(self.board(), self.countries(), visible_to=None)
         self.assertEqual(pairs, [(1, 2)])
 
     def test_sides_respect_visibility_too(self):

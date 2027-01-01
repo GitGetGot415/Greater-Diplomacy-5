@@ -38,7 +38,7 @@ class UnitViewFilterTests(unittest.TestCase):
         self.game = map_double(
             map_data={"one": self.province}, _presentation_cache_revision=0,
             unit_view_filter="ALL", player_country="A",
-            nation_data={"A": {"armies": []}}, nation_colors={"A": (50, 100, 150)},
+            nation_data={"A": {"armies": []}}, country_colors={"A": (50, 100, 150)},
             camera=SimpleNamespace(zoom=4, tilt_factor=1),
             tactical_mode=False, player_unit=None, hovered_unit_stack=None,
             unit_hover_hitboxes=[], unit_stack_hitboxes=[], unit_selection_drag=None,
@@ -597,7 +597,7 @@ class UnitViewControlTests(unittest.TestCase):
     def setUpClass(cls):
         app_harness.boot()
         cls.game = Map(load_path=app_harness.SCENARIO_PATH, is_scenario=True)
-        cls.game.session.player_country = sorted(queries.get_living_nations(cls.game.world.map_data))[0]
+        cls.game.session.player_country = sorted(queries.get_living_countries(cls.game.world.map_data))[0]
         cls.game.session.selection_mode = False
 
     def setUp(self):

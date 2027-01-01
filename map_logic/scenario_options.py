@@ -136,7 +136,7 @@ def _is_puppet(world, actor, country=None):
 
 
 def _borders(world, actor, target):
-    return target in queries.get_neighboring_nations(actor, world.map_data, world.id_to_province)
+    return target in queries.get_neighboring_countries(actor, world.map_data, world.id_to_province)
 
 
 def _owns_core_of(world, actor, target):
@@ -284,7 +284,7 @@ def _transfer_province(context, country_id, province, country):
 
 def _give_province(context, country_id, province, country, must_control):
     world = context.world
-    if country not in queries.get_living_nations(world.map_data):
+    if country not in queries.get_living_countries(world.map_data):
         return "The recipient no longer owns territory."
     return ownership.transfer_scenario_province(context, world.id_to_province.get(province), country,
                                                 required_controller=country_id if must_control else None)
@@ -313,7 +313,7 @@ def _remove_resources(context, country_id, resource, quantity, percentage=False)
 
 def _send_diplomacy(context, actor, request, country, message):
     world = context.world
-    if country == actor or country not in queries.get_politically_active_nations(world.map_data, world.nation_data):
+    if country == actor or country not in queries.get_politically_active_countries(world.map_data, world.nation_data):
         return "Select another active country."
     if request == "WAR_DECLARATION":
         country = authored_war_target(actor, country, world.nation_data)
@@ -359,7 +359,7 @@ def _transfer_puppet(context, actor, country, new_master):
     world = context.world
     if world.nation_data.get(country, {}).get("master") != actor:
         return NOT_A_PUPPET
-    if new_master not in queries.get_living_nations(world.map_data):
+    if new_master not in queries.get_living_countries(world.map_data):
         return "The new master no longer exists."
     transferred = puppet_actions.finalize_puppet_transfer(world.map_data, world.nation_data, actor, country, new_master)
     return "" if transferred else "That country cannot be the new master."
@@ -372,7 +372,7 @@ def _add_units(context, actor, province, country, unit_type, quantity, must_cont
         return "Province is unavailable."
     if must_control and tile.get("owner") != actor:
         return "Province is no longer owned by this country."
-    if country not in queries.get_politically_active_nations(world.map_data, world.nation_data):
+    if country not in queries.get_politically_active_countries(world.map_data, world.nation_data):
         return "The new unit owner is unavailable."
     try:
         unit_actions.place_units(context, tile, country, unit_type, quantity)
@@ -386,7 +386,7 @@ def _edit_tile_units(context, _actor, province, source_country, unit_type, quant
     tile = world.id_to_province.get(province)
     if tile is None:
         return "Province is unavailable."
-    if country is not None and country not in queries.get_politically_active_nations(world.map_data, world.nation_data):
+    if country is not None and country not in queries.get_politically_active_countries(world.map_data, world.nation_data):
         return "The new unit owner is unavailable."
     units = tile.get("units", [])
     selected = [unit for unit in units if (source_country is None or unit.get("owner") == source_country)
@@ -441,8 +441,8 @@ def _set_country_text(context, country, field, value):
 
 def _edit_color(context, country, color):
     context.world.nation_data[country]["color"] = list(color)
-    if hasattr(context, "nation_colors"):
-        context.nation_colors[country] = tuple(color)
+    if hasattr(context, "country_colors"):
+        context.country_colors[country] = tuple(color)
     context.centers_need_update = True
     return ""
 
@@ -633,7 +633,7 @@ def condition_met(source, country, rule, parameters, *, negate=False, living=Non
     `living` has the countries that own land, when the caller already knows them.
     """
     if rule.living_fields:
-        living = queries.get_living_nations(source.map_data) if living is None else living
+        living = queries.get_living_countries(source.map_data) if living is None else living
         if not living.issuperset(_named_countries(country, parameters, rule.living_fields)):
             return False
     if "every" in rule.fields:

@@ -62,7 +62,7 @@ class MapMenuControlTests(app_harness.MapTestCase):
         only place it needs to be reachable from. That is true of *making* a
         claim and false of reading the map: who is building a case against whom
         is information about the whole world, and the war screen only ever shows
-        one nation's worth of it. Both ways in exist now.
+        one country's worth of it. Both ways in exist now.
         """
         elements = self.visible_controls(is_editor=False)
         self.assertIn(self.map.btn_gp_claims, elements,

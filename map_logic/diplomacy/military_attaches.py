@@ -12,9 +12,9 @@ PENDING_REVOKE_KEY = "pending_military_attache_revocations"
 
 def shared_view(country, nation_data, hosts=()):
     """Countries whose view ``country`` shares: its friendly countries, and those of each attaché host in ``hosts``."""
-    view = queries.get_all_friendly_nations(country, nation_data)
+    view = queries.get_all_friendly_countries(country, nation_data)
     for host in hosts:
-        view.update(queries.get_all_friendly_nations(host, nation_data))
+        view.update(queries.get_all_friendly_countries(host, nation_data))
     return view
 
 
@@ -35,7 +35,7 @@ def is_eligible(sender, host, nation_data):
 
 def hosts_for(sender, nation_data):
     """Active attaché hosts for ``sender``; malformed old state is ignored."""
-    return [host for host in queries.nation_list_entries(nation_data, sender, "military_attaches")
+    return [host for host in queries.country_list_entries(nation_data, sender, "military_attaches")
             if is_eligible(sender, host, nation_data)[0]]
 
 
@@ -121,13 +121,13 @@ def send(sender, host, nation_data):
     """Record an accepted attaché request, returning ``(changed, reason)``."""
     legal, reason = can_send(sender, host, nation_data)
     if legal:
-        queries.add_nation_list_entry(nation_data, sender, "military_attaches", host)
+        queries.add_country_list_entry(nation_data, sender, "military_attaches", host)
     return legal, reason
 
 
 def withdraw(sender, host, nation_data):
     """Recall an attaché, returning whether there was one to recall."""
-    return queries.remove_nation_list_entry(nation_data, sender, "military_attaches", host)
+    return queries.remove_country_list_entry(nation_data, sender, "military_attaches", host)
 
 
 def revoke_by_host(host, sender, nation_data):

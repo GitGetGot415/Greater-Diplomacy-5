@@ -10,9 +10,9 @@ from map_logic.ai import ai_construction
 
 def randomize_all_provinces(context, settings):
     world_state = world_for(context)
-    playable_nations = [name for name in world_state.nation_data if queries.is_playable(name, world_state.nation_data)]
+    playable_countries = [name for name in world_state.nation_data if queries.is_playable(name, world_state.nation_data)]
     land_provinces = [p for p in world_state.map_data.values() if not queries.is_water_province(p)]
-    if not land_provinces or not playable_nations: return
+    if not land_provinces or not playable_countries: return
 
     # Wipe existing map data clean
     for prov in land_provinces:
@@ -21,28 +21,28 @@ def randomize_all_provinces(context, settings):
     provinces = _large_landmasses(world_state, land_provinces, settings.get("island_filter_size", c.RANDOM_SCENARIO_DEFAULT_ISLAND_FILTER))
     if not provinces: return
 
-    random.shuffle(playable_nations)
-    nations = playable_nations[:min(settings["countries"], len(provinces))]
-    _assign_land(world_state, provinces, nations, expand=not settings.get("single_tile_start", c.RANDOM_SCENARIO_SINGLE_TILE_START))
-    _add_bordering_cores(world_state, provinces, nations)
+    random.shuffle(playable_countries)
+    countries = playable_countries[:min(settings["countries"], len(provinces))]
+    _assign_land(world_state, provinces, countries, expand=not settings.get("single_tile_start", c.RANDOM_SCENARIO_SINGLE_TILE_START))
+    _add_bordering_cores(world_state, provinces, countries)
 
     # Every country starts with the technology of the start year.
     research = queries.get_time_appropriate_research(settings["year"], context=context)
-    for nation in nations:
-        world_state.nation_data[nation]["research"] = research.copy()
+    for country in countries:
+        world_state.nation_data[country]["research"] = research.copy()
 
     buildings = _StartingBuildings(context, research)
     buildings.scatter(provinces, settings.get("resource_chance", c.RANDOM_SCENARIO_DEFAULT_RESOURCE_CHANCE))
-    owned = {nation: [p for p in provinces if p["owner"] == nation] for nation in nations}
-    for nation in nations:
-        if owned[nation]:
-            buildings.guarantee_minimum(owned[nation])
+    owned = {country: [p for p in provinces if p["owner"] == country] for country in countries}
+    for country in countries:
+        if owned[country]:
+            buildings.guarantee_minimum(owned[country])
 
     if c.RANDOM_SCENARIO_SPAWN_UNITS:
         economies = queries.calculate_all_economies(world_state.map_data, world_state.nation_data, context=context)
-        for nation in nations:
-            if owned[nation] and economies.get(nation):
-                _spawn_army(context, nation, owned[nation], economies[nation]["total_inc"], buildings)
+        for country in countries:
+            if owned[country] and economies.get(country):
+                _spawn_army(context, country, owned[country], economies[country]["total_inc"], buildings)
 
     context.show_feedback(f"Randomized {settings['countries']} countries for {settings['year']}.")
 
@@ -62,48 +62,48 @@ def _large_landmasses(world_state, land_provinces, minimum_size):
     return kept
 
 
-def _assign_land(world_state, provinces, nations, *, expand):
+def _assign_land(world_state, provinces, countries, *, expand):
     """Give each country one random province. With `expand`, the countries then grow in turns until no land is left."""
     unassigned = set(p["id"] for p in provinces)
-    frontiers = {nation: [] for nation in nations}
+    frontiers = {country: [] for country in countries}
 
-    def claim(nation, tile):
+    def claim(country, tile):
         province = world_state.id_to_province[tile]
-        province["owner"] = nation
-        province["cores"] = [nation]
+        province["owner"] = country
+        province["cores"] = [country]
         unassigned.remove(tile)
-        frontiers[nation].extend(neighbor for neighbor in province.get("neighbors", []) if neighbor in unassigned)
+        frontiers[country].extend(neighbor for neighbor in province.get("neighbors", []) if neighbor in unassigned)
 
-    for nation in nations:
-        claim(nation, random.choice(list(unassigned)))
+    for country in countries:
+        claim(country, random.choice(list(unassigned)))
 
     while expand and unassigned:
         expanded = False
-        for nation in nations:
-            frontiers[nation] = frontier = [tile for tile in frontiers[nation] if tile in unassigned]
+        for country in countries:
+            frontiers[country] = frontier = [tile for tile in frontiers[country] if tile in unassigned]
             if frontier:
-                claim(nation, frontier.pop(random.randint(0, len(frontier) - 1)))
+                claim(country, frontier.pop(random.randint(0, len(frontier) - 1)))
                 expanded = True
 
         # No country can walk to the land that is left.
         if not expanded:
             tile = random.choice(list(unassigned))
-            claim(random.choice(nations), tile)
+            claim(random.choice(countries), tile)
 
 
-def _add_bordering_cores(world_state, provinces, nations):
+def _add_bordering_cores(world_state, provinces, countries):
     """Each country also gets cores on the foreign and unclaimed land next to it."""
-    for nation in nations:
-        for prov in [p for p in provinces if p.get("owner") == nation]:
-            for neighbor in _foreign_land_neighbors(world_state, prov, nation):
-                if nation not in neighbor.setdefault("cores", []):
-                    neighbor["cores"].append(nation)
+    for country in countries:
+        for prov in [p for p in provinces if p.get("owner") == country]:
+            for neighbor in _foreign_land_neighbors(world_state, prov, country):
+                if country not in neighbor.setdefault("cores", []):
+                    neighbor["cores"].append(country)
 
 
-def _foreign_land_neighbors(world_state, province, nation):
+def _foreign_land_neighbors(world_state, province, country):
     for tile in province.get("neighbors", []):
         neighbor = world_state.id_to_province.get(tile)
-        if neighbor and neighbor.get("owner") != nation and not queries.is_water_province(neighbor):
+        if neighbor and neighbor.get("owner") != country and not queries.is_water_province(neighbor):
             yield neighbor
 
 
@@ -150,12 +150,12 @@ class _StartingBuildings:
                 prov["buildings"] = queries.buildings_after_adding(prov["buildings"], choices[-1], self.library)
 
 
-def _choose_army(context, nation, income, navy_target):
+def _choose_army(context, country, income, navy_target):
     """Returns (unit names that the country can sustain, number of ships)."""
-    nations = world_for(context).nation_data
+    countries = world_for(context).nation_data
     library = queries.get_unit_library(context)
-    research = nations[nation].get("research", {})
-    infantry = queries.get_highest_infantry(nations[nation], queries.get_tech_tree(context), library, context=context)
+    research = countries[country].get("research", {})
+    infantry = queries.get_highest_infantry(countries[country], queries.get_tech_tree(context), library, context=context)
     tank = queries.get_best_offensive_unit(research, library, context=context)
     ship = queries.get_best_naval_unit(research, library, context=context)
     infantry_per_tank = max(1, int(income["manpower"] / max(1.0, income["materials"]) * c.RANDOM_SCENARIO_INFANTRY_PER_TANK))
@@ -196,16 +196,16 @@ def _choose_army(context, nation, income, navy_target):
     return army, counts["ship"]
 
 
-def _spawn_army(context, nation, owned_provs, income, buildings):
+def _spawn_army(context, country, owned_provs, income, buildings):
     """Buy one country's army within its upkeep limits and spread it over the borders."""
     world_state = world_for(context)
     library = queries.get_unit_library(context)
-    borders = [prov for prov in owned_provs if any(_foreign_land_neighbors(world_state, prov, nation))]
+    borders = [prov for prov in owned_provs if any(_foreign_land_neighbors(world_state, prov, country))]
     coasts = [prov for prov in owned_provs
               if prov.get("is_coastal", False) and queries.borders_ocean(prov, world_state.id_to_province)]
 
     # The starting fleet uses the rule-based AI's warship target for this coastline.
-    army, ship_count = _choose_army(context, nation, income, ai_construction.naval_need(len(borders), len(coasts)))
+    army, ship_count = _choose_army(context, country, income, ai_construction.naval_need(len(borders), len(coasts)))
 
     # Ships need a factory on a coast.
     if ship_count > 0 and coasts and buildings.factories and not any(queries.has_basic_factory(p) for p in coasts):
@@ -223,4 +223,4 @@ def _spawn_army(context, nation, owned_provs, income, buildings):
         if sites:
             province = sites[placed[is_naval] % len(sites)]
             placed[is_naval] += 1
-            province.setdefault("units", []).append(queries.create_unit_dict(name, nation, library, world_state.nation_data))
+            province.setdefault("units", []).append(queries.create_unit_dict(name, country, library, world_state.nation_data))

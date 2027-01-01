@@ -178,11 +178,11 @@ class LevelRequirementTests(unittest.TestCase):
         with ExitStack() as stack:
             for name, result in (("get_tech_tree", tree), ("get_unit_library", {}),
                                  ("get_building_library", {}), ("calculate_all_economies", {}),
-                                 ("get_active_ai_nations", ["A"])):
+                                 ("get_active_ai_countries", ["A"])):
                 stack.enter_context(patch.object(queries, name, return_value=result))
             game.world.map_data = {}
             stack.enter_context(patch.object(ai_research.ai_world, "for_screen", return_value=None))
-            stack.enter_context(patch.object(ai_research, "_rank_for_nation", side_effect=lambda available, *args, **kwargs: available))
+            stack.enter_context(patch.object(ai_research, "_rank_for_country", side_effect=lambda available, *args, **kwargs: available))
             ai_research.process_ai_research(game)
             self.assertEqual([project["tech_name"] for project in game.world.nation_data["A"]["research_queue"]], ["left"])
             game.world.nation_data["A"].update(research={"root": 2, "left": 1}, research_queue=[])
@@ -262,7 +262,7 @@ class EditorResearchTreeTests(app_harness.MapTestCase):
         self.enterContext(patch.object(self.map.session, "tactical_mode", False))
         self.enterContext(patch.object(self.map.world, "nation_data", copy.deepcopy(self.map.world.nation_data)))
         self.enterContext(patch.object(self.map.world, "default_research", copy.deepcopy(self.map.world.default_research)))
-        self.country = next(iter(queries.get_living_nations(self.map.world.map_data)))
+        self.country = next(iter(queries.get_living_countries(self.map.world.map_data)))
         self.map.world.nation_data[self.country].update(research={}, research_queue=[], research_progress={})
         self.enterContext(patch.object(self.map, "show_feedback", Mock()))
         self.screen = Research_Screen()
@@ -416,7 +416,7 @@ class EditorResearchTreeTests(app_harness.MapTestCase):
                 surface = pygame.Surface(size)
                 with patch.object(queries, "walk_tech_requirements", side_effect=AssertionError("frame prerequisites")), \
                         patch.object(queries, "check_tech_requirements", side_effect=AssertionError("frame legality")), \
-                        patch.object(queries, "get_living_nations", side_effect=AssertionError("frame country scan")):
+                        patch.object(queries, "get_living_countries", side_effect=AssertionError("frame country scan")):
                     self.screen.update()
                     self.screen.draw(surface)
                 before = self.screen.timeline_scroll.value

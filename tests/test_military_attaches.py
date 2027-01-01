@@ -11,7 +11,7 @@ from map_logic.diplomacy.action_definitions import availability
 from tests.stub_map_screen import MapDouble, StubMapScreen
 
 
-def nation(**extra):
+def country(**extra):
     data = {"at_war_with": [], "faction": "", "master": "",
             "puppets": [], "military_access": [], "temp_modifiers": {},
             "pending_diplomacy": {}, "claims": []}
@@ -31,7 +31,7 @@ class MilitaryAttacheTests(unittest.TestCase):
         self.assertEqual(military_attaches.hosts_for("A", screen.world.nation_data), ["B"])
 
     def test_ai_accepts_an_attache_without_enemy_support(self):
-        data = {"A": nation(), "B": nation(), "C": nation()}
+        data = {"A": country(), "B": country(), "C": country()}
         data["B"]["at_war_with"] = ["C"]
         data["C"]["at_war_with"] = ["B"]
 
@@ -41,8 +41,8 @@ class MilitaryAttacheTests(unittest.TestCase):
         self.assertTrue(verdict.accepted)
 
     def test_ai_rejects_attache_sender_supporting_its_enemy_with_volunteers(self):
-        data = {"A": nation(), "B": nation(at_war_with=["C"]),
-                "C": nation(at_war_with=["B"])}
+        data = {"A": country(), "B": country(at_war_with=["C"]),
+                "C": country(at_war_with=["B"])}
         data["A"]["volunteer_missions"] = {"C": {"state": volunteers.DEPLOYED}}
 
         verdict = ai_evaluation.evaluate_verdict(
@@ -51,8 +51,8 @@ class MilitaryAttacheTests(unittest.TestCase):
         self.assertFalse(verdict.accepted)
 
     def test_ai_rejects_attache_sender_observing_its_enemy(self):
-        data = {"A": nation(military_attaches=["C"]), "B": nation(at_war_with=["C"]),
-                "C": nation(at_war_with=["B"])}
+        data = {"A": country(military_attaches=["C"]), "B": country(at_war_with=["C"]),
+                "C": country(at_war_with=["B"])}
 
         verdict = ai_evaluation.evaluate_verdict(
             data, {}, "B", "A", military_attaches.ACTION)
@@ -71,8 +71,8 @@ class MilitaryAttacheTests(unittest.TestCase):
         self.assertEqual(military_attaches.hosts_for("A", screen.world.nation_data), [])
 
     def test_ai_hosts_schedule_then_both_revoke_attachés_observing_opposite_sides(self):
-        data = {"A": nation(military_attaches=["B", "C"]),
-                "B": nation(at_war_with=["C"]), "C": nation(at_war_with=["B"])}
+        data = {"A": country(military_attaches=["B", "C"]),
+                "B": country(at_war_with=["C"]), "C": country(at_war_with=["B"])}
 
         scheduled = military_attaches.schedule_conflict_revocations_for_ai_hosts(data)
 
@@ -87,7 +87,7 @@ class MilitaryAttacheTests(unittest.TestCase):
         for label, key in (("faction", "ALLIED_CONFLICT_FACTION"), ("subject", "ALLIED_CONFLICT_SUBJECT"),
                            ("overlord", "ALLIED_CONFLICT_SUBJECT"), ("host side", "ALLIED_CONFLICT_HOST_SIDE")):
             screen = StubMapScreen(["A", "B", "C", "D"])
-            nations = screen.world.nation_data
+            countries = screen.world.nation_data
             screen.set_war("B", "C")
             if label == "faction":
                 screen.set_faction("Pact", "C", "A")
@@ -96,8 +96,8 @@ class MilitaryAttacheTests(unittest.TestCase):
                 screen.set_war("A", "D")
             else:
                 master, subject = ("A", "C") if label == "subject" else ("C", "A")
-                nations[master]["puppets"] = [subject]
-                nations[subject]["master"] = master
+                countries[master]["puppets"] = [subject]
+                countries[subject]["master"] = master
             with self.subTest(label=label):
                 yield screen, ai_prompts.AI_FALLBACK_RESPONSES[key]
 
@@ -118,54 +118,54 @@ class MilitaryAttacheTests(unittest.TestCase):
             self.assertEqual(military_attaches.hosts_for("A", screen.world.nation_data), [])
             self.assertTrue(any(reason in message for message in screen.inbound("A", "B")))
 
-    def game(self, *nations):
+    def game(self, *countries):
         """A game with fog where each country after A is at war with the last one."""
-        screen = StubMapScreen(list(nations), human_players=("A", "B"))
+        screen = StubMapScreen(list(countries), human_players=("A", "B"))
         screen.world.scenario_settings["fog_of_war"] = True
-        for host in nations[1:-1]:
-            screen.set_war(host, nations[-1])
+        for host in countries[1:-1]:
+            screen.set_war(host, countries[-1])
         return screen
 
     def shared_views(self):
         """Yield each way that A already sees what B sees."""
         for label in ("faction", "own puppet", "own master", "fellow puppet", "puppet of own puppet"):
             screen = self.game("A", "B", "M", "X")
-            nations, map_data = screen.world.nation_data, screen.world.map_data
+            countries, map_data = screen.world.nation_data, screen.world.map_data
             if label == "faction":
                 screen.set_faction("Pact", "A", "B")
             else:
                 links = {"own puppet": [("A", "B")], "own master": [("B", "A")], "fellow puppet": [("M", "A"), ("M", "B")],
                          "puppet of own puppet": [("A", "M"), ("M", "B")]}[label]
                 for master, puppet in links:
-                    puppet_actions.assign_puppet(map_data, nations, master, puppet)
+                    puppet_actions.assign_puppet(map_data, countries, master, puppet)
             with self.subTest(label=label):
                 yield screen
 
     def test_nobody_can_send_an_attache_that_shows_nothing_new(self):
         for screen in self.shared_views():
-            nations = screen.world.nation_data
-            self.assertTrue(queries.get_enemies("B", nations))
+            countries = screen.world.nation_data
+            self.assertTrue(queries.get_enemies("B", countries))
             before = queries.viewer_visible_provinces(screen.world, "A")
             self.assertLessEqual(queries.viewer_visible_provinces(screen.world, "B"), before)
 
             self.assertFalse(availability(screen, "A", "B", military_attaches.ACTION).allowed)
             screen.propose("A", "B", military_attaches.ACTION)
-            self.assertNotIn("B", nations["A"]["pending_diplomacy"])
-            self.assertFalse(military_attaches.ai_can_accept("A", "B", nations)[0])
-            self.assertFalse(military_attaches.send("A", "B", nations)[0])
+            self.assertNotIn("B", countries["A"]["pending_diplomacy"])
+            self.assertFalse(military_attaches.ai_can_accept("A", "B", countries)[0])
+            self.assertFalse(military_attaches.send("A", "B", countries)[0])
 
     def test_an_attache_ends_when_the_two_countries_start_to_share_their_view(self):
         for label in ("faction", "puppet"):
             with self.subTest(label=label):
                 screen = self.game("A", "B", "X")
-                nations, map_data = screen.world.nation_data, screen.world.map_data
-                self.assertTrue(military_attaches.send("A", "B", nations)[0])
+                countries, map_data = screen.world.nation_data, screen.world.map_data
+                self.assertTrue(military_attaches.send("A", "B", countries)[0])
                 if label == "faction":
                     screen.set_faction("Pact", "B")
-                    self.assertTrue(faction_actions.finalize_faction_join(map_data, nations, "B", "A"))
+                    self.assertTrue(faction_actions.finalize_faction_join(map_data, countries, "B", "A"))
                 else:
-                    self.assertTrue(puppet_actions.assign_puppet(map_data, nations, "B", "A"))
-                self.assertFalse(nations["A"].get("military_attaches"))
+                    self.assertTrue(puppet_actions.assign_puppet(map_data, countries, "B", "A"))
+                self.assertFalse(countries["A"].get("military_attaches"))
 
     def test_an_accepted_request_fails_after_the_countries_join_one_faction(self):
         screen = self.game("A", "B", "X")
@@ -176,21 +176,21 @@ class MilitaryAttacheTests(unittest.TestCase):
 
     def test_one_attache_covers_the_whole_side_of_its_host(self):
         screen = self.game("A", "B", "D", "E", "X")
-        nations = screen.world.nation_data
+        countries = screen.world.nation_data
         screen.set_faction("Pact", "B", "D")
-        self.assertTrue(military_attaches.send("A", "B", nations)[0])
+        self.assertTrue(military_attaches.send("A", "B", countries)[0])
         for host, allowed in (("B", False), ("D", False), ("E", True)):
             with self.subTest(host=host):
                 self.assertEqual(availability(screen, "A", host, military_attaches.ACTION).allowed, allowed)
 
     def test_two_attaches_stay_when_their_hosts_join_one_faction(self):
         screen = self.game("A", "B", "D", "X")
-        nations = screen.world.nation_data
+        countries = screen.world.nation_data
         for host in ("B", "D"):
-            self.assertTrue(military_attaches.send("A", host, nations)[0])
+            self.assertTrue(military_attaches.send("A", host, countries)[0])
         screen.set_faction("Pact", "B", "D")
-        self.assertEqual(military_attaches.reconcile(nations), [])
-        self.assertEqual(military_attaches.hosts_for("A", nations), ["B", "D"])
+        self.assertEqual(military_attaches.reconcile(countries), [])
+        self.assertEqual(military_attaches.hosts_for("A", countries), ["B", "D"])
 
     def test_no_attache_without_fog_of_war(self):
         screen = self.game("A", "B", "X")
@@ -200,8 +200,8 @@ class MilitaryAttacheTests(unittest.TestCase):
                 self.assertEqual(availability(screen, "A", "B", military_attaches.ACTION).allowed, fog)
 
     def test_simultaneous_opposite_side_requests_are_accepted_then_both_revoked(self):
-        data = {"A": nation(), "B": nation(at_war_with=["C"]),
-                "C": nation(at_war_with=["B"])}
+        data = {"A": country(), "B": country(at_war_with=["C"]),
+                "C": country(at_war_with=["B"])}
 
         self.assertTrue(military_attaches.ai_can_accept("A", "B", data)[0])
         self.assertTrue(military_attaches.ai_can_accept("A", "C", data)[0])
@@ -267,8 +267,8 @@ class MilitaryAttacheTests(unittest.TestCase):
             player_unit = None
 
         screen = VisionMap()
-        screen.world.nation_data = {"A": nation(), "B": nation(at_war_with=["C"]),
-                              "C": nation(at_war_with=["B"])}
+        screen.world.nation_data = {"A": country(), "B": country(at_war_with=["C"]),
+                              "C": country(at_war_with=["B"])}
         screen.world.map_data = {
             "one": {"id": 1, "owner": "A", "neighbors": [], "units": []},
             "two": {"id": 2, "owner": "C", "neighbors": [], "units": []},
@@ -285,16 +285,16 @@ class MilitaryAttacheTests(unittest.TestCase):
         self.assertIn(3, after)
 
     def test_attache_is_withdrawn_when_the_host_leaves_its_last_war(self):
-        data = {"A": nation(military_attaches=["B"]), "B": nation(at_war_with=["C"]),
-                "C": nation(at_war_with=["B"])}
+        data = {"A": country(military_attaches=["B"]), "B": country(at_war_with=["C"]),
+                "C": country(at_war_with=["B"])}
 
         war_actions.finalize_neutral(data, "B", "C")
 
         self.assertEqual(military_attaches.hosts_for("A", data), [])
 
     def test_attache_is_withdrawn_when_sender_and_host_go_to_war(self):
-        data = {"A": nation(military_attaches=["B"]), "B": nation(at_war_with=["C"]),
-                "C": nation(at_war_with=["B"])}
+        data = {"A": country(military_attaches=["B"]), "B": country(at_war_with=["C"]),
+                "C": country(at_war_with=["B"])}
 
         war_actions.finalize_war({}, data, "A", "B")
 

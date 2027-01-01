@@ -306,7 +306,7 @@ class RecoveryRuntimeTests(app_harness.AppTestCase):
             self.assertIn(cargo, target["units"])
             self.assertEqual(cargo["health"], health)
             self.assertTrue(queries.unit_is_air_drop_recovering(cargo))
-            self.assertFalse(queries.is_nation_in_combat_here("A", target, game.world.nation_data))
+            self.assertFalse(queries.is_country_in_combat_here("A", target, game.world.nation_data))
 
     def test_recovery_survives_actual_save_load_and_keeps_orders_read_only(self):
         from data.map import save_map

@@ -5,7 +5,7 @@ situation, so the same war produced the same line every time and nobody could
 add a variant without editing Python. data/json/ai_responses.json holds them
 instead, keyed the same way, with two things the dict could not express -- a key
 may carry several interchangeable lines, and a line may be conditioned on what
-is actually true between the two nations.
+is actually true between the two countries.
 
 The compatibility shim matters as much as the feature: forty-odd call sites
 index AI_FALLBACK_RESPONSES directly, most of them with no second party to
@@ -37,7 +37,7 @@ def lines_for(key):
     return out
 
 
-def nation(**over):
+def country(**over):
     base = {"at_war_with": [], "faction": "", "master": "",
             "puppets": [], "temp_modifiers": {}, "relations": {}}
     base.update(over)
@@ -108,7 +108,7 @@ class ResolveShapeTests(unittest.TestCase):
         ai_prompts.all_responses = lambda: {"K": entry}
         try:
             weak = ai_prompts.resolve("K", sender="Us", target="Them",
-                                      nation_data={"Us": nation(), "Them": nation()},
+                                      nation_data={"Us": country(), "Them": country()},
                                       map_data={"1": {"units": [{"owner": "Them",
                                                                 "type": "Militia I",
                                                                 "health": 9999}]}})
@@ -133,7 +133,7 @@ class ResolveShapeTests(unittest.TestCase):
 
 
 class ConditionTests(unittest.TestCase):
-    """Which group wins, given what is true between the two nations."""
+    """Which group wins, given what is true between the two countries."""
 
     ENTRY = [
         {"when": {"strength": "weaker"}, "lines": ["We are outmatched."]},
@@ -145,13 +145,13 @@ class ConditionTests(unittest.TestCase):
     def setUp(self):
         self.real = ai_prompts.all_responses
         ai_prompts.all_responses = lambda: {"K": self.ENTRY}
-        self.nation_data = {"Us": nation(), "Them": nation()}
+        self.nation_data = {"Us": country(), "Them": country()}
 
     def tearDown(self):
         ai_prompts.all_responses = self.real
 
     def World(self, mine, theirs):
-        """A real AIWorld with two nations' armies dialled in.
+        """A real AIWorld with two countries' armies dialled in.
 
         Deliberately not a stand-in with a strength() method on it -- the first
         cut of this called world.strength(), which AIWorld has never had (it is

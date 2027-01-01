@@ -644,9 +644,9 @@ class Production_Screen(map_input.MapViewKeys, Screen):
         # --- CUSTOM UNIT LOGIC ---
         # Lets a player build a specific researched tier (e.g. Medium Tank II) even
         # when a higher tier is researched and would otherwise be the only option shown.
-        owner_nation = self.target_province.get("owner")
+        owner_country = self.target_province.get("owner")
         research = self._owner_research()
-        p_data = self.map_screen.world.nation_data.get(owner_nation)
+        p_data = self.map_screen.world.nation_data.get(owner_country)
         owner_valid = p_data is not None
 
         custom_units = p_data.get("custom_production_units", []) if owner_valid else []
@@ -721,8 +721,8 @@ class Production_Screen(map_input.MapViewKeys, Screen):
             return
         if not self.map_screen: return
 
-        owner_nation = self.target_province.get("owner")
-        p_data = self.map_screen.world.nation_data.get(owner_nation)
+        owner_country = self.target_province.get("owner")
+        p_data = self.map_screen.world.nation_data.get(owner_country)
         if p_data is None: return
 
         player_research = p_data.get("research", {})
@@ -930,11 +930,11 @@ class Production_Screen(map_input.MapViewKeys, Screen):
         title_font = fonts.get("heading1")
 
         # Determine the name to display at the top of the production queue!
-        owner_nation = self.target_province.get("owner", "Unclaimed")
-        owner_name = self.map_screen.world.nation_data.get(owner_nation, {}).get("name", owner_nation)
+        owner_country = self.target_province.get("owner", "Unclaimed")
+        owner_name = self.map_screen.world.nation_data.get(owner_country, {}).get("name", owner_country)
         surface.blit(title_font.render(f"{owner_name} Production", True, c.COLOR_WHITE), HEADER_TITLE_POS)
 
-        resource_hud.draw_resource_bar(surface, self.map_screen, target_nation=owner_nation,
+        resource_hud.draw_resource_bar(surface, self.map_screen, target_country=owner_country,
                                        start_x=view_mode_buttons.RESOURCE_BAR_OFFSET_X)
 
         # Draw Queue (Returns hitbox rectangles for the event handler)

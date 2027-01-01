@@ -88,13 +88,13 @@ class PlayerAutomationTests(unittest.TestCase):
         server.world.nation_data.update({"A": copy.deepcopy(offline.world.nation_data["A"]),
                                    "B": {"automation": {"movement": True}}})
         driver = MapRealtimeDriver(server)
-        original_roster = queries.get_active_ai_nations
+        original_roster = queries.get_active_ai_countries
         passes = Mock()
 
         def check_turn(context, *, countries):
             self.assertEqual(context.world.time_manager.total_turns, 1)
             self.assertEqual(countries, [context.session.player_country])
-            self.assertIs(queries.get_active_ai_nations, original_roster)
+            self.assertIs(queries.get_active_ai_countries, original_roster)
 
         def check_snapshot_turn(context, *, countries):
             check_turn(context, countries=countries)
@@ -179,8 +179,8 @@ class RuntimeOwnerTests(unittest.TestCase):
         queries.set_country_faction(first.world.nation_data, "A", "Fixture Pact")
         queries.set_country_faction(first.world.nation_data, "B", "Fixture Pact")
         with queries.diplomacy_snapshot():
-            self.assertIn("B", queries.friendly_nations_view("A", first.world.nation_data))
-            self.assertNotIn("B", queries.friendly_nations_view("A", second.world.nation_data))
+            self.assertIn("B", queries.friendly_countries_view("A", first.world.nation_data))
+            self.assertNotIn("B", queries.friendly_countries_view("A", second.world.nation_data))
 
 
 class FactionOwnerTests(unittest.TestCase):
@@ -213,12 +213,12 @@ class FactionOwnerTests(unittest.TestCase):
         self.assertEqual(random.getstate(), before_random)
 
     def test_legacy_conversion_is_reproducible_and_keeps_country_border_history_separate(self):
-        nations = {"A": {"faction": "Pact", "is_faction_leader": True},
-                   "B": {"faction": "Pact"}, "FACTION_WAR_MAPS": {"Pact": {"1": "A"}},
-                   "WAR_PRE_MAPS": {"A": {"2": "A"}}}
-        self.assertEqual(faction_records.canonical_records(nations), faction_records.canonical_records(copy.deepcopy(nations)))
-        context = BackendState(WorldState(nation_data=nations))
-        self.assertIn("faction", nations["A"])
+        countries = {"A": {"faction": "Pact", "is_faction_leader": True},
+                     "B": {"faction": "Pact"}, "FACTION_WAR_MAPS": {"Pact": {"1": "A"}},
+                     "WAR_PRE_MAPS": {"A": {"2": "A"}}}
+        self.assertEqual(faction_records.canonical_records(countries), faction_records.canonical_records(copy.deepcopy(countries)))
+        context = BackendState(WorldState(nation_data=countries))
+        self.assertIn("faction", countries["A"])
         self.assertNotIn("faction", context.world.nation_data["A"])
         self.assertNotIn("FACTION_WAR_MAPS", context.world.nation_data)
         identity = queries.get_country_faction_id(context, "A")
@@ -230,7 +230,7 @@ class FactionOwnerTests(unittest.TestCase):
 
     def test_construction_converts_legacy_factions_before_country_iteration(self):
         world = WorldState(nation_data={"A": {"faction": "Pact"}, "FACTION_WAR_MAPS": {"Pact": {"1": "A"}}})
-        self.assertEqual(queries.get_politically_active_nations({}, world.nation_data), {"A"})
+        self.assertEqual(queries.get_politically_active_countries({}, world.nation_data), {"A"})
         self.assertEqual(faction_records.pre_war_map(world.nation_data, "Pact"), {"1": "A"})
 
     def test_explicit_empty_factions_take_precedence_over_old_fields(self):
@@ -371,10 +371,10 @@ class SharedActionTests(unittest.TestCase):
 
         for context in (local, realtime, tournament):
             with self.subTest(context=context):
-                nations = context.world.nation_data
+                countries = context.world.nation_data
                 repaired = context.world.map_data[1]["units"][0]
-                self.assertEqual(nations["A"]["materials"], 80)
-                self.assertEqual(nations["B"]["materials"], 100)
+                self.assertEqual(countries["A"]["materials"], 80)
+                self.assertEqual(countries["B"]["materials"], 100)
                 self.assertEqual(repaired["custom_name"], "First Division")
                 self.assertEqual(repaired["order"]["type"], "REPAIR")
                 movement_processor.process_unit_maintenance_orders(context)

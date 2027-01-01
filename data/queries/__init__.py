@@ -9,10 +9,10 @@ The submodules are layered. A module imports only from modules earlier in this l
     content         Cached game content and settings: JSON cache, libraries, scenario flags, settings, keybinds, music choices, and historical leader timelines.
     geometry        Province geometry and map/screen coordinate helpers.
     diplomacy       Diplomatic status: wars, military access, truces, and pending message state.
-    factions        Faction and alliance membership, leadership, friendly-nation lookups, and pre-war snapshots.
+    factions        Faction and alliance membership, leadership, friendly-country lookups, and pre-war snapshots.
     countries       Which countries exist, who plays them, and what a viewer can see of them.
     unit_info       What a unit type is: names, groups, research requirements, tiers, and aircraft classification.
-    combat_state    Where combat is taking place and which units a nation can see.
+    combat_state    Where combat is taking place and which units a country can see.
     movement_access Whether a unit class may enter a tile, before path-finding.
     units           Unit instances: stats refresh, owner changes, health loss, bombardment, and view filters.
     air             Aircraft rules: missions, ranges, transport cargo, air drops, and ground-combat interaction.
@@ -24,7 +24,7 @@ The submodules are layered. A module imports only from modules earlier in this l
     strength        Military and economic strength, attacker ranking, and combat predictions.
     armies          Army groups, army symbols, defense-area orders, unit creation, and air-drop recovery.
     relations       Relation scores, temporary modifiers, reachability, and war goals.
-    nation_summary  Per-country summaries and shared-economy views.
+    country_summary  Per-country summaries and shared-economy views.
     saves           Save-dictionary builders and country-record compaction.
     images          Flag and portrait image encoding, decoding, and caching.
     files           ZIP extraction, import folder names, music album folders, and country appearance helpers.
@@ -65,7 +65,7 @@ from data.queries.movement import *
 from data.queries.strength import *
 from data.queries.armies import *
 from data.queries.relations import *
-from data.queries.nation_summary import *
+from data.queries.country_summary import *
 from data.queries.saves import *
 from data.queries.images import *
 from data.queries.files import *

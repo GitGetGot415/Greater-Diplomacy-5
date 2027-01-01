@@ -149,7 +149,7 @@ def convert_save(save_meta, map_data):
     convert_scenario_settings(save_meta.get("scenario_settings"))
     rename = _unit_renamer()
     nation_data = container(save_meta, "nation_data", dict, "meta", repair=True)
-    _nations(nation_data, rename)
+    _countries(nation_data, rename)
     _focus_tree(save_meta.get("default_focus_tree"), rename)
     for key, province in list(map_data.items()):
         if not isinstance(province, dict):
@@ -190,7 +190,7 @@ def convert_history_turn(snapshot, map_data):
     expect(map_data, dict, "map_data")
     rename = _unit_renamer()
     nation_data = container(snapshot, "nation_data", dict, "history", repair=True)
-    _nations(nation_data, rename, "history.nation_data")
+    _countries(nation_data, rename, "history.nation_data")
     _focus_tree(snapshot.get("default_focus_tree"), rename)
     _province_overlays(snapshot, map_data, rename, "history")
     _convert_diplomatic_terms(nation_data)
@@ -394,7 +394,7 @@ def _recover_integrated_release_sources(nation_data, map_data, overlays):
         name = queries.get_country_display_name(country, nation_data)
         matches = []
         for source, footprint in footprints.items():
-            if source == master or source in legacy or source in c.UNPLAYABLE_NATIONS or footprint != footprints[country]:
+            if source == master or source in legacy or source in c.UNPLAYABLE_COUNTRIES or footprint != footprints[country]:
                 continue
             base = prefix + queries.get_country_display_name(source, nation_data, use_library=True)
             if name == base or (name.startswith(base + " ") and name[len(base) + 1:].isdigit()):
@@ -409,7 +409,7 @@ def clamp_saved_unit_levels(saved, map_data, unit_library):
     This is a load repair. It visits the same unit names as the conversion rules.
     """
     rename = partial(clamp_unit_level, unit_library=unit_library)
-    _nations(container(saved, "nation_data", dict, "meta", repair=True), rename)
+    _countries(container(saved, "nation_data", dict, "meta", repair=True), rename)
     _focus_tree(saved.get("default_focus_tree"), rename)
     for key, province in map_data.items():
         _province(province, province.get("terrain"), rename, f"map_data.{key}")
@@ -498,7 +498,7 @@ def _reverse_quality_axis(record, path, *, player_input=False):
         record[new] = converted
 
 
-def _nations(nation_data, rename, path="meta.nation_data"):
+def _countries(nation_data, rename, path="meta.nation_data"):
     for name, country in nation_data.items():
         # Pre-war border maps are keyed by faction name, not country fields.
         if name != "FACTION_WAR_MAPS":

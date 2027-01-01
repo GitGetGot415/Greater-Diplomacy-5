@@ -54,8 +54,8 @@ def shoreline_swap():
     Returns (screen, sea province, land province, convoy afloat, convoy ashore).
     """
     screen = StubBattleMap(terrain="forest")
-    screen.add_nation("United States of America", at_war_with=["Spain"])
-    screen.add_nation("Spain", at_war_with=["United States of America"])
+    screen.add_country("United States of America", at_war_with=["Spain"])
+    screen.add_country("Spain", at_war_with=["United States of America"])
 
     afloat = convoy("United States of America", path=[769])
     ashore = convoy("Spain", carrying="Infantry Type 1943", path=[620])
@@ -72,7 +72,7 @@ class ConvoyLandingRouteTests(unittest.TestCase):
     def isthmus(self, *, detour):
         """Sea 1 and sea 3 on the two sides of land 2, with an optional way around through sea 4 and sea 5."""
         screen = StubBattleMap(terrain="plains")
-        screen.add_nation("A")
+        screen.add_country("A")
         self.afloat = convoy("A")
         self.west = screen.add_province(1, "Ocean", units=[self.afloat], terrain="coastal_sea",
                                         neighbors=[2, 4] if detour else [2])
@@ -154,7 +154,7 @@ class BeachedUnitTests(unittest.TestCase):
 
     def test_a_land_unit_adrift_is_put_back_aboard_a_convoy(self):
         screen = StubBattleMap(terrain="forest")
-        screen.add_nation("United Kingdom")
+        screen.add_country("United Kingdom")
         gun = unit("United Kingdom", kind="Artillery VII", health=400, attack=480)
         gun["health"] = 200.0  # half strength, as the gun in province 620 was
         screen.add_province(620, "Ocean", units=[gun], terrain="coastal_sea")
@@ -171,7 +171,7 @@ class BeachedUnitTests(unittest.TestCase):
 
     def test_it_keeps_its_orders_so_a_landing_still_happens(self):
         screen = StubBattleMap(terrain="forest")
-        screen.add_nation("United States of America")
+        screen.add_country("United States of America")
         stranded = unit("United States of America", path=[769])
         screen.add_province(620, "Ocean", units=[stranded], terrain="coastal_sea",
                             neighbors=[769])
@@ -182,7 +182,7 @@ class BeachedUnitTests(unittest.TestCase):
 
     def test_a_warship_at_sea_is_left_alone(self):
         screen = StubBattleMap(terrain="forest")
-        screen.add_nation("United States of America")
+        screen.add_country("United States of America")
         ship = unit("United States of America", kind="Destroyer VIII", naval=True)
         screen.add_province(620, "Ocean", units=[ship], terrain="coastal_sea")
 
@@ -192,7 +192,7 @@ class BeachedUnitTests(unittest.TestCase):
 
     def test_an_army_on_dry_land_is_left_alone(self):
         screen = StubBattleMap(terrain="forest")
-        screen.add_nation("Spain")
+        screen.add_country("Spain")
         infantry = unit("Spain")
         screen.add_province(769, "Spain", units=[infantry])
 
@@ -206,8 +206,8 @@ class BombardmentFromWaterTests(unittest.TestCase):
 
     def barrage(self, gun_type, naval):
         screen = StubBattleMap(terrain="forest")
-        screen.add_nation("United Kingdom", at_war_with=["Spain"])
-        screen.add_nation("Spain", at_war_with=["United Kingdom"])
+        screen.add_country("United Kingdom", at_war_with=["Spain"])
+        screen.add_country("Spain", at_war_with=["United Kingdom"])
 
         gun = unit("United Kingdom", kind=gun_type, attack=480, naval=naval)
         gun["order"] = {"type": "BOMBARD", "target_id": 769}

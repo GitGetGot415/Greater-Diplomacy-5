@@ -3,44 +3,44 @@
 import data.constants as c
 from data.queries.geometry import is_water_province
 from data.queries.diplomacy import are_at_war, get_enemies, has_military_access
-from data.queries.factions import _DIPLO_LOCAL, friendly_nations_view
+from data.queries.factions import _DIPLO_LOCAL, friendly_countries_view
 from data import queries
 
 
-def can_use_passage(moving_nation, target_owner, nation_data):
+def can_use_passage(moving_country, target_owner, nation_data):
     """Check peaceful passage from direct grants, friendly territory, or a master's rights."""
     checked = set()
-    while moving_nation and moving_nation not in checked:
-        if are_at_war(moving_nation, target_owner, nation_data):
+    while moving_country and moving_country not in checked:
+        if are_at_war(moving_country, target_owner, nation_data):
             return False
-        if has_military_access(moving_nation, target_owner, nation_data) or target_owner in friendly_nations_view(moving_nation, nation_data):
+        if has_military_access(moving_country, target_owner, nation_data) or target_owner in friendly_countries_view(moving_country, nation_data):
             return True
-        checked.add(moving_nation)
-        master = nation_data.get(moving_nation, {}).get("master")
-        moving_nation = master if master in nation_data else None
+        checked.add(moving_country)
+        master = nation_data.get(moving_country, {}).get("master")
+        moving_country = master if master in nation_data else None
     return False
 
 
-def passage_owners(moving_nation, nation_data, grantors):
-    """Every country that can_use_passage lets `moving_nation` cross, found in one pass.
+def passage_owners(moving_country, nation_data, grantors):
+    """Every country that can_use_passage lets `moving_country` cross, found in one pass.
 
     `grantors` is {country: the countries that grant it military access}.
     """
     owners = set()
     hostile = set()
     checked = set()
-    while moving_nation and moving_nation not in checked:
-        hostile.update(get_enemies(moving_nation, nation_data))
-        owners.update(friendly_nations_view(moving_nation, nation_data) - hostile, grantors.get(moving_nation, set()) - hostile)
-        checked.add(moving_nation)
-        master = nation_data.get(moving_nation, {}).get("master")
-        moving_nation = master if master in nation_data else None
+    while moving_country and moving_country not in checked:
+        hostile.update(get_enemies(moving_country, nation_data))
+        owners.update(friendly_countries_view(moving_country, nation_data) - hostile, grantors.get(moving_country, set()) - hostile)
+        checked.add(moving_country)
+        master = nation_data.get(moving_country, {}).get("master")
+        moving_country = master if master in nation_data else None
     return owners
 
 
-def needs_military_access_request(moving_nation, target_owner, nation_data):
+def needs_military_access_request(moving_country, target_owner, nation_data):
     """Skip requests for passage the moving country can already use."""
-    return not can_use_passage(moving_nation, target_owner, nation_data)
+    return not can_use_passage(moving_country, target_owner, nation_data)
 
 
 def can_convoy_enter(current_province, target_province):
@@ -54,7 +54,7 @@ def can_convoy_enter(current_province, target_province):
     return True
 
 
-def has_surprise_attack_entry(moving_nation, target_owner, nation_data):
+def has_surprise_attack_entry(moving_country, target_owner, nation_data):
     """True when a queued war declaration lets units pre-position inside the target.
 
     Only applies while the surprise_attack scenario flag is on. Covers both the
@@ -66,34 +66,34 @@ def has_surprise_attack_entry(moving_nation, target_owner, nation_data):
 
     # Local import: avoids a circular import with map_logic.diplomacy.diplomacy_messages.
     from map_logic.diplomacy import diplomacy_messages
-    if diplomacy_messages.get_pending_action(nation_data, moving_nation, target_owner) == "WAR_DECLARATION":
+    if diplomacy_messages.get_pending_action(nation_data, moving_country, target_owner) == "WAR_DECLARATION":
         return True
 
-    queued = nation_data.get(moving_nation, {}).get("queued_ai_actions", [])
+    queued = nation_data.get(moving_country, {}).get("queued_ai_actions", [])
     return any(q.get("target") == target_owner and q.get("action") == "WAR_DECLARATION" for q in queued)
 
 
-def _resolve_owned_tile_entry(moving_nation, target_owner, nation_data):
-    return (can_use_passage(moving_nation, target_owner, nation_data)
-            or has_surprise_attack_entry(moving_nation, target_owner, nation_data))
+def _resolve_owned_tile_entry(moving_country, target_owner, nation_data):
+    return (can_use_passage(moving_country, target_owner, nation_data)
+            or has_surprise_attack_entry(moving_country, target_owner, nation_data))
 
 
-def _can_enter_owned_tile(moving_nation, target_owner, nation_data):
+def _can_enter_owned_tile(moving_country, target_owner, nation_data):
     """The shared tail of the naval and land movement rules."""
     store = getattr(_DIPLO_LOCAL, "store", None)
     entry = store["entry"] if store is not None else None
     if entry is None:
-        return _resolve_owned_tile_entry(moving_nation, target_owner, nation_data)
+        return _resolve_owned_tile_entry(moving_country, target_owner, nation_data)
 
     # The answer turns on who owns the tile, not which tile it is, so a snapshot
-    # only has to settle it once per nation pairing instead of once per tile.
-    key = (id(nation_data), moving_nation, target_owner)
+    # only has to settle it once per country pairing instead of once per tile.
+    key = (id(nation_data), moving_country, target_owner)
     if key not in entry:
-        entry[key] = _resolve_owned_tile_entry(moving_nation, target_owner, nation_data)
+        entry[key] = _resolve_owned_tile_entry(moving_country, target_owner, nation_data)
     return entry[key]
 
 
-def can_ships_enter(moving_nation, target_province, nation_data):
+def can_ships_enter(moving_country, target_province, nation_data):
     """Centralized rules for naval movement."""
     if is_water_province(target_province): return True
     if not target_province.get("is_coastal", False): return False
@@ -101,10 +101,10 @@ def can_ships_enter(moving_nation, target_province, nation_data):
     # Ships can dock in a friendly port, but cannot land on unclaimed shores
     # to claim them -- taking territory is a job for land units.
     target_owner = target_province.get("owner", "Unclaimed")
-    return _can_enter_owned_tile(moving_nation, target_owner, nation_data)
+    return _can_enter_owned_tile(moving_country, target_owner, nation_data)
 
 
-def can_land_units_enter(moving_nation, target_province, nation_data):
+def can_land_units_enter(moving_country, target_province, nation_data):
     """Centralized rules for land movement."""
     if is_water_province(target_province): return False
 
@@ -118,6 +118,6 @@ def can_land_units_enter(moving_nation, target_province, nation_data):
             target_owner = turn_start_owner
 
     if target_owner in c.OWNERLESS_OWNERS: return True
-    if are_at_war(moving_nation, target_owner, nation_data): return True
+    if are_at_war(moving_country, target_owner, nation_data): return True
 
-    return _can_enter_owned_tile(moving_nation, target_owner, nation_data)
+    return _can_enter_owned_tile(moving_country, target_owner, nation_data)

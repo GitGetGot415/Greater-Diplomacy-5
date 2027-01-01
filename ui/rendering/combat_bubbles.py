@@ -43,8 +43,8 @@ def _desaturated_country_color(color):
                  for index, channel in enumerate(color))
 
 
-def _country_color(nation_data, nation):
-    color = nation_data.get(nation, {}).get("color")
+def _country_color(nation_data, country):
+    color = nation_data.get(country, {}).get("color")
     if not isinstance(color, (list, tuple)) or len(color) < 3:
         return None
     return tuple(max(0, min(255, int(channel))) for channel in color[:3])
@@ -160,7 +160,7 @@ def combat_bubble_records(map_screen):
             combat_estimate = _simulate_combat(sides, map_screen.world.nation_data, province=province)
         information_available = _combat_information_available(
             map_screen, province["id"])
-        winner_nation = combat_estimate["winner_nation"]
+        winner_country = combat_estimate["winner_nation"]
         category = (
             queries.get_combat_location_category(
                 province, player, map_screen.world.nation_data, sides[0])
@@ -170,12 +170,12 @@ def combat_bubble_records(map_screen):
             "province_id": province["id"],
             "center": province["center"],
             "category": category,
-            "winner_nation": winner_nation,
+            "winner_nation": winner_country,
             "color": combat_outlook_color(
                 sides, map_screen.world.nation_data,
                 province=province,
                 information_available=information_available,
-                capture_owner=winner_nation),
+                capture_owner=winner_country),
             "potential": not actual_battle,
             "estimated_turns": combat_estimate["turns"],
             "information_available": information_available,

@@ -229,7 +229,7 @@ class ResearchCountrySelectScreen(ListSelectScreen):
 
     def __init__(self, map_screen):
         self.mode = "VIEW"
-        items = queries.country_picker_items(queries.get_living_nations(map_screen.world.map_data),
+        items = queries.country_picker_items(queries.get_living_countries(map_screen.world.map_data),
                                              map_screen.world.nation_data, sort_by_name=True)
         super().__init__(map_screen, "Select Country's Research", "Select Country to View or Edit Research:",
                          items, self.open_country)
@@ -565,7 +565,7 @@ class Research_Screen(Screen):
     def subject(self):
         """Whose research this screen is showing.
 
-        A player sees their own. A spectator picks a nation first, and it
+        A player sees their own. A spectator picks a country first, and it
         arrives on the map screen as `viewing_research_country` -- the same
         hand-off channel `editing_country` already uses for the identity
         editor, rather than a second mechanism doing the same job.
@@ -760,7 +760,7 @@ class Research_Screen(Screen):
 
     def refresh_ui(self):
         self.elements = []
-        # "is the subject a real nation" rather than "is the player not None":
+        # "is the subject a real country" rather than "is the player not None":
         # the literal "Spectator" is not a key in nation_data, which is what
         # used to make this screen unreachable for them at all.
         if not self.map_screen or (not self.picking_node and self.subject not in self.map_screen.world.nation_data):

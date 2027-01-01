@@ -36,7 +36,7 @@ def initialize_ai_progress(context, *, multi_turn=False):
     ai_disabled = queries.get_scenario_flag("ai_disabled", world_state.scenario_settings)
     # Normal turn setup has always shuffled here. Counting for multi-turn
     # progress must leave the existing simulation's random sequence alone.
-    ai_total = len(queries.get_active_ai_nations(context, randomize=not multi_turn))
+    ai_total = len(queries.get_active_ai_countries(context, randomize=not multi_turn))
     if ai_disabled:
         ai_total = 0
     model_total = -1 if ai_total and not multi_turn and ai_settings.get_ai_mode() != "OFF" else 0
@@ -112,7 +112,7 @@ async def _prepare_turn(context):
             session_state.player_unit["owner"] = "TACTICAL_HIDDEN"
 
         # One sweep of the map answers the border/strength/relation questions
-        # every AI pass below would otherwise re-derive per nation, per target.
+        # every AI pass below would otherwise re-derive per country, per target.
         # Built after the tactical hide so the masked unit is excluded from
         # strength exactly as it is from every other AI query, and torn down in
         # the finally so nothing can read a stale one next turn.
@@ -121,7 +121,7 @@ async def _prepare_turn(context):
             context.ai_world = ai_world.build(context)
             await turn_checkpoint(context)
             # --- Letters ---
-            # Before the proactive pass, so each nation decides what to propose
+            # Before the proactive pass, so each country decides what to propose
             # with this turn's letters read and its notebook up to date.
             session_state.loading_status_text = f"{TURN_PHASES['letters']}..."
             await ai_letters.process_letters(context)
@@ -171,7 +171,7 @@ async def _prepare_turn(context):
                 session_state.player_unit["owner"] = session_state.player_country
 
             # Every AI pass is done. Scripted events below can hand provinces
-            # between nations, which would make the cached fronts and strengths
+            # between countries, which would make the cached fronts and strengths
             # wrong, so the snapshot never outlives the passes it was built for.
             context.ai_world = None
     else:
@@ -205,7 +205,7 @@ def snapshot_history(context):
 
     # History is JSON data, so recursively copy its lists and dictionaries.
     # A shallow copy is not sufficient: province resources are dictionaries,
-    # and nation data can contain lists of dictionaries (for example queued
+    # and country data can contain lists of dictionaries (for example queued
     # deals).  Sharing either with live state lets later turn processing rewrite
     # an older history entry.
     def copy_history_value(value):
@@ -249,9 +249,9 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
         prov["_turn_start_owner"] = prov.get("owner", "Unclaimed")
         
     # Ghost War Cleanup
-    active_nations = queries.get_politically_active_nations(
+    active_countries = queries.get_politically_active_countries(
         world_state.map_data, world_state.nation_data)
-    queries.cleanup_ghost_wars(world_state.nation_data, active_nations)
+    queries.cleanup_ghost_wars(world_state.nation_data, active_countries)
 
     focus_trees.start_queued(context)
     days_to_advance = queries.get_days_per_turn(world_state.scenario_settings)
@@ -315,12 +315,12 @@ async def _resolve_turn_logic(context): # Renamed from resolve_turn
         prov["_turn_start_owner"] = prov.get("owner", "Unclaimed")
 
     # Kill orphaned units and ghost wars
-    unit_events.run_step(context, "Country removal", movement_processor.process_dead_nations)
+    unit_events.run_step(context, "Country removal", movement_processor.process_dead_countries)
     puppet_actions.reconcile_division_command(world_state.map_data, world_state.nation_data)
     treaty_effects.expire_obsolete_peace(world_state.nation_data)
     unit_events.run_step(context, "Supply attrition", lambda world: queries.apply_supply_attrition(world, supply_drops))
     queries.cancel_invalid_supply_drops(context)
-    # Disbands, combat losses, captures, and nation death can all change the
+    # Disbands, combat losses, captures, and country death can all change the
     # set of live units.  Armies are organizational metadata, so prune their
     # membership only after authoritative turn resolution has settled.
     queries.normalize_armies(world_state.nation_data, world_state.map_data)

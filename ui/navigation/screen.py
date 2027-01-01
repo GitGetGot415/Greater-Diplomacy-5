@@ -953,7 +953,7 @@ class FolderListState(Screen):
 
 
 class MapOverlayScreen(Screen):
-    """Base for screens drawn on top of the live map (claims, peace, trade, nation creation).
+    """Base for screens drawn on top of the live map (claims, peace, trade, country creation).
 
     Handles the camera pass-through, panel scrolling and the standard
     map-background sandwich; subclasses only supply draw_content().
@@ -975,7 +975,7 @@ class MapOverlayScreen(Screen):
     PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_INFO
     PANEL_STYLE = None
     #: Header text drawn inside the panel. Override get_panel_title() instead
-    #: for one that names a nation or otherwise changes with the screen.
+    #: for one that names a country or otherwise changes with the screen.
     PANEL_TITLE = None
     TITLE_PRESET = "heading1"
     TITLE_Y_OFFSET = 15
@@ -1174,8 +1174,8 @@ class EditorSliderScreen(EditorOverlayScreen):
             surface.blit(small.render(high, True, c.UI_TEXT_MUTED), (slider.rect.right + self.POLE_LABEL_GAP, y))
 
 
-class NationListOverlayScreen(EditorOverlayScreen):
-    """Standard scrollable picker for the living nations on an editor map.
+class CountryListOverlayScreen(EditorOverlayScreen):
+    """Standard scrollable picker for the living countries on an editor map.
 
     Starting economy, politics, AI personality, and research each had the same panel,
     scroll bounds, button wiring, and scrollbar contract. They now only say
@@ -1202,7 +1202,7 @@ class NationListOverlayScreen(EditorOverlayScreen):
 
     def __init__(self, map_screen):
         super().__init__(map_screen, pygame.Rect(0, 0, *self.LIST_PANEL_SIZE))
-        countries = queries.get_living_nations(map_screen.world.map_data)
+        countries = queries.get_living_countries(map_screen.world.map_data)
         self.country_items = queries.country_picker_items(countries, map_screen.world.nation_data, sort_by_name=True)
         self.country_labels = {country_id: label for label, country_id in self.country_items}
         self.active_countries = list(self.country_labels)

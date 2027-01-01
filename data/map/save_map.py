@@ -58,7 +58,7 @@ async def _write_save_files(self, save_path, *, autosave=False):
     # map_data.json now carries the full current province state. Keep the
     # separate meta.json province block only in multiplayer snapshots.
     save_dict = queries.build_save_dict(
-        self, include_provinces=False, compact_nations=True, include_local_preferences=True)
+        self, include_provinces=False, compact_countries=True, include_local_preferences=True)
     self.session.progress["save"].completed = 1
     await asyncio.sleep(0)
 

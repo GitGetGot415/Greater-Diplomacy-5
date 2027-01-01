@@ -87,9 +87,9 @@ class Multiplayer_New(MenuListScreen):
                     temp_map.session.multiplayer_tournament_dir = tournament_dir
 
                     keys_dict = {}
-                    for cid, data in temp_map.world.nation_data.items():
+                    for country_id, data in temp_map.world.nation_data.items():
                         if data.get("is_playable"):
-                            keys_dict[cid] = tournament_files.new_player_key()
+                            keys_dict[country_id] = tournament_files.new_player_key()
 
                     turn = temp_map.world.time_manager.total_turns
                     export_path = os.path.join(tournament_dir, f"Turn_{turn}_Host.gd5tour")

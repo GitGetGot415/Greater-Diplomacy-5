@@ -121,7 +121,7 @@ def preview_production(context, country_id, province, queue, intent, *,
                 blocker = ("garrison", "Removing cores requires your units in that territory.")
         if blocker is None:
             if has_any_core is None:
-                has_any_core = queries.nation_has_any_core(country_id, world.map_data)
+                has_any_core = queries.country_has_any_core(country_id, world.map_data)
             if not queries.province_can_be_cored(country_id, province, world.id_to_province, has_any_core):
                 blocker = ("reach", "That territory must touch the coast or one of your cores.")
         name, price_function = (("Core Territory", queries.get_core_cost) if order_type == "CORE"

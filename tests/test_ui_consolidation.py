@@ -573,7 +573,7 @@ class DeclareIndependenceFieldTests(SharedUiTestCase):
         game.world.nation_data["Alpha"] = {"manpower": 7, "materials": 7, "fuel": 7, "research": {}}
         game.session.player_unit = {"type": "Fixture", "owner": "Alpha", "order": {"type": "MOVE", "path": [2]}}
         game.session.active_players = ["Alpha"]
-        game.nation_colors = {}
+        game.country_colors = {}
         screen.name_field.text = "Breakaway"
         with mock.patch.object(declare_independence.turn_manager, "advance_time"), \
                 mock.patch.object(declare_independence.queries, "set_unit_owner"), \
@@ -643,7 +643,7 @@ class EditorWindowTests(SharedUiTestCase):
         from screens.editors.date_economy_screens import Starting_Economy_Edit_Screen, Starting_Economy_List_Screen
 
         map_screen = mock_map(player_country="Editor", map_data={}, nation_data={"Alpha": {}})
-        with mock.patch("ui.navigation.screen.queries.get_living_nations", return_value=["Alpha"]):
+        with mock.patch("ui.navigation.screen.queries.get_living_countries", return_value=["Alpha"]):
             screen = Starting_Economy_List_Screen(map_screen)
         with mock.patch("ui.navigation.screen_runner._run_pygame_sub_screen") as run:
             screen.edit("Alpha")
@@ -657,7 +657,7 @@ class EditorWindowTests(SharedUiTestCase):
 
         game = mock_map(player_country="Editor", map_data={}, nation_data={
             "A": {"name": "Zulu"}, "B": {"name": "Alpha"}, "C": {"name": "Alpha"}})
-        with mock.patch("ui.navigation.screen.queries.get_living_nations", return_value={"A", "B", "C"}):
+        with mock.patch("ui.navigation.screen.queries.get_living_countries", return_value={"A", "B", "C"}):
             screen = Starting_Economy_List_Screen(game)
         self.assertEqual(screen.visible_countries, [("Alpha (B)", "B"), ("Alpha (C)", "C"), ("Zulu", "A")])
         screen.search_field.set_text("ALPHA")
@@ -1175,7 +1175,7 @@ class OneSoundPerClickTests(SharedUiTestCase):
                 screen.kind = deal_screen.deal_mod.KIND_TRADE
                 screen.map_screen = map_double(
                     nation_data={"A": {"pending_diplomacy": pending}}, show_feedback=mock.Mock())
-                screen.player, screen.target_nation = "A", "B"
+                screen.player, screen.target_country = "A", "B"
                 screen._clear_draft = mock.Mock()
                 with mock.patch.object(deal_screen.sound_effects, "play_ui_sound") as sound:
                     screen.revoke_offer()
@@ -1215,7 +1215,7 @@ class OneSoundPerClickTests(SharedUiTestCase):
                     screen = object.__new__(deal_screen.Deal_Screen)
                     screen.kind = deal_screen.deal_mod.KIND_TRADE
                     screen.map_screen = map_double(map_data={}, nation_data={"A": {}, "B": {}}, show_feedback=mock.Mock())
-                    screen.player, screen.target_nation = "A", "B"
+                    screen.player, screen.target_country = "A", "B"
                     screen.fields = {"NOTE": SimpleNamespace(text="Fixture note")}
                     screen.reach = {}
                     screen.is_editing = editing

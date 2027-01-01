@@ -26,7 +26,7 @@ class EventRun:
     """State shared by every condition and action in one pass over the scripted events."""
     context: object
     world: object
-    active_nations: set
+    active_countries: set
     human_players: list
     preview_request: tuple | None
     # The terms of a previewed trade. None when the caller does not know them yet.
@@ -40,19 +40,19 @@ class EventRule(scenario_options.Rule):
 
 # --- Conditions ------------------------------------------------------------------------------
 
-def _random_chance(run, _nation, percent):
+def _random_chance(run, _country, percent):
     # A preview must not consume random numbers, so its result is unknown.
     return None if run.preview_request is not None else random.random() * 100 < percent
 
 
-def _received_action(run, nation, country, proposal):
+def _received_action(run, event_country, country, proposal):
     if run.preview_request is not None and country == run.preview_request[1]:
         return proposal == run.preview_request[2]
-    pending_action, pending_turns = queries.get_diplomatic_status(country, nation, run.world.nation_data)
+    pending_action, pending_turns = queries.get_diplomatic_status(country, event_country, run.world.nation_data)
     return pending_action == proposal and pending_turns > 0
 
 
-def _received_land_request(run, nation, country, provinces, become_puppet=False):
+def _received_land_request(run, event_country, country, provinces, become_puppet=False):
     """Whether this country's trade offer asks for these terms and nothing else."""
     if run.preview_request is not None and country == run.preview_request[1]:
         if run.preview_request[2] != "TRADE":
@@ -61,19 +61,19 @@ def _received_land_request(run, nation, country, provinces, become_puppet=False)
             return None
         agreement = run.preview_agreement
     else:
-        pending_action, pending_turns = queries.get_diplomatic_status(country, nation, run.world.nation_data)
+        pending_action, pending_turns = queries.get_diplomatic_status(country, event_country, run.world.nation_data)
         if pending_action != "TRADE" or pending_turns <= 0:
             return False
-        request = diplomacy_messages.get_pending(run.world.nation_data, country, nation)
-        agreement = deal_mod.read_terms(request.get("parameters"), country, nation, deal_mod.KIND_TRADE)
-    return deal_mod.gives_only_provinces(agreement, nation, provinces, becomes_puppet=become_puppet)
+        request = diplomacy_messages.get_pending(run.world.nation_data, country, event_country)
+        agreement = deal_mod.read_terms(request.get("parameters"), country, event_country, deal_mod.KIND_TRADE)
+    return deal_mod.gives_only_provinces(agreement, event_country, provinces, becomes_puppet=become_puppet)
 
 
 def _volunteer_rule(label, count, help_text):
     """A condition that compares a count of volunteer divisions. `count` takes (context, country)."""
     return EventRule(label, ("operator", "amount", "maximum"), f"{label} {{operator}} {{amount}}",
-                     lambda run, nation, operator, amount, maximum=None:
-                         scenario_rules.compare_values(count(run.context, nation), operator, amount, maximum),
+                     lambda run, event_country, operator, amount, maximum=None:
+                         scenario_rules.compare_values(count(run.context, event_country), operator, amount, maximum),
                      optional_fields=("maximum",), help_text=help_text)
 
 
@@ -85,7 +85,7 @@ CONDITIONS = {
                                        "{country} asks for only {provinces} ({become_puppet})", _received_land_request,
                                        optional_fields=("become_puppet",)),
     "player_controlled": EventRule("Is Player Controlled", ("country",), "{country} is controlled by a player",
-                                   lambda run, nation, country=None: (country or nation) in run.human_players,
+                                   lambda run, event_country, country=None: (country or event_country) in run.human_players,
                                    optional_fields=("country",), living_fields=("country",),
                                    reversed_description="{country} is controlled by the AI"),
     # Volunteers that are offered, travelling, or deployed use capacity.
@@ -95,7 +95,7 @@ CONDITIONS = {
                                           "Counts the volunteer divisions that this country can still send."),
     "random_chance": EventRule("Random Chance", ("percent",), "{percent}% chance", _random_chance,
                                help_text="Passes at random. The event makes a new draw each turn."),
-    "always": EventRule("Always", (), "Always", lambda _run, _nation: True, reversed_description="Never"),
+    "always": EventRule("Always", (), "Always", lambda _run, _country: True, reversed_description="Never"),
 }
 
 
@@ -123,7 +123,7 @@ def _chain_condition_result(previous, current, chain):
     return previous
 
 
-def _conditions_met(run, nation, conditions):
+def _conditions_met(run, country, conditions):
     """Evaluate every condition. Do not stop early: each Random Chance condition must draw its number."""
     met = False
     for index, condition in enumerate(conditions):
@@ -136,23 +136,23 @@ def _conditions_met(run, nation, conditions):
         except ValueError:
             result = False
         else:
-            result = scenario_options.condition_met(run if isinstance(rule, EventRule) else run.world, nation, rule, parameters,
-                                                    negate=condition.get("negate", False), living=run.active_nations)
+            result = scenario_options.condition_met(run if isinstance(rule, EventRule) else run.world, country, rule, parameters,
+                                                    negate=condition.get("negate", False), living=run.active_countries)
         met = result if index == 0 else _chain_condition_result(met, result, condition.get("chain", "AND"))
     return met
 
 
 # --- Actions ---------------------------------------------------------------------------------
 
-def _answer_proposal(run, nation, country, accept, proposal=None, message=""):
+def _answer_proposal(run, event_country, country, accept, proposal=None, message=""):
     """Answer the waiting proposal of a country. Without `proposal`, answer every type."""
     nation_data = run.world.nation_data
-    pending_action, pending_turns = queries.get_diplomatic_status(country, nation, nation_data)
+    pending_action, pending_turns = queries.get_diplomatic_status(country, event_country, nation_data)
     if pending_turns > 0 and _answers(proposal, pending_action):
-        request = diplomacy_messages.get_pending(nation_data, country, nation)
+        request = diplomacy_messages.get_pending(nation_data, country, event_country)
         verdict = diplomacy_messages.RESPONSE_ACCEPT if accept else diplomacy_messages.RESPONSE_REJECT
         # Global rules read the scripted mark when the answer is settled.
-        diplomacy_messages.set_response(nation_data, nation, country, verdict, pending_action,
+        diplomacy_messages.set_response(nation_data, event_country, country, verdict, pending_action,
                                         message=message, parameters=request.get("parameters"), scripted=True)
     return ""
 
@@ -161,56 +161,56 @@ def _answers(proposal, request_action):
     return request_action in BILATERAL_ACTIONS if proposal is None else request_action == proposal
 
 
-def _offer_volunteers(run, nation, country, quantity, up_to_capacity=False):
+def _offer_volunteers(run, event_country, country, quantity, up_to_capacity=False):
     # Scripted events cannot open the player's unit picker. Instead, reserve the
     # requested number of eligible divisions, in the order that the AI prefers. This
     # creates the same reversible offer and travel state as the normal picker.
     nation_data = run.world.nation_data
-    if country in nation_data[nation].get("pending_diplomacy", {}):
+    if country in nation_data[event_country].get("pending_diplomacy", {}):
         return "Another action for this country is waiting."
     if up_to_capacity:
-        quantity = min(quantity, volunteers.remaining_capacity(run.context, nation))
-    fit, others = ai_foreign_support.rank_volunteers(run.context, nation, country)
+        quantity = min(quantity, volunteers.remaining_capacity(run.context, event_country))
+    fit, others = ai_foreign_support.rank_volunteers(run.context, event_country, country)
     chosen = (fit + others)[:quantity]
-    details, error = volunteers.create_offer(run.context, nation, country, chosen, scripted=True)
+    details, error = volunteers.create_offer(run.context, event_country, country, chosen, scripted=True)
     if error:
         return error
-    lifecycle.put_request(nation_data, nation, country, action=volunteers.ACTION, turns=0, timer=0,
+    lifecycle.put_request(nation_data, event_country, country, action=volunteers.ACTION, turns=0, timer=0,
                           message=f"We offer {count_label(details['count'], 'volunteer division')}.", parameters=details)
     return ""
 
 
-def _offer_land(run, nation, country, provinces):
-    return _send_land_deal(run, nation, country, provinces, nation, country)
+def _offer_land(run, event_country, country, provinces):
+    return _send_land_deal(run, event_country, country, provinces, event_country, country)
 
 
-def _request_land(run, nation, country, provinces, become_puppet=False):
-    puppet = [deal_mod.puppet_clause(nation, country)] if become_puppet else []
-    return _send_land_deal(run, nation, country, provinces, country, nation, puppet)
+def _request_land(run, event_country, country, provinces, become_puppet=False):
+    puppet = [deal_mod.puppet_clause(event_country, country)] if become_puppet else []
+    return _send_land_deal(run, event_country, country, provinces, country, event_country, puppet)
 
 
-def _send_land_deal(run, nation, target, provinces, giver, receiver, other_terms=()):
+def _send_land_deal(run, event_country, target, provinces, giver, receiver, other_terms=()):
     # Name only the land that the giver still owns.
     world = run.world
     ids = [province for province in provinces if world.id_to_province.get(province, {}).get("owner") == giver]
-    agreement = deal_mod.new(deal_mod.KIND_TRADE, [nation], [target], [deal_mod.tiles_clause(giver, receiver, ids), *other_terms])
-    pending = world.nation_data[nation].get("pending_diplomacy", {})
+    agreement = deal_mod.new(deal_mod.KIND_TRADE, [event_country], [target], [deal_mod.tiles_clause(giver, receiver, ids), *other_terms])
+    pending = world.nation_data[event_country].get("pending_diplomacy", {})
     problems = (deal_mod.validate(agreement, world.map_data, world.nation_data)
                 + deal_mod.promised_elsewhere(agreement, target, pending, world.nation_data))
-    return " ".join(problems) if problems else _send_request(run, nation, "TRADE", target, parameters=agreement)
+    return " ".join(problems) if problems else _send_request(run, event_country, "TRADE", target, parameters=agreement)
 
 
-def _send_message(run, nation, country, message, ai_message=False):
-    return _send_request(run, nation, f"MSG:{message}", country, message, ai_message)
+def _send_message(run, event_country, country, message, ai_message=False):
+    return _send_request(run, event_country, f"MSG:{message}", country, message, ai_message)
 
 
-def _send_request(run, nation, request, country, message="", ai_message=False, parameters=None):
+def _send_request(run, event_country, request, country, message="", ai_message=False, parameters=None):
     nation_data = run.world.nation_data
     if request == "WAR_DECLARATION":
-        country = authored_war_target(nation, country, nation_data)
+        country = authored_war_target(event_country, country, nation_data)
     # An offer with its own terms replaces an offer of the same type, unless that is
     # an earlier event's offer that still waits for its answer.
-    existing = nation_data[nation].get("pending_diplomacy", {}).get(country, {})
+    existing = nation_data[event_country].get("pending_diplomacy", {}).get(country, {})
     replaces = existing.get("action") == request
     if replaces and (parameters is None or (existing.get("turns", 0) > 0 and existing.get("scripted"))):
         return ""
@@ -218,13 +218,13 @@ def _send_request(run, nation, request, country, message="", ai_message=False, p
     # guard before entering pending_diplomacy. This keeps an authored event from
     # starting an illegal war, faction change, or diplomatic request merely
     # because the board changed since it was made.
-    legal, reason = action_is_legal(run.context, nation, country, request, scripted=True)
+    legal, reason = action_is_legal(run.context, event_country, country, request, scripted=True)
     if not legal:
         return reason
     if replaces:
-        _withdraw_offer(run.context, nation, country, request, existing)
+        _withdraw_offer(run.context, event_country, country, request, existing)
     # Global rules read the scripted mark again when the request is sent.
-    lifecycle.put_request(nation_data, nation, country, **{
+    lifecycle.put_request(nation_data, event_country, country, **{
         "action": request,
         "turns": 0,
         "timer": 0,
@@ -236,11 +236,11 @@ def _send_request(run, nation, request, country, message="", ai_message=False, p
         # The model writes the message right after this pass (see
         # write_event_messages). Until then, and if it does not answer, the
         # request keeps the event's own wording.
-        entry = nation_data[nation]["pending_diplomacy"][country]
+        entry = nation_data[event_country]["pending_diplomacy"][country]
         entry["message"] = message or "We have sent a diplomatic missive."
         session_for(run.context).scripted_messages.append({
-            "nation": nation, "target": country, "action": request, "request": entry,
-            "active_nations": run.active_nations, "human_players": run.human_players})
+            "nation": event_country, "target": country, "action": request, "request": entry,
+            "active_nations": run.active_countries, "human_players": run.human_players})
     return ""
 
 
@@ -267,7 +267,7 @@ ACTIONS = {
 }
 
 
-def _run_action(run, nation, action):
+def _run_action(run, country, action):
     rule = ACTIONS.get(action.get("kind"))
     if rule is None:
         return
@@ -275,15 +275,15 @@ def _run_action(run, nation, action):
     try:
         scenario_options.validate_parameters(rule, parameters)
     except ValueError as error:
-        print(f"[SCRIPTED EVENT] Skipping {rule.label} for {nation}: {error}")
+        print(f"[SCRIPTED EVENT] Skipping {rule.label} for {country}: {error}")
         return
     if isinstance(rule, EventRule):
-        reason = rule.apply(run, nation, **parameters)
+        reason = rule.apply(run, country, **parameters)
         failures = [(parameters, reason)] if reason else []
     else:
-        failures = scenario_options.reward_failures(run.context, nation, rule, parameters)
+        failures = scenario_options.reward_failures(run.context, country, rule, parameters)
     for target, reason in failures:
-        print(f"[SCRIPTED EVENT] Skipping {scenario_options.describe_parameters(run.world, rule, target)} for {nation}: {reason}")
+        print(f"[SCRIPTED EVENT] Skipping {scenario_options.describe_parameters(run.world, rule, target)} for {country}: {reason}")
 
 
 CHAIN_OPS = ["AND", "OR", "XOR", "NOR", "NAND"]
@@ -291,34 +291,34 @@ CHAIN_OPS = ["AND", "OR", "XOR", "NOR", "NAND"]
 
 # --- Event processing ------------------------------------------------------------------------
 
-def _scripted_event_response(actions, sender_nation, request_action):
+def _scripted_event_response(actions, sender_country, request_action):
     """Return whether an action answers this hypothetical request, and the last answer."""
     answers = [action.get("accept") for action in actions if action.get("kind") == "answer_proposal"
-               and action.get("country") == sender_nation and _answers(action.get("proposal"), request_action)]
+               and action.get("country") == sender_country and _answers(action.get("proposal"), request_action)]
     return bool(answers), answers[-1] if answers else None
 
 
-def scripted_event_response_preview(context, nation, sender, action, agreement=None):
+def scripted_event_response_preview(context, country, sender, action, agreement=None):
     """Predict a scripted response without mutating state or consuming RNG."""
-    response, _reason = scripted_event_response_forecast(context, nation, sender, action, agreement)
+    response, _reason = scripted_event_response_forecast(context, country, sender, action, agreement)
     return response
 
 
-def scripted_event_response_forecast(context, nation, sender, action, agreement=None):
+def scripted_event_response_forecast(context, country, sender, action, agreement=None):
     """Return the scripted response and the rule that determined it.
 
     Pass the `agreement` of a trade whose terms are known, for conditions that read them.
     """
     responses = ai_prompts.AI_FALLBACK_RESPONSES
-    if (action == "TRADE" and nation not in session_for(context).active_players
-            and queries.are_at_war(nation, sender, world_for(context).nation_data)
+    if (action == "TRADE" and country not in session_for(context).active_players
+            and queries.are_at_war(country, sender, world_for(context).nation_data)
             and not ai_opinion.naive_verdict(world_for(context).scenario_settings)):
         return "NO", responses["TRADE_AT_WAR"]
-    response = process_scripted_events(context, preview_request=(nation, sender, action), preview_agreement=agreement)
+    response = process_scripted_events(context, preview_request=(country, sender, action), preview_agreement=agreement)
     # An accepting event cannot break a global rule that binds scripted events.
     if response in ("YES", "MAYBE"):
-        choice = global_rules.Choice(global_rules.is_ai_controlled(context, nation), accepting=True, scripted=True)
-        reason = global_rules.forbidden_reason(context, sender, nation, action, choices=(choice,))
+        choice = global_rules.Choice(global_rules.is_ai_controlled(context, country), accepting=True, scripted=True)
+        reason = global_rules.forbidden_reason(context, sender, country, action, choices=(choice,))
         if reason:
             return "NO", reason
     return response, responses["SCRIPTED_RESPONSE_REASON"] if response in ("YES", "NO") else ""
@@ -371,25 +371,25 @@ async def write_event_messages(context):
                                   fallback="sent their event's own message")
 
 
-def _event_can_fire(event, index, fired_events, nation, human_players):
+def _event_can_fire(event, index, fired_events, country, human_players):
     if index in fired_events and event.get("fire_once", True):
         return False
     trigger = event.get("trigger_type", "AI Only")
-    if trigger == "AI Only" and nation in human_players:
+    if trigger == "AI Only" and country in human_players:
         return False
-    if trigger == "Player Only" and nation not in human_players:
+    if trigger == "Player Only" and country not in human_players:
         return False
     return bool(event.get("conditions", []))
 
 
 def process_scripted_events(context, preview_request=None, preview_agreement=None):
-    """Processes scenario-specific scripted events for AI nations."""
+    """Processes scenario-specific scripted events for AI countries."""
     world_state = world_for(context)
     session_state = session_for(context)
     if not queries.get_scenario_flag("use_scripted_events", world_state.scenario_settings):
         return None
 
-    run = EventRun(context, world_state, set(queries.get_living_nations(world_state.map_data)),
+    run = EventRun(context, world_state, set(queries.get_living_countries(world_state.map_data)),
                    session_state.active_players, preview_request, preview_agreement)
     if preview_request is None:
         # Requests left by a turn that failed before its messages were written.
@@ -397,10 +397,10 @@ def process_scripted_events(context, preview_request=None, preview_agreement=Non
     preview_response = None
     preview_unknown = False
 
-    for nation in run.active_nations:
-        if preview_request is not None and nation != preview_request[0]:
+    for country in run.active_countries:
+        if preview_request is not None and country != preview_request[0]:
             continue
-        data = world_state.nation_data.get(nation, {})
+        data = world_state.nation_data.get(country, {})
         events = data.get("scripted_events", [])
         if not events:
             continue
@@ -409,9 +409,9 @@ def process_scripted_events(context, preview_request=None, preview_agreement=Non
                         else data.setdefault("fired_scripted_events", []))
 
         for index, event in enumerate(events):
-            if not _event_can_fire(event, index, fired_events, nation, run.human_players):
+            if not _event_can_fire(event, index, fired_events, country, run.human_players):
                 continue
-            met = _conditions_met(run, nation, event["conditions"])
+            met = _conditions_met(run, country, event["conditions"])
 
             if preview_request is not None:
                 matched, response = _scripted_event_response(
@@ -427,7 +427,7 @@ def process_scripted_events(context, preview_request=None, preview_agreement=Non
             if met:
                 data.setdefault("pending_diplomacy", {})
                 for action in event.get("actions", []):
-                    _run_action(run, nation, action)
+                    _run_action(run, country, action)
                 if event.get("fire_once", True) and index not in fired_events:
                     fired_events.append(index)
 

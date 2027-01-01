@@ -15,7 +15,7 @@ The measurable symptom, from a stub with four of B's six provinces overrun:
 deal_screen named the *current holder* as a term's giver, so demanding land you
 already occupy emitted {from: You, to: You}. B was party to neither end of that
 clause, so its ledger came back empty and the whole term was invisible to the
-nation being asked to sign it. Its mirror was worse: handing back a province
+country being asked to sign it. Its mirror was worse: handing back a province
 that was reverting anyway scored as a gift, which made the give column a free
 source of goodwill.
 
@@ -43,8 +43,8 @@ class BaselineTests(unittest.TestCase):
         self.also_theirs = self.game.add_province("B", cores=["B"])
         self.neutrals = self.game.add_province("C", cores=["C"])
 
-        for nation in ("A", "B", "C"):
-            war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, nation)
+        for country in ("A", "B", "C"):
+            war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, country)
         self.game.set_war("A", "B")
         self.theirs["owner"] = "A"
         self.also_theirs["owner"] = "A"
@@ -80,11 +80,11 @@ class BaselineTests(unittest.TestCase):
 
         def evaluation():
             return (deal_mod.baseline_owners(agreement, map_data, nation_data),
-                    [(deal_mod.ledger(agreement, nation, map_data, nation_data),
-                      deal_mod.side_worth(agreement, nation, map_data, nation_data),
-                      deal_mod.occupied_fraction(agreement, nation, map_data, nation_data),
-                      deal_mod.occupied_fraction(agreement, nation, map_data, nation_data, prewar_only=True))
-                     for nation in ("A", "B")],
+                    [(deal_mod.ledger(agreement, country, map_data, nation_data),
+                      deal_mod.side_worth(agreement, country, map_data, nation_data),
+                      deal_mod.occupied_fraction(agreement, country, map_data, nation_data),
+                      deal_mod.occupied_fraction(agreement, country, map_data, nation_data, prewar_only=True))
+                     for country in ("A", "B")],
                     war_score.occupation(self.game, ["A"], ["B"]),
                     war_score.occupation(self.game, ["B", "C"], ["A"]),
                     ai_diplomacy._held_provinces(self.game, ["A"], ["B", "C"]))
@@ -122,8 +122,8 @@ class ValuationTests(unittest.TestCase):
         self.untouched = self.game.add_province("B", cores=["B"])
         self.stray = self.game.add_province("C", cores=["C"])
 
-        for nation in ("A", "B", "Bee", "C"):
-            war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, nation)
+        for country in ("A", "B", "Bee", "C"):
+            war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, country)
         self.game.set_war("A", "B")
         self.game.set_war("A", "Bee")
         for prov in self.theirs:
@@ -131,10 +131,10 @@ class ValuationTests(unittest.TestCase):
 
         self.occupied = [prov["id"] for prov in self.theirs]
 
-    def ledger(self, *clauses, nation="B"):
+    def ledger(self, *clauses, country="B"):
         agreement = deal_mod.new(deal_mod.KIND_PEACE, ["A"], ["B"],
                                  [deal_mod.white_peace()] + list(clauses))
-        return deal_mod.ledger(agreement, nation, self.game.world.map_data, self.game.world.nation_data)
+        return deal_mod.ledger(agreement, country, self.game.world.map_data, self.game.world.nation_data)
 
     def test_demanding_land_you_occupy_costs_the_nation_it_belongs_to(self):
         self.assertGreater(self.ledger(
@@ -157,7 +157,7 @@ class ValuationTests(unittest.TestCase):
 
     def test_but_handing_it_to_a_different_nation_on_their_side_is_a_real_transfer(self):
         """Which is the whole point of naming a recipient: giving a conquest to
-        a particular enemy nation rather than back to the one it came from."""
+        a particular enemy country rather than back to the one it came from."""
         agreement = deal_mod.new(deal_mod.KIND_PEACE, ["A"], ["B", "Bee"],
                                  [deal_mod.white_peace(),
                                   deal_mod.tiles_clause("A", "Bee", self.occupied)])
@@ -200,8 +200,8 @@ class VerdictTests(unittest.TestCase):
         self.game = StubMapScreen(["A", "B"])
         self.game.add_province("A", cores=["A"])
         self.theirs = [self.game.add_province("B", cores=["B"]) for _ in range(6)]
-        for nation in ("A", "B"):
-            war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, nation)
+        for country in ("A", "B"):
+            war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, country)
         self.game.set_war("A", "B")
         self.game.world.nation_data["A"]["war_durations"] = {"B": 20}
         self.game.world.nation_data["B"]["war_durations"] = {"A": 20}
@@ -247,7 +247,7 @@ class LandCapTests(unittest.TestCase):
     """
 
     def setUp(self):
-        # A three-nation bloc, so the coalition denominator differs sharply from
+        # A three-country bloc, so the coalition denominator differs sharply from
         # the member one -- which is what the old comparison got wrong.
         self.game = StubMapScreen(["Attacker", "Victim", "BigAlly"])
         self.victim_land = [self.game.add_province("Victim", cores=["Victim"])
@@ -255,8 +255,8 @@ class LandCapTests(unittest.TestCase):
         for _ in range(60):
             self.game.add_province("BigAlly", cores=["BigAlly"])
 
-        for nation in ("Attacker", "Victim", "BigAlly"):
-            war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, nation)
+        for country in ("Attacker", "Victim", "BigAlly"):
+            war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, country)
         self.game.set_faction("Allies", "Victim", "BigAlly")
         self.game.set_war("Attacker", "Victim")
         self.game.set_war("Attacker", "BigAlly")

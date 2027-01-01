@@ -145,10 +145,10 @@ class CarrierRuleTests(CarrierFixture, unittest.TestCase):
             self.fly(self.bomber, self.base, self.sea)
 
     def test_puppet_aircraft_refused_by_a_master_carrier_get_their_own_message(self):
-        nations = self.game.world.nation_data
-        nations["A"]["puppets"] = ["C"]
-        nations["C"].update(master="A", puppet_type=c.PUPPET_TYPE_INTEGRATED)
-        nations["A"]["at_war_with"] = nations["C"]["at_war_with"] = ["B"]
+        countries = self.game.world.nation_data
+        countries["A"]["puppets"] = ["C"]
+        countries["C"].update(master="A", puppet_type=c.PUPPET_TYPE_INTEGRATED)
+        countries["A"]["at_war_with"] = countries["C"]["at_war_with"] = ["B"]
         for puppet_unit, master_unit in ((self.bomber, self.ship), (self.ship, self.bomber)):
             with self.subTest(puppet_unit=puppet_unit["type"]):
                 master_unit["owner"] = "A"
@@ -178,7 +178,7 @@ class CarrierRuleTests(CarrierFixture, unittest.TestCase):
     def test_aboard_aircraft_strike_from_a_contested_tile_and_return(self):
         plane = self.aboard()
         intruder = wing(self.sea, "Battleship I", "B")
-        self.assertTrue(queries.is_nation_in_combat_here("A", self.sea, self.game.world.nation_data))
+        self.assertTrue(queries.is_country_in_combat_here("A", self.sea, self.game.world.nation_data))
         self.fly(plane, self.sea, self.sea)
         self.assertEqual(plane["order"]["type"], "AIR_ATTACK")
         self.resolve_air()
@@ -304,8 +304,8 @@ class CarrierRuleTests(CarrierFixture, unittest.TestCase):
 
     def test_aircraft_aboard_are_army_members_and_change_owner_with_the_carrier(self):
         plane = self.aboard()
-        nations, provinces = self.game.world.nation_data, self.game.world.map_data
-        self.assertIn(plane["unit_id"], queries.get_unassigned_army("A", nations, provinces)["unit_ids"])
+        countries, provinces = self.game.world.nation_data, self.game.world.map_data
+        self.assertIn(plane["unit_id"], queries.get_unassigned_army("A", countries, provinces)["unit_ids"])
         plane["order"] = queries.canonical_air_order(self.game, plane, self.sea, {"type": "AIR_PATROL"})
         self.game.queue_editor_visual_refresh = Mock()
         with patch.object(self.game.session, "mode", MAP_EDITOR):
@@ -599,7 +599,7 @@ class CarrierInterfaceTests(CarrierFixture, unittest.TestCase):
         # The first box and badge belong to the ship itself.
         self.assertEqual(boxes.call_args_list[0].args[0], CARRIER)
         colors = {tuple(call.args[1]) for call in boxes.call_args_list}
-        self.assertEqual(colors, {tuple(self.game.nation_colors["A"])})
+        self.assertEqual(colors, {tuple(self.game.country_colors["A"])})
         return ([(call.args[0], call.args[2]) for call in boxes.call_args_list[1:]],
                 [call.args[2] for call in badges.call_args_list[1:]], [call.args[1] for call in badges.call_args_list])
 

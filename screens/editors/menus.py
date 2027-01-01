@@ -42,11 +42,11 @@ MESSAGE_FORWARDED_ROW_COLOR = (36, 74, 48)
 
 
 def _has_active_countries(map_screen):
-    """Guards the tools that operate on the live nation list.
+    """Guards the tools that operate on the live country list.
 
     Six of them used to carry this check written out verbatim, message and all.
     """
-    if not queries.get_living_nations(map_screen.world.map_data):
+    if not queries.get_living_countries(map_screen.world.map_data):
         map_screen.show_feedback("No active countries on the map.")
         return False
     return True
@@ -118,7 +118,7 @@ def prepare_editor_save(context, on_ready):
 def active_brush_label(map_screen):
     mode = map_screen.editor_mode
     if mode in ("NATION", "CORE", "CLAIM"):
-        country = queries.get_country_display_name(map_screen.brush_nation, map_screen.world.nation_data)
+        country = queries.get_country_display_name(map_screen.brush_country, map_screen.world.nation_data)
         return f"{'Country' if mode == 'NATION' else mode.title()} Brush: {country}"
     if mode == "BUILDING":
         building = map_screen.brush_building
@@ -142,26 +142,26 @@ def _select_brush(map_screen, mode, attr, items, title, prompt, is_enabled=None)
     pickers.open_listbox_selector(map_screen, title, prompt, items, cb, is_enabled=is_enabled,
                                   selected_value=getattr(map_screen, attr))
 
-def _paintable_nations(map_screen):
-    """The nation list offered by the Country, Core, and Claim brushes."""
+def _paintable_countries(map_screen):
+    """The country list offered by the Country, Core, and Claim brushes."""
     country_ids = [n for n in map_screen.world.nation_data if n not in c.PAINTABLE_SPECIAL_OWNERS
-                   and (n not in c.UNPLAYABLE_NATIONS or n == "None")]
+                   and (n not in c.UNPLAYABLE_COUNTRIES or n == "None")]
     return [*c.PAINTABLE_SPECIAL_OWNERS, "----------"] + queries.country_picker_items(
         country_ids, map_screen.world.nation_data, sort_by_name=True)
 
-def select_brush_nation(map_screen):
+def select_brush_country(map_screen):
     """Choose a country for the Country Brush."""
-    _select_brush(map_screen, "NATION", "brush_nation", _paintable_nations(map_screen),
+    _select_brush(map_screen, "NATION", "brush_country", _paintable_countries(map_screen),
                   "Select Country", "Select Paint Country:")
 
 def select_core_brush(map_screen):
     """Choose a country for the Core Brush."""
-    _select_brush(map_screen, "CORE", "brush_nation", _paintable_nations(map_screen),
+    _select_brush(map_screen, "CORE", "brush_country", _paintable_countries(map_screen),
                   "Select Core Country", "Select Country to Add Cores:")
 
 def select_claim_brush(map_screen):
     """Choose a country for the Claim Brush."""
-    _select_brush(map_screen, "CLAIM", "brush_nation", _paintable_nations(map_screen),
+    _select_brush(map_screen, "CLAIM", "brush_country", _paintable_countries(map_screen),
                   "Select Claim Country", "Select Country to Add Claims:")
 
 def select_building_brush(map_screen):
@@ -175,7 +175,7 @@ def spec_select_edit_country(map_screen):
     """Choose a country to edit in the map editor or as a spectator."""
     if not _has_active_countries(map_screen):
         return
-    country_ids = sorted(queries.get_living_nations(map_screen.world.map_data))
+    country_ids = sorted(queries.get_living_countries(map_screen.world.map_data))
 
     def refresh_picker():
         map_screen.refresh_ui()
@@ -220,13 +220,13 @@ def open_editor_economy(map_screen):
     if not _has_active_countries(map_screen):
         return
 
-    active_countries = sorted(queries.get_living_nations(map_screen.world.map_data))
+    active_countries = sorted(queries.get_living_countries(map_screen.world.map_data))
     all_econ = queries.calculate_all_economies(map_screen.world.map_data, map_screen.world.nation_data, context=map_screen)
 
-    def get_stats(cid, res_key):
-        d = all_econ[cid]
+    def get_stats(country_id, res_key):
+        d = all_econ[country_id]
         bd = d["breakdown"][res_key]
-        cur = int(map_screen.world.nation_data.get(cid, {}).get(res_key, 0))
+        cur = int(map_screen.world.nation_data.get(country_id, {}).get(res_key, 0))
         inc = int(bd["core"] + bd["non_core"] + bd["resources"])
         bld = int(bd["buildings"])
         upk = int(d["upkeep"][res_key])
@@ -234,12 +234,12 @@ def open_editor_economy(map_screen):
         return cur, inc, bld, upk, net
 
     rows = []
-    for cid in active_countries:
-        if cid not in all_econ:
+    for country_id in active_countries:
+        if country_id not in all_econ:
             continue
-        row = {"country": queries.get_country_display_name(cid, map_screen.world.nation_data)}
+        row = {"country": queries.get_country_display_name(country_id, map_screen.world.nation_data)}
         for prefix, res_key in (("p", "manpower"), ("m", "materials"), ("f", "fuel")):
-            cur, inc, bld, upk, net = get_stats(cid, res_key)
+            cur, inc, bld, upk, net = get_stats(country_id, res_key)
             row[f"{prefix}_cur"], row[f"{prefix}_inc"] = cur, inc
             row[f"{prefix}_bld"], row[f"{prefix}_upk"], row[f"{prefix}_net"] = bld, upk, net
         rows.append(row)
@@ -425,7 +425,7 @@ def confirm_editor_data_refresh(map_screen):
         "Unit statistics are synchronized with the active unit library.", confirmed)
 
 def open_personality_editor(map_screen):
-    """Opens a native screen to set what each AI nation is like."""
+    """Opens a native screen to set what each AI country is like."""
     _launch_editor_screen(map_screen, "Personality_List_Screen", needs_countries=True)
 
 def open_politics_editor(map_screen):
@@ -438,7 +438,7 @@ def open_edited_countries(map_screen):
 
     rows = []
     for c_id, current_data in map_screen.world.nation_data.items():
-        if c_id in c.UNPLAYABLE_NATIONS:
+        if c_id in c.UNPLAYABLE_COUNTRIES:
             continue
 
         def_country = default_data.get(c_id, {})

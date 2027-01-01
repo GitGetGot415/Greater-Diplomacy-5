@@ -46,7 +46,7 @@ def build_world():
         map_data[str(prov_id)] = prov
         id_to_province[prov_id] = prov
 
-    def nation(**over):
+    def country(**over):
         base = {"at_war_with": [], "claims": [], "puppets": [],
                 "master": "", "faction": "", "is_faction_leader": False,
                 "temp_modifiers": {}, "manpower": 5000, "materials": 8000, "fuel": 200}
@@ -57,29 +57,29 @@ def build_world():
         # Avaria and Borland are at war, and Carrow has a unit sitting on the
         # Borland tile fighting Borland too -- that is the third-party
         # distraction discount applied to the shared front.
-        "Avaria": nation(at_war_with=["Borland"], claims=[5],
-                         faction="Entente", is_faction_leader=True,
-                         puppets=["Dunmar"],
-                         temp_modifiers={"Carrow": {"recent_war": -20, "general": 15}}),
-        "Borland": nation(at_war_with=["Avaria", "Carrow"], claims=[3],
-                          temp_modifiers={"Avaria": {"removed_cores": -30}}),
-        "Carrow": nation(at_war_with=["Borland"], faction="Entente"),
-        "Dunmar": nation(master="Avaria", puppet_type=c.PUPPET_TYPE_AUTONOMOUS),
+        "Avaria": country(at_war_with=["Borland"], claims=[5],
+                          faction="Entente", is_faction_leader=True,
+                          puppets=["Dunmar"],
+                          temp_modifiers={"Carrow": {"recent_war": -20, "general": 15}}),
+        "Borland": country(at_war_with=["Avaria", "Carrow"], claims=[3],
+                           temp_modifiers={"Avaria": {"removed_cores": -30}}),
+        "Carrow": country(at_war_with=["Borland"], faction="Entente"),
+        "Dunmar": country(master="Avaria", puppet_type=c.PUPPET_TYPE_AUTONOMOUS),
     }
 
     world = ai_world.AIWorld(map_data, nation_data, id_to_province, total_turns=7)
     return world, map_data, nation_data, id_to_province
 
 
-NATIONS = ("Avaria", "Borland", "Carrow", "Dunmar")
+COUNTRIES = ("Avaria", "Borland", "Carrow", "Dunmar")
 
 
-def holders_of_cores_or_claims(nation, map_data, nation_data):
-    """Full-sweep reference: foreign playable owners of land where `nation` has a core or claim."""
-    claims = nation_data.get(nation, {}).get("claims", [])
+def holders_of_cores_or_claims(country, map_data, nation_data):
+    """Full-sweep reference: foreign playable owners of land where `country` has a core or claim."""
+    claims = nation_data.get(country, {}).get("claims", [])
     return {prov["owner"] for prov in map_data.values()
-            if prov.get("owner") and prov["owner"] != nation and prov["owner"] not in c.UNPLAYABLE_NATIONS
-            and (nation in prov.get("cores", []) or prov["id"] in claims)}
+            if prov.get("owner") and prov["owner"] != country and prov["owner"] not in c.UNPLAYABLE_COUNTRIES
+            and (country in prov.get("cores", []) or prov["id"] in claims)}
 
 
 class AIWorldParityTests(unittest.TestCase):
@@ -87,20 +87,20 @@ class AIWorldParityTests(unittest.TestCase):
         self.world, self.map_data, self.nation_data, self.id_to_province = build_world()
 
     def pairs(self):
-        for a in NATIONS:
-            for b in NATIONS:
+        for a in COUNTRIES:
+            for b in COUNTRIES:
                 if a != b:
                     yield a, b
 
     # --- strength ------------------------------------------------------
 
     def test_military_strength_matches(self):
-        for n in NATIONS:
+        for n in COUNTRIES:
             self.assertEqual(self.world.military(n),
                              queries.get_military_strength(n, self.map_data), n)
 
     def test_military_strength_of_an_armyless_nation_is_zero(self):
-        """The sweep totals per owner, so a nation with no units is simply
+        """The sweep totals per owner, so a country with no units is simply
         absent from the table -- it must still answer 0 rather than raise."""
         for absent in ("Unclaimed", "Nowhere"):
             self.assertEqual(self.world.military(absent),
@@ -112,7 +112,7 @@ class AIWorldParityTests(unittest.TestCase):
         self.assertEqual(self.world.alliance_strength("Borland"), self.world.military("Borland"))
 
     def test_economic_power_matches(self):
-        for n in NATIONS:
+        for n in COUNTRIES:
             self.assertEqual(self.world.econ_power(n), queries.get_economic_power(
                 n, queries.calculate_all_economies(self.map_data, self.nation_data)), n)
 
@@ -185,11 +185,11 @@ class AIWorldParityTests(unittest.TestCase):
                                                     self.id_to_province))
 
     def test_relation_to_self_is_zero(self):
-        for n in NATIONS:
+        for n in COUNTRIES:
             self.assertEqual(self.world.relation(n, n), 0)
 
     def test_core_claim_targets_match(self):
-        for n in NATIONS:
+        for n in COUNTRIES:
             self.assertEqual(self.world.core_claim_targets(n),
                              holders_of_cores_or_claims(n, self.map_data, self.nation_data),
                              n)
@@ -198,14 +198,14 @@ class AIWorldParityTests(unittest.TestCase):
         """The war-target loop takes the first candidate that passes and breaks.
 
         A set compares equal however it iterates, so this returning the same
-        nations as the query is not enough on its own -- if the two iterate them
+        countries as the query is not enough on its own -- if the two iterate them
         in different orders, the AI invades a different neighbour. Both callers
         in ai_diplomacy sort before iterating; this pins that the sorted forms
         agree, which is the property those callers actually depend on.
         """
         self.nation_data["Avaria"]["claims"] = [4, 5, 7, 8]
         world = ai_world.AIWorld(self.map_data, self.nation_data, self.id_to_province)
-        for n in NATIONS:
+        for n in COUNTRIES:
             self.assertEqual(
                 sorted(world.core_claim_targets(n)),
                 sorted(holders_of_cores_or_claims(
@@ -217,16 +217,16 @@ class AIWorldParityTests(unittest.TestCase):
         self.assertNotIn("Unclaimed", world.core_claim_targets("Avaria"))
 
     def test_neighbors_match(self):
-        for n in NATIONS:
+        for n in COUNTRIES:
             self.assertEqual(set(self.world.neighbors[n]),
-                             queries.get_neighboring_nations(n, self.map_data, self.id_to_province),
+                             queries.get_neighboring_countries(n, self.map_data, self.id_to_province),
                              n)
 
     def test_reachable_matches(self):
         for a, b in self.pairs():
             self.assertEqual(
                 self.world.reachable(a, b),
-                queries.is_nation_reachable(a, b, self.map_data, self.id_to_province, self.nation_data),
+                queries.is_country_reachable(a, b, self.map_data, self.id_to_province, self.nation_data),
                 f"{a} -> {b}")
 
     def test_dunmar_is_only_reachable_across_water(self):
@@ -237,7 +237,7 @@ class AIWorldParityTests(unittest.TestCase):
     # --- indexes -------------------------------------------------------
 
     def test_provs_by_owner_matches_a_direct_scan(self):
-        for n in NATIONS:
+        for n in COUNTRIES:
             expected = [p for p in self.map_data.values() if p.get("owner") == n]
             self.assertEqual(self.world.provs_by_owner[n], expected, n)
 

@@ -225,7 +225,7 @@ def process_pinning(context):
             continue
 
         tile_owner = dest_prov.get("owner", "Unclaimed")
-        if tile_owner in c.UNPLAYABLE_NATIONS: continue
+        if tile_owner in c.UNPLAYABLE_COUNTRIES: continue
 
         friendly_defenders = [u for u in defenders if not queries.are_at_war(
             tile_owner, queries.get_unit_combat_owner(u), world_state.nation_data)]
@@ -272,7 +272,7 @@ def process_pinning(context):
         shots_at_defenders = []
         for lane in probe.lanes:
             for firing, receiving in ((lane.a, lane.b), (lane.b, lane.a)):
-                # Per firing nation, not per side: exactly what exchange() does,
+                # Per firing country, not per side: exactly what exchange() does,
                 # so the probe and the fight it predicts cannot disagree about
                 # who a coalition member is actually shooting at.
                 for member in firing.members:
@@ -360,10 +360,10 @@ def resolve_meeting_engagement(prov1, prov2, units1, units2, nation_data):
     result leaves the winners free to keep advancing this turn.
 
     The two sides are gathered by direction of travel, not by flag, so either
-    of them can hold several nations at once and not all of them are in the
+    of them can hold several countries at once and not all of them are in the
     fight. Who duels whom is combat_rules.build_battle's answer, the same one
     the tile fight uses, with the clash's two directions of travel as its two
-    sides -- so a lane always crosses the divide, and a nation crossing
+    sides -- so a lane always crosses the divide, and a country crossing
     alongside a belligerent without a war of its own is neither shot at nor
     stopped.
 
@@ -475,7 +475,7 @@ def process_combat(context):
     divisor is the front, not the stack -- and became a queue of replacements
     for the units in front of them. Bombardment is what reaches them.
 
-    A nation on the tile with nobody to fight -- passing through on military
+    A country on the tile with nobody to fight -- passing through on military
     access, or at war with somebody who is not standing here -- takes no part.
     Not just no damage: its convoys stay loaded, its orders survive, and its
     ships are not scuttled by other people's war.
@@ -500,7 +500,7 @@ def process_combat(context):
             province["units"] = [unit for unit in units if unit.get("health", 0) > 0]
             units = province["units"]
             for unit in units:
-                if queries.is_nation_in_combat_here(
+                if queries.is_country_in_combat_here(
                         queries.get_unit_combat_owner(unit), province, world_state.nation_data):
                     if is_land and unit.get("type", "").startswith("Convoy"):
                         queries.revert_transport(unit, context=context)
@@ -536,7 +536,7 @@ def process_combat(context):
             # dead are cleared, so a side that wiped its enemy out is free again.
             still_fighting = {
                 owner for owner in fighters
-                if queries.is_nation_in_combat_here(owner, province, world_state.nation_data)
+                if queries.is_country_in_combat_here(owner, province, world_state.nation_data)
             }
 
             for u in surviving_units:
@@ -602,15 +602,15 @@ def check_for_post_combat_captures(context):
             continue # No one here is legally allowed to capture the tile
 
         # Use the same health/attack/speed ranking that combat bubbles use.
-        top_nations = queries.rank_combat_nations_by_health(valid_capturer_units)
+        top_countries = queries.rank_combat_countries_by_health(valid_capturer_units)
 
         capturer = None
 
         # If one clear winner, they take it
-        if len(top_nations) == 1:
-            capturer = top_nations[0]
+        if len(top_countries) == 1:
+            capturer = top_countries[0]
         # If there's a tie, run through the tiebreaker cascade
-        elif len(top_nations) > 1:
+        elif len(top_countries) > 1:
             # Tiebreaker 3: Let fate decide, or bounce.
             if queries.get_scenario_flag("bounce_tiebreaker", world_state.scenario_settings):
                 capturer = None
@@ -629,7 +629,7 @@ def check_for_post_combat_captures(context):
                                 prev_prov.setdefault("units", []).append(u)
                             unit_actions.clear_move_path(u)
             else:
-                capturer = random.choice(top_nations)
+                capturer = random.choice(top_countries)
 
         # Finalize Capture Logic
         if capturer:

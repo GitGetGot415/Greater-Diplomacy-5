@@ -406,7 +406,7 @@ def _combined_prompt(system_prompt, user_prompt):
     """The one prompt every provider receives: the world first, instructions last.
 
     Every caller in the game builds its user half as "<the world> <this
-    nation's situation> <the task>", and the world is around ninety percent of
+    country's situation> <the task>", and the world is around ninety percent of
     it and identical for every request in a turn -- but the system half differs
     by phase, and often by request, so putting it in front made a letter
     prompt, a director prompt and a proposal reply share their first eight
@@ -470,7 +470,7 @@ async def call_openai_compatible(url, api_key, model, system_prompt, user_prompt
 def _claude_content(prompt):
     """The prompt as content blocks, with a cache breakpoint after the shared world.
 
-    Claude caches only up to a marked block, so the part that every nation
+    Claude caches only up to a marked block, so the part that every country
     shares this turn is its own block. A prompt without the world context is
     sent as plain text. A shared part below the model's minimum cache size is
     simply not cached.

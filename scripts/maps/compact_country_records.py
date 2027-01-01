@@ -35,10 +35,10 @@ def compact_map_metadata(directory, *, write=False):
     if "nation_data" not in meta:
         return 0, 0
     provinces = json.loads(map_path.read_bytes())
-    nations = meta["nation_data"]
+    countries = meta["nation_data"]
     queries.compact_save_nation_data(meta, provinces)
     compact = meta["nation_data"]
-    replaced = sum(bool(nations[name]) and not record
+    replaced = sum(bool(countries[name]) and not record
                    for name, record in compact.items())
     if not replaced:
         return 0, 0

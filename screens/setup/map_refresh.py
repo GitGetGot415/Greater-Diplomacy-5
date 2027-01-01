@@ -81,8 +81,8 @@ def refresh_map_directories(screen, dirs_to_check, success_message="Data refresh
 
                 # Set all playable country resources to 0 before compounding income calculations
                 if options.get("reset_resources", True):
-                    for nation_name, stats in temp_map_context.world.nation_data.items():
-                        if nation_name != "GLOBAL_EVENTS" and nation_name not in c.UNPLAYABLE_NATIONS:
+                    for country_name, stats in temp_map_context.world.nation_data.items():
+                        if country_name != "GLOBAL_EVENTS" and country_name not in c.UNPLAYABLE_COUNTRIES:
                             stats["manpower"] = 0
                             stats["materials"] = 0
                             stats["fuel"] = 0
@@ -115,7 +115,7 @@ def refresh_map_directories(screen, dirs_to_check, success_message="Data refresh
                 # map_data.json carries current province state in new files;
                 # the meta overlay remains only in legacy and multiplayer data.
                 save_dict = build_save_dict(
-                    temp_map_context, include_provinces=False, compact_nations=True)
+                    temp_map_context, include_provinces=False, compact_countries=True)
 
                 # 5. Perform the manual write operations in-place
 

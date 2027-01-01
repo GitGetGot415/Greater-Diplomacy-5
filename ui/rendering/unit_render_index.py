@@ -6,7 +6,7 @@ from data import queries
 
 #: How far outside the viewport a province centre may sit and still be drawn.
 #: A province is culled by its centre, but what hangs off it is much bigger than
-#: a point: a stack of unit boxes for six nations at full zoom is a few hundred
+#: a point: a stack of unit boxes for six countries at full zoom is a few hundred
 #: pixels tall, and cropping one at the screen edge would make it pop.
 CULL_MARGIN = 250
 

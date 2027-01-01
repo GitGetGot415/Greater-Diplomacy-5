@@ -16,9 +16,9 @@ from data import queries
 def get_country_display_name(country_id, nation_data, *, use_library=False):
     """Return the player-facing name for a country ID.
 
-    Nation IDs are storage and protocol keys.  UI callers should use this
+    Country IDs are storage and protocol keys.  UI callers should use this
     helper rather than exposing one directly; the ID remains the safe fallback
-    for legacy or incomplete nation data.
+    for legacy or incomplete country data.
     Use the country library for contacts that can refer to an absent country.
     """
     if use_library and (not isinstance(nation_data, dict) or country_id not in nation_data):
@@ -80,15 +80,15 @@ def get_visible_provinces(context):
     if player_country in c.NON_COUNTRY_PLAYERS or player_country not in nation_data:
         return None, None # Returns None to signify "Full Visibility / Ignore Fog"
         
-    friendly_nations = queries.get_all_friendly_nations(player_country, nation_data)
+    friendly_countries = queries.get_all_friendly_countries(player_country, nation_data)
     # An attaché shares the host's battlefield intelligence, including what
     # that host sees through its own faction and imperial family. It does not
     # grant movement or make either country friendly for any other rule.
-    vision_nations = friendly_nations
+    vision_countries = friendly_countries
     if not (session_state.tactical_mode and session_state.player_unit):
         # Local import: avoids a circular import with map_logic.diplomacy.military_attaches.
         from map_logic.diplomacy import military_attaches
-        vision_nations = military_attaches.shared_view(player_country, nation_data, military_attaches.hosts_for(player_country, nation_data))
+        vision_countries = military_attaches.shared_view(player_country, nation_data, military_attaches.hosts_for(player_country, nation_data))
         
     visible_set = set()
     partial_set = set()
@@ -103,11 +103,11 @@ def get_visible_provinces(context):
         owner = prov.get("owner", "")
         
         # In general, owning a tile only makes that specific tile visible
-        if owner in vision_nations:
+        if owner in vision_countries:
             visible_set.add(prov["id"])
             
         for u in prov.get("units", []):
-            if u.get("owner") in vision_nations:
+            if u.get("owner") in vision_countries:
                 friendly_unit_locations.append(prov)
             if is_tactical and u is tactical_unit:
                 tactical_location = prov
@@ -135,8 +135,8 @@ def get_visible_provinces(context):
                         for n_id in curr_prov.get("neighbors", []):
                             if n_id not in visited:
                                 n_prov = id_to_province.get(n_id)
-                                # Must be owned by friendly nations and be land
-                                if n_prov and not is_water_province(n_prov) and n_prov.get("owner") in friendly_nations:
+                                # Must be owned by friendly countries and be land
+                                if n_prov and not is_water_province(n_prov) and n_prov.get("owner") in friendly_countries:
                                     visited.add(n_id)
                                     queue.append(n_id)
     else:
@@ -166,7 +166,7 @@ def viewer_visible_provinces(world, viewer, tactical_unit=None):
     """
     if not fog_of_war_enabled(world.scenario_settings):
         return None
-    if viewer not in world.nation_data or viewer in c.UNPLAYABLE_NATIONS:
+    if viewer not in world.nation_data or viewer in c.UNPLAYABLE_COUNTRIES:
         return set()
     view = viewer_context(viewer, world, tactical_unit)
     return queries.get_visible_provinces(view)[0]
@@ -190,20 +190,20 @@ def is_province_visible(context, prov_id):
     return True
 
 
-def get_neighboring_nations(nation, map_data, id_to_province):
-    """Scans the map and returns a set of all nations bordering the specified nation."""
+def get_neighboring_countries(country, map_data, id_to_province):
+    """Scans the map and returns a set of all countries bordering the specified country."""
     neighbors = set()
     for prov in map_data.values():
-        if prov.get("owner") == nation:
+        if prov.get("owner") == country:
             for n_id in prov.get("neighbors", []):
                 n_prov = id_to_province.get(n_id)
-                if n_prov and n_prov.get("owner") not in c.UNPLAYABLE_NATIONS and n_prov.get("owner") != nation:
+                if n_prov and n_prov.get("owner") not in c.UNPLAYABLE_COUNTRIES and n_prov.get("owner") != country:
                     neighbors.add(n_prov.get("owner"))
     return neighbors
 
 
-def get_nearby_nations_across_water(map_data, id_to_province):
-    """Map each nation to nearby nations and their reachable coastal province IDs.
+def get_nearby_countries_across_water(map_data, id_to_province):
+    """Map each country to nearby countries and their reachable coastal province IDs.
 
     Only connected navigable water counts. The bounded search prevents a coast
     on a shared ocean from making every country on that ocean a war target.
@@ -211,7 +211,7 @@ def get_nearby_nations_across_water(map_data, id_to_province):
     starting_waters = collections.defaultdict(set)
     for prov in map_data.values():
         owner = prov.get("owner")
-        if owner in c.UNPLAYABLE_NATIONS or not owner or is_water_province(prov):
+        if owner in c.UNPLAYABLE_COUNTRIES or not owner or is_water_province(prov):
             continue
         for neighbor_id in prov.get("neighbors", []):
             neighbor = id_to_province.get(neighbor_id)
@@ -231,17 +231,17 @@ def get_nearby_nations_across_water(map_data, id_to_province):
                 if not neighbor or is_water_province(neighbor):
                     continue
                 target = neighbor.get("owner")
-                if target and target != owner and target not in c.UNPLAYABLE_NATIONS:
+                if target and target != owner and target not in c.UNPLAYABLE_COUNTRIES:
                     targets[target].add(neighbor_id)
         nearby[owner] = dict(targets)
     return nearby
 
 
-def can_release_nations_for(context, country_id):
+def can_release_countries_for(context, country_id):
     """Permit own-country releases or local spectator releases for a selected country."""
     world_state = world_for(context)
     session_state = session_for(context)
-    if (country_id not in world_state.nation_data or country_id in c.UNPLAYABLE_NATIONS
+    if (country_id not in world_state.nation_data or country_id in c.UNPLAYABLE_COUNTRIES
             or session_state.is_editor or session_state.tactical_mode):
         return False
     if session_state.is_spectator:
@@ -289,28 +289,28 @@ def _release_cores(province, nation_data):
 def puppet_release_candidates(master, map_data, nation_data):
     """List release sources on owned land, with copied cores folded into their source."""
     return {core for province in map_data.values() if province.get("owner") == master and not is_water_province(province)
-            for core in _release_cores(province, nation_data) if core != master and core not in c.UNPLAYABLE_NATIONS}
+            for core in _release_cores(province, nation_data) if core != master and core not in c.UNPLAYABLE_COUNTRIES}
 
 
-def get_puppet_release_provinces(master, core_nation, map_data, keep_cores=False, *, nation_data=None):
+def get_puppet_release_provinces(master, core_country, map_data, keep_cores=False, *, nation_data=None):
     """Return the land that a master can release as this country."""
-    if (core_nation == master or core_nation in c.UNPLAYABLE_NATIONS
-            or master in c.UNPLAYABLE_NATIONS):
+    if (core_country == master or core_country in c.UNPLAYABLE_COUNTRIES
+            or master in c.UNPLAYABLE_COUNTRIES):
         return []
     return [province for province in map_data.values()
             if province.get("owner") == master and not is_water_province(province)
-            and core_nation in _release_cores(province, nation_data or {})
+            and core_country in _release_cores(province, nation_data or {})
             and not (keep_cores and master in province.get("cores", []))]
 
 
-def get_living_nations(map_data):
-    """Scans the map and returns a set of all nations that currently own at least one province."""
-    active_nations = set()
+def get_living_countries(map_data):
+    """Scans the map and returns a set of all countries that currently own at least one province."""
+    active_countries = set()
     for prov in map_data.values():
         owner = prov.get("owner")
-        if owner and owner not in c.UNPLAYABLE_NATIONS:
-            active_nations.add(owner)
-    return active_nations
+        if owner and owner not in c.UNPLAYABLE_COUNTRIES:
+            active_countries.add(owner)
+    return active_countries
 
 
 def playable_start_countries(map_data, nation_data):
@@ -318,7 +318,7 @@ def playable_start_countries(map_data, nation_data):
 
     As on the map's country selection, a country must own territory and be playable.
     """
-    return sorted(country for country in get_living_nations(map_data)
+    return sorted(country for country in get_living_countries(map_data)
                   if isinstance(nation_data.get(country), dict) and nation_data[country].get("is_playable"))
 
 
@@ -338,7 +338,7 @@ def playable_interesting_countries(entries, map_data, nation_data):
     return ordered_interesting_countries([entry for entry in entries if entry["country"] in playable])
 
 
-def is_government_in_exile(nation, map_data, nation_data):
+def is_government_in_exile(country, map_data, nation_data):
     """Whether a faction member has lost its territory but still exists politically.
 
     Exile is deliberately derived instead of saved.  A faction member becomes a
@@ -346,61 +346,61 @@ def is_government_in_exile(nation, map_data, nation_data):
     to be one immediately when an allied capture restores a province.  Keeping
     no duplicate flag avoids a stale ``in_exile`` value after either event.
     """
-    return (nation not in c.UNPLAYABLE_NATIONS
-            and bool(queries.get_country_faction(nation, nation_data))
-            and nation not in queries.get_living_nations(map_data))
+    return (country not in c.UNPLAYABLE_COUNTRIES
+            and bool(queries.get_country_faction(country, nation_data))
+            and country not in queries.get_living_countries(map_data))
 
 
-def get_politically_active_nations(map_data, nation_data):
-    """Returns territorial nations plus faction-backed governments in exile.
+def get_politically_active_countries(map_data, nation_data):
+    """Returns territorial countries plus faction-backed governments in exile.
 
     Territorial ownership still controls economy, production, and ordinary AI
     activity.  This broader set is only for state that an exiled government
     continues to own: its faction membership, wars, diplomacy, and units.
     """
-    active_nations = queries.get_living_nations(map_data)
-    active_nations.update(
-        nation for nation, data in nation_data.items()
+    active_countries = queries.get_living_countries(map_data)
+    active_countries.update(
+        country for country, data in nation_data.items()
         if isinstance(data, dict)
-        and nation not in c.UNPLAYABLE_NATIONS
-        and queries.get_country_faction(nation, nation_data))
-    return active_nations
+        and country not in c.UNPLAYABLE_COUNTRIES
+        and queries.get_country_faction(country, nation_data))
+    return active_countries
 
 
-def get_active_playable_nations(map_data, nation_data):
-    """Returns the sorted-by-id list of playable nations that currently own at least one province."""
+def get_active_playable_countries(map_data, nation_data):
+    """Returns the sorted-by-id list of playable countries that currently own at least one province."""
     if not map_data:
         return []
     active_owners = set(p.get("owner") for p in map_data.values())
-    return [cid for cid, data in nation_data.items() if data.get("is_playable") and cid in active_owners]
+    return [country_id for country_id, data in nation_data.items() if data.get("is_playable") and country_id in active_owners]
 
 
-def cleanup_ghost_wars(nation_data, active_nations):
-    """Wipes wars for defunct nations while retaining faction governments in exile."""
-    for nation, data in nation_data.items():
+def cleanup_ghost_wars(nation_data, active_countries):
+    """Wipes wars for defunct countries while retaining faction governments in exile."""
+    for country, data in nation_data.items():
         if "at_war_with" in data:
-            if nation not in active_nations:
+            if country not in active_countries:
                 data["at_war_with"] = []
             else:
-                data["at_war_with"] = [enemy for enemy in data["at_war_with"] if enemy in active_nations]
+                data["at_war_with"] = [enemy for enemy in data["at_war_with"] if enemy in active_countries]
 
 
-def is_occupying_all_cores(nation, target_nation, map_data):
-    """Returns True if 'nation' occupies ALL cores of 'target_nation'."""
+def is_occupying_all_cores(country, target_country, map_data):
+    """Returns True if 'country' occupies ALL cores of 'target_country'."""
     has_cores = False
     for prov in map_data.values():
-        if target_nation in prov.get("cores", []):
+        if target_country in prov.get("cores", []):
             has_cores = True
-            if prov.get("owner") != nation:
+            if prov.get("owner") != country:
                 return False
     return has_cores
 
 
-def is_playable(nation, nation_data):
-    """Safely checks if a nation exists and is a playable entity."""
-    if nation in c.UNPLAYABLE_NATIONS:
+def is_playable(country, nation_data):
+    """Safely checks if a country exists and is a playable entity."""
+    if country in c.UNPLAYABLE_COUNTRIES:
         return False
-    return nation_data.get(nation, {}).get("is_playable", False)
+    return nation_data.get(country, {}).get("is_playable", False)
 
 
 def is_ai_commanded(context, country):
@@ -423,33 +423,33 @@ def unit_planning_country(context, unit):
     return host if host and is_ai_commanded(context, commander) else commander
 
 
-def get_active_ai_nations(context, *, randomize=True):
-    """Returns a list of all playable, active AI nations (excluding the human player)."""
+def get_active_ai_countries(context, *, randomize=True):
+    """Returns a list of all playable, active AI countries (excluding the human player)."""
     world_state = world_for(context)
-    ai_nations = []
+    ai_countries = []
 
-    # Cross-reference with nations that actually own territory
-    living_nations = queries.get_living_nations(world_state.map_data)
+    # Cross-reference with countries that actually own territory
+    living_countries = queries.get_living_countries(world_state.map_data)
 
     for name, data in world_state.nation_data.items():
-        if name in living_nations and name not in c.UNPLAYABLE_NATIONS and data.get("is_playable") and is_ai_commanded(context, name):
-            ai_nations.append(name)
+        if name in living_countries and name not in c.UNPLAYABLE_COUNTRIES and data.get("is_playable") and is_ai_commanded(context, name):
+            ai_countries.append(name)
             
     # Randomize the order the AI processes countries
     if randomize:
-        random.shuffle(ai_nations)
+        random.shuffle(ai_countries)
     
-    return ai_nations
+    return ai_countries
 
 
-def was_original_owner(prov, nation, nation_data):
-    """True if the tile belonged to `nation` before the current war started.
+def was_original_owner(prov, country, nation_data):
+    """True if the tile belonged to `country` before the current war started.
 
     The shared war border records account for signed cessions. Cores supply
     the legacy fallback for provinces without a recorded owner.
     """
     recorded = faction_records.recorded_pre_war_owner(nation_data, prov["id"])
-    return recorded == nation if recorded else nation in prov.get("cores", [])
+    return recorded == country if recorded else country in prov.get("cores", [])
 
 
 def unique_country_name(base_name, nation_data):

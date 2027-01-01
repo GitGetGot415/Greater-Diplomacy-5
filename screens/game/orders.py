@@ -999,9 +999,9 @@ class Orders_Screen(UnitCommandControls, Screen):
     def _unit_portrait_tooltip_lines(self, row_key, unit, province):
         owner = unit.get("owner", "Unknown")
         map_screen = self.map_screen
-        nations = map_screen.world.nation_data
+        countries = map_screen.world.nation_data
         is_own = owner == map_screen.session.player_country
-        if not queries.is_unit_visible_on_map(unit, map_screen.session.player_country, province, nations,
+        if not queries.is_unit_visible_on_map(unit, map_screen.session.player_country, province, countries,
                                               map_screen.visible_provinces):
             return ()
 
@@ -1011,11 +1011,11 @@ class Orders_Screen(UnitCommandControls, Screen):
         lines = [name]
         if name != unit_type:
             lines.append(unit_type)
-        lines.append(f"{queries.get_country_display_name(owner, nations)} | P{province['id']}")
+        lines.append(f"{queries.get_country_display_name(owner, countries)} | P{province['id']}")
         if unit.get("volunteer_host"):
-            lines.append(f"Volunteer: {queries.get_country_display_name(unit['volunteer_host'], nations)}")
+            lines.append(f"Volunteer: {queries.get_country_display_name(unit['volunteer_host'], countries)}")
 
-        lines.extend(self._unit_portrait_stat_lines(unit, province, nations, library))
+        lines.extend(self._unit_portrait_stat_lines(unit, province, countries, library))
         if is_own and (order_summary := self._row_order_summaries.get(row_key)):
             lines.append(order_summary[0])
         if capacity := queries.aircraft_capacity(unit, context=map_screen):
@@ -1026,15 +1026,15 @@ class Orders_Screen(UnitCommandControls, Screen):
             lines.append(f"Cargo: {name}")
             if name != kind:
                 lines.append(kind)
-            lines.extend(self._unit_portrait_stat_lines(member, province, nations, library, embarked=True))
+            lines.extend(self._unit_portrait_stat_lines(member, province, countries, library, embarked=True))
         return lines
 
-    def _unit_portrait_stat_lines(self, unit, province, nations, library, *, embarked=False):
+    def _unit_portrait_stat_lines(self, unit, province, countries, library, *, embarked=False):
         map_screen = self.map_screen
         supply = queries.presentation_supply(map_screen)
         with queries.combat_supply(supply):
-            active = not embarked and queries.is_province_in_active_combat(province, nations)
-            stats = sidebar_info.unit_roster_row(unit, province, nations, active, library=library)
+            active = not embarked and queries.is_province_in_active_combat(province, countries)
+            stats = sidebar_info.unit_roster_row(unit, province, countries, active, library=library)
         hp, max_hp = self._unit_row_health(unit)
         lines = [f"HP {hp:,.0f} / {max_hp:,.0f}"]
         number = queries.format_number
@@ -1055,7 +1055,7 @@ class Orders_Screen(UnitCommandControls, Screen):
             percent = sidebar_info.format_supply_percentage
             manpower, materials, fuel = status.fractions
             lines.append(f"Supply {percent(status.readiness)} | Manpower {percent(manpower)} | Materials {percent(materials)}")
-            fuel_readout = sidebar_info.unit_fuel_readout(unit, fuel, stats["speed"], library, nations)
+            fuel_readout = sidebar_info.unit_fuel_readout(unit, fuel, stats["speed"], library, countries)
             if fuel_readout:
                 fuel_percent, speed_change = fuel_readout
                 speed_note = f" | Speed {speed_change:+g}" if speed_change else ""
@@ -1142,7 +1142,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         tiny_font = fonts.get("tiny")
 
         read_only = self.read_only
-        owner_color = self.map_screen.nation_colors.get(self.map_screen.session.player_country, country_io.DEFAULT_NATION_COLOR)
+        owner_color = self.map_screen.country_colors.get(self.map_screen.session.player_country, country_io.DEFAULT_COUNTRY_COLOR)
         rows = self._roster_rows
         player_units = [unit for _key, unit, _province, _index in rows
                         if self.map_screen.is_unit_selected(unit)]

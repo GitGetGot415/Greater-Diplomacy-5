@@ -213,7 +213,7 @@ class HistoricalInfantryTests(unittest.TestCase):
     def test_old_equipment_references_convert_in_all_save_parts_and_repeat_safely(self):
         aliases = migrations.equipment_stage_aliases()
         self.assertTrue(aliases)
-        nations = {}
+        countries = {}
         raw = {}
         for older, current in aliases.items():
             unit = {"type": older, "owner": "A", "unit_id": "keep-id", "health": 25, "max_health": 100,
@@ -221,9 +221,9 @@ class HistoricalInfantryTests(unittest.TestCase):
             raw[older] = {"units": [unit, {"type": f"Convoy ({older})", "original_type": older},
                                     {"type": "Jet Transport I", "air_cargo": [copy.deepcopy(unit)]}],
                           "unit_queue": [{"unit_type": older, "turns_remaining": 3, "paid_materials": 17}]}
-            nations[older] = {"custom_production_units": [older, older],
-                              "scripted_events": [{"actions": [{"type": "Spawn Unit", "unit_type": older}]}]}
-        saved = {"version": "v46", "nation_data": nations, "provinces": copy.deepcopy(raw),
+            countries[older] = {"custom_production_units": [older, older],
+                                "scripted_events": [{"actions": [{"type": "Spawn Unit", "unit_type": older}]}]}
+        saved = {"version": "v46", "nation_data": countries, "provinces": copy.deepcopy(raw),
                  "unknown": {"keep": "unchanged"}}
         history = {"1": {"provinces": copy.deepcopy(raw)}}
         migrations.upgrade_save(saved, raw)

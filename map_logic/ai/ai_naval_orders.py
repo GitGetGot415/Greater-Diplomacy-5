@@ -14,9 +14,9 @@ from map_logic.system32 import combat_rules
 def _naval_exchange_favors(context, ship, opponents, tile, *, landing_value=0):
     if not opponents:
         return True
-    nations = world_for(context).nation_data
-    battle = combat_rules.build_battle([[ship], opponents], nations, terrain=tile.get("terrain"), tiles=(tile, tile))
-    incoming = combat_rules.projected_incoming_damage(battle, nations)
+    countries = world_for(context).nation_data
+    battle = combat_rules.build_battle([[ship], opponents], countries, terrain=tile.get("terrain"), tiles=(tile, tile))
+    incoming = combat_rules.projected_incoming_damage(battle, countries)
     own_loss = incoming.get(id(ship), 0) / ship["health"]
     enemy_loss = sum(min(unit["health"], incoming.get(id(unit), 0)) for unit in opponents)
     if own_loss >= 1:
@@ -36,9 +36,9 @@ def _naval_exchange_favors(context, ship, opponents, tile, *, landing_value=0):
 class _NavalOrders:
     """The warships of one country, and where they can meet the enemy this turn."""
 
-    def __init__(self, context, ai_name, units_info, supply, beaches, factories):
+    def __init__(self, context, ai_country, units_info, supply, beaches, factories):
         self.context = context
-        self.ai_name = ai_name
+        self.ai_country = ai_country
         self.supply = supply
         self.beaches = beaches
         self.factories = factories
@@ -81,9 +81,9 @@ class _NavalOrders:
         ordered = []
         for identity, tile in plan:
             ship, port = self.fleet[identity]
-            if not ai_movement_paths.order_move(self.context, self.ai_name, port, ship, self.ship_routes[tile][identity]):
+            if not ai_movement_paths.order_move(self.context, self.ai_country, port, ship, self.ship_routes[tile][identity]):
                 for prior in ordered:
-                    ai_movement_paths.order_move(self.context, self.ai_name, self.fleet[prior][1], self.fleet[prior][0], ())
+                    ai_movement_paths.order_move(self.context, self.ai_country, self.fleet[prior][1], self.fleet[prior][0], ())
                 return False
             ordered.append(identity)
         for identity, tile in plan:
@@ -228,7 +228,7 @@ class _NavalOrders:
             if tile in assigned or identity in self.reserved:
                 continue
             ship, origin = self.fleet[identity]
-            if ai_movement_paths.order_move(self.context, self.ai_name, origin, ship, path):
+            if ai_movement_paths.order_move(self.context, self.ai_country, origin, ship, path):
                 self.reserved.add(identity)
                 assigned.add(tile)
                 if arrives:
@@ -236,11 +236,11 @@ class _NavalOrders:
         return covered
 
 
-def reserve_naval_orders(context, ai_name, units_info, supply, beaches, warnings, factories):
+def reserve_naval_orders(context, ai_country, units_info, supply, beaches, warnings, factories):
     """Intercept landings, protect supply, then station ships on threatened approaches."""
     if not supply.enemies:
         return set(), {}, set(), set()
-    orders = _NavalOrders(context, ai_name, units_info, supply, beaches, factories)
+    orders = _NavalOrders(context, ai_country, units_info, supply, beaches, factories)
     if not orders.convoys and not orders.fleet:
         return set(), {}, set(), set()
     orders.find_routes()
@@ -251,18 +251,18 @@ def reserve_naval_orders(context, ai_name, units_info, supply, beaches, warnings
     return orders.reserved, threats, initial_sites, covered
 
 
-def reserve_coastal_guards(context, ai_name, units_info, supply, warnings, threats, factories, ctx):
+def reserve_coastal_guards(context, ai_country, units_info, supply, warnings, threats, factories, ctx):
     """Cover immediate landings first, then keep a guard per exposed coast.
 
     Volunteers help against a landing, but the host's own army keeps the watch.
     """
     provinces = world_for(context).id_to_province
     known = supply.known
-    owned_land = {tile for tile, province in provinces.items() if province.get("owner") == ai_name and tile not in known.water}
+    owned_land = {tile for tile, province in provinces.items() if province.get("owner") == ai_country and tile not in known.water}
     stops = {tile for tile in owned_land if known.occupants.get(tile, set()) & supply.enemies}
     warning_risk = {beach: len(entries - known.visible_provinces) if known.visible_provinces is not None else 0
                     for beach, entries in warnings.items()}
-    divisions = known.land_units.get(ai_name, {})
+    divisions = known.land_units.get(ai_country, {})
     committed = set()
     candidates = []
     for unit, origin in units_info:
@@ -278,7 +278,7 @@ def reserve_coastal_guards(context, ai_name, units_info, supply, warnings, threa
     def guard(sites, *, arrival=None, on_time=False):
         orders = []
         for unit, origin, speed, paths in candidates:
-            if id(unit) in committed or (arrival is None and ai_movement_paths.is_guest(ai_name, unit)):
+            if id(unit) in committed or (arrival is None and ai_movement_paths.is_guest(ai_country, unit)):
                 continue
             for site in (sites & paths.keys()) - stops:
                 path = paths[site]
@@ -298,7 +298,7 @@ def reserve_coastal_guards(context, ai_name, units_info, supply, warnings, threa
                 rank = (-warning_risk.get(site, 0), *priority, site)
                 orders.append((rank, unit, origin, path[:speed]))
         for _, unit, origin, path in sorted(orders, key=lambda order: order[0]):
-            if ai_movement_paths.order_move(context, ai_name, origin, unit, path):
+            if ai_movement_paths.order_move(context, ai_country, origin, unit, path):
                 committed.add(id(unit))
                 ai_front_guard.book_reserved_land_order(supply, ctx, unit, origin, path)
                 return True
@@ -323,46 +323,46 @@ def reserve_coastal_guards(context, ai_name, units_info, supply, warnings, threa
     return committed
 
 
-def convoy_goals(context, ai_nations):
-    """{id(convoy): goal} from the routes these nations' convoys are still sailing.
+def convoy_goals(context, ai_countries):
+    """{id(convoy): goal} from the routes these countries' convoys are still sailing.
 
     A convoy's order holds its whole route, as a player's does, and movement
     takes off the steps already sailed, so the last step left is its goal.
     """
     world = ai_world.for_screen(context)
     goals = {}
-    for nation in ai_nations:
-        for unit, _ in world.units_by_owner.get(nation, ()):
+    for country in ai_countries:
+        for unit, _ in world.units_by_owner.get(country, ()):
             order = unit.get("order") or {}
             if unit.get("type", "").startswith("Convoy") and order.get("type") == "MOVE" and order.get("path"):
                 goals[id(unit)] = order["path"][-1]
     return goals
 
 
-def _unload(context, ai_name, prov, unit):
+def _unload(context, ai_country, prov, unit):
     """Turns a convoy in port back into a land unit. False if the rules refuse it."""
     try:
-        ai_movement_paths.give_order(context, ai_name, prov, unit, unit_actions.maintenance_order(context, ai_name, prov, unit, "CONVERT"))
+        ai_movement_paths.give_order(context, ai_country, prov, unit, unit_actions.maintenance_order(context, ai_country, prov, unit, "CONVERT"))
     except ValueError:
         return False
     return True
 
 
-def reserve_convoy_orders(context, ai_name, units_info, ctx, reserved, water_ids):
+def reserve_convoy_orders(context, ai_country, units_info, ctx, reserved, water_ids):
     """Gives each free convoy a goal, and keeps it until the goal stops being useful.
 
     The per-unit pass picks the goal with the fewest units, which changes as
     other units move, so a convoy that used it could turn around every turn.
     Here a convoy keeps the goal it is sailing to (convoy_goals) while that is
     still a destination with room and a safe route, and the others are matched
-    by Crossings. Convoys that can save this nation's own land do that first
+    by Crossings. Convoys that can save this country's own land do that first
     (Crossings.rescues). A convoy at sea with no goal makes for the nearest
     land it may enter that is not the enemy's; one in port unloads. Convoys
     that would reach a landing before the rest of their group wait at sea for
-    it, except where they come to save this nation's own land.
+    it, except where they come to save this country's own land.
 
     A convoy with no such goal sails home where a front is short of units
-    (Redeployment.way_home). One already sailing to its nation's own land
+    (Redeployment.way_home). One already sailing to its country's own land
     lands there even if that need is met on the way. While a front is short,
     convoys that a landing does not need (Redeployment.unneeded) sail home too.
 
@@ -373,7 +373,7 @@ def reserve_convoy_orders(context, ai_name, units_info, ctx, reserved, water_ids
     crossings = ctx["crossings"]
     convoys = [(unit, prov) for unit, prov in units_info
                if unit.get("type", "").startswith("Convoy") and id(unit) not in reserved and prov["id"] not in crossings.battles
-               and not queries.is_nation_in_combat_here(ai_name, prov, world_state.nation_data) and queries.unit_movement_speed(unit) > 0]
+               and not queries.is_country_in_combat_here(ai_country, prov, world_state.nation_data) and queries.unit_movement_speed(unit) > 0]
     if not convoys:
         return
     goals = {index: goal for index, (unit, _) in enumerate(convoys)
@@ -407,20 +407,20 @@ def reserve_convoy_orders(context, ai_name, units_info, ctx, reserved, water_ids
                 plans[index] = goal, path
         if index not in plans:
             if prov["id"] not in water_ids:
-                if _unload(context, ai_name, prov, unit):
+                if _unload(context, ai_country, prov, unit):
                     reserved.add(id(unit))
                 continue
             choices = crossings.routes(unit, prov["id"], shelter)
             if not choices:
                 continue
             goal = goals.get(index)
-            if goal not in choices or provinces[goal].get("owner") != ai_name:
+            if goal not in choices or provinces[goal].get("owner") != ai_country:
                 goal = min(choices, key=lambda tile: (choices[tile][0], str(tile)))
             plans[index] = goal, choices[goal][1]
         goal, path = plans[index]
         if index not in rescues and any(unit is other for other in landing[goal]) and not crossings.holds(goal, landing[goal]):
             path = path[:-1]
-        if ai_movement_paths.order_move(context, ai_name, prov, unit, path):
+        if ai_movement_paths.order_move(context, ai_country, prov, unit, path):
             reserved.add(id(unit))
             if supply is not None and path:
                 supply.book(unit, path[:queries.unit_movement_speed(unit)])

@@ -236,7 +236,7 @@ class Tactical_Orders_Screen(UnitCommandControls, Screen):
         self.cancel_rects = []
         small_font = fonts.get("small")
         tiny_font = fonts.get("tiny")
-        owner_color = map_ref.nation_colors.get(map_ref.session.player_country, country_io.DEFAULT_NATION_COLOR)
+        owner_color = map_ref.country_colors.get(map_ref.session.player_country, country_io.DEFAULT_COUNTRY_COLOR)
 
         if self._player_record is not None:
             unit, province, _index = self._player_record

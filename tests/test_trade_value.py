@@ -1,4 +1,4 @@
-"""What a peacetime trade is actually worth to the nation being asked.
+"""What a peacetime trade is actually worth to the country being asked.
 
 Territory was worth nothing at all. trade_verdict priced an offer through
 deal.resource_flows, which walks the clause list and skips everything that is
@@ -9,7 +9,7 @@ was not a badly worded sentence but an accurate report of what it could see.
 
 Two rules come out of fixing it. Land is priced, in the same currency as goods,
 through the exchange rate DEAL_VALUE_RESOURCE_PRICES already sets. And core
-ground is not priced at all, because it is not for sale: a nation will trade a
+ground is not priced at all, because it is not for sale: a country will trade a
 holding it has taken and never started coring, and will not be bought out of its
 own country whatever the offer. A peace treaty is a different matter -- losing
 core land is what losing a war means -- and none of this applies there.
@@ -51,8 +51,8 @@ class Fixture(unittest.TestCase):
             deal_mod.tiles_clause("B", "A", [p["id"] for p in provinces]),
             deal_mod.resources_clause("A", "B", "materials", materials))
 
-    def cap(self, nation="A", resource="materials"):
-        return deal_mod.resource_cap(nation, resource, self.world.economies)
+    def cap(self, country="A", resource="materials"):
+        return deal_mod.resource_cap(country, resource, self.world.economies)
 
 
 class LandCountsTests(Fixture):
@@ -224,7 +224,7 @@ class CoreLandTests(Fixture):
         self.assertFalse(deal_mod.is_home_ground("B", prov))
 
     def test_selling_a_core_is_still_the_sellers_own_business(self):
-        """The rule is about what a nation will be talked out of, not about what
+        """The rule is about what a country will be talked out of, not about what
         may appear in a treaty. A player handing their own capital to an ally is
         their affair; this is B's answer about B's ground."""
         verdict = self.verdict(deal_mod.tiles_clause("A", "B", [self.mine[0]["id"]]))
@@ -280,7 +280,7 @@ class ReasonTests(Fixture):
 
     def test_the_two_sides_of_the_balance_stay_gross(self):
         """Netting the goods before splitting them lost the offer entirely: a
-        nation handed 400 fuel for 20,000 materials came out negative overall
+        country handed 400 fuel for 20,000 materials came out negative overall
         and was reported as being offered nothing at all."""
         gained, lost = ai_opinion.trade_balance(
             self.world, "B", "A",
@@ -341,7 +341,7 @@ class CapTests(unittest.TestCase):
         self.assertEqual(deal_mod.resource_cap("Nobody", "materials", self.ECON), 0)
 
     def test_but_no_books_at_all_means_no_ceiling(self):
-        """A caller that cannot know what a nation produces must not be told the
+        """A caller that cannot know what a country produces must not be told the
         answer is zero -- that would cancel every payment in the treaty rather
         than leave it alone."""
         self.assertIsNone(deal_mod.resource_cap("A", "materials", None))

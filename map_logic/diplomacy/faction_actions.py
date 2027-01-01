@@ -59,13 +59,13 @@ def rename_generic_faction_for_leader(nation_data, leader, faction):
 def settle_with_faction(nation_data, joiner, fac):
     """Makes peace with everyone already in `fac` and drops passage rights.
 
-    A faction cannot contain two nations at war with each other, so joining one
-    ends any such war. Written out twice: once for a nation joining directly,
+    A faction cannot contain two countries at war with each other, so joining one
+    ends any such war. Written out twice: once for a country joining directly,
     once for its puppets being pulled in behind it.
 
     The truce finalize_neutral writes is then taken back off, which it is not
     anywhere else. A truce is a promise not to fight for twelve turns, and
-    between two nations who are now in the same faction that promise is both
+    between two countries who are now in the same faction that promise is both
     redundant -- they cannot declare war on each other at all -- and misleading:
     it left allies listed as holding non-aggression pacts against each other,
     and outlived the alliance if either of them later walked out.
@@ -81,7 +81,7 @@ def settle_with_faction(nation_data, joiner, fac):
 
 
 def leave_faction(nation_data, leaver):
-    """Strips a nation's faction membership and takes its puppets with it.
+    """Strips a country's faction membership and takes its puppets with it.
 
     Callers handle the reason for departure, including any restriction on return
     and which countries resent the departure.
@@ -97,7 +97,7 @@ def leave_faction(nation_data, leaver):
     # Whatever claim it had built up on the leadership goes with it. Walking out
     # is not a way to bank six turns of pressure against a bloc you might rejoin.
     nation_data[leaver].pop("faction_pressure", None)
-    # Membership starts again from nothing on the way back in, so a nation
+    # Membership starts again from nothing on the way back in, so a country
     # cannot bank tenure in one bloc and spend it defecting out of the next.
     nation_data[leaver].pop("faction_tenure", None)
     pull_puppets_out_of_faction(leaver, nation_data)
@@ -108,10 +108,10 @@ def _keep_own_pre_war_borders(nation_data, leaver, fac):
     """Carries a departing member's pre-war borders out of the faction with it.
 
     A faction's snapshot is the only record of where its members' borders were
-    when the war started, and walking out used to delete this nation's share of
+    when the war started, and walking out used to delete this country's share of
     it outright. That was harmless while the snapshot only fed a map mode. It is
     not now: peace hands unnamed occupied land back to its pre-war owner, and
-    with no record left the fallback is the first core on the tile -- so a nation
+    with no record left the fallback is the first core on the tile -- so a country
     that bought its way out of a bloc war with a separate peace, which is exactly
     the manoeuvre that ends with somebody leaving a faction, would have its
     borders reconstructed from guesswork at the moment it mattered most.
@@ -194,14 +194,14 @@ def disband_exhausted_factions(map_data, nation_data):
     Exile exists only because a territorial faction member can recover the
     defeated member's land.  Once no member owns a province, that possibility
     is gone: the roster must stop keeping its members politically active.  The
-    normal defunct-nation cleanup can then remove their units and wars.
+    normal defunct-country cleanup can then remove their units and wars.
     """
-    living_nations = queries.get_living_nations(map_data)
+    living_countries = queries.get_living_countries(map_data)
     factions = queries.get_faction_names(nation_data)
     dissolved = []
     for faction in factions:
         members = queries.get_faction_members(faction, nation_data)
-        if members and all(member not in living_nations for member in members):
+        if members and all(member not in living_countries for member in members):
             dissolved.append((faction, disband_faction(nation_data, faction)))
     return dissolved
 
@@ -241,7 +241,7 @@ def finalize_faction_join(map_data, nation_data, host, joiner):
     return True
 
 def finalize_faction_leave(nation_data, leaver, *, rejoin_block_turns=0):
-    """A nation leaves its faction. Everyone left behind resents it.
+    """A country leaves its faction. Everyone left behind resents it.
 
     A puppet cannot: it leaves when its master does, through
     pull_puppets_out_of_faction. Walking out alone would strand it outside the
@@ -264,8 +264,8 @@ def finalize_faction_leave(nation_data, leaver, *, rejoin_block_turns=0):
     if fac:
         queries.clear_faction_pre_war_map_if_peace(fac, nation_data)
 
-def why_an_ai_may_not_leave(nation, nation_data):
-    """Why this nation's AI must not walk out of its faction, or None if it may.
+def why_an_ai_may_not_leave(country, nation_data):
+    """Why this country's AI must not walk out of its faction, or None if it may.
 
     The one branch of _process_ai_retaliation's action chain that checked
     nothing at all. Its neighbours test war state, faction and negotiating
@@ -282,15 +282,15 @@ def why_an_ai_may_not_leave(nation, nation_data):
     bookkeeping; walking out of a bloc in the middle of a war you are fighting
     *together* is the move that made the save unreadable.
     """
-    data = nation_data.get(nation, {})
-    fac = queries.get_country_faction(nation, nation_data)
+    data = nation_data.get(country, {})
+    fac = queries.get_country_faction(country, nation_data)
     if not fac:
         return "it is in no faction"
 
-    if not queries.can_choose_own_faction(nation, nation_data):
+    if not queries.can_choose_own_faction(country, nation_data):
         return "a puppet follows its master in and out"
 
-    if queries.is_faction_leader(nation, nation_data):
+    if queries.is_faction_leader(country, nation_data):
         # There is a button for this and it is not this one: a leader that wants
         # out disbands the faction or kicks the members it is done with, both of
         # which leave a defined state behind. Walking out leaves the bloc
@@ -301,10 +301,10 @@ def why_an_ai_may_not_leave(nation, nation_data):
     if tenure < c.AI_FACTION_MIN_TENURE:
         return f"it has only been a member {tenure} turns"
 
-    my_enemies = set(queries.get_enemies(nation, nation_data))
+    my_enemies = set(queries.get_enemies(country, nation_data))
     if my_enemies:
         for member in queries.get_faction_members(fac, nation_data):
-            if member == nation:
+            if member == country:
                 continue
             if my_enemies & set(queries.get_enemies(member, nation_data)):
                 return f"it is fighting {member}'s war alongside it"

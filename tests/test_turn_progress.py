@@ -188,7 +188,7 @@ class TurnCounterTests(unittest.TestCase):
         for phase in ("letters", "proactive_tasks", "proactive_llm_tasks", "responsive_tasks", "movement_tasks"):
             context.session.progress[phase].total = 9
             context.session.progress[phase].completed = 8
-        with mock.patch.object(turn_processor.queries, "get_active_ai_nations", return_value=list(countries)), \
+        with mock.patch.object(turn_processor.queries, "get_active_ai_countries", return_value=list(countries)), \
                 mock.patch.object(ai_settings, "get_ai_mode", return_value=mode), \
                 mock.patch.object(turn_manager.ai_handler, "FORCE_SKIP", True), \
                 mock.patch.object(turn_manager.ai_handler, "CURRENT_TURN_ID", 0), \
@@ -289,8 +289,8 @@ class TurnCounterTests(unittest.TestCase):
         context.session.progress["letters"].total = -1
         with mock.patch.object(ai_settings, "get_ai_mode", return_value="FIXTURE_PROVIDER"), \
                 mock.patch.object(ai_letters.ai_world, "for_screen"), \
-                mock.patch.object(ai_letters.queries, "get_living_nations", return_value={"A", "B"}), \
-                mock.patch.object(ai_letters.queries, "get_active_ai_nations", return_value=["A", "B"]), \
+                mock.patch.object(ai_letters.queries, "get_living_countries", return_value={"A", "B"}), \
+                mock.patch.object(ai_letters.queries, "get_active_ai_countries", return_value=["A", "B"]), \
                 mock.patch.object(ai_letters.ai_evaluation, "llm_enabled_for", return_value=None):
             asyncio.run(ai_letters.process_letters(context))
         self.assertEqual((context.session.progress["letters"].completed, context.session.progress["letters"].total), (0, 0))
@@ -494,8 +494,8 @@ class MovementCounterTests(unittest.TestCase):
                 patches.enter_context(mock.patch.object(module, step))
             patches.enter_context(mock.patch.object(ai_movement, "_cancel_opposing_transitions",
                 side_effect=lambda *args: cleanup.append(context.session.progress["movement_tasks"].completed)))
-            patches.enter_context(mock.patch.object(ai_movement.queries, "get_active_ai_nations", return_value=list(countries)))
-            patches.enter_context(mock.patch.object(ai_movement.queries, "get_all_friendly_nations", return_value=set()))
+            patches.enter_context(mock.patch.object(ai_movement.queries, "get_active_ai_countries", return_value=list(countries)))
+            patches.enter_context(mock.patch.object(ai_movement.queries, "get_all_friendly_countries", return_value=set()))
             patches.enter_context(mock.patch.object(ai_movement.queries, "is_air_unit", side_effect=lambda unit, **kw: unit["kind"] == "air"))
             patches.enter_context(mock.patch.object(ai_movement.queries, "is_air_transport", return_value=False))
             patches.enter_context(mock.patch.object(ai_movement.ai_world, "for_screen",

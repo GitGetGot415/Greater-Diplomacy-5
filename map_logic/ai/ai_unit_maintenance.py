@@ -7,10 +7,10 @@ from map_logic.actions import unit_actions
 from map_logic.system32 import combat_rules
 
 
-def repair_havens(context, ai_name, my_provs):
+def repair_havens(context, ai_country, my_provs):
     """Factories where repairs can start, including factories on the front line."""
     return {province["id"] for province in my_provs
-            if not unit_actions.repair_site_error(context, ai_name, province)}
+            if not unit_actions.repair_site_error(context, ai_country, province)}
 
 
 def _march_havens(havens, ctx):
@@ -25,35 +25,35 @@ def _march_havens(havens, ctx):
     return havens - ctx["war_borders"]
 
 
-def _port_havens(context, ai_name, march_targets):
+def _port_havens(context, ai_country, march_targets):
     """The march targets a warship can sail into: friendly coastal factories."""
     world_state = world_for(context)
     return {p_id for p_id in march_targets
             if world_state.id_to_province[p_id].get("is_coastal", False)
-            and queries.can_ships_enter(ai_name, world_state.id_to_province[p_id],
+            and queries.can_ships_enter(ai_country, world_state.id_to_province[p_id],
                                         world_state.nation_data)}
 
 
-def start_repair(context, ai_name, province, unit):
+def start_repair(context, ai_country, province, unit):
     try:
-        unit_actions.apply_action(context, ai_name, province, unit, {"type": "REPAIR"}, authority="ai")
+        unit_actions.apply_action(context, ai_country, province, unit, {"type": "REPAIR"}, authority="ai")
     except ValueError:
         return False
     unit.pop("repair_trip", None)
     return True
 
 
-def repair_docked_warships(context, ai_name, units_info):
+def repair_docked_warships(context, ai_country, units_info):
     """Book affordable peacetime naval repairs before recruitment spends the stockpile."""
     candidates = [(unit, province) for unit, province in units_info
-                  if province.get("owner") == ai_name and province.get("is_coastal", False)
+                  if province.get("owner") == ai_country and province.get("is_coastal", False)
                   and 0 < queries.unit_health_fraction(unit) < ai_tuning.AI_REPAIR_ON_SITE_FRACTION
                   and ai_movement_paths.is_combat_ship(unit.get("type", ""), context=context)
                   and ai_movement_paths.can_replan_unit(context, unit)]
-    havens = repair_havens(context, ai_name, (province for _, province in candidates))
+    havens = repair_havens(context, ai_country, (province for _, province in candidates))
     for unit, province in candidates:
         if province["id"] in havens:
-            start_repair(context, ai_name, province, unit)
+            start_repair(context, ai_country, province, unit)
 
 
 def _may_leave_the_line(unit, prov, ctx):
@@ -71,15 +71,15 @@ def _may_leave_the_line(unit, prov, ctx):
     """
     if prov["id"] in ctx["active_battles"]:
         return False
-    friendly_nations = ctx["friendly_nations"]
-    return any(u.get("owner") in friendly_nations and u is not unit
+    friendly_countries = ctx["friendly_countries"]
+    return any(u.get("owner") in friendly_countries and u is not unit
                for u in prov.get("units", ()))
 
 
-def _wounded_who_can_leave(context, ai_name, units_info):
+def _wounded_who_can_leave(context, ai_country, units_info):
     """Wounded units that may walk out of a battle without uncovering its front.
 
-    Per battle tile: the nation must keep enough units on the tile to fill the
+    Per battle tile: the country must keep enough units on the tile to fill the
     front slots it holds now (combat_rules.slots_held), and at least one of the
     units that stay must not be wounded. The most wounded leave first. Returns
     the leavers' ids.
@@ -90,16 +90,16 @@ def _wounded_who_can_leave(context, ai_name, units_info):
     for unit, prov in units_info:
         if (ai_movement_paths.is_wounded(unit) and not unit.get("type", "").startswith("Convoy")
                 and not queries.unit_is_air_drop_recovering(unit)
-                and queries.is_nation_in_combat_here(ai_name, prov, nation_data)):
+                and queries.is_country_in_combat_here(ai_country, prov, nation_data)):
             tiles.setdefault(prov["id"], (prov, []))[1].append(unit)
 
     leavers = set()
     for prov, wounded in tiles.values():
         everyone = [u for u in prov.get("units", ())
-                    if queries.get_unit_combat_owner(u) == ai_name and u.get("health", 0) > 0]
+                    if queries.get_unit_combat_owner(u) == ai_country and u.get("health", 0) > 0]
         battle = combat_rules.build_battle([prov.get("units", ())], nation_data,
                                            terrain=prov.get("terrain"))
-        spare = len(everyone) - combat_rules.slots_held(battle, ai_name)
+        spare = len(everyone) - combat_rules.slots_held(battle, ai_country)
         staying = list(everyone)
         for unit in sorted(wounded, key=queries.unit_health_fraction):
             if spare <= 0:
@@ -116,9 +116,9 @@ def _wounded_who_can_leave(context, ai_name, units_info):
 class _MaintenanceOrders:
     """Sends the units of one country to repair or upgrade. Each step returns True when the unit has its order."""
 
-    def __init__(self, context, ai_name, units_info, ctx, allowed_prov_ids, water_ids, neighbor_ids):
+    def __init__(self, context, ai_country, units_info, ctx, allowed_prov_ids, water_ids, neighbor_ids):
         self.context = context
-        self.ai_name = ai_name
+        self.ai_country = ai_country
         self.ctx = ctx
         self.water_ids = water_ids
         self.neighbor_ids = neighbor_ids
@@ -129,7 +129,7 @@ class _MaintenanceOrders:
         self.entry_cache = {}
         self.tech_tree = queries.get_tech_tree(context)
         self.naval_repair_trip_cutoff = (ai_tuning.AI_REPAIR_HEALTH_FRACTION
-                                         if queries.get_enemies(ai_name, self.world_state.nation_data)
+                                         if queries.get_enemies(ai_country, self.world_state.nation_data)
                                          else ai_tuning.AI_REPAIR_ON_SITE_FRACTION)
 
         self.war_borders = ctx["war_borders"]
@@ -139,12 +139,12 @@ class _MaintenanceOrders:
         self.havens = ctx["repair_havens"]
         self.supply = ctx.get("supply")
         self.march_targets = _march_havens(self.havens, ctx)
-        self.port_targets = _port_havens(context, ai_name, self.march_targets)
-        self.leavers = _wounded_who_can_leave(context, ai_name, units_info)
+        self.port_targets = _port_havens(context, ai_country, self.march_targets)
+        self.leavers = _wounded_who_can_leave(context, ai_country, units_info)
         self.trip_tiles = set(allowed_prov_ids) - set(self.active_battles)
         self.ship_trip_tiles = self.trip_tiles.difference(self.unsafe_waters) if self.unsafe_waters else self.trip_tiles
 
-        # Units already on a trip count against the cap, so a nation cannot send
+        # Units already on a trip count against the cap, so a country cannot send
         # its whole army back one turn at a time. The cap scales with the army.
         self.trips = sum(1 for unit, _prov in units_info if unit.get("repair_trip") is not None)
         self.trip_cap = max(1, int(len(units_info) * ai_tuning.AI_MAX_REPAIR_TRIP_SHARE))
@@ -174,7 +174,7 @@ class _MaintenanceOrders:
         return path or None
 
     def _move(self, unit, prov, path):
-        if not ai_movement_paths.order_move(self.context, self.ai_name, prov, unit, path):
+        if not ai_movement_paths.order_move(self.context, self.ai_country, prov, unit, path):
             return False
         if self.supply:
             self.supply.book(unit, path)
@@ -183,7 +183,7 @@ class _MaintenanceOrders:
     def order_unit(self, unit, prov):
         if self._continue_trip(unit, prov):
             return True
-        if queries.is_nation_in_combat_here(self.ai_name, prov, self.world_state.nation_data):
+        if queries.is_country_in_combat_here(self.ai_country, prov, self.world_state.nation_data):
             return self._leave_battle(unit, prov)
         return self._repair(unit, prov) or self._upgrade(unit, prov)
 
@@ -200,7 +200,7 @@ class _MaintenanceOrders:
             unit.pop("repair_trip", None)
             self.trips -= 1
         elif curr_id == trip:
-            if start_repair(self.context, self.ai_name, prov, unit):
+            if start_repair(self.context, self.ai_country, prov, unit):
                 self.trips -= 1
                 return True
         else:
@@ -217,7 +217,7 @@ class _MaintenanceOrders:
         trip_targets = self.port_targets if is_naval_combatant else self.march_targets
         # Out of the fight first, then home from the retreat tile.
         if id(unit) in self.leavers and self.trips < self.trip_cap:
-            tile = ai_retreat.retreat_tile(self.context, self.ai_name, unit, prov, self.ctx["friendly_nations"],
+            tile = ai_retreat.retreat_tile(self.context, self.ai_country, unit, prov, self.ctx["friendly_countries"],
                                            self.unsafe_waters, self.havens, self.supply, self.ctx.get("predicted_occupied", frozenset()))
             if tile is not None and self._move(unit, prov, [tile]):
                 home = self.route(unit, tile, trip_targets, is_naval_combatant)
@@ -236,7 +236,7 @@ class _MaintenanceOrders:
         trip_cutoff = self.naval_repair_trip_cutoff if is_naval_combatant else ai_tuning.AI_REPAIR_HEALTH_FRACTION
         if curr_id in self.havens:
             if queries.unit_health_fraction(unit) < ai_tuning.AI_REPAIR_ON_SITE_FRACTION:
-                return start_repair(self.context, self.ai_name, prov, unit)
+                return start_repair(self.context, self.ai_country, prov, unit)
         elif (not unit.get("type", "").startswith("Convoy")
                 and trip_targets
                 and self.trips < self.trip_cap
@@ -256,7 +256,7 @@ class _MaintenanceOrders:
         is_naval_combatant = ai_movement_paths.is_combat_ship(unit.get("type", ""), context=self.context)
         # Quiet rear tiles as well as quiet borders. Reading this as "on a peace
         # or coastal border" excluded every interior province -- which is
-        # exactly where a nation's factories and their garrisons are, so the one
+        # exactly where a country's factories and their garrisons are, so the one
         # unit in the country with nothing to do all game could never upgrade.
         is_quiet = curr_id not in self.war_borders and curr_id not in self.active_battles
         is_near_battle = any(n in self.active_battles for n in prov.get("neighbors", ()))
@@ -274,22 +274,22 @@ class _MaintenanceOrders:
         # ARTILLERY FROM THE OCEAN.
         # A volunteer upgrades with its donor's research, so its host's plan never offers one.
         is_idle = (not is_naval_combatant and curr_id in self.havens
-                  and not ai_movement_paths.is_guest(self.ai_name, unit)
+                  and not ai_movement_paths.is_guest(self.ai_country, unit)
                   and is_quiet and not is_near_battle
                   and queries.unit_health_fraction(unit) >= ai_tuning.AI_REPAIR_ON_SITE_FRACTION
                   and self.target_assignments.get(curr_id, 0) <= 1)
 
         if is_idle:
-            target = self.world.upgrade_target(self.ai_name, unit["type"], self.unit_library, self.tech_tree)
+            target = self.world.upgrade_target(self.ai_country, unit["type"], self.unit_library, self.tech_tree)
             if target:
-                unit_actions.apply_action(self.context, self.ai_name, prov, unit, {"type": "UPGRADE", "turns_left": 1,
+                unit_actions.apply_action(self.context, self.ai_country, prov, unit, {"type": "UPGRADE", "turns_left": 1,
                                  "target_type": target, "refund": {}}, authority="ai")
                 return True
 
         return False
 
 
-def assign_maintenance_orders(context, ai_name, units_info, ctx,
+def assign_maintenance_orders(context, ai_country, units_info, ctx,
                               allowed_prov_ids, water_ids, neighbor_ids):
     """Sends wounded or idle units to repair or upgrade instead of a move order.
 
@@ -325,13 +325,13 @@ def assign_maintenance_orders(context, ai_name, units_info, ctx,
     first junction. It is handled before anything else here, and dropped the
     moment it stops making sense.
     """
-    orders = _MaintenanceOrders(context, ai_name, units_info, ctx, allowed_prov_ids, water_ids, neighbor_ids)
+    orders = _MaintenanceOrders(context, ai_country, units_info, ctx, allowed_prov_ids, water_ids, neighbor_ids)
     reserved = ctx.get("reserved_units", set())
     units_info[:] = [(unit, prov) for unit, prov in units_info
                      if id(unit) in reserved or not orders.order_unit(unit, prov)]
 
 
-def rotate_damaged_units(context, ai_name, active_battles, commanders=None):
+def rotate_damaged_units(context, ai_country, active_battles, commanders=None):
     """Pulls shot-up units out of the front rank when a fresh one can take the slot.
 
     The only thing the lane model asks of a commander that movement cannot
@@ -347,7 +347,7 @@ def rotate_damaged_units(context, ai_name, active_battles, commanders=None):
     is not one of them: its plan covers the volunteers and leaves its own units.
     """
     world_state = world_for(context)
-    commanders = (ai_name,) if commanders is None else commanders
+    commanders = (ai_country,) if commanders is None else commanders
     for prov_id in active_battles:
         province = world_state.id_to_province.get(prov_id)
         if not province:
@@ -355,7 +355,7 @@ def rotate_damaged_units(context, ai_name, active_battles, commanders=None):
 
         mine = [u for u in province.get("units", ())
                 if queries.unit_command_country(u, world_state.nation_data) in commanders
-                and queries.unit_planning_country(context, u) == ai_name
+                and queries.unit_planning_country(context, u) == ai_country
                 and not queries.is_tactical_player_unit(context, u)
                 and not queries.unit_is_air_drop_recovering(u)]
         if len(mine) < 2:
@@ -365,7 +365,7 @@ def rotate_damaged_units(context, ai_name, active_battles, commanders=None):
         # other way round this ratcheted: build_battle saw the units already
         # held back, slots_held answered with the allowance that left, spare was
         # recomputed from that smaller number, and the reserve could only ever
-        # grow. A nation pushed down once never climbed back -- three of the
+        # grow. A country pushed down once never climbed back -- three of the
         # four short fronts in saves/province 907 are stuck there.
         for unit in mine:
             unit.pop("combat_stance", None)
@@ -376,5 +376,5 @@ def rotate_damaged_units(context, ai_name, active_battles, commanders=None):
         # Anything past the slots is standing in reserve regardless, so that is
         # exactly how many units can be held back without leaving one empty.
         # The worst-hurt go first.
-        for unit in combat_rules.rotation_reserves(battle, ai_name, mine):
+        for unit in combat_rules.rotation_reserves(battle, ai_country, mine):
             unit["combat_stance"] = "RESERVE"

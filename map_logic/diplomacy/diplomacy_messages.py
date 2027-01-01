@@ -79,7 +79,7 @@ def clear_pending(nation_data, player_name, target_name, only_actions=None):
 # DIPLOMATIC RESPONSE ACCESS
 # ==========================================
 # Answers to incoming proposals live in their own dict rather than in
-# pending_diplomacy. The two are genuinely independent: a nation can have an
+# pending_diplomacy. The two are genuinely independent: a country can have an
 # offer travelling towards someone while also answering an offer travelling the
 # other way, and neither may quietly overwrite the other.
 #
@@ -296,7 +296,7 @@ def canonical_forward_fields(nation_data, player_name, request):
 
 
 def _deliver(nation_data, owner, entry):
-    """File the message at the top of the nation's saved conversation history."""
+    """File the message at the top of the country's saved conversation history."""
     data = nation_data.get(owner)
     if not data:
         return

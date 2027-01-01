@@ -19,10 +19,10 @@ class Claims_Screen(MapOverlayScreen):
     every claim on the map, which is authoring work and belongs there. In an
     actual game there is no Claims tab any more: a claim is something you
     fabricate as a justification for a specific war, so this opens from the
-    declare-war window pointed at one nation, and clicking their provinces is
+    declare-war window pointed at one country, and clicking their provinces is
     how you build a case against them.
 
-    `target_nation` is what tells the two apart.
+    `target_country` is what tells the two apart.
     """
 
     # Docked to the left so the claimed provinces stay visible beside it.
@@ -38,11 +38,11 @@ class Claims_Screen(MapOverlayScreen):
     SECTION_ROW_H = 25
     SECTION_GAP = 10
 
-    def __init__(self, map_screen, target_nation=None):
+    def __init__(self, map_screen, target_country=None):
         super().__init__(map_screen, pygame.Rect(80, 120, 380, c.SCREEN_HEIGHT - 240))
 
-        self.target_nation = target_nation
-        self.is_picker = target_nation is not None
+        self.target_country = target_country
+        self.is_picker = target_country is not None
 
         # Determine if we have global viewing privileges
         self.is_global_viewer = (map_screen.session.is_editor or self.player in c.NON_COUNTRY_PLAYERS) and not self.is_picker
@@ -62,7 +62,7 @@ class Claims_Screen(MapOverlayScreen):
     def refresh_ui(self):
         self.elements = [make_back_button(self.exit_screen, style="map")]
 
-        # Pointed at one nation there is nothing to switch between: the only
+        # Pointed at one country there is nothing to switch between: the only
         # question on screen is which of their provinces you want.
         if not self.is_picker:
             row_y = self.panel_rect.y + 40
@@ -101,12 +101,12 @@ class Claims_Screen(MapOverlayScreen):
             self.core_ids = [prov["id"] for prov in self.map_screen.world.map_data.values()
                               if self.player in prov.get("cores", [])
                               and prov.get("owner") != self.player
-                              and prov.get("owner") not in c.UNPLAYABLE_NATIONS]
+                              and prov.get("owner") not in c.UNPLAYABLE_COUNTRIES]
             self.display_claims = self.claims + [c_id for c_id in self.core_ids if c_id not in self.claims]
 
         elif self.view_mode == "THEIRS":
             for n, d in self.map_screen.world.nation_data.items():
-                if n == self.player or n in c.UNPLAYABLE_NATIONS: continue
+                if n == self.player or n in c.UNPLAYABLE_COUNTRIES: continue
 
                 for pid in d.get("claims", []):
                     prov = self.map_screen.world.id_to_province.get(pid)
@@ -134,7 +134,7 @@ class Claims_Screen(MapOverlayScreen):
 
         elif self.view_mode == "GLOBAL":
             for n, d in self.map_screen.world.nation_data.items():
-                if n in c.UNPLAYABLE_NATIONS and n != "None": continue
+                if n in c.UNPLAYABLE_COUNTRIES and n != "None": continue
                 for pid in d.get("claims", []):
                     self.global_claims_list.append({"nation": n, "prov_id": pid})
             self.global_claims_list.sort(key=lambda x: (x["nation"], x["prov_id"]))
@@ -148,19 +148,19 @@ class Claims_Screen(MapOverlayScreen):
                 return
 
             dest = self.get_clicked_province(event.pos)
-            if not dest or dest.get("owner") in c.UNPLAYABLE_NATIONS:
+            if not dest or dest.get("owner") in c.UNPLAYABLE_COUNTRIES:
                 self.map_screen.show_feedback("Can only edit claims on valid countries.")
                 return
 
             if self.is_picker:
-                # A justification is built against one nation, so a claim on
+                # A justification is built against one country, so a claim on
                 # somebody else is not a case for this war.
-                if dest.get("owner") == self.target_nation:
+                if dest.get("owner") == self.target_country:
                     self.toggle_claim(dest)
                 else:
                     self.map_screen.show_feedback(
                         "Select territory held by " + queries.get_country_display_name(
-                            self.target_nation, self.map_screen.world.nation_data) + ".")
+                            self.target_country, self.map_screen.world.nation_data) + ".")
             elif self.view_mode == "YOURS" and dest.get("owner") != self.player:
                 self.toggle_claim(dest)
             elif self.view_mode == "THEIRS" and dest.get("owner") == self.player:
@@ -213,7 +213,7 @@ class Claims_Screen(MapOverlayScreen):
         self.refresh_ui()
 
     def return_foreign_claim(self, dest):
-        """Allows returning territory to foreign nations that hold a core or claim on it."""
+        """Allows returning territory to foreign countries that hold a core or claim on it."""
         if not self.can_edit_realtime():
             return
         pid = dest["id"]
@@ -223,7 +223,7 @@ class Claims_Screen(MapOverlayScreen):
         # Find valid recipients who have a claim or core on this tile
         valid_recipients = []
         for n_name, n_data in self.map_screen.world.nation_data.items():
-            if n_name == self.player or n_name in c.UNPLAYABLE_NATIONS:
+            if n_name == self.player or n_name in c.UNPLAYABLE_COUNTRIES:
                 continue
 
             is_core = n_name in dest.get("cores", [])
@@ -253,7 +253,7 @@ class Claims_Screen(MapOverlayScreen):
             return
 
         return_queue.append({"prov_id": pid, "recipient": recipient, "turns_left": 1})
-        self.map_screen.show_feedback(f"Returning the province to {self._nation_label(recipient)} ({count_label(1, 'turn')}).")
+        self.map_screen.show_feedback(f"Returning the province to {self._country_label(recipient)} ({count_label(1, 'turn')}).")
         self.refresh_ui()
 
     # ------------------------------------------------------------------ #
@@ -262,14 +262,14 @@ class Claims_Screen(MapOverlayScreen):
 
     def get_panel_title(self):
         if self.is_picker:
-            return "Justify: " + queries.get_country_display_name(self.target_nation, self.map_screen.world.nation_data)
+            return "Justify: " + queries.get_country_display_name(self.target_country, self.map_screen.world.nation_data)
         return "Territory Claims"
 
-    def _nation_label(self, tag):
+    def _country_label(self, tag):
         return queries.get_country_display_name(tag, self.map_screen.world.nation_data)
 
-    def _nation_color(self, tag):
-        return self.map_screen.nation_colors.get(tag, country_io.DEFAULT_NATION_COLOR)
+    def _country_color(self, tag):
+        return self.map_screen.country_colors.get(tag, country_io.DEFAULT_COUNTRY_COLOR)
 
     def _panel_sections(self):
         """The panel's contents, as a list of (header, header color, rows,
@@ -281,8 +281,8 @@ class Claims_Screen(MapOverlayScreen):
         rows on screen didn't actually add up to.
         """
         if self.view_mode == "GLOBAL":
-            rows = [(f"- Province {item['prov_id']} ({self._nation_label(item['nation'])})",
-                     self._nation_color(item["nation"]))
+            rows = [(f"- Province {item['prov_id']} ({self._country_label(item['nation'])})",
+                     self._country_color(item["nation"]))
                     for item in self.global_claims_list]
             return [("All Map Claims:", c.COLOR_GOLD_HIGHLIGHT, rows, "No claims on the map.")]
 
@@ -291,7 +291,7 @@ class Claims_Screen(MapOverlayScreen):
             for q in self.queue:
                 prov = self.map_screen.world.id_to_province.get(q["prov_id"])
                 owner = prov.get("owner", "Unknown") if prov else "Unknown"
-                queued.append((f"- Province {q['prov_id']} ({self._nation_label(owner)}): "
+                queued.append((f"- Province {q['prov_id']} ({self._country_label(owner)}): "
                                f"{count_label(q['turns_left'], 'turn')} left", c.UI_TEXT_LIGHT))
 
             active = []
@@ -310,17 +310,17 @@ class Claims_Screen(MapOverlayScreen):
                     status_text = ""
                     color = c.UI_TEXT_LIGHT
 
-                active.append((f"- Province {pid} ({self._nation_label(owner)}){status_text}", color))
+                active.append((f"- Province {pid} ({self._country_label(owner)}){status_text}", color))
 
             return [
                 ("Queued Claims:", c.MENU_BOTTOM_TEXT_LINK_COLOR, queued, "No claims queued."),
                 ("Active Claims:", c.COLOR_GOLD_HIGHLIGHT, active, "No active claims."),
             ]
 
-        # THEIRS: what other nations are claiming off us, justified or standing.
+        # THEIRS: what other countries are claiming off us, justified or standing.
         def foreign_row(item, label):
-            color = self._nation_color(item["nation"])
-            text = f"- Province {item['prov_id']} ({self._nation_label(item['nation'])}): {label}"
+            color = self._country_color(item["nation"])
+            text = f"- Province {item['prov_id']} ({self._country_label(item['nation'])}): {label}"
             if item["prov_id"] in self.return_ids:
                 text += " (Returning in 1 turn)"
                 color = c.COLOR_SUCCESS_GREEN
@@ -381,7 +381,7 @@ class Claims_Screen(MapOverlayScreen):
 
         if self.view_mode == "GLOBAL":
             for item in global_claims_list:
-                color = self._nation_color(item["nation"])
+                color = self._country_color(item["nation"])
                 overlay_renderer.draw_map_highlight(surface, self.map_screen, item["prov_id"], color, base_radius=4)
 
         elif self.view_mode == "YOURS":
@@ -402,7 +402,7 @@ class Claims_Screen(MapOverlayScreen):
         else:
             for pid, claims_on_tile in foreign_claims_map.items():
                 for i, claim_info in enumerate(claims_on_tile):
-                    color = self._nation_color(claim_info["nation"])
+                    color = self._country_color(claim_info["nation"])
                     is_just = (claim_info["type"] == "QUEUE")
 
                     if pid in return_ids:
@@ -416,7 +416,7 @@ class Claims_Screen(MapOverlayScreen):
         if self.is_picker:
             hint = fonts.get("small").render(
                 "Click " + queries.get_country_display_name(
-                    self.target_nation, self.map_screen.world.nation_data) + "'s provinces to build a case.",
+                    self.target_country, self.map_screen.world.nation_data) + "'s provinces to build a case.",
                 True, c.COLOR_GOLD_HIGHLIGHT)
             surface.blit(hint, (self.panel_rect.centerx - hint.get_width() // 2,
                                 self.panel_rect.y + 48))
@@ -446,6 +446,6 @@ def open_claims_menu(map_screen):
     _run_pygame_sub_screen(map_screen, Claims_Screen(map_screen))
 
 
-def open_claim_picker(map_screen, target_nation):
-    """Build a justification against one nation, from the declare-war window."""
-    _run_pygame_sub_screen(map_screen, Claims_Screen(map_screen, target_nation))
+def open_claim_picker(map_screen, target_country):
+    """Build a justification against one country, from the declare-war window."""
+    _run_pygame_sub_screen(map_screen, Claims_Screen(map_screen, target_country))

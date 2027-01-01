@@ -15,12 +15,12 @@ class Declare_War_Screen(MapOverlayScreen):
     pans_camera = False
     PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_DANGER
 
-    def __init__(self, map_screen, target_nation):
+    def __init__(self, map_screen, target_country):
         # Widen the panel to fit buttons side-by-side
         super().__init__(map_screen, pygame.Rect(c.SCREEN_WIDTH//2 - 250, c.SCREEN_HEIGHT//2 - 160, 500, 320))
-        self.target_nation = target_nation
+        self.target_country = target_country
 
-        has_wg = queries.has_wargoal(map_screen.session.player_country, target_nation, map_screen.world.nation_data, map_screen.world.map_data)
+        has_wg = queries.has_wargoal(map_screen.session.player_country, target_country, map_screen.world.nation_data, map_screen.world.map_data)
 
         cb_required = queries.get_scenario_flag("casus_belli_required", map_screen.world.scenario_settings)
 
@@ -30,9 +30,9 @@ class Declare_War_Screen(MapOverlayScreen):
             cb_required = False
 
         my_master = map_screen.world.nation_data.get(map_screen.session.player_country, {}).get("master", "")
-        their_master = map_screen.world.nation_data.get(target_nation, {}).get("master", "")
+        their_master = map_screen.world.nation_data.get(target_country, {}).get("master", "")
 
-        is_independence = (my_master == target_nation)
+        is_independence = (my_master == target_country)
         is_preemptive = (their_master == map_screen.session.player_country)
 
         if is_independence:
@@ -56,7 +56,7 @@ class Declare_War_Screen(MapOverlayScreen):
         self.justifying = []
 
         # Check if a war declaration is already queued
-        pending = diplomacy_messages.get_pending(map_screen.world.nation_data, map_screen.session.player_country, target_nation)
+        pending = diplomacy_messages.get_pending(map_screen.world.nation_data, map_screen.session.player_country, target_country)
         self.is_editing = pending.get("action") == "WAR_DECLARATION"
 
         if self.is_editing:
@@ -103,14 +103,14 @@ class Declare_War_Screen(MapOverlayScreen):
 
     def open_justification(self):
 
-        open_claim_picker(self.map_screen, self.target_nation)
+        open_claim_picker(self.map_screen, self.target_country)
         self._reread_wargoals()
         self.refresh_ui()
 
     def _reread_wargoals(self):
         """A claim fabricated just now may have unlocked Take Claims -- a core
         matures the same turn, ordinary land takes CLAIM_TURN_NON_CORE."""
-        has_wg = queries.has_wargoal(self.map_screen.session.player_country, self.target_nation,
+        has_wg = queries.has_wargoal(self.map_screen.session.player_country, self.target_country,
                                      self.map_screen.world.nation_data, self.map_screen.world.map_data)
         if self.map_screen.session.is_spectator:
             has_wg = True
@@ -119,7 +119,7 @@ class Declare_War_Screen(MapOverlayScreen):
         queued = self.map_screen.world.nation_data.get(self.map_screen.session.player_country, {}).get("claim_queue", [])
         self.justifying = [q for q in queued
                            if (self.map_screen.world.id_to_province.get(q.get("prov_id"), {}) or {})
-                           .get("owner") == self.target_nation]
+                           .get("owner") == self.target_country]
 
     def select_wg(self, idx):
         if self.wargoal_options[idx]["enabled"]:
@@ -131,28 +131,28 @@ class Declare_War_Screen(MapOverlayScreen):
 
         if wg == "Don't Declare War":
             diplomacy_messages.clear_pending(self.map_screen.world.nation_data, self.map_screen.session.player_country,
-                                             self.target_nation, only_actions=["WAR_DECLARATION"])
+                                             self.target_country, only_actions=["WAR_DECLARATION"])
 
             p_data = self.map_screen.world.nation_data[self.map_screen.session.player_country]
             draft_lists = p_data.get("draft_lists", {})
-            if self.target_nation in draft_lists:
+            if self.target_country in draft_lists:
                 wg_labels = [opt["label"] for opt in self.wargoal_options]
-                draft_lists[self.target_nation] = [d for d in draft_lists[self.target_nation] if d not in wg_labels]
-                if not draft_lists[self.target_nation]:
-                    del draft_lists[self.target_nation]
+                draft_lists[self.target_country] = [d for d in draft_lists[self.target_country] if d not in wg_labels]
+                if not draft_lists[self.target_country]:
+                    del draft_lists[self.target_country]
 
             self.map_screen.show_feedback("War declaration cancelled.")
             self.done = True
         else:
             # Overwrites any existing declaration without triggering the toggle/delete logic
             diplomacy_messages.set_pending(self.map_screen.world.nation_data, self.map_screen.session.player_country,
-                                           self.target_nation, "WAR_DECLARATION", message=wg)
+                                           self.target_country, "WAR_DECLARATION", message=wg)
             self.map_screen.show_feedback("War Declaration Queued!" if not self.is_editing else "War Declaration Updated!")
             self.done = True
 
     def get_panel_title(self):
         return "Declare War: " + queries.get_country_display_name(
-            self.target_nation, self.map_screen.world.nation_data)
+            self.target_country, self.map_screen.world.nation_data)
 
     def draw_content(self, surface):
         self.draw_panel(surface)
@@ -170,5 +170,5 @@ class Declare_War_Screen(MapOverlayScreen):
                             self.panel_rect.bottom - 148))
 
 
-def open_wargoal_selection_menu(map_screen, target_nation):
-    _run_pygame_sub_screen(map_screen, Declare_War_Screen(map_screen, target_nation))
+def open_wargoal_selection_menu(map_screen, target_country):
+    _run_pygame_sub_screen(map_screen, Declare_War_Screen(map_screen, target_country))

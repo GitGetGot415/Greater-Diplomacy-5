@@ -46,7 +46,7 @@ KEY_SALT_FIELD = "key_salt"
 HOST_MAC_FIELD = "host_mac"
 
 def active_owners_of(context):
-    """Every nation entitled to a tournament move right now.
+    """Every country entitled to a tournament move right now.
 
     This includes faction-backed governments in exile: their units and
     diplomatic choices are still authoritative player state even while they
@@ -56,7 +56,7 @@ def active_owners_of(context):
     world_state = world_for(context)
     if not context.world.map_data:
         return set()
-    return queries.get_politically_active_nations(
+    return queries.get_politically_active_countries(
         world_state.map_data, context.world.nation_data)
 
 
@@ -239,18 +239,18 @@ def write_host_keys(context, keys_dict, output_dir=None):
     
     with open(all_keys_path, 'w') as f:
         f.write("Every key for every possible country:\n\n")
-        for cid, key in keys_dict.items():
-            name = queries.get_country_display_name(cid, nation_data)
-            f.write(f"{name} (ID {cid}): {key}\n")
+        for country_id, key in keys_dict.items():
+            name = queries.get_country_display_name(country_id, nation_data)
+            f.write(f"{name} (ID {country_id}): {key}\n")
         f.write("\nTournament Spectator (fog-limited): "
                 f"{c.TOURNAMENT_SPECTATOR_KEY}\n")
             
     with open(keys_path, 'w') as f:
         f.write("Distribute these keys to your players:\n\n")
-        for cid, key in keys_dict.items():
-            if cid in active_owners:
-                name = queries.get_country_display_name(cid, nation_data)
-                f.write(f"{name} (ID {cid}): {key}\n")
+        for country_id, key in keys_dict.items():
+            if country_id in active_owners:
+                name = queries.get_country_display_name(country_id, nation_data)
+                f.write(f"{name} (ID {country_id}): {key}\n")
         f.write("\nTournament Spectator (fog-limited): "
                 f"{c.TOURNAMENT_SPECTATOR_KEY}\n")
 
@@ -264,11 +264,11 @@ def write_host_keys(context, keys_dict, output_dir=None):
 def _replace_lost_keys(context, keys_dict):
     """Give each country on the regeneration list a new key. Return {country id: (name, key)}."""
     regenerated_keys = {}
-    for cid in list(context.session.multiplayer_pending_key_regen or ()):
+    for country_id in list(context.session.multiplayer_pending_key_regen or ()):
         new_key = new_player_key()
-        keys_dict[cid] = new_key
-        context.session.multiplayer_keys_dict[cid] = new_key
-        regenerated_keys[cid] = (queries.get_country_display_name(cid, context.world.nation_data), new_key)
+        keys_dict[country_id] = new_key
+        context.session.multiplayer_keys_dict[country_id] = new_key
+        regenerated_keys[country_id] = (queries.get_country_display_name(country_id, context.world.nation_data), new_key)
     if regenerated_keys:
         context.session.multiplayer_pending_key_regen.clear()
     return regenerated_keys
@@ -280,20 +280,20 @@ def _take_private_records(save_dict):
     All player keys share the main snapshot. The host and each owner get these records separately.
     """
     records = {field: {} for field in ("peace_choices", "focus_progress", LLM_BEHAVIOR_FIELD, LLM_REPLY_DIAGNOSTICS_FIELD)}
-    for cid, country in save_dict["nation_data"].items():
+    for country_id, country in save_dict["nation_data"].items():
         if not (country.get("peace_choices") or country.get("focus_progress")
                 or LLM_BEHAVIOR_FIELD in country or LLM_REPLY_DIAGNOSTICS_FIELD in country):
             continue
-        public = save_dict["nation_data"][cid] = dict(country)
+        public = save_dict["nation_data"][country_id] = dict(country)
         for field in ("peace_choices", "focus_progress"):
             if public.get(field):
-                records[field][cid] = public.pop(field)
+                records[field][country_id] = public.pop(field)
         text = normalize_llm_behavior(public.pop(LLM_BEHAVIOR_FIELD, None))
         if text:
-            records[LLM_BEHAVIOR_FIELD][cid] = text
+            records[LLM_BEHAVIOR_FIELD][country_id] = text
         diagnostics = public.pop(LLM_REPLY_DIAGNOSTICS_FIELD, None)
         if isinstance(diagnostics, dict) and diagnostics:
-            records[LLM_REPLY_DIAGNOSTICS_FIELD][cid] = diagnostics
+            records[LLM_REPLY_DIAGNOSTICS_FIELD][country_id] = diagnostics
     return records
 
 
@@ -319,30 +319,30 @@ def _player_entries(context, keys_dict, session_key, key_salt):
     """The verification table entry of each player key. Entries of unchanged keys come from the cache."""
     cache = context.session.multiplayer_player_enc_cache
     active_owners = active_owners_of(context)
-    keys = {cid: key for cid, key in keys_dict.items() if key and (not active_owners or cid in active_owners)}
+    keys = {country_id: key for country_id, key in keys_dict.items() if key and (not active_owners or country_id in active_owners)}
 
     def encrypt_player(task):
-        cid, key = task
-        return cid, (key, key_index(key, key_salt), encrypt_dict({"sk": session_key}, key))
+        country_id, key = task
+        return country_id, (key, key_index(key, key_salt), encrypt_dict({"sk": session_key}, key))
 
     def record(result):
-        cid, cached = result
-        cache[cid] = cached
+        country_id, cached = result
+        cache[country_id] = cached
 
-    tasks = [(cid, key) for cid, key in keys.items() if not cache.get(cid) or cache[cid][0] != key]
+    tasks = [(country_id, key) for country_id, key in keys.items() if not cache.get(country_id) or cache[country_id][0] != key]
     if tasks:
         run_with_progress(tasks, encrypt_player, "Encrypting Player Keys...", record)
-    return {cache[cid][1]: {"role": "PLAYER", "country_id": cid, "enc_session": cache[cid][2]} for cid in cache if cid in keys}
+    return {cache[country_id][1]: {"role": "PLAYER", "country_id": country_id, "enc_session": cache[country_id][2]} for country_id in cache if country_id in keys}
 
 
 def _add_owner_records(context, entry, key, records, supply):
     """Add what only this player can see to the player's table entry."""
-    cid = entry["country_id"]
+    country_id = entry["country_id"]
     for field in ("peace_choices", "focus_progress"):
-        if cid in records[field]:
-            entry[f"enc_{field}"] = encrypt_dict(records[field][cid], key)
+        if country_id in records[field]:
+            entry[f"enc_{field}"] = encrypt_dict(records[field][country_id], key)
     world_state = world_for(context)
-    summary = supply.player_summary(cid, queries.viewer_visible_provinces(world_state, cid))
+    summary = supply.player_summary(country_id, queries.viewer_visible_provinces(world_state, country_id))
     if summary:
         entry["enc_player_supply"] = encrypt_dict(summary, key, compress=True)
 
@@ -365,8 +365,8 @@ def export_tournament(context, file_path, master_key, keys_dict):
         regen_keys_path = os.path.join(output_dir, f"Turn_{turn}_Regenerated_Keys.txt")
         with open(regen_keys_path, 'w') as f:
             f.write(f"Regenerated keys for Turn {turn}:\n\n")
-            for cid, (name, new_key) in regenerated_keys.items():
-                f.write(f"{name} (ID {cid}): {new_key}\n")
+            for country_id, (name, new_key) in regenerated_keys.items():
+                f.write(f"{name} (ID {country_id}): {new_key}\n")
 
     queries.scrub_default_images(world_state.nation_data)
     queries.ensure_unit_ids(world_state.map_data)
@@ -466,12 +466,12 @@ def _find_key_entry(payload, key):
         raise _InvalidTournament("Invalid key")
 
     role = entry.get("role")
-    cid = entry.get("country_id")
+    country_id = entry.get("country_id")
     if role not in ("HOST", "PLAYER", c.TOURNAMENT_SPECTATOR_ROLE):
         raise _InvalidTournament("Invalid tournament role")
-    if role == "PLAYER" and cid is None:
+    if role == "PLAYER" and country_id is None:
         raise _InvalidTournament("Invalid player entry")
-    if role == c.TOURNAMENT_SPECTATOR_ROLE and cid is not None:
+    if role == c.TOURNAMENT_SPECTATOR_ROLE and country_id is not None:
         raise _InvalidTournament("Invalid tournament spectator entry")
     return ver_table, key_salt, entry
 
@@ -514,7 +514,7 @@ def _decrypt_tournament(payload, key, role, entry, key_salt, record_limit):
 
 def _restore_private_records(game_data, decrypted_session, role, entry, key, record_limit):
     """Put back the records that the shared snapshot leaves out: all for the host, and a player's own."""
-    cid = entry.get("country_id")
+    player_id = entry.get("country_id")
     country_data = game_data.get("nation_data", {})
     if not isinstance(country_data, dict):
         raise _InvalidTournament("Invalid tournament country data")
@@ -539,9 +539,9 @@ def _restore_private_records(game_data, decrypted_session, role, entry, key, rec
                     country_data[country_id][field] = record
         elif role == "PLAYER" and (encrypted_field := f"enc_{field}") in entry:
             record = decrypt_dict(entry[encrypted_field], key, record_limit)
-            if not isinstance(record, dict) or not isinstance(country_data.get(cid), dict):
+            if not isinstance(record, dict) or not isinstance(country_data.get(player_id), dict):
                 raise _InvalidTournament(f"Invalid tournament {label}")
-            country_data[cid][field] = record
+            country_data[player_id][field] = record
     if role == "PLAYER" and "enc_player_supply" in entry:
         summary = decrypt_dict(entry["enc_player_supply"], key, record_limit)
         if not isinstance(summary, dict):
@@ -625,14 +625,14 @@ def export_move_file(context, file_path, player_key):
     """
     world_state = world_for(context)
     session_state = session_for(context)
-    cid = session_state.player_country
-    if cid not in world_state.nation_data:
+    country_id = session_state.player_country
+    if country_id not in world_state.nation_data:
         raise ValueError("Only a tournament country player may export a move file.")
 
     queries.ensure_unit_ids(world_state.map_data)
     queries.normalize_saved_diplomacy(context)
-    commands = collect_map_commands(context, cid)
-    player_data = {"game_version": c.GAME_VERSION, "player_intents": commands, "country_id": cid}
+    commands = collect_map_commands(context, country_id)
+    player_data = {"game_version": c.GAME_VERSION, "player_intents": commands, "country_id": country_id}
     if mods := mod_loader.gameplay_mods():
         player_data["mods"] = mods
 
@@ -642,7 +642,7 @@ def export_move_file(context, file_path, player_key):
     player_data["tournament_turn"] = world_state.time_manager.total_turns
 
     payload = {
-        "country_id": cid,
+        "country_id": country_id,
         "data": encrypt_dict(player_data, player_key, compress=True)
     }
     
@@ -694,9 +694,9 @@ def load_move_files(context, move_file_paths, keys_dict, *, accept_older_version
     processed_move_cids = set(loaded_countries)
     summary = {"loaded": 0, "rejected": 0, "converted": 0, "rejections": [], "loaded_countries": []}
 
-    def reject(file_path, cid, reason, *, override=None):
+    def reject(file_path, country_id, reason, *, override=None):
         summary["rejected"] += 1
-        summary["rejections"].append({"file_path": file_path, "country_id": cid,
+        summary["rejections"].append({"file_path": file_path, "country_id": country_id,
                                       "reason": reason, "overridable": override is not None,
                                       "override": override})
 
@@ -715,56 +715,56 @@ def load_move_files(context, move_file_paths, keys_dict, *, accept_older_version
         if not isinstance(payload, dict):
             return file_path, None, None, "Invalid move file: expected a JSON object.", None
 
-        cid = payload.get("country_id")
+        country_id = payload.get("country_id")
 
-        if not isinstance(cid, str) or cid not in keys_dict:
+        if not isinstance(country_id, str) or country_id not in keys_dict:
             return file_path, None, None, "The country ID has no tournament player key.", None
 
-        player_key = keys_dict[cid]
+        player_key = keys_dict[country_id]
         # Only moves from older releases carry this unsalted key hash.
         if "hash" in payload and migrations.legacy_key_index(player_key) != payload["hash"]:
-            return file_path, cid, None, "The player key does not match the host's key.", None
+            return file_path, country_id, None, "The player key does not match the host's key.", None
 
         try:
             player_data = decrypt_dict(payload.get("data"), player_key, None if accept_large else MAX_MOVE_RECORD_BYTES)
         except migrations.PayloadTooLargeError as error:
-            return file_path, cid, None, f"The move record is too large. {error}", "size"
+            return file_path, country_id, None, f"The move record is too large. {error}", "size"
         error = None if isinstance(player_data, dict) else "Cannot decrypt a valid move record with this player's key."
-        return file_path, cid, player_data, error, None
+        return file_path, country_id, player_data, error, None
         
     valid_moves = {}
 
     def _record(result):
-        file_path, cid, player_data, error, override = result
-        valid_moves[file_path] = (cid, player_data, error, override)
+        file_path, country_id, player_data, error, override = result
+        valid_moves[file_path] = (country_id, player_data, error, override)
 
     run_with_progress(move_file_paths, _decrypt_move,
                       "Decrypting Move Files...", _record)
                 
     for file_path in move_file_paths:
-        cid, player_data, error, override = valid_moves[file_path]
+        country_id, player_data, error, override = valid_moves[file_path]
         if error:
-            reject(file_path, cid, error, override=override)
+            reject(file_path, country_id, error, override=override)
             continue
 
         try:
             version = migrations.move_version(player_data)
         except ValueError as error:
-            reject(file_path, cid, str(error))
+            reject(file_path, country_id, str(error))
             continue
         if "player_intents" not in player_data:
-            reject(file_path, cid, "Snapshot-format moves are no longer supported. Export the move again with the current game.")
+            reject(file_path, country_id, "Snapshot-format moves are no longer supported. Export the move again with the current game.")
             continue
         if player_data.keys() & {
                 "nation_data", "provinces", "research_years", "unit_snapshot", "aircraft_orders",
                 "air_transport", "release_subjects", "faction_renames", "appearance_updates", "puppet_siphon_updates"}:
-            reject(file_path, cid, "This move contains retired compatibility data. Export the move again with the current game.")
+            reject(file_path, country_id, "This move contains retired compatibility data. Export the move again with the current game.")
             continue
         # The stamp only decides whether the host is asked. Conversion runs on every move.
         older_release = version != migrations.CURRENT_VERSION
         if older_release and not accept_older_versions:
             made_with = f"game version v{version}" if version else "an older game version"
-            reject(file_path, cid,
+            reject(file_path, country_id,
                    f"This move was made with {made_with}. The host runs {c.GAME_VERSION}. "
                    "The host can convert it. The converted move must then pass all normal checks.",
                    override="version")
@@ -772,41 +772,41 @@ def load_move_files(context, move_file_paths, keys_dict, *, accept_older_version
         # Only a player with gameplay mods lists them.
         player_mods, host_mods = player_data.get("mods", []), mod_loader.gameplay_mods()
         if player_mods != host_mods and not accept_other_mods:
-            reject(file_path, cid,
+            reject(file_path, country_id,
                    f"This move was made with {mod_loader.mod_names(player_mods)}. The host uses {mod_loader.mod_names(host_mods)}. "
                    "The host can load it. The move must then pass all normal checks.", override="mods")
             continue
         try:
             migrations.upgrade_move(player_data, queries.get_unit_library(context))
         except ValueError as error:
-            reject(file_path, cid, str(error))
+            reject(file_path, country_id, str(error))
             continue
-        context_error = _move_context_error(context, player_data, cid)
+        context_error = _move_context_error(context, player_data, country_id)
         if context_error:
-            reject(file_path, cid, f"The move {context_error}.")
+            reject(file_path, country_id, f"The move {context_error}.")
             continue
         if "factions" in player_data:
-            reject(file_path, cid, "Players cannot replace faction records.")
+            reject(file_path, country_id, "Players cannot replace faction records.")
             continue
-        if cid in processed_move_cids:
+        if country_id in processed_move_cids:
             # A country gets one coherent submission per selected batch. Applying two
             # files in picker order previously made the last one silently win.
-            reject(file_path, cid, "This country already has a loaded move in this import.")
+            reject(file_path, country_id, "This country already has a loaded move in this import.")
             continue
         try:
             service = PlayerActions(context)
-            validated = service.validate_draft(cid, player_data["player_intents"])
+            validated = service.validate_draft(country_id, player_data["player_intents"])
         except ValueError as error:
-            reject(file_path, cid, str(error))
+            reject(file_path, country_id, str(error))
             continue
-        service.apply_validated_drafts({cid: validated})
-        processed_move_cids.add(cid)
+        service.apply_validated_drafts({country_id: validated})
+        processed_move_cids.add(country_id)
 
         # Also mark this country as having submitted a move
-        context.session.submitted_moves.add(cid)
+        context.session.submitted_moves.add(country_id)
         summary["loaded"] += 1
         summary["converted"] += older_release
-        summary["loaded_countries"].append(cid)
+        summary["loaded_countries"].append(country_id)
         
     if summary["loaded"] and hasattr(context, 'sync_units_to_data'):
         context.sync_units_to_data()

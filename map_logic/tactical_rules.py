@@ -268,7 +268,7 @@ RANDOM_UNIT_AGE_LIMIT = 5
 
 
 # Placeholder countries for the normal-game forecast; real country IDs never use these names.
-FORECAST_NATIONS = ("Custom Battle Friendly Army", "Custom Battle Enemy Army")
+FORECAST_COUNTRIES = ("Custom Battle Friendly Army", "Custom Battle Enemy Army")
 
 
 # Library families that get their own silhouette; TACTICAL_BODIES owns their sizes.

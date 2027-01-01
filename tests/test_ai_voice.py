@@ -1,10 +1,10 @@
 """The AI must speak as itself, and ABSOLUTE must let it speak at all.
 
 Two separate faults with the same symptom -- messages that do not read like the
-nation sent them.
+country sent them.
 
 Nothing ever told the model what voice to write in. Every prompt named the
-nation ("You are the leader of X") and left the rest to be inferred, which a
+country ("You are the leader of X") and left the rest to be inferred, which a
 strong model does and a small one does not: on llama3, Switzerland wrote
 "Switzerland accepts your offer" into a message already labelled as from
 Switzerland.
@@ -12,7 +12,7 @@ Switzerland.
 And should_consult returned len(candidates) > 1, gating on the size of the menu
 before the immersion level was consulted at all. Because choosing and phrasing
 were deliberately merged into one call, skipping the choice silently skipped the
-wording too -- so a nation with exactly one legal option sent its canned line at
+wording too -- so a country with exactly one legal option sent its canned line at
 every level including ABSOLUTE, whose whole purpose is that the world writes its
 own diplomacy. saves/generic message despite absolute ai is almost entirely
 "We accept your proposal."
@@ -75,7 +75,7 @@ class ShouldConsultTests(unittest.TestCase):
         self.assertTrue(ai_director.should_consult(["a", "b"], wants_prose=False))
 
     def test_a_forced_choice_is_skipped_when_nobody_wants_the_prose(self):
-        """The cost lever this was added for: on a large map, most nations most
+        """The cost lever this was added for: on a large map, most countries most
         turns. That must keep working."""
         self.assertFalse(ai_director.should_consult(["a"], wants_prose=False))
 

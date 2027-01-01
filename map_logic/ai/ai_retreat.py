@@ -6,7 +6,7 @@ from data import queries
 from map_logic.system32 import combat_forecast, combat_rules
 
 
-def tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements=(), incoming=(), health=None):
+def tile_is_lost(context, ai_country, prov, friendly_countries, reinforcements=(), incoming=(), health=None):
     """Whether staying on this tile means losing the fight on it.
 
     Asked of the shared battle forecast (combat_forecast), the same simulation
@@ -34,9 +34,9 @@ def tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements=(), in
     nation_data = world_state.nation_data
     health = health or {}
     ours = ai_movement_paths.at_health((unit for unit in prov.get("units", ())
-                                        if queries.get_unit_combat_owner(unit) in friendly_nations), health)
+                                        if queries.get_unit_combat_owner(unit) in friendly_countries), health)
     ours = [unit for unit in ours if unit.get("health", 0) > 0]
-    theirs = ai_movement_paths.at_health(ai_world.for_screen(context).visible_hostile_units(ai_name, prov), health) + list(incoming)
+    theirs = ai_movement_paths.at_health(ai_world.for_screen(context).visible_hostile_units(ai_country, prov), health) + list(incoming)
     if not ours or not theirs:
         return False
 
@@ -51,7 +51,7 @@ def tile_is_lost(context, ai_name, prov, friendly_nations, reinforcements=(), in
     return not reinforcements or loses(ours + list(reinforcements))
 
 
-def available_reinforcements(context, ai_name, prov, units_info):
+def available_reinforcements(context, ai_country, prov, units_info):
     """Healthy battle reinforcements that can reach `prov` this turn."""
     world_state = world_for(context)
     nation_data = world_state.nation_data
@@ -61,19 +61,19 @@ def available_reinforcements(context, ai_name, prov, units_info):
             if here["id"] in neighbors
             and not ai_movement_paths.is_wounded(unit)
             and ai_movement_paths.is_combat_ship(unit.get("type", ""), context=context) == naval_battle
-            and not queries.is_nation_in_combat_here(ai_name, here, nation_data)
+            and not queries.is_country_in_combat_here(ai_country, here, nation_data)
             and queries.can_unit_move_step(unit, here, prov, nation_data, context=context)]
 
 
-def is_last_land(context, ai_name, tile, avoid=frozenset()):
-    """Whether `tile` is this nation's own, and all its other land is fought over or in `avoid`."""
+def is_last_land(context, ai_country, tile, avoid=frozenset()):
+    """Whether `tile` is this country's own, and all its other land is fought over or in `avoid`."""
     world = ai_world.for_screen(context)
-    owned = world.provs_by_owner.get(ai_name, ())
+    owned = world.provs_by_owner.get(ai_country, ())
     return any(prov["id"] == tile for prov in owned) and all(
-        prov["id"] == tile or prov["id"] in avoid or world.visible_hostile_units(ai_name, prov) for prov in owned)
+        prov["id"] == tile or prov["id"] in avoid or world.visible_hostile_units(ai_country, prov) for prov in owned)
 
 
-def retreat_tile(context, ai_name, unit, prov, friendly_nations, unsafe_waters, havens, supply=None,
+def retreat_tile(context, ai_country, unit, prov, friendly_countries, unsafe_waters, havens, supply=None,
                  avoid=frozenset()):
     """The best neighbouring tile for `unit` to fall back to, or None.
 
@@ -85,14 +85,14 @@ def retreat_tile(context, ai_name, unit, prov, friendly_nations, unsafe_waters, 
     and movement speed, then repair havens, friendly land, and fewer visible
     threats. Ties go to the lowest id so the choice is reproducible.
 
-    A unit that holds its own nation's land falls back to more of it before any
+    A unit that holds its own country's land falls back to more of it before any
     other land, and does not leave the last of it (is_last_land).
     """
     world_state = world_for(context)
     nation_data = world_state.nation_data
     combat_owner = queries.get_unit_combat_owner(unit)
-    holds_own_land = prov.get("owner") == ai_name and ai_movement_paths.holds_land(context, unit)
-    if holds_own_land and is_last_land(context, ai_name, prov["id"], avoid):
+    holds_own_land = prov.get("owner") == ai_country and ai_movement_paths.holds_land(context, unit)
+    if holds_own_land and is_last_land(context, ai_country, prov["id"], avoid):
         return None
     world = ai_world.for_screen(context)
     choices = []
@@ -107,33 +107,33 @@ def retreat_tile(context, ai_name, unit, prov, friendly_nations, unsafe_waters, 
             continue
         if not queries.can_unit_move_step(unit, prov, n_prov, nation_data, context=context):
             continue
-        if world.visible_hostile_units(ai_name, n_prov):
+        if world.visible_hostile_units(ai_country, n_prov):
             continue
         danger = 0
         for far_id in n_prov.get("neighbors", ()):
             far = world_state.id_to_province.get(far_id)
             if far and far_id != prov["id"] and (
-                    world.visible_hostile_units(ai_name, far)
-                    or queries.are_at_war(ai_name, far.get("owner"), nation_data)):
+                    world.visible_hostile_units(ai_country, far)
+                    or queries.are_at_war(ai_country, far.get("owner"), nation_data)):
                 danger += 1
         readiness, speed = supply.quality(unit, n_id) if supply else (1.0, 1)
-        choices.append((holds_own_land and n_prov.get("owner") != ai_name, -readiness, -speed, n_id not in havens, n_prov.get("owner") not in friendly_nations,
+        choices.append((holds_own_land and n_prov.get("owner") != ai_country, -readiness, -speed, n_id not in havens, n_prov.get("owner") not in friendly_countries,
                         danger, n_id))
     return min(choices)[-1] if choices else None
 
 
-def _shots_at_attacker(context, ai_name, target_prov, unit):
+def _shots_at_attacker(context, ai_country, target_prov, unit):
     """The attack of each shot that hits `unit` in the first exchange if it enters a target alone.
 
     Ask the same battle builder and exchange that combat_processor uses. Enemy
     seats and fire depend on the side a lone ground unit or ship fights for,
     not on its own strength, so every such unit of one side meets the same shots.
 
-    Only defenders this nation can see count, by the rule its map uses.
+    Only defenders this country can see count, by the rule its map uses.
     """
     nation_data = world_for(context).nation_data
-    defenders = ai_world.for_screen(context).visible_units(ai_name, target_prov)
-    if not any(queries.are_at_war(ai_name, defender.get("owner"), nation_data) for defender in defenders):
+    defenders = ai_world.for_screen(context).visible_units(ai_country, target_prov)
+    if not any(queries.are_at_war(ai_country, defender.get("owner"), nation_data) for defender in defenders):
         return ()
     battle = combat_rules.build_battle([defenders, [unit]], nation_data,
                                        terrain=target_prov.get("terrain"), tiles=(target_prov, target_prov))
@@ -141,15 +141,15 @@ def _shots_at_attacker(context, ai_name, target_prov, unit):
             if any(target is unit for target in targets)]
 
 
-def attack_target_is_immediate_loss(context, ai_name, target_id, unit, cache):
+def attack_target_is_immediate_loss(context, ai_country, target_id, unit, cache):
     """Whether the first exchange kills a living ground unit or ship that moves into `target_id` alone.
 
     A charge that kills every incoming unit is resolved immediately by
     ``combat_processor.process_pinning``, so the AI must not order one.
 
-    `cache` keeps the enemy shots for one nation's order assignment. No
+    `cache` keeps the enemy shots for one country's order assignment. No
     defender stats, politics or diplomatic state change during that pass; the
-    following nation's reserve rotation must not inherit this nation's shots.
+    following country's reserve rotation must not inherit this country's shots.
     """
     world_state = world_for(context)
     target_prov = world_state.id_to_province.get(target_id)
@@ -157,6 +157,6 @@ def attack_target_is_immediate_loss(context, ai_name, target_id, unit, cache):
         return False
     key = target_id, unit.get("owner"), unit.get("volunteer_host")
     if key not in cache:
-        cache[key] = _shots_at_attacker(context, ai_name, target_prov, unit)
+        cache[key] = _shots_at_attacker(context, ai_country, target_prov, unit)
     damage = sum(combat_rules.damage_after_defense(unit, shot, world_state.nation_data) for shot in cache[key])
     return damage >= unit.get("health", 1)

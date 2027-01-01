@@ -123,7 +123,7 @@ def local_orders_are_valid(context):
     country = session_state.player_country
     # Unplayable countries never hold a seat, so no player submits their orders.
     if (session_state.mode != LOCAL_PLAY or session_state.tactical_mode
-            or country in c.UNPLAYABLE_NATIONS or country not in world_for(context).nation_data):
+            or country in c.UNPLAYABLE_COUNTRIES or country not in world_for(context).nation_data):
         return True
     try:
         PlayerActions(context).validate_draft(country, collect_map_commands(context, country))

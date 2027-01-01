@@ -519,13 +519,13 @@ def has_secondary_map_action(map_screen, position):
     if map_screen.session.is_editor:
         # Paint already handles a synthetic right press. Other brush modes
         # require the physical right button to stay pressed while painting.
-        if (province is None or province.get("owner") in c.WATER_NATIONS
+        if (province is None or province.get("owner") in c.WATER_COUNTRIES
                 or map_screen.editor_selection_tool != "PAINT"):
             return False
         if map_screen.editor_mode == "NATION":
-            return province.get("owner", "Unclaimed") != map_screen.brush_nation
+            return province.get("owner", "Unclaimed") != map_screen.brush_country
         if map_screen.editor_mode == "CORE":
-            return any(map_screen.brush_nation in target.get("cores", [])
+            return any(map_screen.brush_country in target.get("cores", [])
                        for target in queries.get_editor_paint_region(
                            province, map_screen.world.id_to_province, "CORE"))
         return False
@@ -550,9 +550,9 @@ def _handle_editor_undo(map_screen, event):
 
 
 def _paint_claim(map_screen, province, before_change):
-    if province.get("owner") in c.WATER_NATIONS:
+    if province.get("owner") in c.WATER_COUNTRIES:
         return False
-    if map_screen.brush_nation in c.UNOWNED_LAND_OWNERS:
+    if map_screen.brush_country in c.UNOWNED_LAND_OWNERS:
         province_id = province["id"]
         if any(province_id in data.get("claims", [])
                for data in map_screen.world.nation_data.values()):
@@ -560,10 +560,10 @@ def _paint_claim(map_screen, province, before_change):
             ownership.clear_claims(map_screen, province)
             return True
         return False
-    claims = map_screen.world.nation_data.get(map_screen.brush_nation, {}).get("claims", [])
+    claims = map_screen.world.nation_data.get(map_screen.brush_country, {}).get("claims", [])
     if province["id"] not in claims:
         before_change()
-        ownership.add_claim(map_screen, province, map_screen.brush_nation)
+        ownership.add_claim(map_screen, province, map_screen.brush_country)
         return True
     return False
 
@@ -612,7 +612,7 @@ def _paint_resource(map_screen, province, before_change):
 
 def _erase_or_pick_with_brush(map_screen, province, editor_layers, before_change):
     """The right mouse button: removes a core or claim, or picks the tile's owner."""
-    if province.get("owner") in c.WATER_NATIONS:
+    if province.get("owner") in c.WATER_COUNTRIES:
         return False
     if map_screen.editor_mode == "CORE":
         changed_layers = ownership.apply_editor_territory_brush(map_screen, province, remove=True, before_change=before_change)
@@ -620,15 +620,15 @@ def _erase_or_pick_with_brush(map_screen, province, editor_layers, before_change
         return bool(changed_layers)
     if map_screen.editor_mode == "CLAIM":
         claims = map_screen.world.nation_data.get(
-            map_screen.brush_nation, {}).get("claims", [])
+            map_screen.brush_country, {}).get("claims", [])
         if province["id"] in claims:
             before_change()
-            ownership.remove_claim(map_screen, province, map_screen.brush_nation)
+            ownership.remove_claim(map_screen, province, map_screen.brush_country)
             return True
         return False
-    map_screen.brush_nation = province.get("owner", "Unclaimed")
+    map_screen.brush_country = province.get("owner", "Unclaimed")
     map_screen.show_feedback("Picked: " + queries.get_country_display_name(
-        map_screen.brush_nation, map_screen.world.nation_data))
+        map_screen.brush_country, map_screen.world.nation_data))
     return False
 
 
@@ -651,7 +651,7 @@ def _place_unit_with_brush(map_screen, province, before_change=None):
         return False
 
     owner = province.get("owner", "Unclaimed")
-    if owner in c.UNPLAYABLE_NATIONS:
+    if owner in c.UNPLAYABLE_COUNTRIES:
         map_screen.show_feedback("Cannot place units in an unowned province.")
         return False
     try:

@@ -38,7 +38,7 @@ _JSON_CACHE = {
 
 
 def scenario_has_scripted_events(nation_data):
-    """Checks if any nation in the scenario has scripted events."""
+    """Checks if any country in the scenario has scripted events."""
     for data in nation_data.values():
         if isinstance(data, dict) and data.get("scripted_events"):
             return True
@@ -414,7 +414,7 @@ def historical_entry_date(entry):
 
 def apply_historical_leader_timeline(nation_data, year, month, day):
     """Overrides name/adjective/color/flag_data/portrait_data/leader_name/
-    leader_title on every nation that has a saved historical timeline entry
+    leader_title on every country that has a saved historical timeline entry
     at or before (year, month, day).
 
     Called every time a scenario under scenarios/historical loads (including
@@ -607,7 +607,7 @@ def get_time_appropriate_research(start_year, *, context=None):
     # DEFAULT_1910_TECH is a hardcoded starting kit unaware of per-scenario
     # disables -- drop anything that isn't actually in the (possibly pruned)
     # tech tree so a disabled tech's default level doesn't get handed back out
-    # to every randomly generated nation.
+    # to every randomly generated country.
     res = {tech: lvl for tech, lvl in res.items() if tech in struct}
     if start_year != c.DEFAULT_EQUIPMENT_YEAR:
         _lower_levels_without_requirements(res, struct)

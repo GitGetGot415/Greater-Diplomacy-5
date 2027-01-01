@@ -278,7 +278,7 @@ class Map(StateAccess, map_input.MapViewKeys, Screen):
         self.update_country_centers()
 
         # --- 5. INITIALIZE INCOME ---
-        # Provide 1 turn of simulated income so nations don't spawn with 0 resources
+        # Provide 1 turn of simulated income so countries don't spawn with 0 resources
         yield "Preparing Economy..."
         economy_processor.initialize_income(self, skip=skip_initial_income)
         modding.emit("map_loaded", self)
@@ -366,7 +366,7 @@ class Map(StateAccess, map_input.MapViewKeys, Screen):
         self.session.progress["movement_tasks"].completed = 0
         self.session.progress["proactive_llm_tasks"].total = 0
         self.session.progress["proactive_llm_tasks"].completed = 0
-        # Each AI nation's menu of legal moves, held between the proactive
+        # Each AI country's menu of legal moves, held between the proactive
         # pass that builds it and the director pass that picks from it.
         self.session.proactive_choices = []
         self.session.progress["responsive_tasks"].total = 0
@@ -400,7 +400,7 @@ class Map(StateAccess, map_input.MapViewKeys, Screen):
         self.editor_mode = "NATION"
 
         # Country selection keeps country names visible, but still shows units
-        # so the player can assess the nation they are about to command.
+        # so the player can assess the country they are about to command.
         self.show_country_names = True
 
     def _init_view_mode(self, load_path, is_scenario, force_editor):
@@ -431,7 +431,7 @@ class Map(StateAccess, map_input.MapViewKeys, Screen):
             self.set_play_view_defaults()
 
         self.editor_selection_tool = "BRUSH"
-        self.brush_nation = "Unclaimed"
+        self.brush_country = "Unclaimed"
         self.session.viewing_ai_moves = False
         self.session.skip_ai_view = False
 
@@ -1506,7 +1506,7 @@ class Map(StateAccess, map_input.MapViewKeys, Screen):
     def draw_background(self, surface):
         # Recomputed here (not just in update()) so callers that draw this
         # background without running Map_Screen.update() first -- Orders_Screen,
-        # MapOverlayScreen (claims/peace/trade/nation creation) -- still get a live,
+        # MapOverlayScreen (claims/peace/trade/country creation) -- still get a live,
         # zoom-responsive color instead of a stale one. The shared renderer
         # anchors the sky and optional water reflection to the map camera.
         self.bg_color = camera_handler.get_dynamic_ocean_color(self.camera, self.min_zoom)
@@ -1647,7 +1647,7 @@ class Map(StateAccess, map_input.MapViewKeys, Screen):
                 n_data["flag_data"] = "DEFAULT"
                 n_data["portrait_data"] = "DEFAULT"
 
-            # Clean up obsolete research for EVERY nation currently on the map
+            # Clean up obsolete research for EVERY country currently on the map
         tech_tree = queries.get_tech_tree(self)
         for country, data in self.world.nation_data.items():
             if "research" in data:
@@ -1663,7 +1663,7 @@ class Map(StateAccess, map_input.MapViewKeys, Screen):
                 del self.world.default_research[k]
                 updated_count += 1
 
-        self.nation_colors = country_io.nation_colors_from(self.world.nation_data)
+        self.country_colors = country_io.country_colors_from(self.world.nation_data)
         self.refresh_map_layers("political", "relations")
 
         # Merge the unit sync into this function

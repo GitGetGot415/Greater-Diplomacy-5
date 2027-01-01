@@ -1,9 +1,9 @@
-"""The legal diplomatic moves a nation could make this turn, each with a price.
+"""The legal diplomatic moves a country could make this turn, each with a price.
 
 The proactive pass used to write straight into pending_diplomacy, which holds
 one action per target. Eight sections ran in a fixed order competing for that
 slot, so a Call to Arms queued by section 2 silently starved the war
-declaration section 4 wanted to send to the same nation -- the earliest-numbered
+declaration section 4 wanted to send to the same country -- the earliest-numbered
 section won, not the most important one, and nothing anywhere compared them.
 
 Sections now emit candidates and an arbiter picks. With the model switched off
@@ -32,7 +32,7 @@ from map_logic.diplomacy import deal as deal_mod
 
 #: One legal, executable action.
 #:
-#: cid       -- index within this nation's list; what the model answers with,
+#: cid       -- index within this country's list; what the model answers with,
 #:              so it cannot name an action or a country that does not exist
 #: score     -- 0..1 desirability, from ai_opinion where there is a real
 #:              appetite to measure
@@ -55,11 +55,11 @@ def is_initiative(candidate):
     return bool(candidate.payload.get("initiative"))
 
 
-def mirrors_waiting_proposal(nation_data, nation, target, action):
-    """Whether `target` has already proposed the mirror of `action` to `nation`.
+def mirrors_waiting_proposal(nation_data, country, target, action):
+    """Whether `target` has already proposed the mirror of `action` to `country`.
 
     Only a delivered proposal counts (turns >= 1): one still being drafted this
-    turn has not reached `nation`, and must not warn it. The answer to the
+    turn has not reached `country`, and must not warn it. The answer to the
     delivered one comes later in the same turn, from a separate call, so
     France refused the Soviet Union's request for access and asked it for
     access in one turn, and the Reich accepted Italy's offer to join its wars
@@ -68,22 +68,22 @@ def mirrors_waiting_proposal(nation_data, nation, target, action):
     mirrors = ai_tuning.AI_MIRRORED_PROPOSALS.get(action)
     if not mirrors:
         return False
-    request = ((nation_data.get(target) or {}).get("pending_diplomacy") or {}).get(nation)
+    request = ((nation_data.get(target) or {}).get("pending_diplomacy") or {}).get(country)
     return (isinstance(request, dict) and request.get("turns", 0) >= 1
             and request.get("action") in mirrors)
 
 
 class Collector:
-    """Gathers one nation's options for the turn.
+    """Gathers one country's options for the turn.
 
     Deliberately dumb about legality: a section decides whether an action is
     allowed, exactly as it always did, and this only refuses to hold two
-    proposals aimed at the same nation, or one that mirrors a proposal waiting
-    for this nation's answer (mirrors_waiting_proposal).
+    proposals aimed at the same country, or one that mirrors a proposal waiting
+    for this country's answer (mirrors_waiting_proposal).
     """
 
-    def __init__(self, nation, pending, *, context=None):
-        self.nation = nation
+    def __init__(self, country, pending, *, context=None):
+        self.country = country
         self.context = context
         self.pending = pending
         self._by_target = {}
@@ -93,11 +93,11 @@ class Collector:
         if candidate is None:
             return False
         if self.context is not None:
-            if not availability(self.context, self.nation, candidate.target, candidate.action).allowed:
+            if not availability(self.context, self.country, candidate.target, candidate.action).allowed:
                 return False
             world = world_for(self.context)
             nation_data = world if isinstance(world, dict) else world.nation_data
-            if mirrors_waiting_proposal(nation_data, self.nation, candidate.target, candidate.action):
+            if mirrors_waiting_proposal(nation_data, self.country, candidate.target, candidate.action):
                 return False
         return self._target_is_free(candidate.target)
 
@@ -191,7 +191,7 @@ def stable_fraction(*parts):
     never true at chance 0 and always true at chance 1.
 
     Not `random`: the same save re-run has to make the same choices, whatever
-    order the nations happen to be processed in, and ai_personality already
+    order the countries happen to be processed in, and ai_personality already
     establishes hashing the names as how this codebase gets determinism it can
     reproduce.
     """
@@ -200,14 +200,14 @@ def stable_fraction(*parts):
     return int.from_bytes(digest[:4], "big") / float(1 << 32)
 
 
-def _haggle(nation, partner, turn):
+def _haggle(country, partner, turn):
     """A stable per-pair, per-turn wobble in 1±AI_TRADE_JITTER.
 
-    Without it every nation on the map sizes its offer with the same arithmetic
+    Without it every country on the map sizes its offer with the same arithmetic
     and arrives at the same round number, which is what made the AI's proposals
     read as one copy-pasted message.
     """
-    return 1.0 + ai_tuning.AI_TRADE_JITTER * (stable_fraction(nation, partner, turn) * 2.0 - 1.0)
+    return 1.0 + ai_tuning.AI_TRADE_JITTER * (stable_fraction(country, partner, turn) * 2.0 - 1.0)
 
 
 def _negotiators_number(amount, ceiling=None):
@@ -237,15 +237,15 @@ def _negotiators_number(amount, ceiling=None):
     return min(value, max(1, int(ceiling))) if ceiling is not None else value
 
 
-def resource_surplus(world, nation, resource):
-    """What `nation` has spare of `resource` each turn. Negative when it is short."""
-    economy = world.economies.get(nation, {})
+def resource_surplus(world, country, resource):
+    """What `country` has spare of `resource` each turn. Negative when it is short."""
+    economy = world.economies.get(country, {})
     income = float(economy.get("total_inc", {}).get(resource, 0))
     upkeep = float(economy.get("upkeep", {}).get(resource, 0))
-    return (income - upkeep) + float(world.nation_data.get(nation, {}).get(resource, 0)) / ai_tuning.AI_TRADE_STOCK_TURNS
+    return (income - upkeep) + float(world.nation_data.get(country, {}).get(resource, 0)) / ai_tuning.AI_TRADE_STOCK_TURNS
 
 
-def resource_offer(world, nation, partner, scenario_settings=None):
+def resource_offer(world, country, partner, scenario_settings=None):
     """A trade worth proposing, or None.
 
     Looks for a genuine complementarity: something we have spare that they are
@@ -253,27 +253,27 @@ def resource_offer(world, nation, partner, scenario_settings=None):
 
     The asking price used to be `int(their_surplus * 0.5)` -- computed entirely
     from the *recipient's* economy with a flat constant and no variation of any
-    kind. Every nation on the map therefore asked the same player for the
+    kind. Every country on the map therefore asked the same player for the
     identical number, and it only moved when the player's own income did, so a
     dozen different countries would open with a request for exactly 3,140 fuel.
 
-    What a nation asks for is now what it is short of, scaled by how pushy it is
+    What a country asks for is now what it is short of, scaled by how pushy it is
     and how much it likes you, wobbled per pair and rounded to a number somebody
     would actually say out loud -- and what it offers in return is priced against
     that ask rather than against its own bank balance.
     """
 
-    econ_a = world.economies.get(nation, {})
+    econ_a = world.economies.get(country, {})
     econ_b = world.economies.get(partner, {})
     if not econ_a or not econ_b:
         return None
 
     tradeable = c.TRADE_RESOURCE_KEYS
-    mine = {r: resource_surplus(world, nation, r) for r in tradeable}
+    mine = {r: resource_surplus(world, country, r) for r in tradeable}
     theirs = {r: resource_surplus(world, partner, r) for r in tradeable}
 
     # What I can spare against what I am shortest of -- NOT my best surplus
-    # against theirs. Nearly every nation is longest on materials and shortest
+    # against theirs. Nearly every country is longest on materials and shortest
     # on fuel, so comparing the two bests picked the same resource on both sides
     # and the function returned None for every pair on the map.
     give = max(tradeable, key=lambda r: (mine[r], r))
@@ -281,14 +281,14 @@ def resource_offer(world, nation, partner, scenario_settings=None):
     if give == take or mine[give] <= 0 or theirs[take] <= 0:
         return None
 
-    person = ai_personality.get(world.nation_data, nation, scenario_settings)
+    person = ai_personality.get(world.nation_data, country, scenario_settings)
     turn = world.total_turns
 
-    # How hard this particular nation pushes this particular partner, this turn.
+    # How hard this particular country pushes this particular partner, this turn.
     # An ambitious one asks for more, one that likes you asks for less, one that
     # is genuinely short asks harder. None of that existed: a warm neighbour and
     # a cold one made you the same offer, in the same words, every time.
-    goodwill = max(-1.0, min(1.0, world.relation(nation, partner) / 200.0))
+    goodwill = max(-1.0, min(1.0, world.relation(country, partner) / 200.0))
     share = (ai_tuning.AI_TRADE_ASK_BASE_SHARE
              + ai_tuning.AI_TRADE_ASK_SWING * (person.get("ambition", 0.5) - 0.5)
              - ai_tuning.AI_TRADE_ASK_SWING * goodwill)
@@ -297,7 +297,7 @@ def resource_offer(world, nation, partner, scenario_settings=None):
     share += ai_tuning.AI_TRADE_ASK_SWING * need
 
     share = max(ai_tuning.AI_TRADE_ASK_MIN_SHARE,
-                min(ai_tuning.AI_TRADE_MAX_SHARE, share * _haggle(nation, partner, turn)))
+                min(ai_tuning.AI_TRADE_MAX_SHARE, share * _haggle(country, partner, turn)))
 
     take_amount = _negotiators_number(theirs[take] * share)
     if take_amount <= 0:
@@ -313,11 +313,11 @@ def resource_offer(world, nation, partner, scenario_settings=None):
     # used to say the recipient would price it properly, which was true and no
     # help at all: the goods valuation only ever runs on the receiving side, so an
     # absurdly generous offer was generated and then trivially accepted.
-    prices = ai_unit_eval.resource_prices(econ_a, world.nation_data.get(nation, {}))
+    prices = ai_unit_eval.resource_prices(econ_a, world.nation_data.get(country, {}))
     max_generosity = ai_tuning.AI_TRADE_EXCHANGE_BASE + ai_tuning.AI_TRADE_EXCHANGE_NEED
     exchange = min(max_generosity,
                    (ai_tuning.AI_TRADE_EXCHANGE_BASE + ai_tuning.AI_TRADE_EXCHANGE_NEED * need)
-                   * _haggle(partner, nation, turn))
+                   * _haggle(partner, country, turn))
 
     take_price = prices.get(take, 1.0)
     give_price = max(prices.get(give, 1.0), 1e-6)
@@ -334,24 +334,24 @@ def resource_offer(world, nation, partner, scenario_settings=None):
         give_amount = _negotiators_number(spare, ceiling=spare)
 
     # Neither half may exceed one turn of the payer's output. `surplus` above
-    # counts a slice of the stockpile as well as the income, so a nation sitting
+    # counts a slice of the stockpile as well as the income, so a country sitting
     # on a hoard could ask for -- or promise -- more than either side is able to
     # hand over in a turn, and the answer would be priced on a number that could
     # never be paid. Same ceiling the player's offers get; see deal.resource_cap.
-    give_amount = deal_mod.capped(give_amount, nation, give, world.economies)
+    give_amount = deal_mod.capped(give_amount, country, give, world.economies)
     take_amount = deal_mod.capped(take_amount, partner, take, world.economies)
 
     # The floor is a value, not a count: 250 fuel and 250 materials are nothing
     # like the same offer, and the old unit floor quietly barred fuel-rich
-    # nations from trading at all.
+    # countries from trading at all.
     floor = ai_tuning.AI_TRADE_MIN_AMOUNT * prices.get("materials", 1.0)
     if give_amount * give_price < floor or take_amount <= 0:
         return None
 
-    return deal_mod.new(deal_mod.KIND_TRADE, [nation], [partner], [
-        deal_mod.resources_clause(nation, partner, give, give_amount),
-        deal_mod.resources_clause(partner, nation, take, take_amount)])
+    return deal_mod.new(deal_mod.KIND_TRADE, [country], [partner], [
+        deal_mod.resources_clause(country, partner, give, give_amount),
+        deal_mod.resources_clause(partner, country, take, take_amount)])
 
 
-def not_on_cooldown(nation_data, nation, target, action):
-    return not queries.is_ai_diplo_on_cooldown(nation, target, action, nation_data)
+def not_on_cooldown(nation_data, country, target, action):
+    return not queries.is_ai_diplo_on_cooldown(country, target, action, nation_data)

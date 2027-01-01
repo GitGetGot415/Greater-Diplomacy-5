@@ -34,18 +34,18 @@ class RouteFindingTests(unittest.TestCase):
         self.p4 = province(4, [2, 5])
         self.p5 = province(5, [4])
         self.by_id = {p["id"]: p for p in (self.p1, self.p2, self.p3, self.p4, self.p5)}
-        self.nations = {"A": {"at_war_with": []}}
+        self.countries = {"A": {"at_war_with": []}}
 
     def test_shortest_legal_path_is_deterministic(self):
         unit = {"owner": "A", "type": "Infantry"}
-        self.assertEqual(queries.find_unit_move_path(unit, self.p1, 3, self.by_id, self.nations),
+        self.assertEqual(queries.find_unit_move_path(unit, self.p1, 3, self.by_id, self.countries),
                          [2, 3])
 
     def test_unreachable_destination_returns_none(self):
         unit = {"owner": "A", "type": "Infantry"}
         self.p2["neighbors"].remove(4)
         self.p4["neighbors"].remove(2)
-        self.assertIsNone(queries.find_unit_move_path(unit, self.p1, 5, self.by_id, self.nations))
+        self.assertIsNone(queries.find_unit_move_path(unit, self.p1, 5, self.by_id, self.countries))
 
 
 class MapOrderTests(unittest.TestCase):

@@ -1390,7 +1390,7 @@ class RealtimeSessionTests(unittest.TestCase):
 
     def test_diplomacy_draft_is_collected_and_cannot_replace_inflight_offer(self):
         map_ref = map_double(
-            map_data={}, id_to_province={}, nation_colors={},
+            map_data={}, id_to_province={}, country_colors={},
             nation_data={
                 "A": {"name": "A", "color": [1, 2, 3], "research_queue": [],
                       "pending_diplomacy": {
@@ -1420,7 +1420,7 @@ class RealtimeSessionTests(unittest.TestCase):
 
         long_text = "Ordinary text " * 320
         source = {"message_id": "received-id", "sender": "B", "content": "Original text", "read": False}
-        game = map_double(map_data={}, id_to_province={}, nation_colors={}, nation_data={
+        game = map_double(map_data={}, id_to_province={}, country_colors={}, nation_data={
             "A": {"inbox": [source], "pending_diplomacy": {}}, "B": {}, "C": {}})
         dm.save_text_drafts(game.world.nation_data, "A", "C", [long_text])
         dm.queue_forwarded_message(game.world.nation_data, "A", "C", "A", source)
@@ -1447,10 +1447,10 @@ class RealtimeSessionTests(unittest.TestCase):
         from map_logic.diplomacy import diplomacy_messages as dm
 
         source = {"message_id": "received-id", "sender": "B", "content": "Original text", "read": False}
-        game = map_double(map_data={}, id_to_province={}, nation_colors={}, nation_data={
+        game = map_double(map_data={}, id_to_province={}, country_colors={}, nation_data={
             "A": {"inbox": [source], "pending_diplomacy": {}}, "B": {}, "C": {}})
         previous = copy.deepcopy(dm.set_pending(game.world.nation_data, "A", "C", "MSG:Previous turn", turns=1))
-        local = map_double(map_data={}, id_to_province={}, nation_colors={}, nation_data=copy.deepcopy(game.world.nation_data))
+        local = map_double(map_data={}, id_to_province={}, country_colors={}, nation_data=copy.deepcopy(game.world.nation_data))
         dm.queue_forwarded_message(local.world.nation_data, "A", "C", "A", source)
         command = next(item for item in collect_map_commands(local, "A") if item["type"] == "country_diplomacy")
         driver = MapRealtimeDriver(game)
@@ -1473,10 +1473,10 @@ class RealtimeSessionTests(unittest.TestCase):
         from map_logic.diplomacy import diplomacy_messages as dm
 
         source = {"message_id": "source-id", "sender": "B", "content": "Forward this", "read": False}
-        game = map_double(map_data={}, id_to_province={}, nation_colors={}, nation_data={
+        game = map_double(map_data={}, id_to_province={}, country_colors={}, nation_data={
             "A": {"inbox": [source], "pending_diplomacy": {}}, "B": {}, "C": {}})
         previous = copy.deepcopy(dm.set_pending(game.world.nation_data, "A", "C", "MSG:Previous turn", turns=1))
-        local = map_double(map_data={}, id_to_province={}, nation_colors={}, nation_data=copy.deepcopy(game.world.nation_data))
+        local = map_double(map_data={}, id_to_province={}, country_colors={}, nation_data=copy.deepcopy(game.world.nation_data))
         dm.queue_forwarded_message(local.world.nation_data, "A", "C", "A", source)
         dm.save_text_drafts(local.world.nation_data, "A", "C", ["Follow-up"])
         command = next(item for item in collect_map_commands(local, "A") if item["type"] == "country_diplomacy")
@@ -1814,7 +1814,7 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
         foreign = {"id": 2, "json_key": "foreign", "owner": "B", "terrain": "plains",
                    "neighbors": [1], "cores": ["B"], "units": [], "building_queue": [],
                    "unit_queue": [], "is_coastal": False}
-        nations = {
+        countries = {
             "A": {"name": "A", "color": [1, 2, 3], "materials": 1000, "manpower": 1000,
                   "fuel": 1000, "research": {}, "claims": [1], "claim_queue": [],
                   "revoke_queue": [], "return_queue": [], "puppets": ["P"],
@@ -1825,8 +1825,8 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
                   "siphon_rates": {"manpower": 0, "materials": 0, "fuel": 0}},
         }
         return map_double(map_data={"home": home, "foreign": foreign},
-                               id_to_province={1: home, 2: foreign}, nation_data=nations,
-                               nation_colors={"A": (1, 2, 3), "B": (4, 5, 6), "P": (7, 8, 9)},
+                               id_to_province={1: home, 2: foreign}, nation_data=countries,
+                               country_colors={"A": (1, 2, 3), "B": (4, 5, 6), "P": (7, 8, 9)},
                                scenario_settings={})
 
     def test_collects_empty_queues_and_unit_identity_combat_intents(self):
@@ -2144,10 +2144,10 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
 
     def test_host_accepts_an_explicit_matching_subject_and_checks_its_current_master(self):
         map_ref = self.make_map()
-        nations = map_ref.world.nation_data
-        nations["P"].update(master="A", is_playable=True)
-        nations["Second Subject"] = dict(nations["P"], name="Second Subject", release_source="P")
-        nations["A"]["puppets"].append("Second Subject")
+        countries = map_ref.world.nation_data
+        countries["P"].update(master="A", is_playable=True)
+        countries["Second Subject"] = dict(countries["P"], name="Second Subject", release_source="P")
+        countries["A"]["puppets"].append("Second Subject")
         driver = MapRealtimeDriver(map_ref)
         command = {"type": "puppet_draft", "puppet_order": ["P", "Second Subject"]}
         for destination in ({"action": "create", "country": None}, {"action": "add_land", "country": "Second Subject"}):
@@ -2155,7 +2155,7 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
                 command["release_subjects"] = [{"core_nation": "P", "destination": destination}]
                 order, = driver.validate_draft("A", [command])[0]["release_subjects"]
                 self.assertEqual(order["destination"], destination)
-        nations["Second Subject"]["master"] = "B"
+        countries["Second Subject"]["master"] = "B"
         with self.assertRaises(RealtimeError):
             driver.validate_draft("A", [command])
 
@@ -2187,7 +2187,7 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
         with mock.patch("data.queries.get_unit_library", return_value={"Infantry": {
                 "cost_materials": 20, "cost_manpower": 10, "cost_fuel": 4}}), \
              mock.patch("data.queries.get_scenario_flag", return_value=False), \
-             mock.patch("data.queries.is_nation_in_combat_here", return_value=False):
+             mock.patch("data.queries.is_country_in_combat_here", return_value=False):
             command = driver.validate_draft("A", [{"type": "unit_order", "province_id": 1,
                                                      "unit_index": 0,
                                                      "order": {"type": "REPAIR", "refund": {"cost_materials": 0}},
@@ -2309,12 +2309,12 @@ class RealtimeStrategicCommandCoverageTests(unittest.TestCase):
             politics.set_axis_value(map_ref.world.nation_data, "B", axis["id"], -4)
             politics.set_axis_drift(map_ref.world.nation_data, "B", axis["id"], -1)
         snapshot = {"nation_data": map_ref.world.nation_data}
-        nations = queries.player_snapshot_projection(map_ref, snapshot, "A")["nation_data"]
+        countries = queries.player_snapshot_projection(map_ref, snapshot, "A")["nation_data"]
         for axis in politics.AXES:
             with self.subTest(axis=axis["id"]):
-                self.assertEqual(nations["A"][axis["drift_key"]], 1)
-                self.assertEqual(nations["B"][axis["value_key"]], -4)
-                self.assertNotIn(axis["drift_key"], nations["B"])
+                self.assertEqual(countries["A"][axis["drift_key"]], 1)
+                self.assertEqual(countries["B"][axis["value_key"]], -4)
+                self.assertNotIn(axis["drift_key"], countries["B"])
                 self.assertEqual(map_ref.world.nation_data["B"][axis["drift_key"]], -1)
 
 

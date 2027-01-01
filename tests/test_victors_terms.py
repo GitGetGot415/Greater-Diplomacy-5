@@ -1,18 +1,18 @@
-"""What a nation holding enemy ground puts on the table, and who gets a vote.
+"""What a country holding enemy ground puts on the table, and who gets a vote.
 
 From saves/FRANCE JUST LET SWITZERLAND GO. France had reduced Switzerland to its
 last province; the following turn Switzerland had five again. Three things had
 to line up for that:
 
   * _victors_terms, the only function that asks for land, was reachable from one
-    caller gated on an appetite a *winning* nation cannot reach. The one peace a
+    caller gated on an appetite a *winning* country cannot reach. The one peace a
     winner could propose -- a white peace to an enemy it cannot physically get at
     -- was hard-wired to a blank white peace.
   * A white peace is not neutral any more. deal_effects.restore_occupied hands
     every unnamed occupied province back to its pre-war owner, so saying nothing
     about the conquests gives them away.
   * A bloc leader signs for the whole bloc, and the member whose conquests those
-    were was never asked, because the ratification round only looks at nations
+    were was never asked, because the ratification round only looks at countries
     named in a clause and a white peace names nobody.
 
 France did not agree to any of it. Russia did, on France's behalf, because it
@@ -108,7 +108,7 @@ class SeparatePeacePriceTests(unittest.TestCase):
     and treaty_effects wrote that clause into the treaty at execution -- after
     both sides had already made their minds up. So the most expensive clause in
     the game (DEAL_VALUE_FACTION_EXIT) was in nobody's ledger while anybody was
-    still deciding: the nation resigning from its alliance never weighed the
+    still deciding: the country resigning from its alliance never weighed the
     alliance, and the side accepting never saw what it was being handed.
 
     Five Axis members did exactly that in one turn of
@@ -146,7 +146,7 @@ class SeparatePeacePriceTests(unittest.TestCase):
             0.0)
 
     def offers_of(self, proposer):
-        """What section 1 puts forward for a nation that cannot reach FOE."""
+        """What section 1 puts forward for a country that cannot reach FOE."""
         from map_logic.ai import ai_candidates, ai_world
 
         world = ai_world.for_screen(self.game)

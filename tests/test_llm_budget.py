@@ -2,10 +2,10 @@
 
 The batch runs its jobs in list order, and that order came from nation_data --
 the scenario file's order, which never varies. So whenever the turn budget
-could not cover every nation, the same nation won it every single turn and the
+could not cover every country, the same country won it every single turn and the
 rest were never consulted once. One thread against a local model is enough to
 do that with a single call: saves/it kinda just stopped for some reason has a
-loading bar promising twelve nations, of which the German Reich (the first
+loading bar promising twelve countries, of which the German Reich (the first
 major power in the file) was the only one ever asked.
 
 The second half is that none of this was visible. A batch that ran out of
@@ -23,8 +23,8 @@ from tests.stub_map_screen import MapDouble
 
 
 class FakeScreen(MapDouble):
-    def __init__(self, nations, turn=1):
-        self.world.nation_data = {n: {} for n in nations}
+    def __init__(self, countries, turn=1):
+        self.world.nation_data = {n: {} for n in countries}
         self.world.time_manager = type("T", (), {"total_turns": turn})()
         self.notes = []
 
@@ -32,60 +32,60 @@ class FakeScreen(MapDouble):
         self.notes.append(text)
 
 
-def jobs_for(nations):
-    return [{"nation": n, "candidates": [], "chosen": [], "pending": {}} for n in nations]
+def jobs_for(countries):
+    return [{"nation": n, "candidates": [], "chosen": [], "pending": {}} for n in countries]
 
 
 class FairnessTests(unittest.TestCase):
-    NATIONS = [f"N{i:02d}" for i in range(6)]
+    COUNTRIES = [f"N{i:02d}" for i in range(6)]
 
     def order(self, screen):
         return [j["nation"] for j
-                in ai_diplomacy._longest_waiting_first(screen, jobs_for(self.NATIONS))]
+                in ai_diplomacy._longest_waiting_first(screen, jobs_for(self.COUNTRIES))]
 
     def test_nobody_consulted_yet_keeps_the_file_order(self):
         """A fresh game has no history to be fair about, so it should not
         invent an arbitrary shuffle either."""
-        screen = FakeScreen(self.NATIONS)
-        self.assertEqual(self.order(screen), sorted(self.NATIONS))
+        screen = FakeScreen(self.COUNTRIES)
+        self.assertEqual(self.order(screen), sorted(self.COUNTRIES))
 
     def test_a_nation_just_consulted_goes_to_the_back(self):
-        screen = FakeScreen(self.NATIONS, turn=5)
+        screen = FakeScreen(self.COUNTRIES, turn=5)
         screen.world.nation_data["N00"]["llm_last_turn"] = 5
         self.assertEqual(self.order(screen)[-1], "N00")
 
     def test_the_longest_wait_comes_first(self):
-        screen = FakeScreen(self.NATIONS, turn=10)
-        for i, n in enumerate(self.NATIONS):
+        screen = FakeScreen(self.COUNTRIES, turn=10)
+        for i, n in enumerate(self.COUNTRIES):
             screen.world.nation_data[n]["llm_last_turn"] = 10 - i
-        self.assertEqual(self.order(screen)[0], self.NATIONS[-1])
+        self.assertEqual(self.order(screen)[0], self.COUNTRIES[-1])
 
     def test_someone_never_consulted_beats_everyone_who_has_been(self):
-        screen = FakeScreen(self.NATIONS, turn=10)
-        for n in self.NATIONS:
+        screen = FakeScreen(self.COUNTRIES, turn=10)
+        for n in self.COUNTRIES:
             screen.world.nation_data[n]["llm_last_turn"] = 1
         del screen.world.nation_data["N03"]["llm_last_turn"]
         self.assertEqual(self.order(screen)[0], "N03")
 
     def test_a_budget_of_one_call_still_reaches_everyone_eventually(self):
         """The property that was actually broken. With room for one call a turn,
-        six turns should consult six different nations, not one nation six
+        six turns should consult six different countries, not one country six
         times."""
-        screen = FakeScreen(self.NATIONS)
+        screen = FakeScreen(self.COUNTRIES)
         served = []
-        for turn in range(1, len(self.NATIONS) + 1):
+        for turn in range(1, len(self.COUNTRIES) + 1):
             screen.world.time_manager.total_turns = turn
-            first = ai_diplomacy._longest_waiting_first(screen, jobs_for(self.NATIONS))[0]
+            first = ai_diplomacy._longest_waiting_first(screen, jobs_for(self.COUNTRIES))[0]
             screen.world.nation_data[first["nation"]]["llm_last_turn"] = turn
             served.append(first["nation"])
-        self.assertEqual(sorted(served), sorted(self.NATIONS),
+        self.assertEqual(sorted(served), sorted(self.COUNTRIES),
                          f"the budget went to {served}")
 
     def test_the_stamp_is_kept_where_saves_keep_things(self):
         """nation_data is serialized wholesale, so the rotation survives a save
         and reload without any migration."""
-        screen = FakeScreen(self.NATIONS, turn=3)
-        ordered = ai_diplomacy._longest_waiting_first(screen, jobs_for(self.NATIONS))
+        screen = FakeScreen(self.COUNTRIES, turn=3)
+        ordered = ai_diplomacy._longest_waiting_first(screen, jobs_for(self.COUNTRIES))
         self.assertEqual(ordered[0]["_turn"], 3)
 
 
@@ -221,7 +221,7 @@ class StampTests(PatchTestCase):
                              "nothing recorded that A had its turn at the model")
 
     def test_a_wasted_call_still_counts_as_a_turn(self):
-        """A nation whose provider keeps erroring must not sit at the front of
+        """A country whose provider keeps erroring must not sit at the front of
         the queue burning the budget forever."""
         game = self.run_pass({"error": "provider died"})
         self.assertIsNotNone(game.world.nation_data["A"].get("llm_last_turn"))

@@ -1,7 +1,7 @@
 """The veto a faction member gets over terms its leader signed for it.
 
 A leader negotiates for the whole bloc and may put a member's own provinces on
-the table. Binding a nation to that without a word would be the worst version of
+the table. Binding a country to that without a word would be the worst version of
 faction peace, so every member with something to lose in the deal gets one
 chance to refuse -- and refusing means leaving the faction and fighting on
 alone, which is a real price rather than a free veto.
@@ -69,11 +69,11 @@ def _members_with_something_to_lose(context, deal, signatory):
     nation_data = world_state.nation_data
     ours = set(deal["sides"][deal_mod.side_of(deal, signatory) or "a"])
 
-    def may_refuse(nation):
-        return (nation in ours and nation != signatory
-                and queries.can_choose_own_faction(nation, nation_data))
+    def may_refuse(country):
+        return (country in ours and country != signatory
+                and queries.can_choose_own_faction(country, nation_data))
 
-    bound = [n for n in deal_mod.affected_nations(deal) if may_refuse(n)]
+    bound = [n for n in deal_mod.affected_countries(deal) if may_refuse(n)]
 
     if not deal_mod.ends_war(deal):
         return bound
@@ -258,7 +258,7 @@ def settle(context, signatory, deal, opponent, refused, escrow=None):
         roster = set(deal["sides"][side])
         for country in (member, *queries.iter_puppet_descendants(member, nation_data)):
             if country in roster:
-                deal = deal_mod.without_nation(deal, country)
+                deal = deal_mod.without_country(deal, country)
         if queries.get_country_faction(member, nation_data):
             finalize_faction_leave(nation_data, member)
         log_global_event(nation_data,

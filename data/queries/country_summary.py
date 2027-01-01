@@ -13,24 +13,24 @@ from data.queries.economy import (get_conscription_rate, get_country_damage_mult
 from data import queries
 
 
-def get_nation_provinces_and_units(nation, map_data):
-    """Returns a tuple of (list_of_provinces, list_of_units) owned by the nation."""
+def get_country_provinces_and_units(country, map_data):
+    """Returns a tuple of (list_of_provinces, list_of_units) owned by the country."""
     owned_provs = []
     owned_units = []
     for prov in map_data.values():
-        if prov.get("owner") == nation:
+        if prov.get("owner") == country:
             owned_provs.append(prov)
         for unit in units_with_air_cargo(prov.get("units", [])):
-            if unit.get("owner") == nation:
+            if unit.get("owner") == country:
                 owned_units.append((unit, prov))
     return owned_provs, owned_units
 
 
-def get_factories(nation, map_data):
-    """List a nation's provinces with a finished factory, busy or idle."""
+def get_factories(country, map_data):
+    """List a country's provinces with a finished factory, busy or idle."""
     factories = []
     for province in map_data.values():
-        if province.get("owner") != nation or not queries.has_basic_factory(province):
+        if province.get("owner") != country or not queries.has_basic_factory(province):
             continue
         name = max((building for building in province["buildings"] if queries.is_factory(building)),
                    key=lambda building: queries.get_industry({"buildings": [building]}))
@@ -41,7 +41,7 @@ def get_factories(nation, map_data):
 def shares_country_economy(viewer, country_id, nation_data):
     """Share economics with the same country, faction members, and direct subjects or masters."""
     if (viewer not in nation_data or country_id not in nation_data
-            or viewer in c.UNPLAYABLE_NATIONS or country_id in c.UNPLAYABLE_NATIONS):
+            or viewer in c.UNPLAYABLE_COUNTRIES or country_id in c.UNPLAYABLE_COUNTRIES):
         return False
     return (viewer == country_id or are_in_same_faction(viewer, country_id, nation_data)
             or nation_data[country_id].get("master") == viewer
@@ -135,7 +135,7 @@ def get_country_summary(context, country_id):
     from map_logic.system32 import combat_rules
 
     nation_data = world_state.nation_data
-    if country_id not in nation_data or country_id in c.UNPLAYABLE_NATIONS:
+    if country_id not in nation_data or country_id in c.UNPLAYABLE_COUNTRIES:
         raise ValueError("Select a country to view its summary.")
     country = nation_data[country_id]
     viewer = get_viewing_country(context)

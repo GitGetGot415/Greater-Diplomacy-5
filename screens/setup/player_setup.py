@@ -65,7 +65,7 @@ def select_tactical_unit(map_screen, province, candidate_units=None):
     units = list(candidate_units) if candidate_units is not None else province.get("units", [])
     # Selection and battle deployment must accept the same unit types.
     library = queries.get_unit_library(map_screen)
-    eligible_units = [unit for unit in units if tactical_rules.tactical_unit_eligible(unit.get("type"), library) and unit.get("owner") not in c.UNPLAYABLE_NATIONS]
+    eligible_units = [unit for unit in units if tactical_rules.tactical_unit_eligible(unit.get("type"), library) and unit.get("owner") not in c.UNPLAYABLE_COUNTRIES]
     if units and not eligible_units:
         map_screen.show_feedback("No eligible division to control.")
         return
@@ -74,7 +74,7 @@ def select_tactical_unit(map_screen, province, candidate_units=None):
     if not units:
         # SPAWN A BLANK UNIT for the tile's owner.
         owner = province.get("owner", "Unclaimed")
-        if owner in c.UNPLAYABLE_NATIONS:
+        if owner in c.UNPLAYABLE_COUNTRIES:
             map_screen.show_feedback("Cannot spawn in an unplayable province.")
             return
         nation_data = map_screen.world.nation_data.get(owner, {})
@@ -231,7 +231,7 @@ def start_spectator(map_screen):
     map_screen.hovered_province = None
     map_screen.hover_glow_surf = None
     # Spectator mode exits the same country-selection presentation as a
-    # confirmed nation.  Keep its global permissions separate, but restore the
+    # confirmed country.  Keep its global permissions separate, but restore the
     # normal operational map layer (units on, country names off).
     map_screen.set_play_view_defaults()
     map_screen.show_feedback("Entered spectator mode.")

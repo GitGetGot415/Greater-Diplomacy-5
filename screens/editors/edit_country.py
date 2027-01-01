@@ -10,7 +10,7 @@ import data.constants as c
 from data import queries
 from ui import dialogs
 from ui.dialogs import file_exchange, pickers
-from data.io.country_io import DEFAULT_NATION_COLOR
+from data.io.country_io import DEFAULT_COUNTRY_COLOR
 from ui.rendering import country_names
 
 
@@ -188,14 +188,14 @@ class Edit_Country_Screen(Screen):
         self.is_drawing = False
         self.history = pixel_art.CanvasHistory(self.flag_surf, self.portrait_surf)
 
-        self.new_map_color = list(DEFAULT_NATION_COLOR)
+        self.new_map_color = list(DEFAULT_COUNTRY_COLOR)
 
         # Original state trackers for unsaved changes popup
         self.orig_country_name = ""
         self.orig_adjective = ""
         self.orig_leader_name = ""
         self.orig_leader_title = ""
-        self.orig_map_color = list(DEFAULT_NATION_COLOR)
+        self.orig_map_color = list(DEFAULT_COUNTRY_COLOR)
         
         self.palette_background = pygame.Surface(EDIT_COUNTRY_PALETTE_PANEL_RECT.size)
         border_inset = -2 * EDIT_COUNTRY_PALETTE_BORDER_WIDTH
@@ -223,7 +223,7 @@ class Edit_Country_Screen(Screen):
         self.adjective = p_data.get("adjective", "")
         self.leader_name = p_data.get("leader_name", "")
         self.leader_title = p_data.get("leader_title", "")
-        self.new_map_color = list(p_data.get("color", DEFAULT_NATION_COLOR))
+        self.new_map_color = list(p_data.get("color", DEFAULT_COUNTRY_COLOR))
 
         # Track the original baseline to check for unsaved changes on exit
         self.orig_country_name = self.country_name
@@ -338,15 +338,15 @@ class Edit_Country_Screen(Screen):
         self.save_state()
 
     def open_switch_appearance_menu(self):
-        """Opens a floating Tkinter tree configuration list to copy assets from another nation."""
-        items = [n for n in sorted(list(self.map_screen.world.nation_data.keys()), key=lambda k: unicodedata.normalize('NFKD', k).encode('ascii', 'ignore').decode('utf-8').lower()) if n not in c.UNPLAYABLE_NATIONS]
+        """Opens a floating Tkinter tree configuration list to copy assets from another country."""
+        items = [n for n in sorted(list(self.map_screen.world.nation_data.keys()), key=lambda k: unicodedata.normalize('NFKD', k).encode('ascii', 'ignore').decode('utf-8').lower()) if n not in c.UNPLAYABLE_COUNTRIES]
         def cb(chosen_country):
             src_data = self.map_screen.world.nation_data[chosen_country]
             self.country_name = src_data.get("name", chosen_country)
             self.adjective = src_data.get("adjective", "")
             self.leader_name = src_data.get("leader_name", "")
             self.leader_title = src_data.get("leader_title", "")
-            self.new_map_color = list(src_data.get("color", DEFAULT_NATION_COLOR))
+            self.new_map_color = list(src_data.get("color", DEFAULT_COUNTRY_COLOR))
             
             self.flag_surf = queries.decode_b64_to_surf(src_data.get("flag_data", "DEFAULT"), self.flag_size, is_portrait=False, country_name=chosen_country).convert_alpha()
             self.portrait_surf = queries.decode_b64_to_surf(src_data.get("portrait_data", "DEFAULT"), self.portrait_size, is_portrait=True, country_name=chosen_country).convert_alpha()
@@ -401,7 +401,7 @@ class Edit_Country_Screen(Screen):
                                              {"color": self.new_map_color})
             
             # Update the quick-lookup dict in the map screen
-            self.map_screen.nation_colors[self.editing_country] = tuple(self.new_map_color)
+            self.map_screen.country_colors[self.editing_country] = tuple(self.new_map_color)
             
             # Trigger full map re-renders so the new color shows up instantly!
             self.map_screen.refresh_map_layers("political", "cores")

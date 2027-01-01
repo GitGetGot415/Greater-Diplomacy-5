@@ -100,10 +100,10 @@ class Puppets_Screen(Screen):
     def owns_subject(self, subject, integrated=False):
         if self.player != self.map_screen.session.player_country:
             return False
-        nations = self.map_screen.world.nation_data
+        countries = self.map_screen.world.nation_data
         if integrated:
-            return queries.controls_integrated_puppet(self.player, subject, nations)
-        return subject in self.subjects() and nations.get(subject, {}).get("master") == self.player
+            return queries.controls_integrated_puppet(self.player, subject, countries)
+        return subject in self.subjects() and countries.get(subject, {}).get("master") == self.player
 
     def can_edit_realtime(self):
         return (not (self.map_screen.session.is_editor or self.map_screen.session.tactical_mode)
@@ -131,7 +131,7 @@ class Puppets_Screen(Screen):
         editable = (not (self.map_screen.session.is_editor or self.map_screen.session.tactical_mode)
                     and self.player == self.map_screen.session.player_country
                     and queries.realtime_turn_open(self.map_screen))
-        create.apply_state(enabled=editable and queries.can_release_nations_for(self.map_screen, self.player), color="blue")
+        create.apply_state(enabled=editable and queries.can_release_countries_for(self.map_screen, self.player), color="blue")
         self.elements.append(create)
         edit_all = Button(back.rect.right + self.CONTROL_GAP, header_y, "small", "blue", "Edit All", self.open_edit_all)
         edit_all.apply_state(enabled=editable, color="blue")
@@ -165,7 +165,7 @@ class Puppets_Screen(Screen):
             label = fit_text(name, font, text_width)
             label += "\n" + data.get("puppet_type", c.PUPPET_TYPE_AUTONOMOUS)
             button = Button(self.list_rect.left, y, (row_width, self.ROW_HEIGHT - self.ROW_GAP),
-                            "blue", label, lambda nation=subject: self.select_subject(nation), font_preset="normal",
+                            "blue", label, lambda country=subject: self.select_subject(country), font_preset="normal",
                             image=flag_icons.flag_surface(subject, self.map_screen.world.nation_data, self.ROW_FLAG_SIZE),
                             sound_kind="select_category")
             button.text_align = "left"
@@ -242,7 +242,7 @@ class Puppets_Screen(Screen):
         for index, resource in enumerate(c.ECON_RESOURCE_KEYS):
             slider = Slider(detail.left, detail.top + self.RESOURCE_TOP + index * self.RESOURCE_ROW_HEIGHT,
                             self.SLIDER_WIDTH, resource.title(), min(siphon.get(resource, 0), c.MAX_PUPPET_SIPHON),
-                            lambda value, nation=subject, key=resource: self.set_siphon(nation, key, value),
+                            lambda value, country=subject, key=resource: self.set_siphon(country, key, value),
                             visual_max=c.MAX_PUPPET_SIPHON, allowed_max=c.MAX_PUPPET_SIPHON)
             slider.disabled = not can_edit_siphon
             self.elements.append(slider)
@@ -257,7 +257,7 @@ class Puppets_Screen(Screen):
             button = Button(detail.left + (index % 2) * (action_width + self.CONTROL_GAP),
                             actions_top + (index // 2) * (self.CONTROL_HEIGHT + self.CONTROL_GAP),
                             (action_width, self.CONTROL_HEIGHT), color, text,
-                            lambda callback=getattr(self, method), nation=subject: callback(nation))
+                            lambda callback=getattr(self, method), country=subject: callback(country))
             allowed = self.owns_subject(subject, integrated=label != "Release")
             if action == "TAKE_PUPPETS":
                 allowed = allowed and bool(subject_count)
@@ -361,7 +361,7 @@ class Puppets_Screen(Screen):
 
     def open_create_puppet(self):
         if (not self.can_edit_realtime()
-                or not queries.can_release_nations_for(self.map_screen, self.player)):
+                or not queries.can_release_countries_for(self.map_screen, self.player)):
             return
         screen = Create_Puppet_Screen(self.map_screen)
         _run_pygame_sub_screen(self.map_screen, screen, on_done=self.return_from_release)
@@ -409,10 +409,10 @@ class Edit_All_Puppets_Screen(ModalScreen):
 
     def _saved_rates(self, group):
         puppets = self.puppets_screen
-        nations = self.map_screen.world.nation_data
+        countries = self.map_screen.world.nation_data
         if group == 0:
-            return [queries.get_siphon_rates(nations[subject]) for subject in puppets.integrated_subjects()]
-        return [queries.get_new_puppet_siphon_rates(nations[puppets.player])]
+            return [queries.get_siphon_rates(countries[subject]) for subject in puppets.integrated_subjects()]
+        return [queries.get_new_puppet_siphon_rates(countries[puppets.player])]
 
     def has_unsaved_changes(self):
         return any(rates.get(resource, 0) != value for group, draft in enumerate(self.drafts)
@@ -464,7 +464,7 @@ class Edit_All_Puppets_Screen(ModalScreen):
 
 class Create_Puppet_Screen(MapOverlayScreen):
     overlay_alpha = 0
-    # Keep the land visible beside the nation creation controls.
+    # Keep the land visible beside the country creation controls.
     CENTER_PANEL = False
     PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_INFO_OVER_MAP
     PANEL_STYLE = PUPPET_PANEL_STYLES["release_nations"]
@@ -507,7 +507,7 @@ class Create_Puppet_Screen(MapOverlayScreen):
             self.releasing_country, self.map_screen.world.nation_data)
 
     def can_edit_realtime(self):
-        if not queries.can_release_nations_for(self.map_screen, self.releasing_country):
+        if not queries.can_release_countries_for(self.map_screen, self.releasing_country):
             self.map_screen.show_feedback("You cannot create countries from this country.")
             return False
         return can_edit_diplomacy(self.map_screen)
@@ -528,7 +528,7 @@ class Create_Puppet_Screen(MapOverlayScreen):
 
     def refresh_ui(self):
         self.elements = [make_back_button(self.exit_screen, style="map")]
-        enabled = queries.can_release_nations_for(self.map_screen, self.releasing_country)
+        enabled = queries.can_release_countries_for(self.map_screen, self.releasing_country)
         width, height = self.RELEASE_TYPE_BUTTON_SIZE
         group_width = len(c.PUPPET_RELEASE_TYPES) * width + (len(c.PUPPET_RELEASE_TYPES) - 1) * self.RELEASE_TYPE_BUTTON_GAP
         start_x = self.panel_rect.centerx - group_width // 2
@@ -656,7 +656,7 @@ class Create_Puppet_Screen(MapOverlayScreen):
             return
         world = self.map_screen.world
         master = self.releasing_country
-        master_color = world.nation_data.get(master, {}).get("color", country_io.DEFAULT_NATION_COLOR)[:3]
+        master_color = world.nation_data.get(master, {}).get("color", country_io.DEFAULT_COUNTRY_COLOR)[:3]
         palette = sorted(self.RELEASE_COLORS, reverse=True,
                          key=lambda color: sum((channel - base) ** 2 for channel, base in zip(color, master_color)))
         colors = {entry["core_nation"]: palette[index % len(palette)] for index, entry in enumerate(queue)}
@@ -750,7 +750,7 @@ class Puppet_Map_Screen(MapOverlayScreen):
         self.subject = subject
         self.original_camera = map_screen.camera
         self.preview_camera = copy.deepcopy(map_screen.camera)
-        self.color = map_screen.nation_colors.get(subject, c.UI_TEXT_LIGHT)
+        self.color = map_screen.country_colors.get(subject, c.UI_TEXT_LIGHT)
         self.preview = refresh_map.build_ownership_preview_map(map_screen, {subject: self.color}, {})
         self.title = queries.get_country_display_name(subject, map_screen.world.nation_data)
         self.selected = set()
@@ -1033,10 +1033,10 @@ def open_puppets_menu(map_screen):
             return
 
         def selected(country_id):
-            if queries.can_release_nations_for(map_screen, country_id):
+            if queries.can_release_countries_for(map_screen, country_id):
                 _run_pygame_sub_screen(map_screen, Create_Puppet_Screen(map_screen, country_id))
 
-        countries = sorted(queries.get_living_nations(map_screen.world.map_data))
+        countries = sorted(queries.get_living_countries(map_screen.world.map_data))
         pickers.open_listbox_selector(map_screen, "Create Country", "Select the country to create a new country from:",
                                       queries.country_picker_items(countries, map_screen.world.nation_data), selected,
                                       close_on_select=False)

@@ -12,7 +12,7 @@ The rule, from the request that specified it:
 
 Three fixtures were given with it, and the first three tests here are those
 fixtures. They are also what rules two simpler models out. Pairing every hostile
-nation gives the alliance case four duels of quarter width, because in a real
+country gives the alliance case four duels of quarter width, because in a real
 alliance war A is at war with both X and Y. Pairing the allies off one-to-one
 instead gives two, but then A can never touch Y even though both are standing
 here at war -- the "strange how that works" save, where Germany and the United
@@ -43,59 +43,59 @@ install_neutral_territory(globals())
 
 
 def tile(screen, troops, owner=None):
-    """One province holding everyone, in the order the nations were listed."""
+    """One province holding everyone, in the order the countries were listed."""
     everyone = [u for side in troops.values() for u in side]
     return screen.add_province("p1", owner or next(iter(troops)), units=everyone)
 
 
 def pairs_of(battle):
-    """Every nation pair that shares a lane -- who can actually shoot whom."""
+    """Every country pair that shares a lane -- who can actually shoot whom."""
     return [frozenset((mine, theirs)) for lane in battle.lanes
-            for mine in lane.a.nations for theirs in lane.b.nations]
+            for mine in lane.a.countries for theirs in lane.b.countries]
 
 
 def sides_of(battle):
-    return [(frozenset(lane.a.nations), frozenset(lane.b.nations))
+    return [(frozenset(lane.a.countries), frozenset(lane.b.countries))
             for lane in battle.lanes]
 
 
-def side_for(battle, nation):
-    """The first LaneSide `nation` fights on anywhere in this battle."""
+def side_for(battle, country):
+    """The first LaneSide `country` fights on anywhere in this battle."""
     for lane in battle.lanes:
         for side in (lane.a, lane.b):
-            if nation in side.nations:
+            if country in side.countries:
                 return side
     return None
 
 
-def member_for(battle, nation):
-    """`nation`'s own half of the first side it fights on: its slots and units."""
-    side = side_for(battle, nation)
+def member_for(battle, country):
+    """`country`'s own half of the first side it fights on: its slots and units."""
+    side = side_for(battle, country)
     if side is None:
         return None
-    return next(m for m in side.members if m.nation == nation)
+    return next(m for m in side.members if m.country == country)
 
 
-def alliance_tile(per_nation=8):
+def alliance_tile(per_country=8):
     """A and B allied against X and Y allied, everyone at war across the divide."""
     screen = StubBattleMap()
     for name, faction in (("A", "Front A"), ("B", "Front A"), ("X", "Front X"), ("Y", "Front X")):
         enemies = ["X", "Y"] if name in ("A", "B") else ["A", "B"]
-        screen.add_nation(name, at_war_with=enemies)
+        screen.add_country(name, at_war_with=enemies)
         queries.set_country_faction(screen.world.nation_data, name, faction)
 
-    troops = {n: [unit(n, attack=10) for _ in range(per_nation)]
+    troops = {n: [unit(n, attack=10) for _ in range(per_country)]
               for n in ("A", "B", "X", "Y")}
     return screen, tile(screen, troops), troops
 
 
-def free_for_all_tile(per_nation=8):
+def free_for_all_tile(per_country=8):
     """A, B and C mutually hostile: the triangular front."""
     screen = StubBattleMap()
     for name in ("A", "B", "C"):
-        screen.add_nation(name, at_war_with=[n for n in ("A", "B", "C") if n != name])
+        screen.add_country(name, at_war_with=[n for n in ("A", "B", "C") if n != name])
 
-    troops = {n: [unit(n, attack=10) for _ in range(per_nation)] for n in ("A", "B", "C")}
+    troops = {n: [unit(n, attack=10) for _ in range(per_country)] for n in ("A", "B", "C")}
     return screen, tile(screen, troops), troops
 
 
@@ -142,8 +142,8 @@ class TheFixturesFromTheRequestTests(unittest.TestCase):
 class WidthTests(unittest.TestCase):
     def test_forecast_uses_the_scenarios_defense_floor(self):
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
         floor = 0.9 if c.DEFENSE_AT_ZERO_HEALTH < 0.5 else 0.1
         screen.world.scenario_settings["defense_at_zero_health"] = floor
         attacker = unit("A", attack=30, health=100)
@@ -163,8 +163,8 @@ class WidthTests(unittest.TestCase):
                          ("plains", "plains"), ("hills", "hills")):
             with self.subTest(terrains=terrains):
                 screen = StubBattleMap()
-                screen.add_nation("A", at_war_with=["B"])
-                screen.add_nation("B", at_war_with=["A"])
+                screen.add_country("A", at_war_with=["B"])
+                screen.add_country("B", at_war_with=["A"])
                 width = min(combat_rules.combat_width_for_terrain(t)
                             for t in terrains)
                 slots = combat_rules.lane_slots(1, width)
@@ -185,7 +185,7 @@ class WidthTests(unittest.TestCase):
                                          for u in side), slots)
 
     def test_explicit_width_overrides_terrain_and_unknown_terrain_uses_default(self):
-        screen, prov, _ = alliance_tile(per_nation=c.COMBAT_WIDTH)
+        screen, prov, _ = alliance_tile(per_country=c.COMBAT_WIDTH)
         for terrain in (None, "unknown", "mountain", "plains"):
             with self.subTest(terrain=terrain):
                 battle = combat_rules.build_battle(
@@ -202,7 +202,7 @@ class WidthTests(unittest.TestCase):
 
         for terrain in ("mountain", "plains", "hills"):
             with self.subTest(terrain=terrain):
-                screen, prov, _ = alliance_tile(per_nation=c.COMBAT_WIDTH)
+                screen, prov, _ = alliance_tile(per_country=c.COMBAT_WIDTH)
                 prov["terrain"] = terrain
                 estimate = combat_bubbles._simulate_combat(
                     [prov["units"]], screen.world.nation_data, province=prov,
@@ -227,8 +227,8 @@ class WidthTests(unittest.TestCase):
         for terrain in ("mountain", "plains", "hills"):
             with self.subTest(terrain=terrain):
                 screen = StubBattleMap()
-                screen.add_nation("A", at_war_with=["B"])
-                screen.add_nation("B", at_war_with=["A"])
+                screen.add_country("A", at_war_with=["B"])
+                screen.add_country("B", at_war_with=["A"])
                 squad = [unit("A", attack=10) for _ in range(30)]
                 target = [unit("B", attack=0)]
                 province = screen.add_province(
@@ -266,7 +266,7 @@ class WidthTests(unittest.TestCase):
         """The other half of the same rule, and the reason it is max-min fair.
 
         However many units the big ally brings, it cannot take more than its
-        even share off one that can use it. Six slots between two nations that
+        even share off one that can use it. Six slots between two countries that
         both want five is three each -- the 50/50 point -- and fifty units on
         one side does not move it.
         """
@@ -276,7 +276,7 @@ class WidthTests(unittest.TestCase):
     def test_every_ally_present_gets_into_the_fight(self):
         """Four allies and two slots: the floor gives way, not the ally.
 
-        The same call MIN_LANE_SLOTS_PER_SIDE makes one level up. A nation that
+        The same call MIN_LANE_SLOTS_PER_SIDE makes one level up. A country that
         marched here and is standing in the battle is in the battle, even when
         that means the side fields more than its allowance.
         """
@@ -290,9 +290,9 @@ class WidthTests(unittest.TestCase):
         bodies. Here SMALL holds its own slots on the shared front.
         """
         screen = StubBattleMap()
-        screen.add_nation("BIG", at_war_with=["X"])
-        screen.add_nation("SMALL", at_war_with=["X"])
-        screen.add_nation("X", at_war_with=["BIG", "SMALL"])
+        screen.add_country("BIG", at_war_with=["X"])
+        screen.add_country("SMALL", at_war_with=["X"])
+        screen.add_country("X", at_war_with=["BIG", "SMALL"])
         queries.set_country_faction(screen.world.nation_data, 'BIG', 'Front BIG')
         queries.set_country_faction(screen.world.nation_data, 'SMALL', 'Front BIG')
 
@@ -314,7 +314,7 @@ class WidthTests(unittest.TestCase):
         self.assertGreater(big.slots, small.slots)
 
     def test_one_unit_holds_at_most_one_front_slot(self):
-        """Or a nation at war with two powers here fires the same units twice."""
+        """Or a country at war with two powers here fires the same units twice."""
         screen, prov, _troops = free_for_all_tile()
 
         battle = combat_rules.build_battle([prov["units"]], screen.world.nation_data)
@@ -328,7 +328,7 @@ class WidthTests(unittest.TestCase):
     def test_every_lane_is_covered_before_any_lane_gets_depth(self):
         """Nobody dodges a fight by concentrating everything elsewhere.
 
-        Without this a nation could put its whole army into one duel, leave the
+        Without this a country could put its whole army into one duel, leave the
         others with an empty side, and spend the turn untouched by an enemy that
         had committed to fighting it.
         """
@@ -344,8 +344,8 @@ class WidthTests(unittest.TestCase):
 class ReserveTests(unittest.TestCase):
     def test_a_reserve_deals_no_damage_and_takes_none(self):
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
 
         deep = [unit("A", attack=10) for _ in range(queries.typical_lane_slots() + 5)]
         thin = [unit("B", attack=10)]
@@ -374,8 +374,8 @@ class ReserveTests(unittest.TestCase):
         """
         def damage_to_front(extra_bodies):
             screen = StubBattleMap()
-            screen.add_nation("A", at_war_with=["B"])
-            screen.add_nation("B", at_war_with=["A"])
+            screen.add_country("A", at_war_with=["B"])
+            screen.add_country("B", at_war_with=["A"])
             defenders = [unit("A", attack=0) for _ in range(queries.typical_lane_slots() + extra_bodies)]
             attackers = [unit("B", attack=60)]
             tile(screen, {"A": defenders, "B": attackers})
@@ -393,8 +393,8 @@ class ReserveTests(unittest.TestCase):
         half of the rule.
         """
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
 
         held = unit("A", attack=999)
         held["combat_stance"] = "RESERVE"
@@ -411,7 +411,7 @@ class ReserveTests(unittest.TestCase):
 
 class TargetingTests(unittest.TestCase):
     def test_a_unit_pinned_to_a_lane_fights_there(self):
-        screen, prov, troops = free_for_all_tile(per_nation=2)
+        screen, prov, troops = free_for_all_tile(per_country=2)
 
         # Both of A's units are told to face C, which is not where the default
         # priority would have put the first of them.
@@ -420,13 +420,13 @@ class TargetingTests(unittest.TestCase):
 
         battle = combat_rules.build_battle([prov["units"]], screen.world.nation_data)
         against_c = next(lane for lane in battle.lanes
-                         if {*lane.a.nations, *lane.b.nations} == {"A", "C"})
-        a_side = against_c.a if "A" in against_c.a.nations else against_c.b
+                         if {*lane.a.countries, *lane.b.countries} == {"A", "C"})
+        a_side = against_c.a if "A" in against_c.a.countries else against_c.b
 
         self.assertEqual(len(a_side.front), 2)
 
     def test_an_impossible_pin_is_ignored_rather_than_raising(self):
-        screen, prov, troops = free_for_all_tile(per_nation=2)
+        screen, prov, troops = free_for_all_tile(per_country=2)
         troops["A"][0]["lane_target"] = "NOBODY_HERE"
 
         battle = combat_rules.build_battle([prov["units"]], screen.world.nation_data)
@@ -443,10 +443,10 @@ class CoalitionTests(unittest.TestCase):
     def half_committed_tile(self):
         """ALLY stands with BIG but never joined the war against SMALLFOE."""
         screen = StubBattleMap()
-        screen.add_nation("BIG", at_war_with=["FOE", "SMALLFOE"])
-        screen.add_nation("ALLY", at_war_with=["FOE"])
-        screen.add_nation("FOE", at_war_with=["BIG", "ALLY"])
-        screen.add_nation("SMALLFOE", at_war_with=["BIG"])
+        screen.add_country("BIG", at_war_with=["FOE", "SMALLFOE"])
+        screen.add_country("ALLY", at_war_with=["FOE"])
+        screen.add_country("FOE", at_war_with=["BIG", "ALLY"])
+        screen.add_country("SMALLFOE", at_war_with=["BIG"])
         queries.set_country_faction(screen.world.nation_data, 'BIG', 'Front BIG')
         queries.set_country_faction(screen.world.nation_data, 'ALLY', 'Front BIG')
         queries.set_country_faction(screen.world.nation_data, 'FOE', 'Front FOE')
@@ -485,9 +485,9 @@ class CoalitionTests(unittest.TestCase):
     def test_a_member_with_nobody_to_shoot_stays_out_of_the_side(self):
         """It would otherwise eat width in a battle it cannot take part in."""
         screen = StubBattleMap()
-        screen.add_nation("BIG", at_war_with=["FOE"])
-        screen.add_nation("NEUTRAL_ALLY", at_war_with=[])
-        screen.add_nation("FOE", at_war_with=["BIG"])
+        screen.add_country("BIG", at_war_with=["FOE"])
+        screen.add_country("NEUTRAL_ALLY", at_war_with=[])
+        screen.add_country("FOE", at_war_with=["BIG"])
         queries.set_country_faction(screen.world.nation_data, 'BIG', 'Front BIG')
         queries.set_country_faction(screen.world.nation_data, 'NEUTRAL_ALLY', 'Front BIG')
 
@@ -507,21 +507,21 @@ class CoalitionTests(unittest.TestCase):
         battle = combat_rules.build_battle([prov["units"]], screen.world.nation_data)
 
         self.assertEqual(combat_rules.slots_held(battle, "BIG"),
-                         combat_rules.nation_front_capacity("BIG", prov,
-                                                            screen.world.nation_data))
+                         combat_rules.country_front_capacity("BIG", prov,
+                                                             screen.world.nation_data))
 
 
 class DissolveTests(unittest.TestCase):
     def test_a_lane_dissolves_when_one_side_is_wiped_and_the_others_widen(self):
         """The flanking case from the request, resolved across turns.
 
-        Recomputing the lanes each turn is all this takes: the routed nation is
+        Recomputing the lanes each turn is all this takes: the routed country is
         no longer present, its duel no longer exists, and the width it was
         holding is redistributed to the duels that remain.
         """
         screen = StubBattleMap()
         for name in ("A", "B", "C"):
-            screen.add_nation(name, at_war_with=[n for n in ("A", "B", "C") if n != name])
+            screen.add_country(name, at_war_with=[n for n in ("A", "B", "C") if n != name])
 
         troops = {"A": [unit("A", attack=100) for _ in range(6)],
                   "B": [unit("B", attack=10) for _ in range(6)],
@@ -554,9 +554,9 @@ class OutnumberedTests(unittest.TestCase):
     def three_way_tile(self, defenders=1):
         """One defender, two separate attackers -- the Soviet/Romania/Germany tile."""
         screen = StubBattleMap()
-        screen.add_nation("SOV", at_war_with=["ROM", "GER"])
-        screen.add_nation("ROM", at_war_with=["SOV"])
-        screen.add_nation("GER", at_war_with=["SOV"])
+        screen.add_country("SOV", at_war_with=["ROM", "GER"])
+        screen.add_country("ROM", at_war_with=["SOV"])
+        screen.add_country("GER", at_war_with=["SOV"])
 
         troops = {"SOV": [unit("SOV", attack=100) for _ in range(defenders)],
                   "ROM": [unit("ROM", attack=30) for _ in range(3)],
@@ -615,8 +615,8 @@ class HeldBackTests(unittest.TestCase):
         can take the slot.
         """
         screen = StubBattleMap()
-        screen.add_nation("JAP", at_war_with=["CHI"])
-        screen.add_nation("CHI", at_war_with=["JAP"])
+        screen.add_country("JAP", at_war_with=["CHI"])
+        screen.add_country("CHI", at_war_with=["JAP"])
 
         lone = unit("CHI", attack=20)
         lone["combat_stance"] = "RESERVE"
@@ -633,8 +633,8 @@ class HeldBackTests(unittest.TestCase):
 
     def test_holding_back_is_still_honoured_when_somebody_can_replace_them(self):
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
 
         held = unit("A", attack=999)
         held["combat_stance"] = "RESERVE"
@@ -655,8 +655,8 @@ class HeldBackTests(unittest.TestCase):
         left, so the five slots Japan gave up went to nobody at all.
         """
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
 
         # Sized to exactly fill a single duel's per-side cap (like the sibling
         # test above), so "the width isn't shrunk" is actually being tested
@@ -687,7 +687,7 @@ class HeldBackTests(unittest.TestCase):
                                        ("B", "Front A", ["X", "Y"]),
                                        ("X", "", ["A", "B"]),
                                        ("Y", "", ["A", "B"])):
-            screen.add_nation(name, at_war_with=enemies)
+            screen.add_country(name, at_war_with=enemies)
             queries.set_country_faction(screen.world.nation_data, name, faction)
 
         prov = tile(screen, {"A": [unit("A", attack=10) for _ in range(2)],
@@ -704,15 +704,15 @@ class HeldBackTests(unittest.TestCase):
                 if len(side.front) < lane.slots:
                     self.assertFalse(
                         spare,
-                        f"{side.nations} left {lane.slots - len(side.front)} "
+                        f"{side.countries} left {lane.slots - len(side.front)} "
                         f"slot(s) empty with men still standing")
 
     def test_a_stale_stance_is_dropped_when_the_unit_marches_away(self):
         from map_logic.system32 import movement_processor
 
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
 
         mover = unit("A", attack=10, path=["p2"])
         mover["combat_stance"] = "RESERVE"
@@ -731,7 +731,7 @@ class DeterminismTests(unittest.TestCase):
     """The same input must resolve the same way, every time and everywhere."""
 
     def signature(self, battle):
-        return [(lane.index, lane.slots, member.nation, member.slots,
+        return [(lane.index, lane.slots, member.country, member.slots,
                  [id(u) for u in member.front])
                 for lane in battle.lanes for side in (lane.a, lane.b)
                 for member in side.members]
@@ -766,8 +766,8 @@ class ChargeProbeTests(unittest.TestCase):
         silently desynchronised them. Both now go through build_battle.
         """
         screen = StubBattleMap()
-        screen.add_nation("DEF", at_war_with=["ATK"])
-        screen.add_nation("ATK", at_war_with=["DEF"])
+        screen.add_country("DEF", at_war_with=["ATK"])
+        screen.add_country("ATK", at_war_with=["DEF"])
 
         garrison = [unit("DEF", attack=50) for _ in range(3)]
         charge = [unit("ATK", attack=5, health=10) for _ in range(2)]
@@ -778,7 +778,7 @@ class ChargeProbeTests(unittest.TestCase):
         prov = tile(screen, {"DEF": garrison, "ATK": charge})
         fight = combat_rules.build_battle([prov["units"]], screen.world.nation_data)
         actual = {id(u) for lane in fight.lanes
-                  for side in (lane.a, lane.b) if "ATK" in side.nations
+                  for side in (lane.a, lane.b) if "ATK" in side.countries
                   for u in side.front}
 
         self.assertEqual(predicted, actual)
@@ -791,8 +791,8 @@ class ChargeProbeTests(unittest.TestCase):
         charge is deeper than the lane can seat.
         """
         screen = StubBattleMap()
-        screen.add_nation("DEF", at_war_with=["ATK"])
-        screen.add_nation("ATK", at_war_with=["DEF"])
+        screen.add_country("DEF", at_war_with=["ATK"])
+        screen.add_country("ATK", at_war_with=["DEF"])
 
         garrison = [unit("DEF", attack=1000) for _ in range(3)]
         charge = [unit("ATK", attack=1, health=1)
@@ -818,8 +818,8 @@ class LaneOrderLifetimeTests(unittest.TestCase):
         from map_logic.system32 import movement_processor
 
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
 
         mover = unit("A", attack=10, path=["p2"])
         mover["lane_target"] = "B"
@@ -840,8 +840,8 @@ class AiRotationTests(unittest.TestCase):
         from map_logic.ai import ai_unit_maintenance
 
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
 
         hurt = unit("A", attack=10, health=10)
         hurt["max_health"] = 100
@@ -863,8 +863,8 @@ class AiRotationTests(unittest.TestCase):
         from map_logic.ai import ai_unit_maintenance
 
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
 
         hurt = [unit("A", attack=10, health=5) for _ in range(2)]
         for u in hurt:
@@ -888,15 +888,15 @@ class SubmarineTerrainTests(unittest.TestCase):
     def damage_dealt(self, kind, terrain):
         """Damage A deals in one turn, after checking the forecast and the unit panel against it."""
         screen = StubBattleMap(terrain)
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
         attacker, target = unit("A", kind=kind), unit("B", kind="Destroyer")
         attacker["naval_unit"] = target["naval_unit"] = True
         prov = tile(screen, {"A": [attacker], "B": [target]})
-        nations = screen.world.nation_data
-        battle = combat_rules.build_battle([prov["units"]], nations, terrain=terrain, tiles=(prov,))
-        forecast = combat_rules.projected_incoming_damage(battle, nations)[id(target)]
-        shown = unit_roster_row(attacker, prov, nations, True)["attack"]
+        countries = screen.world.nation_data
+        battle = combat_rules.build_battle([prov["units"]], countries, terrain=terrain, tiles=(prov,))
+        forecast = combat_rules.projected_incoming_damage(battle, countries)[id(target)]
+        shown = unit_roster_row(attacker, prov, countries, True)["attack"]
         combat_processor.process_combat(screen)
         dealt = damage_taken([target])
         self.assertAlmostEqual(forecast, dealt)

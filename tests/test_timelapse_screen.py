@@ -54,9 +54,9 @@ def strip_map(owned, count=4):
         neighbors = [near for near in (number - 1, number + 1) if 0 <= near < count]
         provinces[color] = {"json_key": str(number), "id": number, "terrain": "Plains",
                             "center": (32 * number + 16, 16), "neighbors": neighbors}
-    nations = {name: {"color": color} for name, color in COLORS.items()}
+    countries = {name: {"color": color} for name, color in COLORS.items()}
     return timelapse.TimelapseMap(
-        {str(turn): {"date_str": "", "nation_data": nations,
+        {str(turn): {"date_str": "", "nation_data": countries,
                      "provinces": {str(number): {"owner": "A" if number < first else "B"} for number in range(count)}}
          for turn, first in enumerate(owned)}, provinces, id_map, False)
 
@@ -352,8 +352,8 @@ class TimelapseMapTests(TimelapseTestCase):
         # B joins the faction of A on the second turn, and A leaves it on the third.
         members = [{"A": True}, {"A": True, "B": False}, {"B": True}]
         for (_turn, snapshot), leads in zip(turn_map.turns, members):
-            snapshot["nation_data"] = {name: {**nation, "name": name, **({"faction": "Pact", "is_faction_leader": leads[name]} if name in leads else {})}
-                                       for name, nation in snapshot["nation_data"].items()}
+            snapshot["nation_data"] = {name: {**country, "name": name, **({"faction": "Pact", "is_faction_leader": leads[name]} if name in leads else {})}
+                                       for name, country in snapshot["nation_data"].items()}
         neutral = refresh_map.faction_view_colors({"A": {}}, COLORS)("A")
         expected = [(COLORS["A"], neutral), (COLORS["A"], COLORS["A"]), (neutral, COLORS["B"])]
         for turn, colors in enumerate(expected):
@@ -378,8 +378,8 @@ class TimelapseMapTests(TimelapseTestCase):
     def declare_war(turn_map, *turns):
         """A is at war with B on these turns only."""
         for turn in turns:
-            nations = turn_map.turns[turn][1]["nation_data"]
-            turn_map.turns[turn][1]["nation_data"] = {**nations, "A": {**nations["A"], "at_war_with": ["B"]}}
+            countries = turn_map.turns[turn][1]["nation_data"]
+            turn_map.turns[turn][1]["nation_data"] = {**countries, "A": {**countries["A"], "at_war_with": ["B"]}}
         turn_map.wars = turn_map._find_wars()
 
     def glow(self, turn_map, position, **options):

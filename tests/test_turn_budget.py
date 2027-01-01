@@ -571,7 +571,7 @@ class ModelBudgetOnlyBoundsModelWorkTests(PatchTestCase):
     def test_proposals_answered_from_the_rules_never_join_the_queue(self):
         """At LITE, AI-to-AI proposals are decided locally in microseconds.
         Putting them behind a slow model meant a hundred and eighty of them
-        took a fallback verdict because twelve nations were being written for.
+        took a fallback verdict because twelve countries were being written for.
         """
         game = StubMapScreen(["A", "B", "C"], human_players=[])
         order, _ = self.run_tasks(game, "LITE")

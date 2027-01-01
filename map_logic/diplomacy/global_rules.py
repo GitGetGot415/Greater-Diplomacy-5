@@ -115,9 +115,9 @@ def _call_to_arms_sides(sender, target, nation_data):
     return [target], war_calls.unshared_wars(sender, target, nation_data)
 
 
-def _with_subjects(nation, nation_data):
+def _with_subjects(country, nation_data):
     """A country and every subject that follows it into a faction."""
-    return [nation, *queries.iter_puppet_descendants(nation, nation_data)]
+    return [country, *queries.iter_puppet_descendants(country, nation_data)]
 
 
 def _faction_of(host, nation_data):

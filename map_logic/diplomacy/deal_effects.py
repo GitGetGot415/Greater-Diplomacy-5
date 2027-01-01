@@ -52,7 +52,7 @@ def _hand_over_the_land_only(context, prov, receiver):
 
     for unit in list(prov.get("units", ())):
         owner = unit.get("owner")
-        if not owner or owner == receiver or owner in c.UNPLAYABLE_NATIONS:
+        if not owner or owner == receiver or owner in c.UNPLAYABLE_COUNTRIES:
             continue
         if not movement_processor.is_land_unit(unit):
             continue
@@ -92,7 +92,7 @@ def economies_for(context):
     sweep for a deal executed on its own, outside a diplomacy pass.
 
     None when there is nothing to read. resource_cap takes that as "no ceiling"
-    rather than a ceiling of zero, so a caller that cannot know what a nation
+    rather than a ceiling of zero, so a caller that cannot know what a country
     produces does not silently cancel every payment in the treaty.
     """
     world_state = world_for(context)
@@ -120,13 +120,13 @@ def _provinces(count):
     return "province" if count == 1 else "provinces"
 
 
-def _side_containing(deal, nation):
-    """Everyone fighting alongside `nation` in this deal, including itself."""
+def _side_containing(deal, country):
+    """Everyone fighting alongside `country` in this deal, including itself."""
     sides = deal.get("sides", {})
     for members in (sides.get("a") or [], sides.get("b") or []):
-        if nation in members:
+        if country in members:
             return set(members)
-    return {nation}
+    return {country}
 
 
 def prune(deal, context):
@@ -248,7 +248,7 @@ def prune(deal, context):
 def execute(context, deal, escrowed=None):
     """Applies an accepted deal. Returns the list of terms that had to be dropped.
 
-    `escrowed` is {nation: {resource: amount}} already taken out of a payer's
+    `escrowed` is {country: {resource: amount}} already taken out of a payer's
     hands when the offer was sent -- those payments are settled from the held
     pool rather than charged again. Everyone else pays out of their live
     stockpile, in full, into the negative if that is what it takes.
@@ -288,14 +288,14 @@ def execute(context, deal, escrowed=None):
     # made every number in a deal a suggestion: a term was *priced* at what it
     # said and *collected* at whatever was in the bank, so anything on the map
     # could be bought with money that did not exist. What bounds a promise now
-    # is deal.resource_cap -- one turn of output -- and what a nation cannot
+    # is deal.resource_cap -- one turn of output -- and what a country cannot
     # cover out of stock it owes.
     #
     # The debt is safe to write because it is bounded on both sides. It can
     # never exceed the ceiling that allowed the term, and process_economy adds
     # next turn's income *before* it floors a stockpile at zero
     # (economy_processor.py), so the same figure that set the ceiling is the one
-    # that clears the debt. A nation cannot be driven under by a treaty; it can
+    # that clears the debt. A country cannot be driven under by a treaty; it can
     # only be made to spend the year's production on one.
     pools = {payer: dict(held) for payer, held in (escrowed or {}).items()}
 
@@ -465,45 +465,45 @@ def announce(context, deal, dropped=()):
 # and the old refund helper then *refunded* the AI for a rejected offer it had
 # never paid for. One place, both sides, no minting.
 
-def escrow_holdings(deal, nation, economies=None):
-    """{resource: amount} this nation has promised away in `deal`.
+def escrow_holdings(deal, country, economies=None):
+    """{resource: amount} this country has promised away in `deal`.
 
     Capped at what it produces, so what is escrowed, what is delivered and what
     the other side was told are one figure. See deal.resource_cap.
     """
     holdings = {}
     for clause in deal_mod.clauses(deal):
-        if clause.get("type") == deal_mod.RESOURCES and clause.get("from") == nation:
+        if clause.get("type") == deal_mod.RESOURCES and clause.get("from") == country:
             resource = clause.get("resource")
-            amount = deal_mod.capped(int(clause.get("amount", 0)), nation, resource,
+            amount = deal_mod.capped(int(clause.get("amount", 0)), country, resource,
                                      economies)
             holdings[resource] = holdings.get(resource, 0) + amount
     return holdings
 
 
-def hold_escrow(nation_data, deal, nation, economies=None):
+def hold_escrow(nation_data, deal, country, economies=None):
     """Takes the promised resources out of circulation. Returns what was held.
 
     Takes the whole promise, into the negative if the stockpile does not cover
     it. It used to clamp, which sounds prudent and was the mechanism of the
     exploit: escrowing the stockpile against a promise of any size meant a
-    nation could offer a number it had never had, be believed, and pay what was
-    in the till. Promising is spending now, and what a nation may promise is
+    country could offer a number it had never had, be believed, and pay what was
+    in the till. Promising is spending now, and what a country may promise is
     bounded instead -- one turn's output, which is also the income that arrives
     to clear the debt.
     """
     held = {}
-    stock = nation_data.setdefault(nation, {})
-    for resource, amount in escrow_holdings(deal, nation, economies).items():
+    stock = nation_data.setdefault(country, {})
+    for resource, amount in escrow_holdings(deal, country, economies).items():
         stock[resource] = int(stock.get(resource, 0) or 0) - int(amount)
         held[resource] = int(amount)
     return held
 
 
-def release_escrow(nation_data, held, nation):
+def release_escrow(nation_data, held, country):
     """Gives back what hold_escrow took. Pass the dict it returned, not the deal --
     the deal says what was promised, this says what was actually taken."""
-    stock = nation_data.setdefault(nation, {})
+    stock = nation_data.setdefault(country, {})
     for resource, amount in (held or {}).items():
         if int(amount) > 0:
             stock[resource] = int(stock.get(resource, 0) or 0) + int(amount)

@@ -62,7 +62,7 @@ _AWAITING_RATIFICATION = ("Terms agreed. They now go to our partners for "
 
 
 def _escrow_pool(proposer, escrow):
-    """The {nation: {resource: amount}} shape deal_effects.execute wants.
+    """The {country: {resource: amount}} shape deal_effects.execute wants.
 
     Only the proposer ever escrows -- the accepter had not agreed to anything
     when the offer went out, so their half of the bargain is charged live.

@@ -1,6 +1,6 @@
-"""Per-nation temperament, so two countries in the same position play differently.
+"""Per-country temperament, so two countries in the same position play differently.
 
-Every AI nation used to reason identically: the same strength thresholds, the
+Every AI country used to reason identically: the same strength thresholds, the
 same willingness to declare war, the same answer to every proposal. Two
 neighbours with the same borders and the same army made the same choices, every
 game, forever.
@@ -8,10 +8,10 @@ game, forever.
 Traits are procedural and deterministic -- the same scenario always produces the
 same personalities -- so a game is reproducible and a player can learn that a
 particular neighbour is not to be trusted. A scenario can override any of them
-per nation, and the editor can pin them outright.
+per country, and the editor can pin them outright.
 
 None of this needs the LLM. It is read by ai_opinion's war desire, by the
-proposal verdicts, and by whether a nation honours a commitment it made.
+proposal verdicts, and by whether a country honours a commitment it made.
 
 Stdlib and `data` only, so it imports under Pyodide.
 """
@@ -22,7 +22,7 @@ from map_logic.ai import ai_tuning
 from data.number_utils import clamp_float
 
 
-# Seed every nation's procedural temperament is derived from. A scenario stores
+# Seed every country's procedural temperament is derived from. A scenario stores
 # its own on first use, so changing this only affects scenarios that never had
 # one; changing it will not reroll personalities in a save already underway.
 DEFAULT_AI_PERSONALITY_SEED = "greater-diplomacy-5"
@@ -49,7 +49,7 @@ _DEFAULT = 0.5
 def _trait_from(digest_bytes):
     """Maps four bytes to 0.0-1.0, weighted toward the middle.
 
-    The average of two uniforms rather than one, so most nations come out
+    The average of two uniforms rather than one, so most countries come out
     moderate and the outliers are rare enough to be memorable. A flat
     distribution gives a map where a third of everyone is a fanatic.
     """
@@ -58,15 +58,15 @@ def _trait_from(digest_bytes):
     return round((first + second) / 2.0, 4)
 
 
-def procedural(nation_name, scenario_seed):
-    """The traits this nation gets when nobody has authored any.
+def procedural(country_name, scenario_seed):
+    """The traits this country gets when nobody has authored any.
 
     hashlib, never hash(): Python salts hash() on str per process unless
     PYTHONHASHSEED is set, so a hash()-based seeder would hand the same save
     different personalities on every launch. That is the single easiest way to
     get this feature quietly wrong.
     """
-    digest = hashlib.sha256(f"{scenario_seed}|{nation_name}".encode("utf-8")).digest()
+    digest = hashlib.sha256(f"{scenario_seed}|{country_name}".encode("utf-8")).digest()
     return {trait: _trait_from(digest[i * 4:(i + 1) * 4]) for i, trait in enumerate(TRAITS)}
 
 
@@ -87,13 +87,13 @@ def scenario_seed(scenario_settings, *, persist=True):
     return seed
 
 
-def get(nation_data, nation_name, scenario_settings=None, *, persist=True):
-    """This nation's traits, seeded and stored on first ask.
+def get(nation_data, country_name, scenario_settings=None, *, persist=True):
+    """This country's traits, seeded and stored on first ask.
 
     Resolution order, highest first:
       1. traits already stored with an authored source -- a scenario or the
          editor said so, and nothing regenerates those
-      2. scenario_settings["ai_personality_overrides"][nation], merged over the
+      2. scenario_settings["ai_personality_overrides"][country], merged over the
          procedural values so a scenario can set just `aggression` and leave the
          rest alone
       3. procedural
@@ -101,27 +101,27 @@ def get(nation_data, nation_name, scenario_settings=None, *, persist=True):
     Persisting on first access means an old save with no personalities gets them
     once, deterministically, and identically on every later load.
     """
-    block = nation_data.get(nation_name, {})
+    block = nation_data.get(country_name, {})
     existing = block.get("personality")
     if isinstance(existing, dict) and existing.get("_source") in AUTHORED_SOURCES:
         return existing
 
-    traits = generated_traits(nation_name, scenario_settings, persist_seed=persist)
+    traits = generated_traits(country_name, scenario_settings, persist_seed=persist)
     if persist:
-        nation_data.setdefault(nation_name, {})["personality"] = traits
+        nation_data.setdefault(country_name, {})["personality"] = traits
     return traits
 
 
-def generated_traits(nation_name, scenario_settings=None, *, persist_seed=False):
+def generated_traits(country_name, scenario_settings=None, *, persist_seed=False):
     """Generate the default traits and apply any scenario overrides."""
     seed = scenario_seed(scenario_settings, persist=persist_seed)
-    traits = procedural(nation_name, seed)
+    traits = procedural(country_name, seed)
     source = "procedural"
 
     overrides = (scenario_settings or {}).get("ai_personality_overrides", {})
-    nation_overrides = overrides.get(nation_name)
-    if isinstance(nation_overrides, dict):
-        for trait, value in nation_overrides.items():
+    country_overrides = overrides.get(country_name)
+    if isinstance(country_overrides, dict):
+        for trait, value in country_overrides.items():
             if trait in TRAITS:
                 traits[trait] = clamp_float(value, 0.0, 1.0, _DEFAULT)
         source = "scenario"
@@ -131,15 +131,15 @@ def generated_traits(nation_name, scenario_settings=None, *, persist_seed=False)
     return traits
 
 
-def trait(nation_data, nation_name, name, scenario_settings=None):
+def trait(nation_data, country_name, name, scenario_settings=None):
     """One trait, defaulting to the midpoint for anything unrecognised."""
-    return clamp_float(get(nation_data, nation_name, scenario_settings).get(name, _DEFAULT),
+    return clamp_float(get(nation_data, country_name, scenario_settings).get(name, _DEFAULT),
                        0.0, 1.0, _DEFAULT)
 
 
-def set_authored(nation_data, nation_name, traits, source="editor"):
+def set_authored(nation_data, country_name, traits, source="editor"):
     """Pins traits so nothing regenerates them. Used by the scenario editor."""
-    block = nation_data.setdefault(nation_name, {})
+    block = nation_data.setdefault(country_name, {})
     stored = {t: clamp_float(traits.get(t, _DEFAULT), 0.0, 1.0, _DEFAULT) for t in TRAITS}
     stored["_source"] = source if source in AUTHORED_SOURCES else "editor"
     stored["_seed"] = block.get("personality", {}).get("_seed", "")
@@ -154,14 +154,14 @@ def normalize_llm_behavior(value):
     return "".join(char for char in text if char.isprintable()).rstrip()
 
 
-def llm_behavior(nation_data, nation_name):
+def llm_behavior(nation_data, country_name):
     """Optional scenario guidance for the model. Older countries have no guidance."""
-    country = (nation_data or {}).get(nation_name) or {}
+    country = (nation_data or {}).get(country_name) or {}
     return normalize_llm_behavior(country.get(LLM_BEHAVIOR_FIELD))
 
 
-def set_llm_behavior(nation_data, nation_name, value):
-    country = nation_data[nation_name]
+def set_llm_behavior(nation_data, country_name, value):
+    country = nation_data[country_name]
     text = normalize_llm_behavior(value)
     if text:
         country[LLM_BEHAVIOR_FIELD] = text
@@ -169,9 +169,9 @@ def set_llm_behavior(nation_data, nation_name, value):
         country.pop(LLM_BEHAVIOR_FIELD, None)
 
 
-def describe(nation_data, nation_name, scenario_settings=None):
+def describe(nation_data, country_name, scenario_settings=None):
     """A short human phrase for the traits that stand out, for prompts and UI."""
-    traits = get(nation_data, nation_name, scenario_settings)
+    traits = get(nation_data, country_name, scenario_settings)
     words = []
     for name, low, high in (("aggression", "peaceable", "belligerent"),
                             ("ambition", "content", "expansionist"),

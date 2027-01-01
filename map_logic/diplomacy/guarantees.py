@@ -31,14 +31,14 @@ def is_eligible(guarantor, target, nation_data):
 
 def guaranteed_targets(guarantor, nation_data):
     """The countries currently promised protection by ``guarantor``."""
-    return [target for target in queries.nation_list_entries(nation_data, guarantor, "guarantees")
+    return [target for target in queries.country_list_entries(nation_data, guarantor, "guarantees")
             if target in nation_data and target != guarantor]
 
 
 def guarantors_of(target, nation_data):
     """Countries with an active promise to defend ``target``."""
-    return [nation for nation in nation_data
-            if target in guaranteed_targets(nation, nation_data)]
+    return [country for country in nation_data
+            if target in guaranteed_targets(country, nation_data)]
 
 
 def grant(guarantor, target, nation_data):
@@ -47,14 +47,14 @@ def grant(guarantor, target, nation_data):
     if not eligible:
         return False, reason
 
-    if not queries.add_nation_list_entry(nation_data, guarantor, "guarantees", target):
+    if not queries.add_country_list_entry(nation_data, guarantor, "guarantees", target):
         return False, "You already guarantee that country."
     return True, ""
 
 
 def revoke(guarantor, target, nation_data):
     """Remove one promise, returning whether anything changed."""
-    return queries.remove_nation_list_entry(nation_data, guarantor, "guarantees", target)
+    return queries.remove_country_list_entry(nation_data, guarantor, "guarantees", target)
 
 
 def reconcile(nation_data):

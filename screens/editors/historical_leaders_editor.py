@@ -23,7 +23,7 @@ import data.constants as c
 from data import queries
 from ui.dialogs import pickers
 from ui.dialogs import file_exchange
-from data.io.country_io import DEFAULT_NATION_COLOR
+from data.io.country_io import DEFAULT_COUNTRY_COLOR
 from ui import dialogs
 from ui.background_styles import EDITOR_PANEL_STYLES
 from ui.widgets import ui_elements
@@ -140,7 +140,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
         self.sync_entries()
         country_data = queries.get_country_data()
         all_playable = sorted(name for name, stats in country_data.items()
-                              if stats.get("is_playable") and name not in c.UNPLAYABLE_NATIONS)
+                              if stats.get("is_playable") and name not in c.UNPLAYABLE_COUNTRIES)
         available = [n for n in all_playable if n not in self.data]
         if not available:
             dialogs.show_info("Add Country", "Every playable country is already being tracked.")
@@ -215,7 +215,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
     def pick_color(self, entry):
         self.sync_entries()
         current = entry.get("color") or queries.get_country_data().get(
-            self.active_country, {}).get("color", DEFAULT_NATION_COLOR)
+            self.active_country, {}).get("color", DEFAULT_COUNTRY_COLOR)
 
         def on_pick(rgb):
             entry["color"] = list(rgb)

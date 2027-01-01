@@ -38,7 +38,7 @@ from map_logic.ai import ai_activity, ai_handler
 
 #: What a batch actually managed. `abandoned` is how many jobs never got an
 #: answer because the budget ran out or Force Skip was pressed -- which used to
-#: be invisible, so a turn that served one nation of twelve looked exactly like
+#: be invisible, so a turn that served one country of twelve looked exactly like
 #: a turn that served all twelve and simply had little to say.
 BatchOutcome = namedtuple("BatchOutcome", "total served abandoned reason")
 
@@ -75,7 +75,7 @@ def report_unserved(context, outcome, what, fallback="used their staff's plan"):
 
     A batch that ran out of budget looked identical to a batch with nothing to
     say: the loading bar counted up to whatever it reached, and then the turn
-    carried on. On one thread against a local model that can be one nation of
+    carried on. On one thread against a local model that can be one country of
     twelve, which reads as the game having quietly given up -- and it names the
     settings that decide how many are reachable, since none of them is guessable
     from the outside.

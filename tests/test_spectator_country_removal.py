@@ -48,7 +48,7 @@ def game():
     screen.session.ai_is_thinking = screen.session.viewing_ai_moves = False
     screen.session.is_saving = screen.session.is_refreshing = False
     screen.selected_province = screen.world.map_data["1"]
-    screen.nation_colors = {key: tuple(data["color"]) for key, data in screen.world.nation_data.items()}
+    screen.country_colors = {key: tuple(data["color"]) for key, data in screen.world.nation_data.items()}
     screen.world.time_manager.get_date_string = lambda: "Fixture Date"
     screen.show_feedback = mock.Mock()
     return screen
@@ -82,7 +82,7 @@ class SpectatorCountryRemovalTests(unittest.TestCase):
         self.assertEqual(queries.get_country_faction("Target", self.game.world.nation_data), "")
         self.assertEqual(target["at_war_with"], [])
         self.assertEqual(self.game.world.nation_data["Source"]["at_war_with"], [])
-        self.assertNotIn("Target", queries.get_active_ai_nations(self.game))
+        self.assertNotIn("Target", queries.get_active_ai_countries(self.game))
         self.assertIn("Target", self.game.world.map_data["2"]["cores"])
 
     def test_integrated_annexer_receives_the_land_instead_of_its_master(self):
@@ -109,7 +109,7 @@ class SpectatorCountryRemovalTests(unittest.TestCase):
                                        unit_queue=[{"type": "Fixture"}], building_queue=[{"type": "Fixture"}])
         self.assertTrue(self.remove())
         self.assertNotIn("Target", self.game.world.nation_data)
-        self.assertNotIn("Target", self.game.nation_colors)
+        self.assertNotIn("Target", self.game.country_colors)
         for province in self.game.world.map_data.values():
             self.assertNotEqual(province["owner"], "Target")
             self.assertNotIn("Target", province["cores"])
@@ -172,7 +172,7 @@ class SpectatorCountryRemovalTests(unittest.TestCase):
         self.assertTrue(self.remove())
         self.assertEqual(self.game.world.history, history)
         with mock.patch.object(queries, "get_country_data", return_value=catalog):
-            saved = json.loads(json.dumps(queries.build_save_dict(self.game, compact_nations=True)))
+            saved = json.loads(json.dumps(queries.build_save_dict(self.game, compact_countries=True)))
             queries.merge_country_templates(saved["nation_data"])
             queries.merge_country_templates(saved["nation_data"])
             self.assertNotIn("Target", saved["nation_data"])

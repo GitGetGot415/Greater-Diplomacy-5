@@ -150,10 +150,10 @@ def _add_soldiers(groups):
 class _Turn:
     """The land, countries, and units of one turn."""
 
-    def __init__(self, world, owners, units, nations, soldiers_per_manpower=None):
+    def __init__(self, world, owners, units, nation_data, soldiers_per_manpower=None):
         self.world = world
         self.soldiers_per_manpower = soldiers_per_manpower
-        self.nations = nations
+        self.nation_data = nation_data
         self.land = {province["id"]: province for province in world.map_data.values()
                      if not queries.is_water_province(province)}
         self.owners = {province["id"]: owners[color] for color, province in world.map_data.items()}
@@ -164,11 +164,11 @@ class _Turn:
     def side(self, country):
         """The faction of a country, or the country itself."""
         if country not in self.sides:
-            self.sides[country] = queries.get_country_faction_id(self.nations, country) or country
+            self.sides[country] = queries.get_country_faction_id(self.nation_data, country) or country
         return self.sides[country]
 
     def at_war(self, first, second):
-        return any(two in self.nations.get(one, {}).get("at_war_with", ()) for one, two in ((first, second), (second, first)))
+        return any(two in self.nation_data.get(one, {}).get("at_war_with", ()) for one, two in ((first, second), (second, first)))
 
     def neighbors(self, province):
         """The land provinces next to a province."""
@@ -252,7 +252,7 @@ def _find_fronts(turn):
                        if turn.side(country) == side}
                       for side, own in zip(sides, provinces)]
             # A member of a faction can be neutral in this war.
-            fighters = [{country for country in turn.nations if turn.side(country) == side
+            fighters = [{country for country in turn.nation_data if turn.side(country) == side
                          and any(turn.at_war(country, enemy) for enemy in enemies)}
                         for side, enemies in zip(sides, reversed(owners))]
             fronts.append(SimpleNamespace(sides=list(sides), provinces=provinces, owners=owners, fighters=fighters, before=None,
@@ -411,9 +411,9 @@ def _count_soldiers(turn, fronts):
             soldiers = turn.soldiers(area, front.fighters[place])
             front.soldiers[place] = sum(soldiers.values())
             # A country with land at the border is also there without soldiers. An integrated puppet has the flag of its master.
-            flags = dict.fromkeys((queries.get_integrated_overlord(country, turn.nations) for country in front.owners[place]), 0)
+            flags = dict.fromkeys((queries.get_integrated_overlord(country, turn.nation_data) for country in front.owners[place]), 0)
             for country, number in soldiers.items():
-                master = queries.get_integrated_overlord(country, turn.nations)
+                master = queries.get_integrated_overlord(country, turn.nation_data)
                 flags[master] = flags.get(master, 0) + number
             # The flags keep their order, so they do not change places each turn.
             earlier = [country for country in front.before.countries[place] if country in flags] if front.before else []
@@ -699,7 +699,7 @@ def _line_distance(one, two):
 class FrontNumbers:
     """The frontline numbers of all turns.
 
-    turns has (owners, units, nations) for each turn. owners and units have the
+    turns has (owners, units, nation_data) for each turn. owners and units have the
     owner and the units of each province color. show_flags adds the flags of the
     countries on each side. hide_empty hides the number of a side with 0
     soldiers. A front that lasts at most short_turns has no numbers.
@@ -711,7 +711,7 @@ class FrontNumbers:
         self.show_flags = show_flags
         self.hide_empty = hide_empty
         self.short_turns = short_turns
-        self.nations = [nations for _owners, _units, nations in turns]
+        self.nation_data = [nation_data for _owners, _units, nation_data in turns]
         self.last_turn = len(turns) - 1
         #: Each front as its first turn, last turn, text angles, countries, and rows of values. The rows also
         #: have the turn before the front and the turn after it, with the soldiers who were there.
@@ -912,7 +912,7 @@ class FrontNumbers:
                 fronts[number] = front = SimpleNamespace(
                     values=values, angle=country_names.readable_angle(_text_angle(values[DIRECTION]), track.angles[shown]),
                     opacity=opacity, countries=countries, countries_after=countries_after,
-                    turn_share=position % 1, nations=self.nations[track.first + shown],
+                    turn_share=position % 1, nation_data=self.nation_data[track.first + shown],
                     shown=[True, True], hide_empty=self.hide_empty, totals=totals, now=track.first <= position < track.last + 1)
                 front.groups = _own_groups(front)
                 if track.joins and position >= track.last:
@@ -980,7 +980,7 @@ class FrontNumbers:
                 for country, flag in zip(label_of_side.countries, label_of_side.flags):
                     left_edge, top_edge, width, height = (round(length * size[1]) for length in flag)
                     if width and height:
-                        flag_icons.draw_flag(label, country, front.nations, space + size[0] + left_edge, top_edge, (width, height))
+                        flag_icons.draw_flag(label, country, front.nation_data, space + size[0] + left_edge, top_edge, (width, height))
                 for surface, shift in ((shadow, 2), (label, 0)):
                     surface = pygame.transform.rotozoom(surface, label_of_side.angle, 1)
                     surface.set_alpha(round(255 * label_of_side.opacity))

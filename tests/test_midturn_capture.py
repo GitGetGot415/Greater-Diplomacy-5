@@ -39,19 +39,19 @@ def unit(owner, health=2450):
     }
 
 
-def three_nations():
+def three_countries():
     """Germany and Italy are Axis allies; both are at war with Yugoslavia."""
     screen = StubBattleMap()
-    screen.add_nation("German Reich", at_war_with=["Yugoslavia"], faction="Axis")
-    screen.add_nation("Italy", at_war_with=["Yugoslavia"], faction="Axis")
-    screen.add_nation("Yugoslavia", at_war_with=["German Reich", "Italy"])
+    screen.add_country("German Reich", at_war_with=["Yugoslavia"], faction="Axis")
+    screen.add_country("Italy", at_war_with=["Yugoslavia"], faction="Axis")
+    screen.add_country("Yugoslavia", at_war_with=["German Reich", "Italy"])
     return screen
 
 
 class MidTurnFlipTests(unittest.TestCase):
     def test_the_tile_its_enemy_retook_this_turn_is_still_takeable(self):
         """Province 818 itself: taken from an ally, retaken by an enemy, cleared."""
-        screen = three_nations()
+        screen = three_countries()
         tank = unit("German Reich")
         prov = screen.add_province(818, "Yugoslavia", turn_start_owner="Italy",
                                    units=[tank], cores=["Yugoslavia"])
@@ -68,7 +68,7 @@ class MidTurnFlipTests(unittest.TestCase):
         when the turn began, and must not be locked out by the order the two
         moves happened to resolve in.
         """
-        screen = three_nations()
+        screen = three_countries()
         tank = unit("German Reich")
         prov = screen.add_province(818, "Italy", turn_start_owner="Yugoslavia",
                                    units=[tank], cores=["Yugoslavia"])
@@ -79,8 +79,8 @@ class MidTurnFlipTests(unittest.TestCase):
 
     def test_an_ally_at_peace_with_both_owners_captures_nothing(self):
         """The rule the substitution was protecting: no stealing in peacetime."""
-        screen = three_nations()
-        screen.add_nation("Spain")
+        screen = three_countries()
+        screen.add_country("Spain")
         tourist = unit("Spain")
         prov = screen.add_province(818, "Yugoslavia", turn_start_owner="Italy",
                                    units=[tourist], cores=["Yugoslavia"])
@@ -91,7 +91,7 @@ class MidTurnFlipTests(unittest.TestCase):
 
     def test_the_turn_start_owner_still_standing_here_keeps_its_tile(self):
         """Unchanged by the union: a garrison that survived holds the ground."""
-        screen = three_nations()
+        screen = three_countries()
         prov = screen.add_province(818, "Italy", turn_start_owner="Yugoslavia",
                                    units=[unit("Yugoslavia"), unit("German Reich", health=10)],
                                    cores=["Yugoslavia"])
