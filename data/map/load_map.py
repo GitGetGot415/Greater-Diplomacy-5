@@ -5,6 +5,7 @@ import pygame
 import json
 import os
 import copy
+from typing import NamedTuple
 
 import mod_loader
 import modding
@@ -123,11 +124,17 @@ def restore_scenario_metadata(context, save_meta, scenario_path=None):
         os.path.basename(os.path.normpath(scenario_path)) if session.is_editor and scenario_path else "")
 
 
+class DifferentMods(NamedTuple):
+    """The mods of a save and the mods that are on now. Each has an id, and a note that says what is different, or None."""
+    saved: list
+    active: list
+
+
 def load_warnings(load_path):
-    """(newer game version, different mods) of a save or scenario, as text for the player. Each is None when there is nothing to tell.
+    """(newer game version as text, DifferentMods) of a save or scenario. Each is None when there is nothing to tell the player.
 
     One from a newer game, or with other mods than the ones that are on now, can still load.
-    Only games list their mods, so the second text has no meaning for a scenario or a base map.
+    Only games list their mods, so the second value has no meaning for a scenario or a base map.
     """
     try:
         save_meta = _read_save_metadata(load_path)
@@ -141,17 +148,25 @@ def load_warnings(load_path):
 
 
 def _different_mods(save_meta):
-    """How the mods that change the game now differ from the mods of a save, or None. A save without a list had none."""
+    """The DifferentMods of a save, or None when they are the same. Only mods that change the game count. A save without a list had none."""
     active, renamed = {mod["id"]: mod for mod in mod_loader.gameplay_mods()}, mod_loader.renamed_mods()
+    installed = mod_loader.mod_folders()
     try:
         saved = {renamed.get(mod["id"], mod["id"]): mod for mod in save_meta.get("mods", [])}
     except (KeyError, TypeError):
         # A damaged list names no mods.
         return None
-    groups = (("Not on now", [mod for mod_id, mod in saved.items() if mod_id not in active]),
-              ("New", [mod for mod_id, mod in active.items() if mod_id not in saved]),
-              ("Changed", [mod for mod_id, mod in active.items() if mod_id in saved and saved[mod_id].get("hash", mod["hash"]) != mod["hash"]]))
-    return " ".join(f"{label}: {mod_loader.mod_names(mods)}." for label, mods in groups if mods) or None
+
+    def note(mod_id):
+        if mod_id not in active:
+            return "off now" if mod_id in installed else "not installed"
+        if mod_id not in saved:
+            return "not in this save"
+        # The save has only a hash of each mod, so it cannot tell what changed inside the mod.
+        return "changed since this save" if saved[mod_id].get("hash", active[mod_id]["hash"]) != active[mod_id]["hash"] else None
+
+    different = DifferentMods(*([{"id": mod_id, "note": note(mod_id)} for mod_id in mods] for mods in (saved, active)))
+    return different if any(mod["note"] for mods in different for mod in mods) else None
 
 
 def _saved_player_view(save_meta):

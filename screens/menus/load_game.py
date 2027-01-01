@@ -1,4 +1,5 @@
 import os
+import mod_loader
 from ui import dialogs
 from ui.dialogs import file_exchange
 from data.map import history_io
@@ -15,6 +16,23 @@ import data.constants as c
 from data import queries
 
 from data.map.load_map import load_warnings
+
+# The most mods that each list of the Different Mods popup names, so that the popup fits on the screen.
+MAX_LISTED_MODS = 8
+
+
+def different_mods_text(different_mods):
+    """Both lists of a load_map.DifferentMods, with what is different about each mod."""
+    def listed(mods):
+        # The mods with a difference come first, so that a long list does not hide them.
+        mods = sorted(mods, key=lambda mod: mod["note"] is None)
+        lines = [f"- {mod_loader.mod_names([mod])}" + (f" ({mod['note']})" if mod["note"] else "") for mod in mods[:MAX_LISTED_MODS]]
+        if len(mods) > MAX_LISTED_MODS:
+            lines.append(f"- and {len(mods) - MAX_LISTED_MODS} more")
+        return "\n".join(lines or ["- None"])
+
+    return (f"Mods in this save:\n{listed(different_mods.saved)}\n\nMods that are on now:\n{listed(different_mods.active)}\n\n"
+            "If you load this save, the game uses the mods that are on now. The save keeps the data of its other mods.")
 
 
 class Load_Game(ContentBrowserScreen):
@@ -156,9 +174,7 @@ class Load_Game(ContentBrowserScreen):
 
         def check_mods():
             if different_mods:
-                dialogs.ask_yes_no("Different Mods", f"The mods that are on now are not the same as in this save.\n\n{different_mods}\n\n"
-                                   "The save keeps the data of mods that are not on. Load it with the mods that are on now?",
-                                   load, yes_label="Load", no_label="Cancel")
+                dialogs.ask_yes_no("Different Mods", different_mods_text(different_mods), load, yes_label="Load", no_label="Cancel", align="left")
             else:
                 load()
 

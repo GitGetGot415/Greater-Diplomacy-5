@@ -7,6 +7,7 @@ A helper stores the new map in the controller's MAP state.
 import copy
 import os
 import shutil
+import mod_loader
 from data import migrations
 from data.map import load_map
 from data.platform import LoadingSteps
@@ -153,7 +154,10 @@ def _open_tournament_map_steps(app, screen, *, incremental=True):
     newer_version, different_mods = load_map.load_warnings(temp_dir)
     warnings = [f"The tournament was made with {newer_version}. This game is {c.GAME_VERSION}."] if newer_version else []
     if different_mods:
-        warnings.append(f"The tournament has different mods. {different_mods}")
+        warnings.append(f"Mods in the tournament: {mod_loader.mod_names(different_mods.saved)}. Your mods: {mod_loader.mod_names(different_mods.active)}.")
+        # A changed mod has the same name and note in both lists.
+        if changed := [mod for mod in different_mods.saved if mod["note"] and mod in different_mods.active]:
+            warnings.append(f"Your copy is different: {mod_loader.mod_names(changed)}.")
     if warnings:
         game_map.show_feedback(" ".join(warnings) + (" The host must approve your moves." if role == "PLAYER" else ""))
     shutil.rmtree(temp_dir, ignore_errors=True)

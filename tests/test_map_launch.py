@@ -68,8 +68,11 @@ class PrepareMapTests(unittest.TestCase):
         app_harness.boot()
         screen = SimpleNamespace(selected_tournament_path="dir/game.gd5tour", selected_tournament_key="key",
                                  selected_tournament_allow_large=False)
-        for warnings, wanted in (((None, None), []), (("v999", None), ["v999"]), ((None, "Gone Mod"), ["Gone Mod"]),
-                                 (("v999", "Gone Mod"), ["v999", "Gone Mod"])):
+        mods = map_launch.load_map.DifferentMods([{"id": "Gone Mod", "note": "off now"}], [{"id": "New Mod", "note": "not in this save"}])
+        changed = map_launch.load_map.DifferentMods(*[[{"id": "Other Copy", "note": "changed since this save"}, {"id": "Same Mod", "note": None}]] * 2)
+        for warnings, wanted in (((None, None), []), (("v999", None), ["v999"]), ((None, mods), ["Gone Mod", "New Mod"]),
+                                 ((None, changed), ["Your copy is different: Other Copy."]),
+                                 (("v999", mods), ["v999", "Gone Mod", "New Mod"])):
             for role in ("HOST", "PLAYER"):
                 result = (True, role, "A", "temp", {}, "ok", "session", {})
                 game_map = self.new_map.return_value = mock.Mock()

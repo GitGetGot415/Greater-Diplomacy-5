@@ -16,7 +16,7 @@ from data import migrations, mod_changes, queries
 from data.map import load_map, save_map
 from map_logic.system32 import turn_processor
 from screens.menus.credits import Credits
-from screens.menus.load_game import Load_Game
+from screens.menus.load_game import MAX_LISTED_MODS, Load_Game, different_mods_text
 from ui import dialogs
 
 MOD = "event_mod"
@@ -141,14 +141,19 @@ class MissingModTests(ModEventCase):
         with open(os.path.join(folder, "meta.json"), "w", encoding="utf-8") as f:
             json.dump({"mods": mods}, f)
 
+    def notes(self, folder):
+        """({mod in the save: its note}, {mod that is on now: its note})"""
+        _newer_version, different_mods = load_map.load_warnings(folder)
+        return tuple({mod["id"]: mod["note"] for mod in mods} for mods in different_mods)
+
     def test_a_save_names_the_mods_that_are_not_on(self):
         self.use(units={"Infantry": {"attack": 1}})
         saved = [*mod_loader.gameplay_mods(), {"id": "Gone Mod"}]
         with tempfile.TemporaryDirectory() as folder:
             self.save(folder, saved)
-            _newer_version, message = load_map.load_warnings(folder)
-            self.assertIn("Gone Mod", message)
-            self.assertNotIn(MOD, message)
+            self.assertEqual(self.notes(folder), ({MOD: None, "Gone Mod": "not installed"}, {MOD: None}))
+            with mock.patch.object(mod_loader, "mod_folders", return_value=["Gone Mod"]):
+                self.assertEqual(self.notes(folder)[0]["Gone Mod"], "off now")
             for damaged in ("text", [5], [{}]):
                 self.save(folder, damaged)
                 self.assertEqual(load_map.load_warnings(folder), (None, None))
@@ -159,18 +164,26 @@ class MissingModTests(ModEventCase):
             self.save(folder, [])
             self.assertEqual(load_map.load_warnings(folder), (None, None))
             self.use(units={"Infantry": {"attack": 1}})
-            self.assertEqual(load_map.load_warnings(folder), (None, f"New: {MOD}."))
+            new = {}, {MOD: "not in this save"}
+            self.assertEqual(self.notes(folder), new)
             saved = mod_loader.gameplay_mods()
             self.save(folder, saved)
             self.assertEqual(load_map.load_warnings(folder), (None, None))
             self.use(units={"Infantry": {"attack": 2}})
-            self.assertEqual(load_map.load_warnings(folder), (None, f"Changed: {MOD}."))
+            self.assertEqual(self.notes(folder), ({MOD: "changed since this save"}, {MOD: "changed since this save"}))
             self.save(folder, [{"id": "Gone Mod"}])
-            self.assertEqual(load_map.load_warnings(folder), (None, f"Not on now: Gone Mod. New: {MOD}."))
+            self.assertEqual(self.notes(folder), ({"Gone Mod": "not installed"}, new[1]))
             # A save from before mods has no list.
             with open(os.path.join(folder, "meta.json"), "w", encoding="utf-8") as f:
                 json.dump({}, f)
-            self.assertEqual(load_map.load_warnings(folder), (None, f"New: {MOD}."))
+            self.assertEqual(self.notes(folder), new)
+
+    def test_the_popup_shows_both_lists_and_never_hides_a_difference(self):
+        same = [{"id": f"Same {index}", "note": None} for index in range(MAX_LISTED_MODS)]
+        text = different_mods_text(load_map.DifferentMods([*same, {"id": "Gone Mod", "note": "not installed"}], []))
+        self.assertIn("Gone Mod (not installed)", text)
+        self.assertIn("and 1 more", text)
+        self.assertIn("None", text)
 
     def test_only_a_save_from_a_newer_game_names_its_version(self):
         newer = f"v{migrations.CURRENT_VERSION + 1}"
@@ -194,11 +207,12 @@ class MissingModTests(ModEventCase):
     def test_the_player_can_load_the_save_or_stop(self):
         screen = Load_Game()
         mods, newer = "Different Mods", "Newer Save"
-        for warnings, answers in (((None, None), []), ((None, "Gone Mod"), [(mods, True)]), ((None, "Gone Mod"), [(mods, False)]),
+        gone = load_map.DifferentMods([{"id": "Gone Mod", "note": "not installed"}], [])
+        for warnings, answers in (((None, None), []), ((None, gone), [(mods, True)]), ((None, gone), [(mods, False)]),
                                   (("v999", None), [(newer, True)]), (("v999", None), [(newer, False)]),
-                                  (("v999", "Gone Mod"), [(newer, True), (mods, True)]),
-                                  (("v999", "Gone Mod"), [(newer, True), (mods, False)]),
-                                  (("v999", "Gone Mod"), [(newer, False)])):
+                                  (("v999", gone), [(newer, True), (mods, True)]),
+                                  (("v999", gone), [(newer, True), (mods, False)]),
+                                  (("v999", gone), [(newer, False)])):
             asked, replies = [], iter(answers)
 
             def ask(title, text, on_result, **_options):
