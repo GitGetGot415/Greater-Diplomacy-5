@@ -27,6 +27,35 @@ def remove_nation_list_entry(nation_data, nation, field, entry):
     return True
 
 
+def nation_list_entries(nation_data, nation, field):
+    """A country's list field in order and without repeats. A missing or malformed field is empty."""
+    entries = nation_data.get(nation, {}).get(field, [])
+    return list(dict.fromkeys(entries)) if isinstance(entries, list) else []
+
+
+def drop_ineligible_entries(nation_data, field, is_eligible):
+    """Remove the entries of one list field that ``is_eligible(nation, entry, nation_data)`` rejects.
+
+    Its first result is whether the entry may stay. Empty and malformed fields
+    go too. Returns the removed (nation, entry) pairs.
+    """
+    removed = []
+    for nation, data in list(nation_data.items()):
+        if not isinstance(data, dict) or field not in data:
+            continue
+        kept = []
+        for entry in nation_list_entries(nation_data, nation, field):
+            if is_eligible(nation, entry, nation_data)[0]:
+                kept.append(entry)
+            else:
+                removed.append((nation, entry))
+        if kept:
+            data[field] = kept
+        else:
+            del data[field]
+    return removed
+
+
 def are_at_war(nation_a, nation_b, nation_data):
     """Returns True if nation_b is in nation_a's war list."""
     return nation_b in get_enemies(nation_a, nation_data)

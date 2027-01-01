@@ -35,11 +35,8 @@ def is_eligible(sender, host, nation_data):
 
 def hosts_for(sender, nation_data):
     """Active attaché hosts for ``sender``; malformed old state is ignored."""
-    hosts = nation_data.get(sender, {}).get("military_attaches", [])
-    if not isinstance(hosts, list):
-        return []
-    return list(dict.fromkeys(host for host in hosts
-                              if is_eligible(sender, host, nation_data)[0]))
+    return [host for host in queries.nation_list_entries(nation_data, sender, "military_attaches")
+            if is_eligible(sender, host, nation_data)[0]]
 
 
 def can_send(sender, host, nation_data, requested=()):
@@ -186,22 +183,4 @@ def process_scheduled_revocations(nation_data):
 
 def reconcile(nation_data):
     """Immediately withdraw attachés whose host is no longer eligible."""
-    withdrawn = []
-    for sender, data in list(nation_data.items()):
-        if not isinstance(data, dict):
-            continue
-        hosts = data.get("military_attaches", [])
-        if not isinstance(hosts, list):
-            data.pop("military_attaches", None)
-            continue
-        kept = []
-        for host in hosts:
-            if is_eligible(sender, host, nation_data)[0]:
-                kept.append(host)
-            else:
-                withdrawn.append((sender, host))
-        if kept:
-            data["military_attaches"] = list(dict.fromkeys(kept))
-        else:
-            data.pop("military_attaches", None)
-    return withdrawn
+    return queries.drop_ineligible_entries(nation_data, "military_attaches", is_eligible)
