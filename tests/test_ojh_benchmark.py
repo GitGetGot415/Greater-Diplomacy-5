@@ -12,6 +12,7 @@ import io
 import os
 import unittest
 from contextlib import redirect_stdout
+from unittest.mock import patch
 
 from tests import app_harness
 
@@ -75,6 +76,10 @@ class PlayTurnTests(unittest.TestCase):
         self.map.session.active_players = []
         self.map.session.selection_mode = False
         self.map.session.skip_ai_view = True
+        # A played turn must not replace the autosave in the player's saves folder.
+        autosave = patch("data.constants.AUTOSAVE_INTERVAL_TURNS", float("inf"))
+        autosave.start()
+        self.addCleanup(autosave.stop)
 
     def tearDown(self):
         self.ai_handler.FORCE_SKIP = self.saved_force_skip
