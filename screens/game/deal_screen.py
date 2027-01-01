@@ -183,7 +183,7 @@ class Deal_Screen(MapOverlayScreen):
         self.take_ids = {}
         self.give_ids = {}
         # _rebuild_elements places the boxes.
-        self.fields = {key: _AmountField(0, 0, 0, 0, "0", on_change=self._field_changed, pad_x=5)
+        self.fields = {key: _AmountField(0, 0, 0, 0, "0", max_length=c.DEAL_MAX_AMOUNT_DIGITS, on_change=self._field_changed, pad_x=5)
                        for key in self.AMOUNT_FIELDS}
         self.fields["NOTE"] = TextField(0, 0, 0, 0, max_length=c.DEAL_NOTE_MAX_LEN, on_change=self._field_changed, pad_x=5,
                                         placeholder="optional -- their leader will read it")

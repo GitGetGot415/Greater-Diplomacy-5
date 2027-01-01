@@ -164,6 +164,17 @@ class AmountFieldTests(DealScreenTestCase):
         screen = self.screen()
         self.assertEqual(self.type_into(screen, "NOTE", "007"), "007")
 
+    def test_a_long_paste_stops_at_the_longest_amount(self):
+        screen = self.screen()
+        for field in screen.AMOUNT_FIELDS:
+            with self.subTest(field=field):
+                screen.active_input = field
+                with patch("ui.widgets.ui_elements._clipboard_text", return_value="9" * (c.DEAL_MAX_AMOUNT_DIGITS * 100)):
+                    for _ in range(2):
+                        screen.handle_events([pygame.event.Event(pygame.KEYDOWN, key=pygame.K_v, unicode="", mod=pygame.KMOD_CTRL)])
+                self.assertEqual(len(screen.fields[field].text), c.DEAL_MAX_AMOUNT_DIGITS)
+                self.assertIsNone(deal_mod.amount_problem(int(screen.fields[field].text)))
+
     def test_an_amount_past_the_payers_income_is_sent_at_the_ceiling(self):
         screen = self.screen()
         screen.give_mats_str = "99999999"

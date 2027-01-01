@@ -17,6 +17,7 @@ offer and a player's offer go down the same path.
 import unittest
 
 
+import data.constants as c
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError
 from data.state_access import BackendState
 from map_logic.diplomacy import deal, diplomacy_messages, player_diplomacy_actions
@@ -181,6 +182,45 @@ class PlayerTradeEscrowTests(unittest.TestCase):
 
         self.game.run_turn()
         self.assertEqual(self.game.world.nation_data["A"]["materials"], 800)
+
+
+class ServerPaymentTests(unittest.TestCase):
+    """A changed client can write any amount, so the server checks offers, peace terms, and answers."""
+
+    def drafts(self, amount):
+        for kind, action in ((deal.KIND_TRADE, "TRADE"), (deal.KIND_PEACE, "PEACE_TREATY")):
+            payment = {**deal.resources_clause("B", "A", "materials", 1), "amount": amount}
+            yield action, {"pending": {"B": {"action": action, "message": "", "parameters": deal.new(kind, ["A"], ["B"], [payment])}}}
+        yield "answer", {"responses": {"B": {"verdict": diplomacy_messages.RESPONSE_ACCEPT, "action": "TRADE", "message": "",
+                                             "parameters": trade_terms("B", "A", give_materials=1)
+                                             | {"clauses": [{**deal.resources_clause("B", "A", "materials", 1), "amount": amount}]}}}}
+
+    def test_the_server_takes_only_payable_amounts(self):
+        game = StubMapScreen(["A", "B"], human_players=("A", "B"))
+        game.set_war("A", "B")
+        game.propose("B", "A", "TRADE", parameters=trade_terms("B", "A", give_materials=1))
+        game.run_turn()
+        context = BackendState()
+        context.world.nation_data.update(game.world.nation_data)
+        context.world.map_data.update(game.world.map_data)
+        driver = MapRealtimeDriver(context)
+        largest = 10 ** c.DEAL_MAX_AMOUNT_DIGITS - 1
+        for amount in (1, largest):
+            for label, draft in self.drafts(amount):
+                with self.subTest(label=label, amount=amount):
+                    driver.validate_draft("A", [{"type": "country_diplomacy", **draft}])
+        for amount in (0, -1, largest + 1, 10 ** 400, 5.0, float("inf"), "abc", True, None):
+            for label, draft in self.drafts(amount):
+                with self.subTest(label=label, amount=amount):
+                    with self.assertRaises(RealtimeError) as caught:
+                        driver.validate_draft("A", [{"type": "country_diplomacy", **draft}])
+                    self.assertEqual(str(caught.exception), deal.amount_problem(amount))
+        for label, draft in self.drafts(1):
+            offer = next(iter(draft.values()))["B"]
+            for clauses in (None, "abc", ["abc"]):
+                offer["parameters"]["clauses"] = clauses
+                with self.subTest(label=label, clauses=clauses), self.assertRaises(RealtimeError):
+                    driver.validate_draft("A", [{"type": "country_diplomacy", **draft}])
 
 
 class TradeTerritoryConflictTests(unittest.TestCase):

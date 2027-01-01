@@ -339,8 +339,9 @@ def validate(deal, map_data=None, nation_data=None, reach_index=None):
         elif kind == RESOURCES:
             if clause.get("resource") not in c.ECON_RESOURCE_KEYS:
                 problems.append(f"Cannot trade '{clause.get('resource')}'.")
-            if int(clause.get("amount", 0)) <= 0:
-                problems.append("A payment of nothing is not a term.")
+            problem = amount_problem(clause.get("amount", 0))
+            if problem:
+                problems.append(problem)
         elif kind == VASSALIZE and nation_data:
             subject = clause.get("subject")
             if nation_data.get(subject, {}).get("master"):
@@ -349,6 +350,17 @@ def validate(deal, map_data=None, nation_data=None, reach_index=None):
             problems.append(access_already_available(clause, nation_data))
 
     return problems
+
+
+def amount_problem(amount):
+    """What is wrong with a payment of this size, as a sentence, or None."""
+    if type(amount) is not int:
+        return "A payment must be a whole number."
+    if amount <= 0:
+        return "A payment of nothing is not a term."
+    if amount >= 10 ** c.DEAL_MAX_AMOUNT_DIGITS:
+        return f"A payment cannot have more than {count_label(c.DEAL_MAX_AMOUNT_DIGITS, 'digit')}."
+    return None
 
 
 def access_already_available(clause, nation_data):

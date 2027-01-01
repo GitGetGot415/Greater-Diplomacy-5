@@ -751,6 +751,14 @@ class PlayerActions:
                 raise PlayerActionError("Invalid diplomacy terms.") from exc
             if len(encoded) > 50_000:
                 raise PlayerActionError("Diplomacy terms are too large.")
+            clauses = deal_mod.clauses(info["parameters"])
+            if not isinstance(clauses, list) or not all(isinstance(clause, dict) for clause in clauses):
+                raise PlayerActionError("Invalid diplomacy terms.")
+            for clause in clauses:
+                if clause.get("type") == deal_mod.RESOURCES:
+                    problem = deal_mod.amount_problem(clause.get("amount"))
+                    if problem:
+                        raise PlayerActionError(problem)
             entry["parameters"] = copy.deepcopy(info["parameters"])
 
         canonical_pending = {}

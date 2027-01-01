@@ -156,6 +156,10 @@ DEAL_DEMILITARIZE_TURNS = 6         # how long a demilitarization clause runs
 #: One turn also bounds the debt that collection can leave behind, because the
 #: income arriving next turn is the same figure that set the ceiling.
 DEAL_MAX_RESOURCE_TURNS = 1
+#: The most digits that a payment in a deal may have. Far above any real output, so
+#: deal.resource_cap stays the gameplay limit. This one keeps the deal screen fast
+#: and the amount safe to convert to a float.
+DEAL_MAX_AMOUNT_DIGITS = 12
 # Who runs a faction was decided once, by whoever founded it, and could never
 # change: a member that grew into the strongest power in its own bloc still had
 # to ask its founder's permission to negotiate, and the founder still spoke for

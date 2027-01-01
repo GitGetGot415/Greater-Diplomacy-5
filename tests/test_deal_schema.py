@@ -127,6 +127,16 @@ class ValidationTests(unittest.TestCase):
                                  [deal.resources_clause("A", "B", "fuel", 0)])
         self.assertTrue(any("nothing" in p for p in deal.validate(empty_payment)))
 
+    def test_a_payment_is_a_whole_number_up_to_the_limit(self):
+        largest = 10 ** c.DEAL_MAX_AMOUNT_DIGITS - 1
+        for amount in (1, largest):
+            self.assertIsNone(deal.amount_problem(amount), amount)
+        for amount in (0, -1, largest + 1, 5.0, float("inf"), float("nan"), "5", True, None):
+            with self.subTest(amount=amount):
+                payment = {**deal.resources_clause("A", "B", "fuel", 1), "amount": amount}
+                self.assertTrue(deal.amount_problem(amount))
+                self.assertEqual(deal.validate(deal.new(deal.KIND_TRADE, ["A"], ["B"], [payment])), [deal.amount_problem(amount)])
+
     def test_a_white_peace_does_not_belong_in_a_trade(self):
         confused = deal.new(deal.KIND_TRADE, ["A"], ["B"], [deal.white_peace()])
         problems = deal.validate(confused)
