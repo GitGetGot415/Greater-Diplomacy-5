@@ -103,11 +103,12 @@ def process_air_orders(context):
         str(item[0].get("owner", "")), item[1]["id"], str(item[0].get("unit_id", ""))))
     predecessors = {key: set() for key in pending}
     rankings = []
+    # No unit changes while the missions are ranked, so one list of defenders serves every patrol.
+    defender_ids = {key: {id(unit) for unit in defenders_for(key)} for key in pending}
     for defender, _base, order in ordered_patrols:
         direction = -1 if order["priority"] == "STRONGEST" else 1
-        covered = sorted((key for key in pending if any(
-            unit is defender for unit in defenders_for(key))),
-            key=lambda key: (direction * strengths[key], key))
+        covered = sorted((key for key in pending if id(defender) in defender_ids[key]),
+                         key=lambda key: (direction * strengths[key], key))
         if order["priority"] == "RANDOM":
             random.shuffle(covered)
         rankings.append(covered)
