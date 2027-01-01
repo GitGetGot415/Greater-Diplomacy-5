@@ -199,18 +199,8 @@ def draw_unit_info(map_screen, surface):
         y_offset = body_top - scroll_offset
 
         with ui_bars.clip_scroll_region(surface, body_rect):
-            # Guarantees are the first diplomatic fact: they decide who joins
-            # a new war before factions or access do.
             nation_data = map_screen.world.nation_data
-            for label, color, countries in (
-                    ("Guaranteeing:", c.COLOR_GOLD_HIGHLIGHT, guarantees.guaranteed_targets(owner, nation_data)),
-                    ("Guaranteed By:", (150, 200, 255), guarantees.guarantors_of(owner, nation_data)),
-                    ("Military Attachés With:", (255, 180, 100), military_attaches.hosts_for(owner, nation_data)),
-                    ("Hosts Attachés From:", (255, 210, 150), military_attaches.attaches_from(owner, nation_data)),
-                    ("Volunteers To:", (255, 180, 100), volunteers.hosts_for(owner, nation_data)),
-                    ("Volunteers From:", (255, 210, 150), volunteers.volunteers_from(owner, nation_data))):
-                y_offset = _draw_country_list(map_screen, surface, y_offset, label, color, countries)
-
+            # The faction line comes first, so that no other list can move it.
             faction_name = queries.get_country_faction(owner, map_screen.world.nation_data)
 
             if not faction_name:
@@ -219,6 +209,16 @@ def draw_unit_info(map_screen, surface):
             else:
                 y_offset = _draw_country_list(map_screen, surface, y_offset, faction_name, c.COLOR_SUCCESS_GREEN,
                                               queries.get_faction_members(faction_name, nation_data))
+
+            # Guarantees come before the other agreements: they decide who joins a new war.
+            for label, color, countries in (
+                    ("Guaranteeing:", c.COLOR_GOLD_HIGHLIGHT, guarantees.guaranteed_targets(owner, nation_data)),
+                    ("Guaranteed By:", (150, 200, 255), guarantees.guarantors_of(owner, nation_data)),
+                    ("Military Attachés With:", (255, 180, 100), military_attaches.hosts_for(owner, nation_data)),
+                    ("Hosts Attachés From:", (255, 210, 150), military_attaches.attaches_from(owner, nation_data)),
+                    ("Volunteers To:", (255, 180, 100), volunteers.hosts_for(owner, nation_data)),
+                    ("Volunteers From:", (255, 210, 150), volunteers.volunteers_from(owner, nation_data))):
+                y_offset = _draw_country_list(map_screen, surface, y_offset, label, color, countries)
 
             # --- MAP PUPPET HIERARCHY ---
             master = map_screen.world.nation_data.get(owner, {}).get("master", "")
