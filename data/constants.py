@@ -399,7 +399,7 @@ DISABLE_POPUP_CONFIRMATIONS = get_starting_value("settings_config.json", "disabl
 UNIT_ART_STYLE = get_starting_value("settings_config.json", "unit_art_style")
 UNIT_ART_STYLES = ("classic", "hanskolmer")
 
-GAME_VERSION = "v57"
+GAME_VERSION = "v58"
 
 # ==========================================
 # SCENARIO SETTINGS
