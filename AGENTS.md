@@ -181,6 +181,18 @@ Keep settings in `data/json/unit_data.json`, `data/json/building_data.json`, and
 - The user often changes values by hand, including tuning and the defaults in `data/json/starting_defaults.json`. Tests must still pass after these edits. Never hardcode a current value or default as the expected result. Read expected defaults from their owner, such as `settings_schema.defaults()`. For a toggle, read the starting value and check that it changes, saves, and resets to the default. Fixed values are allowed for test fixtures, limits, and the results of migration rules.
 - Check exact UI or tutorial wording only when needed for protocol values, identifiers, or explicit user requirements. Mark tests that need real network services or an LLM as integration tests. Search `.github/workflows/` before changing how tests or scripts run or import.
 
+### AI Comparisons
+
+Use these steps when the user asks whether a change makes the rule-based AI play better or worse.
+
+- Screen the change first with `python scripts/benchmarks/ai_arena.py --change <name or file>`. It takes about a minute. Two mirrored countries fight on each of its small battlefields, one with the change and one without. Read the start of the script before you write a change file, and keep that file outside the repository.
+- To judge a rule that is already in the game, write a change that turns the rule off, and read the result in reverse.
+- Report the land and army differences with their errors. A difference below 2 errors is "no clear effect", which does not prove that the change does nothing. Use more `--games` to look for a small effect.
+- Confirm a clear effect on fresh starts with `--first-seed`. Some results pass 2 errors by chance.
+- Write the decisions with `--log` and read a sample of them. Averages can hide bad purchases.
+- The arena can reject a change but cannot approve one. Before you keep a change, compare it on real scenarios: `scenarios/historical/1914`, `scenarios/historical/1939 world`, `scenarios/alternate/shitpost 2`, and a long-running save.
+- Skip the arena for convoys, landings, navies, diplomacy, alliances, and wars on many fronts. Its map has none of them.
+
 ### Unit, Building, and Research Tests
 
 - Tests must tolerate tuning edits, except comparisons of generated JSON with `data/generators/recipes.py`. Use artificial fixtures for specific outcomes or relationships. Set all relevant fields, avoid hidden real-content assumptions, and restore patched data after each test.
