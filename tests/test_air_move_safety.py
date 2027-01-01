@@ -535,12 +535,11 @@ class AirMoveSafetyTests(unittest.TestCase):
             expected = [(self.base, queries.air_order_radius(self.plane, kind))]
             # A Move order also shows both ranges at its destination.
             moving = self.plane["order"].get("type") == "AIR_REPOSITION"
-            landing, strike = ([(self.safe, queries.air_order_radius(self.plane, end_kind))] if moving else []
-                               for end_kind in ("AIR_REPOSITION", "AIR_ATTACK"))
-            self.assertEqual(screen.air_range_previews,
-                             expected + landing if kind == "AIR_REPOSITION" else [])
-            self.assertEqual(screen.air_strike_range_previews,
-                             strike if kind == "AIR_REPOSITION" else expected)
+            ends = [(self.safe, queries.air_order_radius(self.plane, end_kind))
+                    for end_kind in ("AIR_REPOSITION", "AIR_ATTACK") if moving]
+            self.assertEqual(screen.air_range_previews, expected if kind == "AIR_REPOSITION" else [])
+            self.assertEqual(screen.air_strike_range_previews, [] if kind == "AIR_REPOSITION" else expected)
+            self.assertEqual([preview[:2] for preview in screen.air_flight_end_previews], ends)
 
         check(None, "AIR_REPOSITION")
         check(self.safe, "AIR_REPOSITION")

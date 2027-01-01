@@ -1,7 +1,7 @@
 """Aircraft commands of a command panel: the mission menu, transport, targeting, and range outlines."""
 
 import pygame
-from math import inf, sqrt
+from math import cos, dist, inf, pi, sin, sqrt
 import data.constants as c
 from ui.widgets.ui_elements import make_info_button
 from data import queries
@@ -11,12 +11,20 @@ from ui.navigation.modal_screen import ModalScreen
 from ui import dialogs
 from ui.dialogs.list_select_screen import ListSelectScreen
 from ui.navigation import screen_runner
-from ui.panels.unit_command_rows import AIR_RANGE_THICKNESS, BOMBARD_TARGET_COLOR, MOVE_TARGET_COLOR
+from ui.panels.unit_command_rows import AIR_RANGE_DASH, AIR_RANGE_THICKNESS, BOMBARD_TARGET_COLOR, MOVE_TARGET_COLOR
 
 
 AIR_MISSION_CHOICES = c.AIR_MISSION_CHOICES
 AIR_MISSION_ICONS = {mission: c.AIR_MISSION_ICONS[mission]
                      for mission, _label, _icon in AIR_MISSION_CHOICES}
+
+
+def _draw_range_dashes(surface, color, length, point_at):
+    """Dash a line of this length. `point_at` gives the position at a fraction of the line."""
+    dash, gap = AIR_RANGE_DASH
+    count = max(1, round(length / (dash + gap)))
+    for index in range(count):
+        pygame.draw.line(surface, color, point_at(index / count), point_at((index + dash / (dash + gap)) / count), AIR_RANGE_THICKNESS)
 
 
 class _AirMissionSelectScreen(ModalScreen):
@@ -75,6 +83,7 @@ class AircraftCommandControls:
         self._air_target_mission = None
         self.air_range_previews = []
         self.air_strike_range_previews = []
+        self.air_flight_end_previews = []
         self._air_range_records = []
         self._air_range_hover_target = None
         self._air_range_input_key = None
@@ -93,6 +102,7 @@ class AircraftCommandControls:
         """Cache one outline per aircraft at selection, order, or hover changes."""
         self.air_range_previews = []
         self.air_strike_range_previews = []
+        self.air_flight_end_previews = []
         seen_ranges = set()
         preview_rules = {}
         records = self._air_target_records or self._air_range_records
@@ -130,6 +140,8 @@ class AircraftCommandControls:
                             for base, radius in self.air_range_previews)
         preview_key += tuple((tuple(base["center"]), radius, BOMBARD_TARGET_COLOR)
                              for base, radius in self.air_strike_range_previews)
+        preview_key += tuple((tuple(end["center"]), radius, color, "dashed")
+                             for end, radius, color in self.air_flight_end_previews)
         if preview_key != self._air_range_preview_key:
             self._air_range_preview_key = preview_key
             self._air_range_layer_key = None
@@ -151,11 +163,10 @@ class AircraftCommandControls:
                 mission = "AIR_DROP" if queries.air_unit_can_transport(unit, context=self.map_screen) else "AIR_ATTACK"
                 radii[profile] = [queries.air_order_radius(unit, kind, context=self.map_screen)
                                   for kind in ("AIR_REPOSITION", mission)]
-            for previews, is_move, radius in zip((self.air_range_previews, self.air_strike_range_previews),
-                                                 (True, False), radii[profile]):
+            for color, is_move, radius in zip((MOVE_TARGET_COLOR, BOMBARD_TARGET_COLOR), (True, False), radii[profile]):
                 key = (is_move, tuple(end["center"]), radius)
                 if key not in seen_ranges:
-                    previews.append((end, radius))
+                    self.air_flight_end_previews.append((end, radius, color))
                     seen_ranges.add(key)
 
     def _refresh_air_range_hover(self, position):
@@ -371,7 +382,7 @@ class AircraftCommandControls:
         self.cancel_bombard_targeting(refresh=False)
         self._finish_batch_command("Air mission", len(planned))
 
-    def draw_air_range(self, surface, base, radius, color):
+    def draw_air_range(self, surface, base, radius, color, dashed=False):
         """Draw one range boundary onto the shared aircraft overlay.
 
         Tilt changes the displayed shape, never gameplay reach. Close clipped
@@ -416,7 +427,11 @@ class AircraftCommandControls:
             rect = pygame.Rect(round(sx - radius_x), round(sy - radius_y),
                                max(1, round(2 * radius_x)), max(1, round(2 * radius_y)))
             if rect.colliderect(clip):
-                pygame.draw.ellipse(surface, color, rect, AIR_RANGE_THICKNESS)
+                if dashed:
+                    _draw_range_dashes(surface, color, pi * (radius_x + radius_y), lambda part: (
+                        sx + radius_x * cos(2 * pi * part), sy + radius_y * sin(2 * pi * part)))
+                else:
+                    pygame.draw.ellipse(surface, color, rect, AIR_RANGE_THICKNESS)
                 for start, end in edges:
                     # The bottom/right world edges fall just outside pygame's
                     # exclusive Rect bounds; keep their strokes inside the image.
@@ -425,7 +440,10 @@ class AircraftCommandControls:
                         x, y = queries.world_to_screen(point, map_ref, offset)
                         points.append((max(map_rect.left, min(map_rect.right - 1, round(x))),
                                        max(map_rect.top, min(map_rect.bottom - 1, round(y)))))
-                    pygame.draw.line(surface, color, *points, AIR_RANGE_THICKNESS)
+                    if dashed:
+                        _draw_range_dashes(surface, color, dist(*points), lambda part: pygame.Vector2(points[0]).lerp(points[1], part))
+                    else:
+                        pygame.draw.line(surface, color, *points, AIR_RANGE_THICKNESS)
         surface.set_clip(previous_clip)
 
     def _draw_cached_air_ranges(self, surface):
@@ -453,5 +471,7 @@ class AircraftCommandControls:
                 self.draw_air_range(layer, base, radius, MOVE_TARGET_COLOR)
             for base, radius in self.air_strike_range_previews:
                 self.draw_air_range(layer, base, radius, BOMBARD_TARGET_COLOR)
+            for end, radius, color in self.air_flight_end_previews:
+                self.draw_air_range(layer, end, radius, color, dashed=True)
             self._air_range_layer_key = key
         surface.blit(self._air_range_layer, (0, 0))

@@ -5,6 +5,7 @@ from copy import deepcopy
 import json
 import os
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
@@ -22,6 +23,7 @@ from screens.game.map import Map
 from tests import app_harness
 from tests.air_fixtures import TransportFixture, patrol_world, runtime_map, tile, wing
 from tests.test_carrier_aircraft import CARRIER, add_carrier_type
+from ui.panels.unit_command_rows import BOMBARD_TARGET_COLOR, MOVE_TARGET_COLOR
 from ui.rendering import map_renderer, order_arrows
 
 FLIGHT_WING = "Flight Wing"
@@ -232,12 +234,36 @@ class QueuedFlightDisplayTests(QueuedFlightFixture, unittest.TestCase):
                 with self.subTest(unit=unit["type"], target=target["id"]):
                     unit["order"] = queries.air_move_order(self.game, unit, self.base, target, "MOVE")
                     screen._refresh_air_range_previews()
-                    self.assertEqual(screen.air_range_previews, [(self.base, move), (target, move)])
-                    self.assertEqual(screen.air_strike_range_previews, [(target, strike)])
+                    self.assertEqual(screen.air_range_previews, [(self.base, move)])
+                    self.assertEqual(screen.air_strike_range_previews, [])
+                    self.assertEqual(screen.air_flight_end_previews,
+                                     [(target, move, MOVE_TARGET_COLOR), (target, strike, BOMBARD_TARGET_COLOR)])
             unit["order"] = dict(IDLE)
             screen._refresh_air_range_previews()
             self.assertEqual(screen.air_range_previews, [(self.base, move)])
             self.assertEqual(screen.air_strike_range_previews, [])
+            self.assertEqual(screen.air_flight_end_previews, [])
+
+    def test_only_the_ranges_at_the_last_stop_are_dashed(self):
+        game, screen = self.game, self.screen()
+        game.world.map_w, game.world.map_h = 800, 400
+        game.camera = SimpleNamespace(pos=pygame.Vector2(0, 0), zoom=1, tilt_factor=1)
+        game.top_ui_height = game.total_ui_h = 0
+        target = self.stops[0]
+        screen._air_range_records = [(self.wing, self.base)]
+        self.wing["order"] = queries.air_move_order(game, self.wing, self.base, target, "MOVE")
+        screen._refresh_air_range_previews()
+        with patch.object(screen, "draw_air_range", wraps=screen.draw_air_range) as draw:
+            screen.draw_range_previews(pygame.Surface((800, 400)))
+        self.assertEqual([(call.args[1], call.kwargs.get("dashed", False)) for call in draw.call_args_list],
+                         [(self.base, False), (target, True), (target, True)])
+        drawn = []
+        for dashed in (False, True):
+            surface = pygame.Surface((800, 400))
+            screen.draw_air_range(surface, {"center": (400, 200)}, 100, MOVE_TARGET_COLOR, dashed=dashed)
+            drawn.append(pygame.mask.from_threshold(surface, MOVE_TARGET_COLOR, (1, 1, 1)).count())
+        self.assertGreater(drawn[1], 0)
+        self.assertLess(drawn[1], drawn[0])
 
     def test_orders_show_the_last_stop_and_every_arrow(self):
         screen = self.screen()
