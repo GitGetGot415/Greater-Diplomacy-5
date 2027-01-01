@@ -31,6 +31,7 @@ Even if it's an obvious bug or improvement, say exactly what you did and why.
 - Never use `git stash`, `git checkout`, `git reset`, `git restore`, or `git clean` to change the worktree, even for comparisons or clean-state tests. Use `git archive` to export a baseline to a separate directory.
 - Never edit `version.txt`. Only the user updates it at release. The live game downloads it to check for updates. Use `GAME_VERSION` in `data/constants.py` for development versions and report that `version.txt` was untouched.
 - Never add anything for compatibility with older mods. This includes migrations, conversions, aliases for old names, readers of old fields, fallbacks, save schemas, and format versions for mod files. A mod that does not fit the current game reports its error, and its author updates it. GD5 saves and moves keep their conversions.
+- Never add temporary modifiers (`temp_modifiers`) to a scenario, including modifiers that have no decay or expiry. Only gameplay creates them.
 - Use `color` in identifiers, comments, and UI text. Preserve intentional comments and correct inaccurate ones.
 - Exclude generated directories such as `web_stage/`, `dist/`, `build/`, `.eggs/`, `__pycache__/`, and `venv/` from ordinary searches and edits.
 

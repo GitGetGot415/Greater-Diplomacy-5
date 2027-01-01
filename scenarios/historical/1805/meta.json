@@ -278,32 +278,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Spain": {
-          "historical_rivalry": {
-            "value": -30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Napoleonic France": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "United Kingdom": {
-          "historical_rivalry": {
-            "value": -20,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "German Reich": {},
@@ -552,16 +526,6 @@
         "Salzburg": 0,
         "Austrian Empire": 0
       },
-      "temp_modifiers": {
-        "United States of America": {
-          "historical_rivalry": {
-            "value": -30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": [],
       "faction": "French Alliance",
       "is_faction_leader": false
@@ -809,80 +773,6 @@
         "W\u00fcrttemberg": 0,
         "Baden": 0
       },
-      "temp_modifiers": {
-        "Kingdom of Sardinia": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Naples": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Prussia": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Oldenburg": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Mecklenburg": {
-          "historical_ties": {
-            "value": 20,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Serbia": {
-          "historical_ties": {
-            "value": 40,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Montenegro": {
-          "historical_ties": {
-            "value": 40,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Circassia": {
-          "historical_rivalry": {
-            "value": -40,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Qajar Persia": {
-          "historical_rivalry": {
-            "value": -60,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": [],
       "faction": "Third Coalition",
       "is_faction_leader": false
@@ -993,16 +883,6 @@
         "Bavaria": 0,
         "W\u00fcrttemberg": 0,
         "Baden": 0
-      },
-      "temp_modifiers": {
-        "Denmark-Norway": {
-          "historical_rivalry": {
-            "value": -30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
       },
       "military_attaches": [],
       "faction": "Third Coalition",
@@ -1157,48 +1037,6 @@
         "Serbia": 0,
         "Saudi Arabia": 0
       },
-      "temp_modifiers": {
-        "Montenegro": {
-          "historical_rivalry": {
-            "value": -40,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Circassia": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Algiers": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Tunis": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Tripoli": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Serbia": {
@@ -1302,24 +1140,6 @@
         "Egypt Eyalet": 0,
         "Moldavia": 0,
         "Wallachia": 0
-      },
-      "temp_modifiers": {
-        "Russia": {
-          "historical_ties": {
-            "value": 40,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Montenegro": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
       },
       "military_attaches": []
     },
@@ -1519,56 +1339,6 @@
         "Bavaria": 0,
         "W\u00fcrttemberg": 0,
         "Baden": 0
-      },
-      "temp_modifiers": {
-        "Kingdom of Portugal": {
-          "historical_ties": {
-            "value": 50,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Naples": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Kingdom of Sardinia": {
-          "historical_ties": {
-            "value": 40,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Hanover": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "United States of America": {
-          "historical_rivalry": {
-            "value": -20,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Omani Empire": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
       },
       "military_attaches": [],
       "faction": "Third Coalition",
@@ -1949,16 +1719,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Napoleonic France": {
-          "historical_ties": {
-            "value": 20,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Iran": {
@@ -2108,16 +1868,6 @@
         "Egypt Eyalet": 0,
         "Moldavia": 0,
         "Wallachia": 0
-      },
-      "temp_modifiers": {
-        "Omani Empire": {
-          "historical_rivalry": {
-            "value": -40,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
       },
       "military_attaches": []
     },
@@ -3148,16 +2898,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Qajar Persia": {
-          "historical_rivalry": {
-            "value": -30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Morocco": {
@@ -3658,32 +3398,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Russia": {
-          "historical_ties": {
-            "value": 40,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Ottoman Empire": {
-          "historical_rivalry": {
-            "value": -40,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Serbia": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Belize": {},
@@ -3889,40 +3603,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "United Kingdom": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Napoleonic France": {
-          "historical_rivalry": {
-            "value": -30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Russia": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Austrian Empire": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Papua New Guinea": {},
@@ -4174,40 +3854,6 @@
         "United Kingdom": 0,
         "Salzburg": 0,
         "Austrian Empire": 0
-      },
-      "temp_modifiers": {
-        "Kingdom of Sardinia": {
-          "historical_rivalry": {
-            "value": -50,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Naples": {
-          "historical_rivalry": {
-            "value": -30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Switzerland": {
-          "historical_ties": {
-            "value": 20,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "United States of America": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
       },
       "military_attaches": [],
       "faction": "French Alliance",
@@ -4463,16 +4109,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Emirate of Bukhara": {
-          "historical_rivalry": {
-            "value": -30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Liangguang Clique": {},
@@ -4572,32 +4208,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "United Kingdom": {
-          "historical_ties": {
-            "value": 40,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Russia": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Napoleonic France": {
-          "historical_rivalry": {
-            "value": -50,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Par\u00e1": {},
@@ -4820,16 +4430,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Russia": {
-          "historical_ties": {
-            "value": 20,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Kashmir": {},
@@ -5033,48 +4633,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Russia": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Austrian Empire": {
-          "historical_rivalry": {
-            "value": -20,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Brunswick": {
-          "historical_ties": {
-            "value": 40,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Hesse-Kassel": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Saxony": {
-          "historical_ties": {
-            "value": 20,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Ohio": {},
@@ -5182,16 +4740,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Emirate of Bukhara": {
-          "historical_rivalry": {
-            "value": -30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Central African Republic": {},
@@ -5557,24 +5105,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Russia": {
-          "historical_rivalry": {
-            "value": -40,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Ottoman Empire": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Benin": {},
@@ -6045,16 +5575,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "United Kingdom": {
-          "historical_ties": {
-            "value": 50,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Kingdom of Two Sicilies": {},
@@ -6353,24 +5873,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Saudi Arabia": {
-          "historical_rivalry": {
-            "value": -40,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "United Kingdom": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Kalat": {
@@ -6715,24 +6217,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Khiva": {
-          "historical_rivalry": {
-            "value": -30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Kokand": {
-          "historical_rivalry": {
-            "value": -30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "East Germany": {},
@@ -6837,16 +6321,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Prussia": {
-          "historical_ties": {
-            "value": 20,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Gran Colombia": {},
@@ -7705,16 +7179,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Prussia": {
-          "historical_ties": {
-            "value": 40,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "New Brunswick": {},
@@ -8335,16 +7799,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Prussia": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Hesse-Darmstadt": {
@@ -8550,16 +8004,6 @@
         "Salzburg": 0,
         "Austrian Empire": 0
       },
-      "temp_modifiers": {
-        "United Kingdom": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": [],
       "faction": "French Alliance",
       "is_faction_leader": false
@@ -8660,16 +8104,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Russia": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Nassau": {
@@ -9392,24 +8826,6 @@
         "W\u00fcrttemberg": 0,
         "Baden": 0
       },
-      "temp_modifiers": {
-        "Naples": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Prussia": {
-          "historical_rivalry": {
-            "value": -20,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": [],
       "faction": "Third Coalition",
       "is_faction_leader": false
@@ -9619,16 +9035,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Sweden": {
-          "historical_rivalry": {
-            "value": -30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Moldavia": {
@@ -9831,16 +9237,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Ottoman Empire": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Tunis": {
@@ -9939,16 +9335,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Ottoman Empire": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Tripoli": {
@@ -10047,16 +9433,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Ottoman Empire": {
-          "historical_ties": {
-            "value": 30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Egypt Eyalet": {
@@ -10259,24 +9635,6 @@
       "pending_diplomacy": {},
       "diplo_responses": {},
       "armies": [],
-      "temp_modifiers": {
-        "Afghanistan": {
-          "historical_rivalry": {
-            "value": -30,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        },
-        "Russia": {
-          "historical_rivalry": {
-            "value": -60,
-            "decay": 0,
-            "turns": 60,
-            "reason": ""
-          }
-        }
-      },
       "military_attaches": []
     },
     "Hyderabad": {
