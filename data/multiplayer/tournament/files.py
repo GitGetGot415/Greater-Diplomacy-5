@@ -261,6 +261,92 @@ def write_host_keys(context, keys_dict, output_dir=None):
 
     return keys_path, all_keys_path
 
+def _replace_lost_keys(context, keys_dict):
+    """Give each country on the regeneration list a new key. Return {country id: (name, key)}."""
+    regenerated_keys = {}
+    for cid in list(context.session.multiplayer_pending_key_regen or ()):
+        new_key = new_player_key()
+        keys_dict[cid] = new_key
+        context.session.multiplayer_keys_dict[cid] = new_key
+        regenerated_keys[cid] = (queries.get_country_display_name(cid, context.world.nation_data), new_key)
+    if regenerated_keys:
+        context.session.multiplayer_pending_key_regen.clear()
+    return regenerated_keys
+
+
+def _take_private_records(save_dict):
+    """Remove from the snapshot what only the host or one country can see. Return {field: {country id: record}}.
+
+    All player keys share the main snapshot. The host and each owner get these records separately.
+    """
+    records = {field: {} for field in ("peace_choices", "focus_progress", LLM_BEHAVIOR_FIELD, LLM_REPLY_DIAGNOSTICS_FIELD)}
+    for cid, country in save_dict["nation_data"].items():
+        if not (country.get("peace_choices") or country.get("focus_progress")
+                or LLM_BEHAVIOR_FIELD in country or LLM_REPLY_DIAGNOSTICS_FIELD in country):
+            continue
+        public = save_dict["nation_data"][cid] = dict(country)
+        for field in ("peace_choices", "focus_progress"):
+            if public.get(field):
+                records[field][cid] = public.pop(field)
+        text = normalize_llm_behavior(public.pop(LLM_BEHAVIOR_FIELD, None))
+        if text:
+            records[LLM_BEHAVIOR_FIELD][cid] = text
+        diagnostics = public.pop(LLM_REPLY_DIAGNOSTICS_FIELD, None)
+        if isinstance(diagnostics, dict) and diagnostics:
+            records[LLM_REPLY_DIAGNOSTICS_FIELD][cid] = diagnostics
+    return records
+
+
+def _encoded_map_images(context):
+    """The map's pictures as base64 PNG text, by file name."""
+    images = {}
+    os.makedirs(c.TOURNAMENT_SAVES_DIR, exist_ok=True)
+    folder = tempfile.mkdtemp(prefix="temp_img_export_", dir=c.TOURNAMENT_SAVES_DIR)
+    try:
+        for name, attribute in (("terrain.png", "terrain_map"), ("id_map.png", "id_map")):
+            surface = getattr(context, attribute, None)
+            if surface:
+                path = os.path.join(folder, name)
+                pygame.image.save(surface, path)
+                with open(path, "rb") as f:
+                    images[name] = base64.b64encode(f.read()).decode('utf-8')
+    finally:
+        shutil.rmtree(folder, ignore_errors=True)
+    return images
+
+
+def _player_entries(context, keys_dict, session_key, key_salt):
+    """The verification table entry of each player key. Entries of unchanged keys come from the cache."""
+    cache = context.session.multiplayer_player_enc_cache
+    active_owners = active_owners_of(context)
+    keys = {cid: key for cid, key in keys_dict.items() if key and (not active_owners or cid in active_owners)}
+
+    def encrypt_player(task):
+        cid, key = task
+        return cid, (key, key_index(key, key_salt), encrypt_dict({"sk": session_key}, key))
+
+    def record(result):
+        cid, cached = result
+        cache[cid] = cached
+
+    tasks = [(cid, key) for cid, key in keys.items() if not cache.get(cid) or cache[cid][0] != key]
+    if tasks:
+        run_with_progress(tasks, encrypt_player, "Encrypting Player Keys...", record)
+    return {cache[cid][1]: {"role": "PLAYER", "country_id": cid, "enc_session": cache[cid][2]} for cid in cache if cid in keys}
+
+
+def _add_owner_records(context, entry, key, records, supply):
+    """Add what only this player can see to the player's table entry."""
+    cid = entry["country_id"]
+    for field in ("peace_choices", "focus_progress"):
+        if cid in records[field]:
+            entry[f"enc_{field}"] = encrypt_dict(records[field][cid], key)
+    world_state = world_for(context)
+    summary = supply.player_summary(cid, queries.viewer_visible_provinces(world_state, cid))
+    if summary:
+        entry["enc_player_supply"] = encrypt_dict(summary, key, compress=True)
+
+
 def export_tournament(context, file_path, master_key, keys_dict):
     """
     keys_dict maps Country_ID -> Country_Key
@@ -271,22 +357,9 @@ def export_tournament(context, file_path, master_key, keys_dict):
 
     output_dir = os.path.dirname(file_path)
     os.makedirs(output_dir, exist_ok=True)
-    
-    # Process pending key regenerations if any
-    pending_regen = context.session.multiplayer_pending_key_regen
-    regenerated_keys = {}
-    if pending_regen:
-        for cid in list(pending_regen):
-            new_key = new_player_key()
-            keys_dict[cid] = new_key
-            context.session.multiplayer_keys_dict[cid] = new_key
-            nation_data = context.world.nation_data
-            name = queries.get_country_display_name(cid, nation_data)
-            regenerated_keys[cid] = (name, new_key)
-        context.session.multiplayer_pending_key_regen.clear()
 
+    regenerated_keys = _replace_lost_keys(context, keys_dict)
     keys_path, all_keys_path = write_host_keys(context, keys_dict, output_dir=output_dir)
-    
     if regenerated_keys:
         turn = world_state.time_manager.total_turns
         regen_keys_path = os.path.join(output_dir, f"Turn_{turn}_Regenerated_Keys.txt")
@@ -298,78 +371,29 @@ def export_tournament(context, file_path, master_key, keys_dict):
     queries.scrub_default_images(world_state.nation_data)
     queries.ensure_unit_ids(world_state.map_data)
     save_dict = queries.build_save_dict(context)
-    # The main snapshot is shared with all player keys. Deliver private
-    # choices and progress to the host and their respective owners separately.
-    peace_choices, focus_progress, llm_behavior, llm_diagnostics = {}, {}, {}, {}
     # Mod code can store anything here, including data that players must not see. Only games with mods have it.
     mod_data = {"mod_data": save_dict.pop("mod_data")} if "mod_data" in save_dict else {}
-    for cid, country in save_dict["nation_data"].items():
-        if (country.get("peace_choices") or country.get("focus_progress")
-                or LLM_BEHAVIOR_FIELD in country or LLM_REPLY_DIAGNOSTICS_FIELD in country):
-            public = dict(country)
-            for field, private in (("peace_choices", peace_choices), ("focus_progress", focus_progress)):
-                if public.get(field):
-                    private[cid] = public.pop(field)
-            text = normalize_llm_behavior(public.pop(LLM_BEHAVIOR_FIELD, None))
-            if text:
-                llm_behavior[cid] = text
-            diagnostics = public.pop(LLM_REPLY_DIAGNOSTICS_FIELD, None)
-            if isinstance(diagnostics, dict) and diagnostics:
-                llm_diagnostics[cid] = diagnostics
-            save_dict["nation_data"][cid] = public
-    
+    private_records = _take_private_records(save_dict)
+
     # Embed the raw geometry so the tournament file is self-contained
     save_dict["_raw_map_data"] = queries.build_map_geometry_save(
         world_state.raw_json_data, save_dict["provinces"])
-        
-    os.makedirs(c.TOURNAMENT_SAVES_DIR, exist_ok=True)
-    temp_img_dir = tempfile.mkdtemp(prefix="temp_img_export_", dir=c.TOURNAMENT_SAVES_DIR)
-    images = {}
-    
-    try:
-        img_names = {
-            "terrain.png": getattr(context, 'terrain_map', None),
-            "id_map.png": getattr(context, 'id_map', None),
-        }
-        
-        for name, surf in img_names.items():
-            if surf:
-                img_path = os.path.join(temp_img_dir, name)
-                pygame.image.save(surf, img_path)
-                with open(img_path, "rb") as f:
-                    images[name] = base64.b64encode(f.read()).decode('utf-8')
-    finally:
-        if os.path.exists(temp_img_dir):
-            shutil.rmtree(temp_img_dir, ignore_errors=True)
-    
-    save_dict["_images"] = images
-    
+    save_dict["_images"] = _encoded_map_images(context)
+
     session_key = context.session.multiplayer_session_key
     if not session_key:
         session_key = base64.urlsafe_b64encode(secrets.token_bytes(32)).decode('utf-8')
         context.session.multiplayer_session_key = session_key
     key_salt = tournament_salt(session_key, "key index")
 
-    player_enc_cache = context.session.multiplayer_player_enc_cache
-    
-    active_owners = active_owners_of(context)
-
-    tasks_to_encrypt = []
-    for cid, ckey in keys_dict.items():
-        if not ckey:
-            continue
-        if active_owners and cid not in active_owners:
-            continue
-        cached = player_enc_cache.get(cid)
-        if not cached or cached[0] != ckey:
-            tasks_to_encrypt.append((cid, ckey))
-
+    player_entries = _player_entries(context, keys_dict, session_key, key_salt)
+    supply = queries.SupplySnapshot(context)
+    for entry in player_entries.values():
+        _add_owner_records(context, entry, keys_dict[entry["country_id"]], private_records, supply)
     verification_table = {
         key_index(master_key, key_salt): {
             "role": "HOST",
-            "enc_session": encrypt_dict({"sk": session_key, "keys_dict": keys_dict, "peace_choices": peace_choices,
-                                         "focus_progress": focus_progress, LLM_BEHAVIOR_FIELD: llm_behavior,
-                                         LLM_REPLY_DIAGNOSTICS_FIELD: llm_diagnostics, **mod_data}, master_key)
+            "enc_session": encrypt_dict({"sk": session_key, "keys_dict": keys_dict, **private_records, **mod_data}, master_key)
         },
         key_index(c.TOURNAMENT_SPECTATOR_KEY, key_salt): {
             "role": c.TOURNAMENT_SPECTATOR_ROLE,
@@ -378,64 +402,20 @@ def export_tournament(context, file_path, master_key, keys_dict):
             "enc_session": encrypt_dict({"role": c.TOURNAMENT_SPECTATOR_ROLE},
                                           c.TOURNAMENT_SPECTATOR_KEY)
         },
+        **player_entries,
     }
 
-    for cid, (cached_ckey, r_hash, r_enc) in list(player_enc_cache.items()):
-        if cid in keys_dict and keys_dict[cid] == cached_ckey and (not active_owners or cid in active_owners):
-            verification_table[r_hash] = {
-                "role": "PLAYER",
-                "country_id": cid,
-                "enc_session": r_enc
-            }
-
-    if tasks_to_encrypt:
-        def _encrypt_player(task):
-            cid, ckey = task
-            if not ckey: return None
-            return cid, key_index(ckey, key_salt), encrypt_dict({"sk": session_key}, ckey)
-
-        def _record(result):
-            r_cid, r_hash, r_enc = result
-            verification_table[r_hash] = {
-                "role": "PLAYER",
-                "country_id": r_cid,
-                "enc_session": r_enc
-            }
-            player_enc_cache[r_cid] = (keys_dict[r_cid], r_hash, r_enc)
-
-        run_with_progress(tasks_to_encrypt, _encrypt_player,
-                          "Encrypting Player Keys...", _record)
-
-    supply = queries.SupplySnapshot(context)
-    for entry in verification_table.values():
-        cid = entry.get("country_id")
-        if cid in peace_choices:
-            entry["enc_peace_choices"] = encrypt_dict(peace_choices[cid], keys_dict[cid])
-        if cid in focus_progress:
-            entry["enc_focus_progress"] = encrypt_dict(focus_progress[cid], keys_dict[cid])
-        if entry.get("role") == "PLAYER":
-            visible = queries.viewer_visible_provinces(world_state, cid)
-            summary = supply.player_summary(cid, visible)
-            if summary:
-                entry["enc_player_supply"] = encrypt_dict(summary, keys_dict[cid], compress=True)
-
-    context.session.multiplayer_player_enc_cache = player_enc_cache
-            
-    game_data_enc = encrypt_dict(save_dict, session_key, compress=True)
-    spectator_game_data_enc = encrypt_dict(
-        build_tournament_spectator_save(context, save_dict), c.TOURNAMENT_SPECTATOR_KEY, compress=True)
-    history_enc = None # History omitted for tournament saves to reduce file size
-    
     payload = {
         KEY_SALT_FIELD: base64.urlsafe_b64encode(key_salt).decode('ascii'),
         "verification_table": verification_table,
-        "game_data": game_data_enc,
-        "spectator_game_data": spectator_game_data_enc,
-        "history": history_enc
+        "game_data": encrypt_dict(save_dict, session_key, compress=True),
+        "spectator_game_data": encrypt_dict(
+            build_tournament_spectator_save(context, save_dict), c.TOURNAMENT_SPECTATOR_KEY, compress=True),
+        # History omitted for tournament saves to reduce file size
+        "history": None,
     }
     payload[HOST_MAC_FIELD] = host_mac(payload, master_key, session_key)
 
-    os.makedirs(os.path.dirname(file_path), exist_ok=True)
     with open(file_path, 'w') as f:
         f.write(history_io.dump_compact_text(payload))
 
@@ -446,22 +426,15 @@ def export_tournament(context, file_path, master_key, keys_dict):
     print(f"Tournament file exported to {file_path}")
     return keys_path, all_keys_path
 
-def load_tournament(file_path, key, *, allow_large=False):
-    """
-    Loads a tournament file, authenticates with input_key, and applies it to context.
-    Returns (Success: bool, Role: str, Country_ID: int/None, ErrorMsg: str)
+class _InvalidTournament(Exception):
+    """The file or the key is not usable. The text tells the player why."""
 
-    A file or record over its size limit raises migrations.PayloadTooLargeError unless
-    allow_large is True. The caller asks the player, then loads again with allow_large=True.
-    """
-    if not os.path.exists(file_path):
-        return False, None, None, None, None, "File not found"
-    record_limit = None if allow_large else MAX_TOURNAMENT_RECORD_BYTES
 
+def _read_tournament_payload(file_path, allow_large):
     try:
         size = os.path.getsize(file_path)
     except OSError:
-        return False, None, None, None, None, "Could not read tournament file"
+        raise _InvalidTournament("Could not read tournament file")
     if size > MAX_TOURNAMENT_FILE_BYTES and not allow_large:
         raise migrations.PayloadTooLargeError(
             f"The tournament file is {format_size(size)}, more than {format_size(MAX_TOURNAMENT_FILE_BYTES)}.")
@@ -469,34 +442,42 @@ def load_tournament(file_path, key, *, allow_large=False):
         with open(file_path, 'r') as f:
             payload = json.load(f)
     except OSError:
-        return False, None, None, None, None, "Could not read tournament file"
+        raise _InvalidTournament("Could not read tournament file")
     except (ValueError, RecursionError):
-        return False, None, None, None, None, "Invalid file format"
+        raise _InvalidTournament("Invalid file format")
 
     if not isinstance(payload, dict):
-        return False, None, None, None, None, "Invalid file format"
+        raise _InvalidTournament("Invalid file format")
+    return payload
 
+
+def _find_key_entry(payload, key):
+    """Return the verification table, its salt, and the checked entry of this key."""
     ver_table = payload.get("verification_table")
     if not isinstance(ver_table, dict):
-        return False, None, None, None, None, "Invalid verification data"
+        raise _InvalidTournament("Invalid verification data")
     try:
         key_salt = read_key_salt(payload)
     except ValueError:
-        return False, None, None, None, None, "Invalid verification data"
+        raise _InvalidTournament("Invalid verification data")
 
     entry = ver_table.get(key_index(key, key_salt))
     if not isinstance(entry, dict):
-        return False, None, None, None, None, "Invalid key"
+        raise _InvalidTournament("Invalid key")
 
     role = entry.get("role")
     cid = entry.get("country_id")
     if role not in ("HOST", "PLAYER", c.TOURNAMENT_SPECTATOR_ROLE):
-        return False, None, None, None, None, "Invalid tournament role"
+        raise _InvalidTournament("Invalid tournament role")
     if role == "PLAYER" and cid is None:
-        return False, None, None, None, None, "Invalid player entry"
+        raise _InvalidTournament("Invalid player entry")
     if role == c.TOURNAMENT_SPECTATOR_ROLE and cid is not None:
-        return False, None, None, None, None, "Invalid tournament spectator entry"
+        raise _InvalidTournament("Invalid tournament spectator entry")
+    return ver_table, key_salt, entry
 
+
+def _decrypt_tournament(payload, key, role, entry, key_salt, record_limit):
+    """Return the decrypted key record, the session key, and the game data that this role can read."""
     if role == c.TOURNAMENT_SPECTATOR_ROLE:
         # The public key decrypts only the pre-scrubbed spectator projection;
         # it never receives the session key for the host's canonical snapshot.
@@ -504,37 +485,39 @@ def load_tournament(file_path, key, *, allow_large=False):
         session_key = None
         game_data = decrypt_dict(payload.get("spectator_game_data"), key, record_limit)
         if not isinstance(game_data, dict):
-            return False, None, None, None, None, "Tournament does not include spectator data"
+            raise _InvalidTournament("Tournament does not include spectator data")
     else:
         encrypted_session = entry.get("enc_session")
         if not isinstance(encrypted_session, str):
-            return False, None, None, None, None, "Invalid key payload"
+            raise _InvalidTournament("Invalid key payload")
 
         decrypted_session = decrypt_dict(encrypted_session, key, record_limit)
         if not isinstance(decrypted_session, dict) or "sk" not in decrypted_session:
-            return False, None, None, None, None, "Decryption failed (corrupt key payload)"
+            raise _InvalidTournament("Decryption failed (corrupt key payload)")
 
         session_key = decrypted_session["sk"]
         if not isinstance(session_key, str):
-            return False, None, None, None, None, "Invalid key payload"
+            raise _InvalidTournament("Invalid key payload")
 
         # Files from older releases have no salt and no MAC.
         if role == "HOST" and key_salt is not None:
             stored_mac = payload.get(HOST_MAC_FIELD)
             if not isinstance(stored_mac, str) or not hmac.compare_digest(
                     stored_mac.encode('utf-8'), host_mac(payload, key, session_key).encode('utf-8')):
-                return False, None, None, None, None, "The tournament file was changed after the host saved it"
+                raise _InvalidTournament("The tournament file was changed after the host saved it")
 
         game_data = decrypt_dict(payload.get("game_data"), session_key, record_limit)
         if not isinstance(game_data, dict):
-            return False, None, None, None, None, "Failed to decrypt game data"
+            raise _InvalidTournament("Failed to decrypt game data")
+    return decrypted_session, session_key, game_data
 
-    keys_dict = decrypted_session.get("keys_dict", {})
-    if not isinstance(keys_dict, dict):
-        return False, None, None, None, None, "Invalid key payload"
+
+def _restore_private_records(game_data, decrypted_session, role, entry, key, record_limit):
+    """Put back the records that the shared snapshot leaves out: all for the host, and a player's own."""
+    cid = entry.get("country_id")
     country_data = game_data.get("nation_data", {})
     if not isinstance(country_data, dict):
-        return False, None, None, None, None, "Invalid tournament country data"
+        raise _InvalidTournament("Invalid tournament country data")
     if role == "HOST":
         if "mod_data" in decrypted_session:
             game_data["mod_data"] = decrypted_session["mod_data"]
@@ -542,7 +525,7 @@ def load_tournament(file_path, key, *, allow_large=False):
                                        (LLM_REPLY_DIAGNOSTICS_FIELD, dict, "LLM reply diagnostics")):
             records = decrypted_session.get(field, {})
             if not isinstance(records, dict) or any(not isinstance(value, expected) for value in records.values()):
-                return False, None, None, None, None, f"Invalid tournament {label}"
+                raise _InvalidTournament(f"Invalid tournament {label}")
             for country_id, value in records.items():
                 if isinstance(country_data.get(country_id), dict):
                     country_data[country_id][field] = value
@@ -550,21 +533,24 @@ def load_tournament(file_path, key, *, allow_large=False):
         if role == "HOST":
             records = decrypted_session.get(field, {})
             if not isinstance(records, dict):
-                return False, None, None, None, None, f"Invalid tournament {label}"
+                raise _InvalidTournament(f"Invalid tournament {label}")
             for country_id, record in records.items():
                 if isinstance(country_data.get(country_id), dict):
                     country_data[country_id][field] = record
         elif role == "PLAYER" and (encrypted_field := f"enc_{field}") in entry:
             record = decrypt_dict(entry[encrypted_field], key, record_limit)
             if not isinstance(record, dict) or not isinstance(country_data.get(cid), dict):
-                return False, None, None, None, None, f"Invalid tournament {label}"
+                raise _InvalidTournament(f"Invalid tournament {label}")
             country_data[cid][field] = record
     if role == "PLAYER" and "enc_player_supply" in entry:
         summary = decrypt_dict(entry["enc_player_supply"], key, record_limit)
         if not isinstance(summary, dict):
-            return False, None, None, None, None, "Invalid tournament supply data"
+            raise _InvalidTournament("Invalid tournament supply data")
         game_data["player_supply"] = queries.normalize_supply_projection(summary)
 
+
+def _unpack_tournament(game_data):
+    """Write the map folder that the game loads. The caller removes it after the map loads."""
     # Extract raw geometry if present.  Reject a malformed archive here so the
     # player gets a useful load error instead of a later Map-constructor crash.
     raw_map_data = game_data.pop("_raw_map_data", None)
@@ -573,9 +559,9 @@ def load_tournament(file_path, key, *, allow_large=False):
         images = {}
     if not isinstance(images, dict) or any(
             name not in TOURNAMENT_IMAGE_NAMES or not isinstance(b64_str, str) for name, b64_str in images.items()):
-        return False, None, None, None, None, "Invalid tournament image data"
+        raise _InvalidTournament("Invalid tournament image data")
 
-    # Each load gets a new private folder. The caller removes it after the map loads.
+    # Each load gets a new private folder.
     os.makedirs(c.TOURNAMENT_SAVES_DIR, exist_ok=True)
     temp_dir = tempfile.mkdtemp(prefix="temp_load_", dir=c.TOURNAMENT_SAVES_DIR)
     try:
@@ -593,13 +579,39 @@ def load_tournament(file_path, key, *, allow_large=False):
 
     except (OSError, TypeError, ValueError):
         shutil.rmtree(temp_dir, ignore_errors=True)
-        return False, None, None, None, None, "Invalid tournament data"
+        raise _InvalidTournament("Invalid tournament data")
+    return temp_dir
+
+
+def load_tournament(file_path, key, *, allow_large=False):
+    """
+    Loads a tournament file, authenticates with input_key, and applies it to context.
+    Returns (Success: bool, Role: str, Country_ID: int/None, ErrorMsg: str)
+
+    A file or record over its size limit raises migrations.PayloadTooLargeError unless
+    allow_large is True. The caller asks the player, then loads again with allow_large=True.
+    """
+    if not os.path.exists(file_path):
+        return False, None, None, None, None, "File not found"
+    record_limit = None if allow_large else MAX_TOURNAMENT_RECORD_BYTES
+    try:
+        payload = _read_tournament_payload(file_path, allow_large)
+        ver_table, key_salt, entry = _find_key_entry(payload, key)
+        role = entry["role"]
+        decrypted_session, session_key, game_data = _decrypt_tournament(payload, key, role, entry, key_salt, record_limit)
+        keys_dict = decrypted_session.get("keys_dict", {})
+        if not isinstance(keys_dict, dict):
+            raise _InvalidTournament("Invalid key payload")
+        _restore_private_records(game_data, decrypted_session, role, entry, key, record_limit)
+        temp_dir = _unpack_tournament(game_data)
+    except _InvalidTournament as error:
+        return False, None, None, None, None, str(error)
 
     # The caller caches the table's player indexes for the next export. Indexes
     # in a file from an older release are SHA-256 hashes, so return none of them
     # and the next export indexes every key again.
     reusable_table = ver_table if key_salt is not None else {}
-    return True, role, cid, temp_dir, keys_dict, "Loaded successfully", session_key, reusable_table
+    return True, role, entry.get("country_id"), temp_dir, keys_dict, "Loaded successfully", session_key, reusable_table
 
 def export_move_file(context, file_path, player_key):
     """Export the submitting player's intents for the current tournament turn.
