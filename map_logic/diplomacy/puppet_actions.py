@@ -21,7 +21,7 @@ import data.constants as c
 
 from data.io import country_io
 from map_logic.territory.ownership import retire_landless_nation
-from map_logic.diplomacy import volunteers, faction_leadership, faction_records
+from map_logic.diplomacy import volunteers, faction_leadership, faction_records, guarantees, military_attaches
 
 
 TAKE_DIVISION_COMMAND = "TAKE_DIVISION_COMMAND"
@@ -249,6 +249,8 @@ def assign_puppet(map_data, nation_data, master, puppet, puppet_type=c.PUPPET_TY
 
     # Puppet and master already have free passage, so any grant or request is moot.
     sever_military_access(nation_data, master, puppet)
+    guarantees.reconcile(nation_data)
+    military_attaches.reconcile(nation_data)
     return True
 
 def pull_puppets_into_war(master, target, map_data, nation_data):

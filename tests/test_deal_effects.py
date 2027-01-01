@@ -262,6 +262,16 @@ class OtherClauseTests(unittest.TestCase):
         self.assertIn("A", self.game.world.nation_data["B"]["military_access"])
         self.assertNotIn("B", self.game.world.nation_data["A"]["military_access"])
 
+    def test_access_that_became_available_while_the_offer_travelled_is_dropped_and_reported(self):
+        agreement = deal.new(deal.KIND_TRADE, ["A"], ["B"],
+                             [{"type": deal.MILITARY_ACCESS, "grantor": "B", "grantee": "A"}])
+        self.game.set_faction("Pact", "A", "B")
+
+        dropped = deal_effects.execute(self.game, agreement)
+
+        self.assertEqual(dropped, [deal.access_already_available(deal.clauses(agreement)[0], self.game.world.nation_data)])
+        self.assertNotIn("A", self.game.world.nation_data["B"]["military_access"])
+
     def test_faction_exit_removes_the_membership(self):
         self.game.set_faction("The Pact", "B")
         self.game.world.nation_data["C"] = dict(self.game.world.nation_data["A"], name="C")

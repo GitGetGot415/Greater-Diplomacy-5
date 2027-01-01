@@ -828,7 +828,9 @@ class Deal_Screen(MapOverlayScreen):
         toggles = [("Vassalize Them", "vassalize", can_vassalize)]
         if self.is_peace:
             toggles.append(("Demilitarize Them", "demilitarize", True))
-        toggles.append(("Military Access", "military_access", True))
+        # A restored draft can hold a term that the rules refuse now, so it can still be turned off.
+        needs_access = queries.needs_military_access_request(self.player, self.target_nation, self.map_screen.world.nation_data)
+        toggles.append(("Military Access", "military_access", needs_access or self.military_access))
 
         x = self._terms_x()
         for i, (label, attr, enabled) in enumerate(toggles):

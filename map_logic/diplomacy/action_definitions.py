@@ -208,12 +208,13 @@ def _check_guarantee(context, sender, target, action_type, nation_data, sender_d
     return True, ""
 
 def _check_send_military_attache(context, sender, target, action_type, nation_data, sender_data, target_data):
+    # Local import: avoids a circular import with data.queries.
+    from data import queries
     # Local import: avoids a circular import with map_logic.diplomacy.military_attaches.
     from map_logic.diplomacy import military_attaches
-    legal, reason = military_attaches.is_eligible(sender, target, nation_data)
-    if not legal:
-        return (False, reason)
-    return True, ""
+    if not queries.fog_of_war_enabled(world_for(context).scenario_settings):
+        return False, "Without fog of war, a military attaché shows nothing new."
+    return military_attaches.can_send(sender, target, nation_data)
 
 def _check_req_military_access(context, sender, target, action_type, nation_data, sender_data, target_data):
     # Local import: avoids a circular import with data.queries.

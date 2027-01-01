@@ -10,6 +10,7 @@ from unittest.mock import patch
 from map_logic.diplomacy import guarantees
 from map_logic.diplomacy import diplomacy_processor
 from map_logic.diplomacy import faction_actions
+from map_logic.diplomacy import puppet_actions
 from map_logic.diplomacy import war_actions
 from map_logic.ai import ai_opinion
 from tests.stub_map_screen import StubMapScreen
@@ -115,6 +116,25 @@ class GuaranteeTests(unittest.TestCase):
         self.assertTrue(faction_actions.finalize_faction_join({}, data, "HOST", "JOINER"))
 
         self.assertEqual(guarantees.guaranteed_targets("GUARANTOR", data), [])
+
+    def test_a_master_and_its_puppet_cannot_guarantee_each_other(self):
+        data = {"MASTER": nation(), "PUPPET": nation(), "SIBLING": nation()}
+        for puppet in ("PUPPET", "SIBLING"):
+            puppet_actions.assign_puppet({}, data, "MASTER", puppet)
+
+        self.assertFalse(guarantees.grant("MASTER", "PUPPET", data)[0])
+        self.assertFalse(guarantees.grant("PUPPET", "MASTER", data)[0])
+        # This one still matters: it applies when the master attacks the other puppet.
+        self.assertTrue(guarantees.grant("SIBLING", "PUPPET", data)[0])
+
+    def test_becoming_a_puppet_ends_the_guarantees_with_the_master(self):
+        data = {"MASTER": nation(guarantees=["PUPPET"]), "PUPPET": nation(guarantees=["MASTER"]), "OTHER": nation(guarantees=["PUPPET"])}
+
+        puppet_actions.assign_puppet({}, data, "MASTER", "PUPPET")
+
+        self.assertEqual(guarantees.guaranteed_targets("MASTER", data), [])
+        self.assertEqual(guarantees.guaranteed_targets("PUPPET", data), [])
+        self.assertEqual(guarantees.guaranteed_targets("OTHER", data), ["PUPPET"])
 
 
 if __name__ == "__main__":

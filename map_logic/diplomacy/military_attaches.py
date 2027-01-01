@@ -10,8 +10,16 @@ REVOKE_ACTION = "REVOKE_MILITARY_ATTACHE"
 PENDING_REVOKE_KEY = "pending_military_attache_revocations"
 
 
+def shared_view(country, nation_data, hosts=()):
+    """Countries whose view ``country`` shares: its friendly countries, and those of each attaché host in ``hosts``."""
+    view = queries.get_all_friendly_nations(country, nation_data)
+    for host in hosts:
+        view.update(queries.get_all_friendly_nations(host, nation_data))
+    return view
+
+
 def is_eligible(sender, host, nation_data):
-    """Whether ``sender`` may send an attaché to the at-war ``host``."""
+    """Whether ``sender`` may have an attaché at the at-war ``host``."""
     if sender == host:
         return False, "A country cannot send a military attaché to itself."
     if sender not in nation_data or host not in nation_data:
@@ -20,6 +28,8 @@ def is_eligible(sender, host, nation_data):
         return False, "Military attachés can only be sent to countries at war."
     if queries.are_at_war(sender, host, nation_data):
         return False, "You cannot send a military attaché to an enemy."
+    if shared_view(host, nation_data) <= shared_view(sender, nation_data):
+        return False, "You already see everything that country sees."
     return True, ""
 
 
@@ -30,6 +40,25 @@ def hosts_for(sender, nation_data):
         return []
     return list(dict.fromkeys(host for host in hosts
                               if is_eligible(sender, host, nation_data)[0]))
+
+
+def can_send(sender, host, nation_data, requested=()):
+    """Whether ``sender`` may send a new attaché to ``host``.
+
+    An attaché shows the view of its host's whole side, so a second one on that
+    side adds nothing. One that is already there stays if its host joins the
+    side of another host later. ``requested`` names hosts that count as covered
+    although they have not answered yet.
+    """
+    legal, reason = is_eligible(sender, host, nation_data)
+    if not legal:
+        return False, reason
+    hosts = hosts_for(sender, nation_data)
+    if host in hosts:
+        return False, "You already have a military attaché there."
+    if shared_view(host, nation_data) <= shared_view(sender, nation_data, (*hosts, *requested)):
+        return False, "Your other military attachés already show you everything that country sees."
+    return True, ""
 
 
 def attaches_from(host, nation_data):
@@ -83,7 +112,7 @@ def conflict_reason(sender, host, nation_data):
     return reason
 
 
-def ai_can_accept(sender, host, nation_data, eligibility=is_eligible):
+def ai_can_accept(sender, host, nation_data, eligibility=can_send):
     """AI-only acceptance rule for an attaché request, or for volunteers with their own ``eligibility``."""
     legal, reason = eligibility(sender, host, nation_data)
     if legal:
@@ -93,12 +122,10 @@ def ai_can_accept(sender, host, nation_data, eligibility=is_eligible):
 
 def send(sender, host, nation_data):
     """Record an accepted attaché request, returning ``(changed, reason)``."""
-    legal, reason = is_eligible(sender, host, nation_data)
-    if not legal:
-        return False, reason
-    if not queries.add_nation_list_entry(nation_data, sender, "military_attaches", host):
-        return False, "You already have a military attaché there."
-    return True, ""
+    legal, reason = can_send(sender, host, nation_data)
+    if legal:
+        queries.add_nation_list_entry(nation_data, sender, "military_attaches", host)
+    return legal, reason
 
 
 def withdraw(sender, host, nation_data):

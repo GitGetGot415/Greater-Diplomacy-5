@@ -236,6 +236,10 @@ def prune(deal, context):
                 dropped.append(f"{subject} is already a puppet of another power.")
                 continue
 
+        if kind == deal_mod.MILITARY_ACCESS and not queries.needs_military_access_request(clause["grantee"], clause["grantor"], nation_data):
+            dropped.append(deal_mod.access_already_available(clause, nation_data))
+            continue
+
         kept.append(dict(clause))
 
     return deal_mod.with_clauses(deal, kept), dropped

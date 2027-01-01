@@ -592,6 +592,34 @@ class FactionCoreTransferTests(unittest.TestCase):
         self.assertEqual(queries.get_faction_core_transfer_target("Capturer", first_ally_core, nations), "Capturer")
         self.assertEqual(queries.get_faction_core_transfer_target("Capturer", later_ally_cores, nations), "Capturer")
 
+class ImperialFamilyTests(unittest.TestCase):
+    """TOP is the master of MID and SIDE, and MID is the master of LOW. None of them is in a faction."""
+
+    FAMILY = ("TOP", "MID", "SIDE", "LOW")
+
+    def setUp(self):
+        self.game = StubMapScreen([*self.FAMILY, "OTHER"], human_players=())
+        self.nations = self.game.world.nation_data
+        for master, puppet in (("TOP", "MID"), ("TOP", "SIDE"), ("MID", "LOW")):
+            puppet_actions.assign_puppet(self.game.world.map_data, self.nations, master, puppet)
+
+    def test_every_level_of_a_family_shares_its_view_and_passage(self):
+        self.game.world.scenario_settings["fog_of_war"] = True
+        for country in self.FAMILY:
+            self.assertEqual(queries.get_imperial_family(country, self.nations), set(self.FAMILY))
+            visible = queries.viewer_visible_provinces(self.game.world, country)
+            for other in (*self.FAMILY, "OTHER"):
+                with self.subTest(country=country, other=other):
+                    related = other in self.FAMILY
+                    self.assertEqual(self.game.home_of(other)["id"] in visible, related)
+                    self.assertEqual(queries.can_use_passage(country, other, self.nations), related)
+
+    def test_a_cycle_in_old_data_still_ends(self):
+        self.nations["TOP"]["master"] = "LOW"
+        self.nations["LOW"]["puppets"] = ["TOP"]
+        for country in self.FAMILY:
+            self.assertEqual(queries.get_imperial_family(country, self.nations), set(self.FAMILY))
+
 
 if __name__ == "__main__":
     unittest.main()

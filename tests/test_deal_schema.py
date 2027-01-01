@@ -145,6 +145,16 @@ class ValidationTests(unittest.TestCase):
         problems = deal.validate(grab, self.map_data, self.nation_data)
         self.assertTrue(any("already a puppet" in p for p in problems))
 
+    def test_access_that_the_grantee_already_has_is_not_a_term(self):
+        agreement = deal.new(deal.KIND_TRADE, ["A"], ["B"], [{"type": deal.MILITARY_ACCESS, "grantor": "B", "grantee": "A"}])
+        self.assertEqual(deal.validate(agreement, self.map_data, self.nation_data), [])
+
+        for label, change in (("grant", {"B": {"military_access": ["A"]}}), ("puppet", {"A": {"puppets": ["B"]}, "B": {"master": "A"}})):
+            with self.subTest(label=label):
+                nations = {**self.nation_data, **change}
+                self.assertEqual(deal.validate(agreement, self.map_data, nations),
+                                 [deal.access_already_available(deal.clauses(agreement)[0], nations)])
+
 
 class ReadTermsTests(unittest.TestCase):
     def test_a_deal_is_returned_unchanged(self):

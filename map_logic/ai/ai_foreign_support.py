@@ -41,26 +41,23 @@ def _turned_against_us(world, ai_name, country):
 def offer_attache(bag, ai_name, my_enemies, active_nations, world):
     """Asks one country that fights an enemy of ours to let us see what it sees.
 
-    A country whose view we already share has nothing to add. Neither has one
-    on the side of a host that an attaché is at, or on the way to. A host
-    against an enemy next door comes first, then one against the strongest enemy.
+    One request is enough for a whole side, so a host that we have asked counts
+    as covered. A host against an enemy next door comes first, then one against
+    the strongest enemy.
     """
     nation_data = world.nation_data
     if not queries.fog_of_war_enabled(world.scenario_settings) or turned_off_reason(military_attaches.ACTION, world.scenario_settings):
         return
     pending = nation_data[ai_name].get("pending_diplomacy", {})
-    observed = set(military_attaches.hosts_for(ai_name, nation_data))
-    observed.update(target for target, request in pending.items()
-                    if isinstance(request, dict) and request.get("action") == military_attaches.ACTION)
-    shared = set(queries.get_all_friendly_nations(ai_name, nation_data))
-    for host in observed:
-        shared.update(queries.get_all_friendly_nations(host, nation_data))
+    requested = [target for target, request in pending.items()
+                 if isinstance(request, dict) and request.get("action") == military_attaches.ACTION]
 
     best = None
     for enemy in sorted(set(my_enemies) & active_nations):
         value = (enemy in world.neighbors[ai_name], world.perceived_military(ai_name, enemy))
-        for host in sorted(set(queries.get_enemies(enemy, nation_data)) & active_nations - shared - {ai_name}):
-            if (best is None or value > best[0]) and _would_welcome(ai_name, host, military_attaches, nation_data):
+        for host in sorted(set(queries.get_enemies(enemy, nation_data)) & active_nations - {ai_name}):
+            if ((best is None or value > best[0]) and military_attaches.can_send(ai_name, host, nation_data, requested)[0]
+                    and _would_welcome(ai_name, host, military_attaches, nation_data)):
                 best = value, host, enemy
     if best is not None:
         _value, host, enemy = best

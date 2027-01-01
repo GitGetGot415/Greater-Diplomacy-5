@@ -1,4 +1,4 @@
-"""Military attachés share vision only while their host remains eligible."""
+"""Military attachés share vision only while their host remains eligible and shows something new."""
 
 import asyncio
 import unittest
@@ -6,7 +6,8 @@ import unittest
 
 from data import queries
 from map_logic.ai import ai_evaluation, ai_prompts
-from map_logic.diplomacy import (diplomacy_processor, military_attaches, treaty_effects, volunteers, war_actions)
+from map_logic.diplomacy import (diplomacy_processor, faction_actions, military_attaches, puppet_actions, treaty_effects, volunteers, war_actions)
+from map_logic.diplomacy.action_definitions import availability
 from tests.stub_map_screen import MapDouble, StubMapScreen
 
 
@@ -117,12 +118,86 @@ class MilitaryAttacheTests(unittest.TestCase):
             self.assertEqual(military_attaches.hosts_for("A", screen.world.nation_data), [])
             self.assertTrue(any(reason in message for message in screen.inbound("A", "B")))
 
-    def test_ai_accepts_an_attache_from_its_own_faction(self):
-        screen = StubMapScreen(["A", "B", "C"])
-        screen.set_faction("Pact", "A", "B")
-        screen.set_war("B", "C")
+    def game(self, *nations):
+        """A game with fog where each country after A is at war with the last one."""
+        screen = StubMapScreen(list(nations), human_players=("A", "B"))
+        screen.world.scenario_settings["fog_of_war"] = True
+        for host in nations[1:-1]:
+            screen.set_war(host, nations[-1])
+        return screen
 
-        self.assertTrue(military_attaches.ai_can_accept("A", "B", screen.world.nation_data)[0])
+    def shared_views(self):
+        """Yield each way that A already sees what B sees."""
+        for label in ("faction", "own puppet", "own master", "fellow puppet", "puppet of own puppet"):
+            screen = self.game("A", "B", "M", "X")
+            nations, map_data = screen.world.nation_data, screen.world.map_data
+            if label == "faction":
+                screen.set_faction("Pact", "A", "B")
+            else:
+                links = {"own puppet": [("A", "B")], "own master": [("B", "A")], "fellow puppet": [("M", "A"), ("M", "B")],
+                         "puppet of own puppet": [("A", "M"), ("M", "B")]}[label]
+                for master, puppet in links:
+                    puppet_actions.assign_puppet(map_data, nations, master, puppet)
+            with self.subTest(label=label):
+                yield screen
+
+    def test_nobody_can_send_an_attache_that_shows_nothing_new(self):
+        for screen in self.shared_views():
+            nations = screen.world.nation_data
+            self.assertTrue(queries.get_enemies("B", nations))
+            before = queries.viewer_visible_provinces(screen.world, "A")
+            self.assertLessEqual(queries.viewer_visible_provinces(screen.world, "B"), before)
+
+            self.assertFalse(availability(screen, "A", "B", military_attaches.ACTION).allowed)
+            screen.propose("A", "B", military_attaches.ACTION)
+            self.assertNotIn("B", nations["A"]["pending_diplomacy"])
+            self.assertFalse(military_attaches.ai_can_accept("A", "B", nations)[0])
+            self.assertFalse(military_attaches.send("A", "B", nations)[0])
+
+    def test_an_attache_ends_when_the_two_countries_start_to_share_their_view(self):
+        for label in ("faction", "puppet"):
+            with self.subTest(label=label):
+                screen = self.game("A", "B", "X")
+                nations, map_data = screen.world.nation_data, screen.world.map_data
+                self.assertTrue(military_attaches.send("A", "B", nations)[0])
+                if label == "faction":
+                    screen.set_faction("Pact", "B")
+                    self.assertTrue(faction_actions.finalize_faction_join(map_data, nations, "B", "A"))
+                else:
+                    self.assertTrue(puppet_actions.assign_puppet(map_data, nations, "B", "A"))
+                self.assertFalse(nations["A"].get("military_attaches"))
+
+    def test_an_accepted_request_fails_after_the_countries_join_one_faction(self):
+        screen = self.game("A", "B", "X")
+        screen.set_faction("Pact", "A", "B")
+        outcome = treaty_effects.apply_treaty_effect(screen, military_attaches.ACTION, "A", "B")
+        self.assertEqual(outcome.status, "blocked")
+        self.assertEqual(military_attaches.hosts_for("A", screen.world.nation_data), [])
+
+    def test_one_attache_covers_the_whole_side_of_its_host(self):
+        screen = self.game("A", "B", "D", "E", "X")
+        nations = screen.world.nation_data
+        screen.set_faction("Pact", "B", "D")
+        self.assertTrue(military_attaches.send("A", "B", nations)[0])
+        for host, allowed in (("B", False), ("D", False), ("E", True)):
+            with self.subTest(host=host):
+                self.assertEqual(availability(screen, "A", host, military_attaches.ACTION).allowed, allowed)
+
+    def test_two_attaches_stay_when_their_hosts_join_one_faction(self):
+        screen = self.game("A", "B", "D", "X")
+        nations = screen.world.nation_data
+        for host in ("B", "D"):
+            self.assertTrue(military_attaches.send("A", host, nations)[0])
+        screen.set_faction("Pact", "B", "D")
+        self.assertEqual(military_attaches.reconcile(nations), [])
+        self.assertEqual(military_attaches.hosts_for("A", nations), ["B", "D"])
+
+    def test_no_attache_without_fog_of_war(self):
+        screen = self.game("A", "B", "X")
+        for fog in (True, False):
+            with self.subTest(fog=fog):
+                screen.world.scenario_settings["fog_of_war"] = fog
+                self.assertEqual(availability(screen, "A", "B", military_attaches.ACTION).allowed, fog)
 
     def test_simultaneous_opposite_side_requests_are_accepted_then_both_revoked(self):
         data = {"A": nation(), "B": nation(at_war_with=["C"]),

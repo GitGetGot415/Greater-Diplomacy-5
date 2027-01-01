@@ -13,7 +13,7 @@ from map_logic.diplomacy.war_actions import (
 )
 import data.constants as c
 
-from map_logic.diplomacy import faction_records, guarantees, restrictions, war_calls
+from map_logic.diplomacy import faction_records, guarantees, military_attaches, restrictions, war_calls
 from map_logic.diplomacy.puppet_actions import (
     pull_puppets_out_of_faction,
     pull_puppets_into_faction,
@@ -152,6 +152,7 @@ def finalize_create_faction(map_data, nation_data, creator):
 
     pull_puppets_into_faction(leader, fac, map_data, nation_data)
     guarantees.reconcile(nation_data)
+    military_attaches.reconcile(nation_data)
 
 def finalize_disband_faction(nation_data, leader):
 
@@ -235,6 +236,7 @@ def finalize_faction_join(map_data, nation_data, host, joiner):
 
     pull_puppets_into_faction(joiner, fac, map_data, nation_data)
     guarantees.reconcile(nation_data)
+    military_attaches.reconcile(nation_data)
 
     return True
 

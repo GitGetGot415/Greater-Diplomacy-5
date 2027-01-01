@@ -366,6 +366,25 @@ class AssemblyTests(DealScreenTestCase):
         kinds = [cl["type"] for cl in deal_mod.clauses(screen.build_deal())]
         self.assertNotIn(deal_mod.WHITE_PEACE, kinds)
 
+    def test_access_can_only_be_asked_for_when_it_is_missing(self):
+        nations = self.map.world.nation_data
+
+        def button(screen):
+            return next(element for element in screen.elements if getattr(element, "text", None) == "Military Access")
+
+        nations[self.player]["at_war_with"], nations[self.enemy]["at_war_with"] = [], []
+        nations[self.enemy]["military_access"] = []
+        self.assertFalse(button(self.screen(deal_mod.KIND_TRADE)).disabled)
+
+        nations[self.enemy]["military_access"] = [self.player]
+        self.addCleanup(nations[self.enemy].update, military_access=[])
+        screen = self.screen(deal_mod.KIND_TRADE)
+        self.assertTrue(button(screen).disabled)
+        # A term from an older draft can still be taken out.
+        screen.toggle_clause("military_access")
+        self.assertTrue(screen.problems)
+        self.assertFalse(button(screen).disabled)
+
     def test_a_trade_does_not_make_a_faction_member_leave(self):
         queries.set_country_faction(self.map.world.nation_data, self.player, "Allies")
 

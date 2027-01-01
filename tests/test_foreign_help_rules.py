@@ -27,6 +27,7 @@ class ForeignHelpRuleTests(unittest.TestCase):
         self.game.border(self.game.home_of("A")["id"], self.game.home_of("B")["id"])
         self.nations = self.game.world.nation_data
         self.settings = self.game.world.scenario_settings
+        self.settings["fog_of_war"] = True  # An attaché needs fog, whatever the default is.
         self.home = self.game.home_of("A")
         self.home["units"] = [division()]
 

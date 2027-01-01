@@ -345,8 +345,16 @@ def validate(deal, map_data=None, nation_data=None, reach_index=None):
             subject = clause.get("subject")
             if nation_data.get(subject, {}).get("master"):
                 problems.append(f"{subject} is already a puppet.")
+        elif kind == MILITARY_ACCESS and nation_data and not queries.needs_military_access_request(clause["grantee"], clause["grantor"], nation_data):
+            problems.append(access_already_available(clause, nation_data))
 
     return problems
+
+
+def access_already_available(clause, nation_data):
+    """The sentence for a military access term that grants passage the grantee already has."""
+    grantee, grantor = (queries.get_country_display_name(clause[key], nation_data) for key in ("grantee", "grantor"))
+    return f"{grantee} can already move through the territory of {grantor}."
 
 
 def receiver_ids_by_recipient(deal):
