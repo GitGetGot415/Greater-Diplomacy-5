@@ -229,6 +229,10 @@ class RushTests(unittest.TestCase):
     def test_without_a_one_turn_unit_a_new_two_turn_unit_is_rushed(self):
         self.assertEqual(self.run_pass("Slow Strong", "Long Strong"), [("Slow Strong", 1, True)])
 
+    def test_a_new_two_turn_unit_is_not_rushed_to_a_tile_that_holds(self):
+        self.home["units"] = [fighter("Avaria", attack=1000000, health=1000000)]
+        self.assertEqual(self.run_pass("Slow Strong"), [])
+
     def test_a_new_two_turn_unit_that_would_lose_is_not_bought(self):
         self.train("Long Strong", 5)
         self.assertEqual(self.run_pass("Slow"), [("Long Strong", 5, False)])

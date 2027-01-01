@@ -468,7 +468,7 @@ def _train_for_emergency(context, ai_name, data, prov, unit_library, state, role
     order that a rush brings out next turn is rushed if that keeps the tile and
     a new one-turn unit (_panic_unit) would do no better. Otherwise the one-turn
     unit replaces the queue. When no one-turn unit can be had, a new two-turn
-    unit is rushed at once if that keeps the tile.
+    unit is rushed at once if the tile would fall without it and it keeps the tile.
     """
     queue = prov.get("unit_queue", [])
     invaders = _invaders(context, ai_name, prov)
@@ -476,13 +476,14 @@ def _train_for_emergency(context, ai_name, data, prov, unit_library, state, role
     def defense(order=None):
         return _defense_result(context, ai_name, prov, invaders, unit_library, order)
 
+    unaided = defense()[0]
     if queue:
         first_item = queue[0]
         u_type = first_item.get("unit_type", "")
         is_naval = queries.is_naval_unit(u_type, context=context) if u_type else False
         if not is_naval and first_item.get("turns_remaining", 999) <= 1:
             return  # Let the ground unit finish!
-        if defense()[0] > 0:
+        if unaided > 0:
             return
 
     # Cancelling refunds the queue, and a queue is only worth
@@ -514,6 +515,8 @@ def _train_for_emergency(context, ai_name, data, prov, unit_library, state, role
 
     rush_new = panic_name is None
     if rush_new:
+        if unaided >= 0:
+            return
         # A rush skips one turn.
         panic_name = recruit(2)
         rushed = _rushed_order(context, ai_name, prov, new_order(panic_name), roles) if panic_name else None
