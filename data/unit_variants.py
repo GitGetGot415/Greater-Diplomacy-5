@@ -11,6 +11,9 @@ from data import formulas
 #: Multipliers leave small errors in fractions.
 DECIMAL_PLACES = 10
 
+#: Unit metadata adds this to the names of the infantry families.
+FAMILY_SUFFIX = " Type"
+
 
 class Variant(NamedTuple):
     #: The unit that this one follows, level by level. Levels with the same research belong together.

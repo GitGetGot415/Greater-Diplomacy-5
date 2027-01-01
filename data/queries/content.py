@@ -15,6 +15,7 @@ from data.ai_providers import LOCAL_PROVIDERS
 from data.number_utils import to_int
 from data.io import settings_schema, starting_defaults
 from data.mod_changes import change_content
+from data.packed_libraries import read_library_file
 from data import queries
 
 
@@ -242,12 +243,10 @@ def _load_cached_json(cache_key, *, reload=False):
         previous_data = cache_obj["data"]
         file_path = json_file_path(cache_key)
         if reload:
-            with open(file_path, "r", encoding="utf-8") as f:
-                cache_obj["data"] = json.load(f)
+            cache_obj["data"] = read_library_file(cache_key, file_path)
         elif os.path.exists(file_path):
             try:
-                with open(file_path, "r", encoding="utf-8") as f:
-                    cache_obj["data"] = json.load(f)
+                cache_obj["data"] = read_library_file(cache_key, file_path)
             except (OSError, ValueError) as e:
                 print(f"[ERROR] Could not load {file_path}: {e}")
                 cache_obj["data"] = {}
@@ -274,8 +273,7 @@ def _load_cached_json(cache_key, *, reload=False):
 
 def read_shipped_json(cache_key):
     """Read the game's own copy of a library, without mods. The cache does not change."""
-    with open(queries._JSON_CACHE[cache_key]["path"], encoding="utf-8") as f:
-        data = json.load(f)
+    data = read_library_file(cache_key, queries._JSON_CACHE[cache_key]["path"])
     normalize_cached_json_names(cache_key, data)
     return data
 

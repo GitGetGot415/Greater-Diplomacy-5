@@ -38,13 +38,13 @@ import functools
 import itertools
 import math
 import string
-import json
 from typing import NamedTuple
 
 import mod_javascript
 import mod_loader
 import modding
 from data import formulas, mod_items, unit_variants
+from data.packed_libraries import read_library_file
 
 #: {JSON cache key: name of the mod file that changes it}
 CONTENT_FILES = {"unit_library": "units", "building_library": "buildings", "tech_tree": "research", "ai_responses": "text"}
@@ -386,8 +386,7 @@ def read_library(path, cache_key):
 
     The cached library can contain a loaded game's settings or omit its disabled families.
     """
-    with open(path, encoding="utf-8") as handle:
-        library = json.load(handle)
+    library = read_library_file(cache_key, path)
     change_content(cache_key, library)
     return library
 

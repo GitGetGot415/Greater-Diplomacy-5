@@ -11,6 +11,7 @@ from tests import app_harness
 import data.constants as c
 import mod_loader
 from data import formulas, mod_changes, mod_items, queries, unit_variants
+from data.packed_libraries import read_library_file
 from data.runtime_rules import RuntimeRules
 from map_logic.ai import ai_tech_eval
 
@@ -235,8 +236,7 @@ class ContentChangeTests(unittest.TestCase):
     def test_every_real_family_and_number_field_accepts_a_change(self):
         for cache_key, path in (("unit_library", c.UNIT_DATA_PATH), ("building_library", c.BUILDING_DATA_PATH),
                                 ("tech_tree", c.RESEARCH_TEMPLATE_PATH)):
-            with open(path, encoding="utf-8") as handle:
-                library = json.load(handle)
+            library = read_library_file(cache_key, path)
             changes = {}
             for name, entry in library.items():
                 family = changes.setdefault(mod_changes.content_family(cache_key, name, entry), {})

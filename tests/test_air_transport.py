@@ -11,6 +11,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from data import queries
 from data import constants as c
+from data.packed_libraries import unpack_units
 from data.multiplayer.realtime.session import MapRealtimeDriver, RealtimeError, collect_map_commands
 from map_logic.ai import ai_air_orders, ai_movement
 from map_logic.ai import ai_unit_eval
@@ -883,7 +884,7 @@ class TransportSaveSmokeTests(app_harness.AppTestCase):
     def test_real_content_matches_recipes_unlocks_and_png_assets(self):
         from data.generators.generate_data import build_unit_data_text, build_research_template_text
         names = [f"Monoplane Transport {c.ROMAN_NUMERALS[level]}" for level in range(1, 4)]
-        generated_units = json.loads(build_unit_data_text())
+        generated_units = unpack_units(json.loads(build_unit_data_text()))
         for name in names:
             with self.subTest(unit=name):
                 self.assertEqual(queries.get_unit_library()[name], generated_units[name])

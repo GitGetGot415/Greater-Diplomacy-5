@@ -13,6 +13,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pygame
 from data import migrations, queries
 import data.constants as c
+from data.packed_libraries import unpack_units
 from data.multiplayer.tournament import files as tournament_files
 from data.multiplayer.realtime.session import (
     MapRealtimeDriver,
@@ -1254,7 +1255,7 @@ class AirIntegrationTests(unittest.TestCase):
 
     def test_regeneration_preserves_air_stats_and_research_contract(self):
         from data.generators.generate_data import build_unit_data_text, build_research_template_text
-        regenerated_units = json.loads(build_unit_data_text())
+        regenerated_units = unpack_units(json.loads(build_unit_data_text()))
         regenerated_tree = json.loads(build_research_template_text())
         for name, stats in self.content_library.items():
             if stats.get("air_role"):

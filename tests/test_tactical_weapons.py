@@ -298,13 +298,10 @@ class TacticalWeaponTests(unittest.TestCase):
             self.encounter()
 
     def test_equipment_generator_assigns_weapons_from_the_stage_table(self):
-        stats = dict(health=100, attack=20, defense=0, speed=1, cost_materials=1,
-                     cost_manpower=1, cost_fuel=0, production_time=1)
-        family = recipes.EquipmentFamily("Infantry Type", ["1900"], stats, research_key="infantry_type",
-                                         research_years=[1900], stage_names=["Fixture Infantry I"])
-        with patch.dict(recipes.EQUIPMENT_STAGES, infantry_type=[(1900, "Fixture Infantry")]), patch.dict(
+        stage = (1900, "Fixture Infantry", 100, 20, 0, 1, 1, 1, 0, 1, None)
+        with patch.dict(recipes.EQUIPMENT_STAGES, infantry_type=[stage]), patch.dict(
                 recipes.EQUIPMENT_TACTICAL_WEAPONS, infantry_type=[("fixture_rifle", "fixture_mg")]):
-            _, entry = family.entries()[0]
+            _, entry = recipes.EquipmentFamily("Infantry Type", "infantry_type").entries()[0]
         self.assertEqual(entry["metadata"]["tactical_primary"], "fixture_rifle")
         self.assertEqual(entry["metadata"]["tactical_support"], "fixture_mg")
 

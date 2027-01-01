@@ -229,10 +229,10 @@ def run_variant(variant, output, tests):
         if variant == "policies":
             perturb_policies()
         elif variant != "constants":
-            data = {}
-            for attribute in attributes:
-                with open(getattr(c, attribute), encoding="utf-8") as handle:
-                    data[attribute] = json.load(handle)
+            from data.packed_libraries import read_library_file
+            # The perturbed unit file has one full record for each unit, which the game also reads.
+            data = {attribute: read_library_file("unit_library" if attribute == "UNIT_DATA_PATH" else None, getattr(c, attribute))
+                    for attribute in attributes}
             perturb(variant, *(data[attribute] for attribute in attributes), c.END_YEAR)
             for attribute in attributes:
                 path = os.path.join(directory, os.path.basename(getattr(c, attribute)))

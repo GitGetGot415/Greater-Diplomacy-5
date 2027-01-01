@@ -13,6 +13,7 @@ import colorsys
 from data import queries
 from data.io.country_io import DEFAULT_NATION_COLOR
 from data.io.json_io import load_json_or_empty
+from data.packed_libraries import unpack_countries, write_countries
 PATH = c.COUNTRIES_DATA_PATH
 
 class CountryEditor:
@@ -106,8 +107,7 @@ class CountryEditor:
         that saved used to spell out the pair, and the comment about it, each
         in their own way.
         """
-        with open(PATH, "w") as f:
-            json.dump(self.data, f, indent=c.LIBRARY_JSON_INDENT)
+        write_countries(self.data, self.defaults, PATH)
         queries.clear_json_caches()
 
     def get_default_research_dict(self):
@@ -227,7 +227,9 @@ class CountryEditor:
         self.canvas.yview_scroll(int(-1*(event.delta/120)), "units")
 
     def load_data(self):
-        return load_json_or_empty(PATH)
+        contents = load_json_or_empty(PATH)
+        self.defaults = contents.get("defaults", {"research": {}})
+        return unpack_countries(contents)
 
     def pick_color(self):
         color = colorchooser.askcolor(title="Choose Country Color")

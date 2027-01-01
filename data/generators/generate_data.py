@@ -62,55 +62,51 @@ def render_research_file(sections):
     return "\r\n".join(lines)
 
 
-def render_unit_file(sections):
-    """Align unit names and fields within each section and field layout."""
+def render_unit_file(families):
+    """Write each family's shared values, then one unit in each line. Align the statistics within each equipment stage."""
     lines = ["{"]
-    total_entries = sum(len(block) for block in sections)
-    written = 0
-    for block_index, block in enumerate(sections):
-        name_width = max((len(dump_compact(name)) + 1 for name, _ in block), default=0)
-        widths = {}
-        for _, entry in block:
-            layout = tuple(entry)
-            columns = [f'{dump_compact(key)}: {dump_compact(value)},' for key, value in entry.items()]
-            current = widths.setdefault(layout, [0] * len(columns))
-            for index, column in enumerate(columns):
-                current[index] = max(current[index], len(column))
-        previous_group = None
-        for name, entry in block:
-            metadata = entry["metadata"]
-            group = (metadata["family"],
-                     re.sub(r'\s+[IVXLCDM]+$', '', metadata["tier_label"])
-                     if metadata["tier_kind"] == "stage" else None)
-            if previous_group is not None and group != previous_group:
-                lines.append("")
-            previous_group = group
-            written += 1
-            columns = [f'{dump_compact(key)}: {dump_compact(value)},' for key, value in entry.items()]
-            padding = widths[tuple(entry)]
-            fields = " ".join(column.ljust(padding[index]) for index, column in enumerate(columns[:-1]))
-            if fields:
-                fields += " "
-            if columns:
-                fields += columns[-1][:-1]
-            comma = "," if written < total_entries else ""
-            name_column = (dump_compact(name) + ":").ljust(name_width)
-            lines.append(f'    {name_column} {{{fields}}}{comma}')
-        if block_index < len(sections) - 1:
-            lines.extend(("", ""))
+    for index, (family, record) in enumerate(families.items()):
+        if index:
+            lines.append("")
+        lines.append(f"    {dump_compact(family)}: {{")
+        fields = [f"        {dump_compact(key)}: {render_field(value)}" for key, value in record.items() if key != "units"]
+        if "units" in record:
+            fields.append('        "units": {\n' + "\n".join(render_units(record["units"])) + "\n        }")
+        lines.append(",\n".join(fields))
+        lines.append("    }" + ("," if index < len(families) - 1 else ""))
     lines.append("}")
-    return "\r\n".join(lines) + "\r\n"
+    return "\n".join(lines).replace("\n", "\r\n") + "\r\n"
+
+
+def render_field(value):
+    if not isinstance(value, list):
+        return dump_compact(value)
+    return "[\n" + ",\n".join(f"            {dump_compact(item)}" for item in value) + "\n        ]"
+
+
+def render_units(units):
+    columns = {name: [f"{dump_compact(key)}: {dump_compact(value)}" for key, value in row.items()]
+               for name, row in units.items()}
+    name_width = max(len(name) for name in units) + 3
+    widths = {}
+    for row in columns.values():
+        current = widths.setdefault(len(row), [0] * len(row))
+        current[:] = [max(width, len(column) + 1) for width, column in zip(current, row)]
+    lines = []
+    previous = None
+    for index, (name, row) in enumerate(columns.items()):
+        stage = re.sub(r'\s+[IVXLCDM]+$', '', name)
+        if previous not in (None, stage):
+            lines.append("")
+        previous = stage
+        cells = [(column + ",").ljust(width) for column, width in zip(row[:-1], widths[len(row)])] + [row[-1]]
+        comma = "," if index < len(units) - 1 else ""
+        lines.append(f'            {(dump_compact(name) + ":").ljust(name_width)} {{{" ".join(cells)}}}{comma}')
+    return lines
 
 
 def build_unit_data_text():
-    sections = [[fam.entries() for fam in block] for block in r.UNIT_SECTIONS]
-    flat_sections = []
-    for block in sections:
-        flat_block = []
-        for fam_entries in block:
-            flat_block.extend(fam_entries)
-        flat_sections.append(flat_block)
-    return render_unit_file(flat_sections)
+    return render_unit_file({family.prefix: family.record() for block in r.UNIT_SECTIONS for family in block})
 
 
 def build_building_data_text():
