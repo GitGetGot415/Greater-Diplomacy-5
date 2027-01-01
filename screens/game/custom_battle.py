@@ -319,11 +319,38 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
         self.unit_buttons = {}
         self.elements = []
         self.help_button = None
+        self._load_battle_artwork()
         if self.mode in {"setup", "preview"}:
-            title_width, title_height = fonts.get(self.title_preset).size(self.get_title())
-            self.help_button = ui_elements.make_info_button(0, 0, self.show_help)
-            self.help_button.rect.midleft = (c.SCREEN_WIDTH // 2 + title_width - title_width // 2 + layout.TITLE_HELP_GAP, self.title_y + title_height // 2)
-            self.elements.append(self.help_button)
+            self._add_help_button()
+        self._add_fixed_buttons()
+        if self.mode in {"setup", "preview"}:
+            self.roster_labels = []
+            for side in (0, 1):
+                self._prepare_roster(side)
+        if self.mode == "setup":
+            for side, top in enumerate(layout.PANEL_TOPS):
+                self._add_roster_buttons(side, top)
+            self._add_setup_buttons()
+        elif self.mode == "preview":
+            self._add_preview_buttons()
+        elif self.mode == "battle":
+            self._add_touch_weapon_buttons()
+        elif self.campaign is not None:
+            self.elements.append(Button("centered", 370, (220, 50), "green", "Continue",
+                                        self.continue_campaign))
+        else:
+            self.elements.extend((
+                Button("centered", 370, (220, 50), "green", "Run Again", self.preview_battle,
+                       sound_kind=None),
+                Button("centered", 440, (220, 50), "blue", "Edit Armies", self.return_to_setup)))
+
+    def _add_help_button(self):
+        title_width, title_height = fonts.get(self.title_preset).size(self.get_title())
+        self.help_button = ui_elements.make_info_button(0, 0, self.show_help)
+        self.help_button.rect.midleft = (c.SCREEN_WIDTH // 2 + title_width - title_width // 2 + layout.TITLE_HELP_GAP, self.title_y + title_height // 2)
+        self.elements.append(self.help_button)
+
+    def _load_battle_artwork(self):
         self.battle_artwork = {}
         for name in dict.fromkeys(unit["type"] for roster in self.rosters for unit in roster):
             family = rules.original_family(name, self.library)
@@ -333,6 +360,9 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
             self.battle_artwork[name] = artwork
             if artwork is not None:
                 sprites.load_battle_art(artwork)
+
+    def _add_fixed_buttons(self):
+        """Exit, and the Settings, Music, and Pause buttons of the top right corner."""
         if self.mode == "setup" or (self.mode in {"battle", "result"} and self.campaign is None):
             self.elements.append(Button(20, 20, "small", "red", "Exit", self.leave,
                                         sound_kind="back"))
@@ -349,98 +379,96 @@ class CustomBattleScreen(TouchControls, BattleCamera, RosterCards, BattleRender,
                                        self.toggle_pause)
             self.pause_button.apply_state(enabled=self.mode == "battle", color="yellow")
             self.elements.append(self.pause_button)
-        if self.mode in {"setup", "preview"}:
-            self.roster_labels = []
-            for side, top in enumerate(layout.PANEL_TOPS):
-                roster = self.rosters[side]
-                name = "Friendly Units" if side == 0 else "Enemy Units"
-                self.roster_labels.append(fonts.get("heading2").render(
-                    f"{name} ({len(roster)})", True, layout.TEAM_COLORS[side]))
-                for index, unit in enumerate(roster):
-                    self._cache_card(side, unit)
-                    if self.mode == "setup":
-                        self.unit_buttons[side, index] = Button(
-                            0, 0, (layout.CARD_EDIT_SIZE, layout.CARD_EDIT_SIZE), "grey", "",
-                            lambda side=side, unit=unit: self.edit_unit(side, unit),
-                            image=self.gear_icon, show_text=False,
-                            sound_kind="open_settings")
-                column_count = self.columns[side][-1] + 1 if roster else 0
-                limit = min(0, layout.ROSTER_WIDTH - column_count * (layout.CARD_SIZE[0] + layout.CARD_GAP) + layout.CARD_GAP)
-                self._roster_scroll(side).limit = limit
-                offset = max(limit, min(0, self._roster_scroll(side).value))
-                self._roster_scroll(side).value = offset
-                if self.mode == "preview":
-                    continue
-                x = layout.PANEL_X + layout.PANEL_WIDTH - layout.BUTTON_WIDTH - layout.ROSTER_INSET
-                clear = Button(x, top + layout.CLEAR_ALL_OFFSET_Y, (layout.BUTTON_WIDTH, layout.CLEAR_ALL_HEIGHT), "red", "Clear All", lambda side=side: self.clear_army(side), font_size=18)
-                clear.apply_state(enabled=bool(roster), color="red")
-                add = Button(x, top + 70, (layout.BUTTON_WIDTH, 42), "blue" if side == 0 else "red",
-                             "Add Friendly" if side == 0 else "Add Enemy",
-                             lambda side=side: self.open_picker(side), font_size=20)
-                add.apply_state(enabled=self._roster_has_space(side),
-                                color="blue" if side == 0 else "red")
-                duplicate = Button(x - layout.BUTTON_WIDTH - layout.CARD_GAP, top + layout.CLEAR_ALL_OFFSET_Y, (layout.BUTTON_WIDTH, layout.CLEAR_ALL_HEIGHT), "grey", "Duplicate", lambda side=side: self.duplicate_unit(side), font_size=18)
-                duplicate.apply_state(enabled=self.selected[side] is not None and self._roster_has_space(side), color="blue" if side == 0 else "red")
-                remove = Button(x, top + 128, (layout.BUTTON_WIDTH, 42), "grey", "Remove",
-                                lambda side=side: self.remove_unit(side), font_size=20)
-                remove.apply_state(enabled=self.selected[side] is not None, color="red")
-                self.elements.extend((clear, add, remove, duplicate))
-                if side == 0:
-                    controlling = self.controlled_index is not None and self.controlled_index == self.selected[0]
-                    control = Button(x, top + 178, (layout.BUTTON_WIDTH, 32), "yellow",
-                                     "Release Control" if controlling else "Control",
-                                     self.toggle_control, font_size=18)
-                    control.apply_state(enabled=self.selected[0] is not None,
-                                        color="yellow" if controlling else "green")
-                    self.elements.append(control)
-            if self.mode == "preview":
-                start = Button(*layout.PREVIEW_START_POSITION, layout.PREVIEW_START_SIZE,
-                               "green", "Start", self.start_battle)
-                retreat = Button(start.rect.right + layout.PREVIEW_RETREAT_GAP, start.rect.y,
-                                 layout.PREVIEW_RETREAT_SIZE, "red", "Retreat", self.retreat,
-                                 sound_kind="back")
-                self.elements.extend((start, retreat))
-                return
-            self._refresh_forecast()
-            simulate = Button(*layout.SIMULATE_BUTTON_POSITION, layout.SIMULATE_BUTTON_SIZE, "green", "Simulate",
-                              self.preview_battle, font_size=18, sound_kind=None)
-            simulate.apply_state(enabled=all(self.rosters), color="green")
-            self.elements.append(simulate)
-            self.generate_button = Button(
-                *layout.GENERATION_BUTTON_POSITION, layout.GENERATION_BUTTON_SIZE, "purple", "Random",
-                self.generate_armies, font_size=20)
-            self.generate_button.apply_state(enabled=bool(self.random_candidates), color="purple")
-            self.year_slider = Slider(
-                *layout.GENERATION_SLIDER_POSITION, layout.GENERATION_SLIDER_WIDTH,
-                f"Year: {self.generation_year}", self.generation_year - c.START_YEAR,
-                self.update_generation_year, visual_max=c.END_YEAR - c.START_YEAR,
-                allowed_max=c.END_YEAR - c.START_YEAR)
-            self.elements.extend((self.generate_button, self.year_slider))
-            self.elements.append(Button(*layout.TERRAIN_BUTTON_POSITION, layout.TERRAIN_BUTTON_SIZE, "grey",
-                                        battle_terrain.TERRAIN_NAMES[self.terrain], self.choose_terrain,
-                                        font_size=20))
-        elif self.mode == "battle":
-            self.touch_weapon_buttons = []
-            if self.touch_mode and self.simulation.controlled is not None and self.simulation.controlled.alive and self.simulation.controlled.weapon(1) is not None:
-                width, height = layout.TOUCH_WEAPON_SIZE
-                left = c.SCREEN_WIDTH - layout.TOUCH_PAD_MARGIN - (width * 3 + layout.TOUCH_WEAPON_GAP * 2)
-                top = self._touch_pad_rect("aim").top - height - layout.TOUCH_WEAPON_GAP
-                for index, mode in enumerate(layout.TOUCH_WEAPON_MODES):
-                    button = Button(left + index * (width + layout.TOUCH_WEAPON_GAP), top, layout.TOUCH_WEAPON_SIZE,
-                                    "yellow" if mode == self.touch_weapon_mode else "grey", mode,
-                                    lambda mode=mode: self._select_touch_weapon(mode), font_size=16)
-                    button.apply_state(enabled=self._driving(),
-                                       color="yellow" if mode == self.touch_weapon_mode else "grey")
-                    self.touch_weapon_buttons.append(button)
-                    self.elements.append(button)
-        elif self.campaign is not None:
-            self.elements.append(Button("centered", 370, (220, 50), "green", "Continue",
-                                        self.continue_campaign))
-        else:
-            self.elements.extend((
-                Button("centered", 370, (220, 50), "green", "Run Again", self.preview_battle,
-                       sound_kind=None),
-                Button("centered", 440, (220, 50), "blue", "Edit Armies", self.return_to_setup)))
+
+    def _prepare_roster(self, side):
+        """Draw the cards of one side and limit how far its roster scrolls."""
+        roster = self.rosters[side]
+        name = "Friendly Units" if side == 0 else "Enemy Units"
+        self.roster_labels.append(fonts.get("heading2").render(
+            f"{name} ({len(roster)})", True, layout.TEAM_COLORS[side]))
+        for index, unit in enumerate(roster):
+            self._cache_card(side, unit)
+            if self.mode == "setup":
+                self.unit_buttons[side, index] = Button(
+                    0, 0, (layout.CARD_EDIT_SIZE, layout.CARD_EDIT_SIZE), "grey", "",
+                    lambda unit=unit: self.edit_unit(side, unit),
+                    image=self.gear_icon, show_text=False,
+                    sound_kind="open_settings")
+        column_count = self.columns[side][-1] + 1 if roster else 0
+        limit = min(0, layout.ROSTER_WIDTH - column_count * (layout.CARD_SIZE[0] + layout.CARD_GAP) + layout.CARD_GAP)
+        self._roster_scroll(side).limit = limit
+        offset = max(limit, min(0, self._roster_scroll(side).value))
+        self._roster_scroll(side).value = offset
+
+    def _add_roster_buttons(self, side, top):
+        """Add the buttons that edit one side's army."""
+        roster = self.rosters[side]
+        color = "blue" if side == 0 else "red"
+        x = layout.PANEL_X + layout.PANEL_WIDTH - layout.BUTTON_WIDTH - layout.ROSTER_INSET
+        clear = Button(x, top + layout.CLEAR_ALL_OFFSET_Y, (layout.BUTTON_WIDTH, layout.CLEAR_ALL_HEIGHT), "red", "Clear All", lambda: self.clear_army(side), font_size=18)
+        clear.apply_state(enabled=bool(roster), color="red")
+        add = Button(x, top + 70, (layout.BUTTON_WIDTH, 42), color,
+                     "Add Friendly" if side == 0 else "Add Enemy",
+                     lambda: self.open_picker(side), font_size=20)
+        add.apply_state(enabled=self._roster_has_space(side),
+                        color=color)
+        duplicate = Button(x - layout.BUTTON_WIDTH - layout.CARD_GAP, top + layout.CLEAR_ALL_OFFSET_Y, (layout.BUTTON_WIDTH, layout.CLEAR_ALL_HEIGHT), "grey", "Duplicate", lambda: self.duplicate_unit(side), font_size=18)
+        duplicate.apply_state(enabled=self.selected[side] is not None and self._roster_has_space(side), color=color)
+        remove = Button(x, top + 128, (layout.BUTTON_WIDTH, 42), "grey", "Remove",
+                        lambda: self.remove_unit(side), font_size=20)
+        remove.apply_state(enabled=self.selected[side] is not None, color="red")
+        self.elements.extend((clear, add, remove, duplicate))
+        if side == 0:
+            controlling = self.controlled_index is not None and self.controlled_index == self.selected[0]
+            control = Button(x, top + 178, (layout.BUTTON_WIDTH, 32), "yellow",
+                             "Release Control" if controlling else "Control",
+                             self.toggle_control, font_size=18)
+            control.apply_state(enabled=self.selected[0] is not None,
+                                color="yellow" if controlling else "green")
+            self.elements.append(control)
+
+    def _add_preview_buttons(self):
+        start = Button(*layout.PREVIEW_START_POSITION, layout.PREVIEW_START_SIZE,
+                       "green", "Start", self.start_battle)
+        retreat = Button(start.rect.right + layout.PREVIEW_RETREAT_GAP, start.rect.y,
+                         layout.PREVIEW_RETREAT_SIZE, "red", "Retreat", self.retreat,
+                         sound_kind="back")
+        self.elements.extend((start, retreat))
+
+    def _add_setup_buttons(self):
+        self._refresh_forecast()
+        simulate = Button(*layout.SIMULATE_BUTTON_POSITION, layout.SIMULATE_BUTTON_SIZE, "green", "Simulate",
+                          self.preview_battle, font_size=18, sound_kind=None)
+        simulate.apply_state(enabled=all(self.rosters), color="green")
+        self.elements.append(simulate)
+        self.generate_button = Button(
+            *layout.GENERATION_BUTTON_POSITION, layout.GENERATION_BUTTON_SIZE, "purple", "Random",
+            self.generate_armies, font_size=20)
+        self.generate_button.apply_state(enabled=bool(self.random_candidates), color="purple")
+        self.year_slider = Slider(
+            *layout.GENERATION_SLIDER_POSITION, layout.GENERATION_SLIDER_WIDTH,
+            f"Year: {self.generation_year}", self.generation_year - c.START_YEAR,
+            self.update_generation_year, visual_max=c.END_YEAR - c.START_YEAR,
+            allowed_max=c.END_YEAR - c.START_YEAR)
+        self.elements.extend((self.generate_button, self.year_slider))
+        self.elements.append(Button(*layout.TERRAIN_BUTTON_POSITION, layout.TERRAIN_BUTTON_SIZE, "grey",
+                                    battle_terrain.TERRAIN_NAMES[self.terrain], self.choose_terrain,
+                                    font_size=20))
+
+    def _add_touch_weapon_buttons(self):
+        self.touch_weapon_buttons = []
+        if self.touch_mode and self.simulation.controlled is not None and self.simulation.controlled.alive and self.simulation.controlled.weapon(1) is not None:
+            width, height = layout.TOUCH_WEAPON_SIZE
+            left = c.SCREEN_WIDTH - layout.TOUCH_PAD_MARGIN - (width * 3 + layout.TOUCH_WEAPON_GAP * 2)
+            top = self._touch_pad_rect("aim").top - height - layout.TOUCH_WEAPON_GAP
+            for index, mode in enumerate(layout.TOUCH_WEAPON_MODES):
+                button = Button(left + index * (width + layout.TOUCH_WEAPON_GAP), top, layout.TOUCH_WEAPON_SIZE,
+                                "yellow" if mode == self.touch_weapon_mode else "grey", mode,
+                                lambda mode=mode: self._select_touch_weapon(mode), font_size=16)
+                button.apply_state(enabled=self._driving(),
+                                   color="yellow" if mode == self.touch_weapon_mode else "grey")
+                self.touch_weapon_buttons.append(button)
+                self.elements.append(button)
 
     def _refresh_forecast(self):
         """Forecast how the armies would fare in the normal game, only when their types, order, or health change."""
