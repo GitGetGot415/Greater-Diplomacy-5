@@ -130,7 +130,7 @@ class FortTests(unittest.TestCase):
     def test_ai_never_queues_fortifications(self):
         screen = map_double(map_data={"1": {}})
         prov = screen.world.map_data["1"]
-        prov.update({"owner": "A", "cores": ["A"], "buildings": [],
+        prov.update({"id": 1, "owner": "A", "cores": ["A"], "buildings": [],
                      "building_queue": []})
         data = {"materials": 100000, "manpower": 100000, "fuel": 100000, "research": {}}
         # Worth building on output alone, so only the rule keeps it off the queue.
