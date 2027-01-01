@@ -35,7 +35,6 @@ from map_logic.diplomacy.diplomacy_events import log_global_event
 from map_logic.diplomacy.diplomacy_messages import send_message
 
 from data import queries
-from map_logic.diplomacy import war_score
 from map_logic.ai import ai_opinion, ai_prompts, ai_world
 from map_logic.diplomacy.faction_actions import finalize_faction_leave
 
@@ -80,7 +79,7 @@ def _members_with_something_to_lose(context, deal, signatory):
         return bound
 
     theirs = set(deal_mod.opponents_of(deal, signatory))
-    prewar = war_score.prewar_index(nation_data)
+    prewar = deal_mod.prewar_index(nation_data)
     kept = deal_mod.tile_transfers(deal, world_state.map_data, nation_data)
 
     for prov in world_state.map_data.values():
@@ -89,7 +88,7 @@ def _members_with_something_to_lose(context, deal, signatory):
             continue
         if kept.get(str(prov["id"])) == holder or kept.get(prov["id"]) == holder:
             continue
-        if war_score.original_owner(prov, prewar) in theirs:
+        if deal_mod.original_owner(prov, prewar) in theirs:
             bound.append(holder)
 
     return bound

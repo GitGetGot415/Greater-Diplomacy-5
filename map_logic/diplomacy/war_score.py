@@ -41,19 +41,6 @@ WAR_SCORE_W_OCCUPATION = 0.65   # how much of their homeland you are standing on
 WAR_SCORE_W_STRENGTH = 0.35     # armies and economies, both blocs summed
 
 
-# ==========================================
-# WHOSE LAND IS IT REALLY
-# ==========================================
-
-#: Both of these live in deal.py, because valuation needs them as much as this
-#: module does and deal.py is the one of the two that can be imported from the
-#: other without a cycle. Re-exported under their original names: the deal screen
-#: and the tests reach for war_score.prewar_index, and where a pre-war owner is
-#: looked up is a detail of who is winning, not of who calls it.
-prewar_index = deal_mod.prewar_index
-original_owner = deal_mod.original_owner
-
-
 def _map_and_countries(context):
     """War scores read only map_data and nation_data, which a game context and an AIWorld snapshot both hold."""
     return context if isinstance(context, ai_world.AIWorld) else world_for(context)

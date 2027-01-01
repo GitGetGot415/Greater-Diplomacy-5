@@ -14,7 +14,7 @@ import unittest
 
 
 from data import queries
-from map_logic.diplomacy import faction_records, war_score
+from map_logic.diplomacy import deal, faction_records, war_score
 from tests.stub_map_screen import StubMapScreen
 
 
@@ -22,22 +22,22 @@ class OriginalOwnerTests(unittest.TestCase):
     def test_the_prewar_snapshot_wins_over_cores(self):
         prewar = {"7": "B"}
         prov = {"id": 7, "owner": "A", "cores": ["A"]}
-        self.assertEqual(war_score.original_owner(prov, prewar), "B")
+        self.assertEqual(deal.original_owner(prov, prewar), "B")
 
     def test_cores_answer_when_there_is_no_snapshot(self):
         prov = {"id": 7, "owner": "A", "cores": ["B"]}
-        self.assertEqual(war_score.original_owner(prov, {}), "B")
+        self.assertEqual(deal.original_owner(prov, {}), "B")
 
     def test_a_province_with_neither_is_owned_by_whoever_holds_it(self):
         prov = {"id": 7, "owner": "A", "cores": []}
-        self.assertEqual(war_score.original_owner(prov, {}), "A")
+        self.assertEqual(deal.original_owner(prov, {}), "A")
 
     def test_the_index_merges_every_factions_snapshot(self):
         nation_data = {"FACTION_WAR_MAPS": {"Entente": {"1": "A"}, "Alliance": {"2": "G"}}}
-        self.assertEqual(war_score.prewar_index(nation_data), {"1": "A", "2": "G"})
+        self.assertEqual(deal.prewar_index(nation_data), {"1": "A", "2": "G"})
 
     def test_a_map_with_no_faction_wars_has_an_empty_index(self):
-        self.assertEqual(war_score.prewar_index({}), {})
+        self.assertEqual(deal.prewar_index({}), {})
 
 
 class OccupationTests(unittest.TestCase):
