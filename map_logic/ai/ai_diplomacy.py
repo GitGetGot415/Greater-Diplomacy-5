@@ -407,8 +407,33 @@ def _victors_terms(context, ai_name, enemy, leverage):
     return _peace_deal(context, ai_name, enemy, clauses)
 
 
+def _puppet_terms(context, ai_name, enemy):
+    """Terms that end the war with `enemy` as this nation's puppet, or None when it wants something else.
+
+    All land that our side holds goes back to `enemy`, because a country that is
+    asked for its independence gives up no land on top of it. So we ask only for
+    a country that is nearly beaten and whose land we mostly do not claim, and
+    only when nobody but the two of us loses anything that an army took.
+    """
+    world_state = world_for(context)
+    data = world_state.nation_data
+    if data[ai_name].get("master") or data[enemy].get("master") or peace_scope.departing_member(ai_name, enemy, data) == ai_name:
+        return None
+    terms = _peace_deal(context, ai_name, enemy, [deal_mod.puppet_clause(ai_name, enemy)])
+    mine, theirs = terms["sides"]["a"], terms["sides"]["b"]
+    if (peace_scope.war_age(terms, ai_name, enemy, data) < ai_tuning.MIN_TURNS_FOR_CEASEFIRE
+            or deal_mod.occupied_fraction(terms, enemy, world_state.map_data, data, whole_side=False) < ai_tuning.AI_PUPPET_MIN_OCCUPATION
+            or any(owner != enemy or holder != ai_name for owner, holder in _held_provinces(context, mine, theirs))):
+        return None
+    homelands = deal_mod.homelands(world_state.map_data, data).provinces.get(enemy, {})
+    homeland = [province for provinces in homelands.values() for province in provinces]
+    claims = set(data[ai_name].get("claims", []))
+    claimed = sum(province["id"] in claims or ai_name in province.get("cores", []) for province in homeland)
+    return terms if claimed <= ai_tuning.AI_PUPPET_MAX_CLAIMED_SHARE * len(homeland) else None
+
+
 def _peace_deal(context, ai_name, enemy, clauses):
-    """These tile clauses as a peace between the two blocs, membership cost included."""
+    """These clauses as a peace between the two blocs, membership cost included."""
     world_state = world_for(context)
     mine, theirs = peace_scope.deal_sides(ai_name, enemy, world_state.nation_data)
     agreement = deal_mod.new(deal_mod.KIND_PEACE, mine, theirs, clauses)
@@ -563,7 +588,7 @@ def _offer_peace_when_losing(bag, context, ai_name, my_enemies, active_nations, 
 
 
 def _offer_terms_when_winning(bag, context, ai_name, my_enemies, active_nations, world):
-    """Offer to secure occupied territory when the AI is ahead."""
+    """Ask a nearly beaten enemy to become a puppet, or offer to secure occupied territory, when the AI is ahead."""
     world_state = world_for(context)
     data = world_state.nation_data
     for enemy in my_enemies:
@@ -573,6 +598,13 @@ def _offer_terms_when_winning(bag, context, ai_name, my_enemies, active_nations,
         leverage = war_score.for_treaty(context, ai_name, scope, world, viewer=ai_name)["mine"]
         if leverage <= 0.5 or ai_opinion.peace_appetite(
                 world, ai_name, enemy, world_state.scenario_settings, agreement=scope) >= ai_tuning.AI_PEACE_OFFER_THRESHOLD:
+            continue
+        puppet_terms = _puppet_terms(context, ai_name, enemy)
+        # Not weighed by _offer_is_viable: that compares terms with the land a longer
+        # war would win, and a winner never stops a small war by that measure.
+        if puppet_terms is not None and ai_candidates.not_on_cooldown(data, ai_name, enemy, "PEACE_TREATY"):
+            bag.add(ai_candidates.make("PEACE_TREATY", enemy, ai_tuning.AI_PEACE_OFFER_THRESHOLD,
+                                       "they are nearly beaten, and a puppet is worth more to us than their ruins", parameters=puppet_terms))
             continue
         _add_peace_offer(bag, context, ai_name, enemy, _victors_terms(context, ai_name, enemy, leverage),
                          ai_tuning.AI_PEACE_OFFER_THRESHOLD, "these terms secure our gains", world)

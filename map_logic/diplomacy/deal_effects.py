@@ -328,12 +328,17 @@ def execute(context, deal, escrowed=None):
         release_escrow(nation_data, leftover, payer_name)
 
     # --- 3. Everything else the clauses say ---
+    # A puppet cannot leave a faction, so a subject that also leaves one does that first.
+    leavers = {clause.get("nation") for clause in deal_mod.clauses(deal) if clause.get("type") == deal_mod.FACTION_EXIT}
+    subjects_that_leave = []
     for clause in deal_mod.clauses(deal):
         kind = clause.get("type")
 
         if kind == deal_mod.VASSALIZE:
-            assign_puppet(world_state.map_data, nation_data,
-                          clause["master"], clause["subject"])
+            if ends_war and clause["subject"] in leavers:
+                subjects_that_leave.append(clause)
+            else:
+                assign_puppet(world_state.map_data, nation_data, clause["master"], clause["subject"])
 
         elif kind == deal_mod.DEMILITARIZE:
             restrictions = nation_data.setdefault(clause["nation"], {}).setdefault("restrictions", {})
@@ -366,6 +371,8 @@ def execute(context, deal, escrowed=None):
             if clause["type"] == deal_mod.FACTION_EXIT and queries.get_country_faction(clause["nation"], nation_data):
                 finalize_faction_leave(nation_data, clause["nation"],
                                        rejoin_block_turns=queries.world_truce_turns(nation_data))
+        for clause in subjects_that_leave:
+            assign_puppet(world_state.map_data, nation_data, clause["master"], clause["subject"])
 
     return dropped
 

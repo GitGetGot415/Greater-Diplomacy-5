@@ -386,6 +386,10 @@ AI_PEACE_OFFER_THRESHOLD = 0.62
 
 AI_SEPARATE_PEACE_OCCUPATION = 0.25
 AI_PEACE_CONCESSION_LEVERAGE = 0.40
+# A winner asks a country to become its puppet when it holds at least this share of its homeland.
+AI_PUPPET_MIN_OCCUPATION = 0.6
+# It keeps fighting for the land instead when it claims more than this share of that homeland.
+AI_PUPPET_MAX_CLAIMED_SHARE = 1 / 3
 AI_PEACE_ALLIED_RELIEF_TURNS = 2
 MIN_TURNS_FOR_CEASEFIRE = 6 # Turns that must occur before the ai allows ceasefires
 

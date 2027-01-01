@@ -220,9 +220,13 @@ def assign_puppet(map_data, nation_data, master, puppet, puppet_type=c.PUPPET_TY
         m_data.setdefault("puppets", []).append(puppet)
     reconcile_division_command(map_data, nation_data)
 
-    # Transfer leadership if puppet was a leader
-    if queries.is_faction_leader(puppet, nation_data):
-        fac = queries.get_country_faction(puppet, nation_data)
+    # Transfer leadership if puppet was a leader. A master with a faction of its own stays there instead.
+    fac = queries.get_country_faction(puppet, nation_data)
+    if queries.is_faction_leader(puppet, nation_data) and queries.get_country_faction(master, nation_data) not in ("", None, fac):
+        # Local import: avoids a circular import with map_logic.diplomacy.faction_actions.
+        from map_logic.diplomacy.faction_actions import leave_faction
+        leave_faction(nation_data, puppet)
+    elif queries.is_faction_leader(puppet, nation_data):
         queries.set_faction_leadership(nation_data, puppet, False)
         if fac:
             queries.set_country_faction(nation_data, master, fac)

@@ -215,6 +215,32 @@ class OtherClauseTests(unittest.TestCase):
         self.assertEqual(self.game.world.nation_data["B"]["master"], "A")
         self.assertIn("B", self.game.world.nation_data["A"]["puppets"])
 
+    def test_a_new_puppet_leaves_the_enemy_faction(self):
+        for master_faction in ("", "Ours"):
+            with self.subTest(master_faction=master_faction):
+                game = StubMapScreen(["A", "B", "C", "D"])
+                nations = game.world.nation_data
+                game.set_faction("Theirs", "C", "B")
+                if master_faction:
+                    game.set_faction(master_faction, "A", "D")
+                game.set_war("A", "B")
+                deal_effects.execute(game, deal.new(deal.KIND_PEACE, ["A"], ["B"], [
+                    deal.puppet_clause("A", "B"), {"type": deal.FACTION_EXIT, "nation": "B"}]))
+                self.assertEqual(nations["B"]["master"], "A")
+                self.assertEqual(queries.get_country_faction("B", nations), master_faction)
+
+    def test_a_master_that_leads_a_faction_does_not_desert_it_for_the_puppets(self):
+        game = StubMapScreen(["A", "B", "C", "D"])
+        nations = game.world.nation_data
+        game.set_faction("Ours", "A", "D")
+        game.set_faction("Theirs", "B", "C")
+        for enemy in ("B", "C"):
+            game.set_war("A", enemy)
+        deal_effects.execute(game, deal.new(deal.KIND_PEACE, ["A", "D"], ["B", "C"], [deal.puppet_clause("A", "B")]))
+        self.assertEqual({nation: queries.get_country_faction(nation, nations) for nation in "ABCD"},
+                         {"A": "Ours", "B": "Ours", "C": "Theirs", "D": "Ours"})
+        self.assertEqual(queries.get_faction_leader("Ours", nations), "A")
+
     def test_demilitarization_is_recorded_in_turns(self):
         agreement = deal.new(deal.KIND_PEACE, ["A"], ["B"],
                              [{"type": deal.DEMILITARIZE, "nation": "B", "turns": 10}])

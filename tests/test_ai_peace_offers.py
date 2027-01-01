@@ -125,6 +125,10 @@ class ConcessionTests(Overrun, unittest.TestCase):
 class OwnJudgementTests(Overrun, unittest.TestCase):
     """Each AI reads its own verdict only, never the other side's."""
 
+    def claim_the_land(self):
+        """FOE wants the land itself, so it does not ask for a puppet instead."""
+        self.game.world.nation_data["FOE"]["claims"] = [prov["id"] for prov in self.taken]
+
     def test_a_loser_sends_the_terms_it_would_sign(self):
         with self.judge(lambda nation, terms: True):
             offers = self.losing_offers()
@@ -141,6 +145,7 @@ class OwnJudgementTests(Overrun, unittest.TestCase):
             self.assertEqual(self.losing_offers(appetite=ai_tuning.AI_PEACE_OFFER_THRESHOLD - 0.01), [])
 
     def test_a_winner_offers_to_keep_what_it_holds(self):
+        self.claim_the_land()
         with self.judge(lambda nation, terms: True):
             offers = self.winning_offers()
         self.assertEqual(len(offers), 1)
@@ -148,6 +153,7 @@ class OwnJudgementTests(Overrun, unittest.TestCase):
         self.assertEqual(set(self.asked), {"FOE"})
 
     def test_a_winner_that_would_rather_fight_on_offers_nothing(self):
+        self.claim_the_land()
         with self.judge(lambda nation, terms: False):
             self.assertEqual(self.winning_offers(), [])
 
@@ -181,6 +187,74 @@ class OwnJudgementTests(Overrun, unittest.TestCase):
     def test_a_winner_with_little_leverage_offers_nothing(self):
         with self.judge(lambda nation, terms: True):
             self.assertEqual(self.winning_offers(leverage=0.4), [])
+
+
+class PuppetDemandTests(Overrun, unittest.TestCase):
+    """FOE holds most of AV's land and would not sign any other peace."""
+
+    def setUp(self):
+        super().setUp()
+        self.data = self.game.world.nation_data
+
+    def demands(self):
+        with self.judge(lambda nation, terms: False):
+            return [candidate.payload["parameters"] for candidate in self.winning_offers()]
+
+    def test_a_nearly_beaten_country_is_asked_to_become_a_puppet(self):
+        terms, = self.demands()
+        self.assertTrue(deal.vassalizes(terms, "AV"))
+        deal_effects.execute(self.game, terms)
+        self.assertEqual(self.data["AV"]["master"], "FOE")
+        self.assertFalse(self.data["FOE"]["at_war_with"])
+        self.assertEqual({prov["owner"] for prov in self.taken}, {"AV"}, "a puppet keeps its land")
+
+    def test_no_demand_while_it_holds_too_little(self):
+        with patch.object(ai_tuning, "AI_PUPPET_MIN_OCCUPATION", 1.01):
+            self.assertEqual(self.demands(), [])
+
+    def test_no_demand_for_land_that_it_mostly_claims(self):
+        self.data["FOE"]["claims"] = [prov["id"] for prov in self.taken]
+        self.assertEqual(self.demands(), [])
+
+    def test_no_demand_from_or_to_a_puppet(self):
+        for nation in ("AV", "FOE"):
+            with self.subTest(puppet=nation), patch.dict(self.data[nation], {"master": "Other"}):
+                self.assertIsNone(ai_diplomacy._puppet_terms(self.game, "FOE", "AV"))
+
+    def test_no_demand_in_a_young_war(self):
+        self.data["FOE"]["war_durations"]["AV"] = ai_tuning.MIN_TURNS_FOR_CEASEFIRE - 1
+        self.assertEqual(self.demands(), [])
+
+    def test_no_demand_after_a_refusal(self):
+        self.data["FOE"]["diplo_cooldowns"] = {"AV": {"PEACE_TREATY": 3}}
+        self.assertEqual(self.demands(), [])
+
+
+class PuppetDemandAllyTests(unittest.TestCase):
+    """A leads a faction with D. Both are at war with B."""
+
+    def setUp(self):
+        self.game = StubMapScreen(["A", "B", "C", "D"], human_players=[])
+        self.data = self.game.world.nation_data
+        self.taken = [self.game.add_province("B", cores=["B"]) for _ in range(6)]
+        for nation in ("A", "B", "C", "D"):
+            war_actions.save_own_pre_war_map(self.game.world.map_data, self.data, nation)
+        self.game.set_faction("Ours", "A", "D")
+        for ally in ("A", "D"):
+            self.game.set_war(ally, "B")
+            self.data[ally]["war_durations"] = {"B": ai_tuning.MIN_TURNS_FOR_CEASEFIRE}
+        for prov in self.taken:
+            prov["owner"] = "A"
+
+    def test_conquests_of_an_ally_are_not_given_back(self):
+        self.assertIsNotNone(ai_diplomacy._puppet_terms(self.game, "A", "B"))
+        self.taken[0]["owner"] = "D"
+        self.assertIsNone(ai_diplomacy._puppet_terms(self.game, "A", "B"))
+
+    def test_a_member_does_not_leave_its_faction_for_a_puppet(self):
+        for prov in self.taken:
+            prov["owner"] = "D"
+        self.assertIsNone(ai_diplomacy._puppet_terms(self.game, "D", "B"))
 
 
 class DeliveredOfferTests(Overrun, unittest.TestCase):
