@@ -9,7 +9,7 @@ released_content.py Generated released names and historical equipment meanings.
 settings.py       Older settings names and mouse-button controls.
 units.py          Older unit identifiers, categories, and unit metadata.
 research.py       Saved research levels, prerequisites, and the active technology tree.
-repairs.py        Load repairs against the active libraries, and faction roster repair.
+repairs.py        Load repairs against the active libraries, and repairs of puppet links and faction rosters.
 tournament.py     Tournament move projections and encrypted-file payloads.
 
 Keep imports from other games in their separate translation modules.
@@ -64,6 +64,7 @@ from data.migrations.repairs import (
     clamp_building_queue,
     clamp_unit_level,
     repair_faction_rosters,
+    repair_puppet_links,
 )
 from data.migrations.tournament import (
     PayloadTooLargeError,

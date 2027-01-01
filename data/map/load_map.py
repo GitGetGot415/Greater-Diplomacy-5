@@ -579,6 +579,7 @@ def _repair_factions(context, save_meta):
     # --- REPAIR FACTION ROSTERS ---
     # Runs before the pre-war maps below, which are built off the rosters.
     diplomacy_lifecycle.normalize_diplomacy_channels(world_state.nation_data)
+    migrations.repair_puppet_links(world_state.nation_data)
     factions_disabled = (
         queries.get_scenario_flag("disable_factions", c.DEFAULT_DISABLE_FACTIONS, world_state.scenario_settings)
         or queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, world_state.scenario_settings))

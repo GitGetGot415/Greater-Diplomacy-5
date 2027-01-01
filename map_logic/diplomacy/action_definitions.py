@@ -116,6 +116,8 @@ def _check_war_declaration(context, sender, target, action_type, nation_data, se
         return (False, 'a puppet may only declare war on its master')
     if target_master and target_type == c.PUPPET_TYPE_INTEGRATED:
         return (False, 'integrated puppets cannot be declared on')
+    if queries.are_distant_family(sender, target, nation_data):
+        return (False, 'the target is under one of your puppets')
     subject_war = sender_master == target and sender_type == c.PUPPET_TYPE_AUTONOMOUS or (target_master == sender and target_type == c.PUPPET_TYPE_AUTONOMOUS)
     if queries.are_in_same_faction(sender, target, nation_data) and (not subject_war):
         return (False, 'the countries are in the same faction')

@@ -121,7 +121,7 @@ SPECTATOR_ACTIONS = {
         lambda ms, src, living: sorted(
             n for n, d in ms.world.nation_data.items()
             if d.get("is_playable") and n != src and n in living
-            and n not in _enemies_of(ms, src)),
+            and n not in _enemies_of(ms, src) and not queries.are_distant_family(src, n, ms.world.nation_data)),
         lambda ms, src, tgt: war_actions.finalize_war(ms.world.map_data, ms.world.nation_data, src, tgt),
         "Forced War: {src} vs {tgt}"),
     "PEACE": SpectatorAction(

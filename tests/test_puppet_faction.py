@@ -17,9 +17,12 @@ import unittest
 
 import data.constants as c
 from data import migrations, queries
-from map_logic.diplomacy import faction_actions, faction_records, puppet_actions, treaty_effects, war_actions
+from data.map import load_map
+from map_logic.diplomacy import faction_actions, faction_records, guarantees, puppet_actions, treaty_effects, war_actions
+from map_logic.diplomacy.action_definitions import availability
 from map_logic.territory import ownership as own
 from map_logic.system32 import combat_processor, movement_processor
+from screens.game.spectator_controls import SPECTATOR_ACTIONS
 from tests.stub_map_screen import MapDouble, StubMapScreen, fill_state_defaults
 from data.session_state import LOCAL_PLAY, MAP_EDITOR
 
@@ -619,6 +622,132 @@ class ImperialFamilyTests(unittest.TestCase):
         self.nations["LOW"]["puppets"] = ["TOP"]
         for country in self.FAMILY:
             self.assertEqual(queries.get_imperial_family(country, self.nations), set(self.FAMILY))
+
+    def declare(self, attacker, target):
+        war_actions.finalize_war(self.game.world.map_data, self.nations, attacker, target)
+
+    def assert_wars(self, expected):
+        """Check the enemies of every country in `expected`, and that each war is on both lists."""
+        self.assertEqual({country: set(queries.get_enemies(country, self.nations)) for country in expected}, expected)
+        for country in (*self.FAMILY, "OTHER"):
+            for enemy in queries.get_enemies(country, self.nations):
+                self.assertNotEqual(country, enemy)
+                self.assertTrue(queries.are_at_war(enemy, country, self.nations))
+
+    def test_an_attack_on_any_level_brings_in_the_whole_family(self):
+        for in_faction in (False, True):
+            for target in self.FAMILY:
+                with self.subTest(target=target, in_faction=in_faction):
+                    self.setUp()
+                    if in_faction:
+                        self.game.set_faction("Pact", "TOP", "MID", "SIDE", "LOW")
+                    self.declare("OTHER", target)
+                    self.assert_wars({"OTHER": set(self.FAMILY), **{country: {"OTHER"} for country in self.FAMILY}})
+
+    def test_a_master_in_the_attackers_faction_stays_out(self):
+        self.game.set_faction("Pact", "TOP", "OTHER")
+        self.declare("OTHER", "LOW")
+        self.assert_wars({"OTHER": {"MID", "LOW"}, "TOP": set(), "SIDE": set()})
+
+    def test_a_rebel_leaves_with_its_own_puppets(self):
+        self.declare("MID", "TOP")
+        self.assertEqual((self.nations["MID"]["master"], self.nations["LOW"]["master"]), ("", "MID"))
+        self.assert_wars({"TOP": {"MID", "LOW"}, "SIDE": {"MID"}, "MID": {"TOP", "SIDE"}, "LOW": {"TOP"}})
+
+    def test_the_lowest_puppet_rebels_against_the_whole_family(self):
+        self.declare("LOW", "MID")
+        self.assertEqual((self.nations["LOW"]["master"], self.nations["MID"]["master"]), ("", "TOP"))
+        self.assert_wars({"LOW": {"TOP", "MID", "SIDE"}, "TOP": {"LOW"}, "MID": {"LOW"}, "SIDE": {"LOW"}})
+
+    def test_only_a_master_and_its_own_puppet_can_start_a_war_inside_a_family(self):
+        linked = {frozenset(pair) for pair in (("TOP", "MID"), ("TOP", "SIDE"), ("MID", "LOW"))}
+        for attacker in self.FAMILY:
+            forced = SPECTATOR_ACTIONS["WAR"].candidates(self.game, attacker, {*self.FAMILY, "OTHER"})
+            self.assertIn("OTHER", forced)
+            for target in self.FAMILY:
+                if attacker == target:
+                    continue
+                with self.subTest(attacker=attacker, target=target):
+                    self.assertEqual(target in forced, frozenset((attacker, target)) in linked)
+                    if target not in forced:
+                        self.assertFalse(availability(self.game, attacker, target, "WAR_DECLARATION").allowed)
+        self.assertTrue(availability(self.game, "TOP", "MID", "WAR_DECLARATION").allowed)
+
+    def test_guarantees_inside_a_family(self):
+        for first, second in (("TOP", "LOW"), ("LOW", "TOP"), ("TOP", "MID"), ("LOW", "MID")):
+            self.assertFalse(guarantees.is_eligible(first, second, self.nations)[0])
+        # LOW cannot fight TOP while it is still a puppet of TOP's puppet.
+        self.assertTrue(guarantees.grant("LOW", "SIDE", self.nations)[0])
+        self.assertTrue(guarantees.grant("MID", "SIDE", self.nations)[0])
+        self.assertEqual(guarantees.defensive_guarantors("SIDE", "TOP", self.nations), ["MID"])
+        self.assertEqual(set(guarantees.defensive_guarantors("SIDE", "OTHER", self.nations)), {"LOW", "MID"})
+
+
+class DefeatedPuppetTests(unittest.TestCase):
+    """A puppet outside a faction keeps its link when it loses its last province."""
+
+    def setUp(self):
+        self.game = StubMapScreen(["MASTER", "PUPPET", "ENEMY"], human_players=())
+        self.nations, self.map_data = self.game.world.nation_data, self.game.world.map_data
+        puppet_actions.assign_puppet(self.map_data, self.nations, "MASTER", "PUPPET")
+        self.home = self.game.home_of("PUPPET")
+        war_actions.finalize_war(self.map_data, self.nations, "ENEMY", "MASTER")
+
+    def test_a_puppet_that_gets_its_land_back_is_a_puppet_again(self):
+        own.conquer_province(self.game, self.home, "ENEMY")
+        movement_processor.process_dead_nations(self.game)
+        self.assertEqual(queries.get_enemies("ENEMY", self.nations), ["MASTER"])
+
+        war_actions.finalize_neutral(self.nations, "ENEMY", "MASTER")
+        own.conquer_province(self.game, self.home, "PUPPET")
+
+        self.assertEqual(self.nations["PUPPET"]["master"], "MASTER")
+        self.assertEqual(self.nations["MASTER"]["puppets"], ["PUPPET"])
+        war_actions.finalize_war(self.map_data, self.nations, "ENEMY", "MASTER")
+        self.assertTrue(queries.are_at_war("ENEMY", "PUPPET", self.nations))
+
+    def test_its_master_can_restore_it_as_another_type(self):
+        own.conquer_province(self.game, self.home, "MASTER")
+        self.home["cores"] = ["PUPPET"]
+        plan = puppet_actions.plan_puppet_release(self.map_data, self.nations, "MASTER", "PUPPET", c.PUPPET_TYPE_INTEGRATED, True)
+        self.assertEqual((plan.action, plan.country), (puppet_actions.RELEASE_RESTORE, "PUPPET"))
+
+        puppet_actions.apply_puppet_release(self.map_data, self.nations, "MASTER", "PUPPET", self.game, c.PUPPET_TYPE_INTEGRATED, plan)
+
+        self.assertEqual(self.home["owner"], "PUPPET")
+        self.assertEqual(self.nations["PUPPET"]["puppet_type"], c.PUPPET_TYPE_INTEGRATED)
+        self.assertEqual(self.nations["MASTER"]["puppets"], ["PUPPET"])
+
+
+class PuppetLinkRepairTests(unittest.TestCase):
+    """The load-time pass, for saves that already hold a broken link."""
+
+    def test_the_master_lists_its_puppet_again(self):
+        data = {"Master": nation(), "Puppet": nation(master="Master", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)}
+        for _load in range(2):
+            migrations.repair_puppet_links(data)
+            self.assertEqual(data["Master"]["puppets"], ["Puppet"])
+            self.assertEqual(data["Puppet"]["master"], "Master")
+
+    def test_a_link_that_cannot_exist_is_removed(self):
+        for label, data in (("missing master", {"Puppet": nation(master="Gone", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)}),
+                            ("own master", {"Puppet": nation(master="Puppet", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)}),
+                            ("cycle", {"Puppet": nation(master="Low", puppet_type=c.PUPPET_TYPE_AUTONOMOUS, puppets=["Low"]),
+                                       "Low": nation(master="Puppet")})):
+            with self.subTest(label=label):
+                migrations.repair_puppet_links(data)
+                self.assertEqual((data["Puppet"]["master"], data["Puppet"]["puppet_type"]), ("", ""))
+
+    def test_a_country_is_not_at_war_with_itself(self):
+        data = {"A": nation(at_war_with=["A", "B"]), "B": nation(at_war_with=["A"])}
+        migrations.repair_puppet_links(data)
+        self.assertEqual((data["A"]["at_war_with"], data["B"]["at_war_with"]), (["B"], ["A"]))
+
+    def test_every_load_repairs_the_links(self):
+        game = StubMapScreen(["Master", "Puppet"], human_players=())
+        game.world.nation_data["Puppet"]["master"] = "Master"
+        load_map._repair_factions(game, None)
+        self.assertEqual(game.world.nation_data["Master"]["puppets"], ["Puppet"])
 
 
 if __name__ == "__main__":

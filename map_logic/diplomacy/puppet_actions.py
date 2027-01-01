@@ -179,9 +179,9 @@ def _inherit_master_truces(nation_data, master, puppet):
 
 
 def pull_master_into_war(puppet, target, map_data, nation_data):
-    master = nation_data.get(puppet, {}).get("master", "")
-    if master and master != target:
-        if queries.are_in_same_faction(master, target, nation_data):
+    """Bring in every master above a puppet with all of its puppets, up to one that is on the target's side."""
+    for master in queries.iter_masters(puppet, nation_data):
+        if master == target or queries.are_in_same_faction(master, target, nation_data):
             return
 
         link_war(nation_data, master, target)
@@ -255,7 +255,7 @@ def assign_puppet(map_data, nation_data, master, puppet, puppet_type=c.PUPPET_TY
 
 def pull_puppets_into_war(master, target, map_data, nation_data):
     def _add_war(p):
-        if queries.are_in_same_faction(p, target, nation_data):
+        if p == target or queries.are_in_same_faction(p, target, nation_data):
             return
         link_war(nation_data, p, target)
     apply_to_puppets_recursively(master, nation_data, _add_war)
@@ -539,9 +539,10 @@ def plan_puppet_release(map_data, nation_data, master, core_nation, release_type
     source = nation_data.get(core_nation, {})
     active = bool(queries.get_country_faction(core_nation, nation_data)) or any(
         province.get("owner") == core_nation for province in map_data.values())
+    # A defeated puppet keeps its link to its master, but its own release restores it.
     subjects = [subject for subject in nation_data[master].get("puppets", [])
                 if nation_data.get(subject, {}).get("master") == master and queries.is_playable(subject, nation_data)
-                and (subject == core_nation or nation_data[subject].get("release_source") == core_nation)]
+                and (active if subject == core_nation else nation_data[subject].get("release_source") == core_nation)]
     matching = tuple(subject for subject in subjects if nation_data[subject].get("puppet_type") == release_type)
     plan = PuppetReleasePlan(None, None, provinces, matching_subjects=matching)
     if matching:

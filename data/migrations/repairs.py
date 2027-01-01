@@ -69,6 +69,39 @@ def clamp_unit_level(name, unit_library):
     return levels[min(levels, key=lambda candidate: (abs(candidate - level), candidate))]
 
 
+def repair_puppet_links(nation_data):
+    """Restores the master's side of every puppet link, and removes wars of a country with itself.
+
+    The game now prevents both states, but older saves can hold them. A puppet
+    that lost its land kept naming a master that no longer listed it, and a war
+    inside an imperial family could put a country on its own war list. The
+    puppet's record decides. A link that cannot exist is removed instead.
+    """
+    # Local import: avoids a circular import with map_logic.diplomacy.puppet_actions.
+    from map_logic.diplomacy.puppet_actions import would_create_puppet_cycle
+
+    for name, data in list(nation_data.items()):
+        if not isinstance(data, dict):
+            continue
+        if name in data.get("at_war_with", ()):
+            data["at_war_with"] = [enemy for enemy in data["at_war_with"] if enemy != name]
+            log_global_event(nation_data, f"{name} is no longer at war with itself.")
+
+        master = data.get("master")
+        if not master:
+            continue
+        master_data = nation_data.get(master)
+        known = isinstance(master_data, dict)
+        if known and name in master_data.get("puppets", ()):
+            continue
+        if known and not would_create_puppet_cycle(master, name, nation_data):
+            master_data.setdefault("puppets", []).append(name)
+            log_global_event(nation_data, f"{name} is counted among the puppets of {master} again.")
+        else:
+            data["master"] = data["puppet_type"] = ""
+            log_global_event(nation_data, f"{name} is no longer a puppet: {master} cannot be its master.")
+
+
 def repair_faction_rosters(nation_data, map_data):
     """Drops from every faction roster the members who should never have been on it.
 

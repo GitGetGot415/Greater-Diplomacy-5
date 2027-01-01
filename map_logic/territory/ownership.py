@@ -240,11 +240,8 @@ def retire_landless_nation(context, nation, *, force=False):
             treaty_effects.close_peace_choice(world_state.nation_data, nation, opponent)
             treaty_effects.close_peace_choice(world_state.nation_data, opponent, nation)
 
-        master = data.get("master", "")
-        if master and master in world_state.nation_data:
-            if nation in world_state.nation_data[master].get("puppets", []):
-                world_state.nation_data[master]["puppets"].remove(nation)
-
+        # The link to its master stays on both sides, so a puppet that gets its
+        # land back is a puppet again. Annexation ends the link itself.
         for n_id, n_data in list(world_state.nation_data.items()):
             if not isinstance(n_data, dict) or n_id == nation:
                 continue

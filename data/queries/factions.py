@@ -43,16 +43,28 @@ def diplomacy_snapshot(freeze_access=True):
         _DIPLO_LOCAL.store = None
 
 
+def iter_masters(nation, nation_data):
+    """Visit every master above a country once, from its own master up, even if old data contains a cycle."""
+    visited = {nation}
+    while (nation := nation_data.get(nation, {}).get("master")) and nation not in visited:
+        visited.add(nation)
+        yield nation
+
+
 def get_imperial_family(nation, nation_data):
     """Return the nation, every master above it, and every puppet at any level below the highest master."""
-    family = {nation}
-    top_dog = nation
-    # Old data can contain a cycle, so stop at a master that is already in the family.
-    while (master := nation_data.get(top_dog, {}).get("master")) and master not in family:
-        family.add(master)
-        top_dog = master
-    family.update(iter_puppet_descendants(top_dog, nation_data))
-    return family
+    line = [nation, *iter_masters(nation, nation_data)]
+    return {*line, *iter_puppet_descendants(line[-1], nation_data)}
+
+
+def are_distant_family(nation, other, nation_data):
+    """Whether two countries share an imperial family but are not direct master and puppet.
+
+    Only a war between a master and its own puppet ends a puppet link. Any other
+    war inside a family would leave its members linked and at war.
+    """
+    return (nation != other and other in get_imperial_family(nation, nation_data)
+            and nation_data.get(nation, {}).get("master") != other and nation_data.get(other, {}).get("master") != nation)
 
 
 def iter_puppet_descendants(master, nation_data):

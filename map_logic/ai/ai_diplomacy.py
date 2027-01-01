@@ -808,6 +808,7 @@ def _declare_war_for_cores_and_claims(bag, context, ai_name, my_enemies, my_mast
         t_type = world_state.nation_data.get(target, {}).get("puppet_type", "")
         if t_master and t_type == c.PUPPET_TYPE_INTEGRATED:
             continue
+        if queries.are_distant_family(ai_name, target, world_state.nation_data): continue
 
         # Avoid arbitrary attacks on masters
         if my_master and my_type == c.PUPPET_TYPE_AUTONOMOUS and target != my_master:
@@ -1197,6 +1198,7 @@ def _fabricate_claims_on_weaker_neighbors(context, ai_name, data, my_master, my_
         n_master = world_state.nation_data.get(neighbor, {}).get("master", "")
         if my_master and my_master == neighbor: continue
         if n_master and n_master == ai_name: continue
+        if queries.are_distant_family(ai_name, neighbor, world_state.nation_data): continue
 
         # Check if we already have claims on them or an active wargoal
         has_wg = queries.has_wargoal(ai_name, neighbor, world_state.nation_data, world_state.map_data)

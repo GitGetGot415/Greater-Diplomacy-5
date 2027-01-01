@@ -19,7 +19,7 @@ def is_eligible(guarantor, target, nation_data):
         return False, "A country cannot guarantee itself."
     if guarantor not in nation_data or target not in nation_data:
         return False, "That country no longer exists."
-    if nation_data[target].get("master") == guarantor or nation_data[guarantor].get("master") == target:
+    if guarantor in queries.iter_masters(target, nation_data) or target in queries.iter_masters(guarantor, nation_data):
         return False, "A master and its puppet already defend each other."
 
     if queries.get_country_faction(target, nation_data):
@@ -91,5 +91,5 @@ def reconcile(nation_data):
 def defensive_guarantors(defender, attacker, nation_data):
     """Countries that must join ``defender`` against ``attacker``."""
     return [guarantor for guarantor in guarantors_of(defender, nation_data)
-            if guarantor != attacker
+            if guarantor != attacker and not queries.are_distant_family(guarantor, attacker, nation_data)
             and not queries.are_at_war(guarantor, attacker, nation_data)]
