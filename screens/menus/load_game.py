@@ -155,14 +155,14 @@ class Load_Game(ContentBrowserScreen):
                 self.go_to("MAP")
 
         def check_mods():
-            if missing:
-                dialogs.ask_yes_no("Missing Mods", f"This game used mods that are not on now: {missing}.\n\n"
-                                   "The game keeps the data of these mods. Load it without them?",
+            if different_mods:
+                dialogs.ask_yes_no("Different Mods", f"The mods that are on now are not the same as in this save.\n\n{different_mods}\n\n"
+                                   "The save keeps the data of mods that are not on. Load it with the mods that are on now?",
                                    load, yes_label="Load", no_label="Cancel")
             else:
                 load()
 
-        newer_version, missing = load_warnings(os.path.join(self.managed_dir, folder_name))
+        newer_version, different_mods = load_warnings(os.path.join(self.managed_dir, folder_name))
         map_launch.ask_about_newer_version(newer_version, "Save", check_mods)
 
     def read_directory(self, directory):

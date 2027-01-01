@@ -124,9 +124,10 @@ def restore_scenario_metadata(context, save_meta, scenario_path=None):
 
 
 def load_warnings(load_path):
-    """(newer game version, missing mods) of a save or scenario, as text for the player. Each is None when there is nothing to tell.
+    """(newer game version, different mods) of a save or scenario, as text for the player. Each is None when there is nothing to tell.
 
-    One from a newer game, or with mods that are not on now, can still load.
+    One from a newer game, or with other mods than the ones that are on now, can still load.
+    Only games list their mods, so the second text has no meaning for a scenario or a base map.
     """
     try:
         save_meta = _read_save_metadata(load_path)
@@ -136,17 +137,21 @@ def load_warnings(load_path):
     if not isinstance(save_meta, dict):
         return None, None
     version = migrations.version_number(save_meta.get("version"))
-    return f"v{version}" if version > migrations.CURRENT_VERSION else None, _missing_mods(save_meta)
+    return f"v{version}" if version > migrations.CURRENT_VERSION else None, _different_mods(save_meta)
 
 
-def _missing_mods(save_meta):
-    active = {mod["id"] for mod in mod_loader.gameplay_mods()} | mod_loader.renamed_mods().keys()
+def _different_mods(save_meta):
+    """How the mods that change the game now differ from the mods of a save, or None. A save without a list had none."""
+    active, renamed = {mod["id"]: mod for mod in mod_loader.gameplay_mods()}, mod_loader.renamed_mods()
     try:
-        missing = [mod for mod in save_meta.get("mods", []) if mod["id"] not in active]
+        saved = {renamed.get(mod["id"], mod["id"]): mod for mod in save_meta.get("mods", [])}
     except (KeyError, TypeError):
         # A damaged list names no mods.
         return None
-    return mod_loader.mod_names(missing) if missing else None
+    groups = (("Not on now", [mod for mod_id, mod in saved.items() if mod_id not in active]),
+              ("New", [mod for mod_id, mod in active.items() if mod_id not in saved]),
+              ("Changed", [mod for mod_id, mod in active.items() if mod_id in saved and saved[mod_id].get("hash", mod["hash"]) != mod["hash"]]))
+    return " ".join(f"{label}: {mod_loader.mod_names(mods)}." for label, mods in groups if mods) or None
 
 
 def _saved_player_view(save_meta):

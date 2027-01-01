@@ -149,7 +149,7 @@ class Select_Base_Map(ScenarioLibraryScreen):
             self.selected_save_path = path
             self.go_to("MAP")
 
-        newer_version, _missing = load_warnings(path)
+        newer_version, _different_mods = load_warnings(path)
         map_launch.ask_about_newer_version(newer_version, "Map", load)
 
     def handle_back_key(self):

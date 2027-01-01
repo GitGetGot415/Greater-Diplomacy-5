@@ -27,6 +27,8 @@ MODS_HELP = (
     "A mod with Python code can change any part of the game. "
     "A mod with JavaScript code can change only the rules of the game and the results of some calculations. "
     "The game gives it no access to your files or the network.\n\n"
+    "Scenario settings have priority over the data of a mod. If Unit / Building Stats and a mod change the same value, "
+    "that game uses the value from Unit / Building Stats. A mod with code can still change the result.\n\n"
     "Restart the game after you change a mod with code."
 )
 

@@ -88,7 +88,7 @@ class New_Game(ScenarioLibraryScreen):
 
     def start_scenario(self, scenario_name, directory):
         path = os.path.join(directory, scenario_name)
-        newer_version, _missing = load_map.load_warnings(path)
+        newer_version, _different_mods = load_map.load_warnings(path)
         map_launch.ask_about_newer_version(newer_version, "Scenario", lambda: self.open_scenario(path))
 
     def open_scenario(self, path):

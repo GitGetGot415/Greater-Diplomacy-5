@@ -121,5 +121,5 @@ class Multiplayer_New(MenuListScreen):
 
             dialogs.ask_string("Host Key", "Enter a Master Key for this tournament:", on_key)
 
-        newer_version, _missing = load_warnings(path)
+        newer_version, _different_mods = load_warnings(path)
         map_launch.ask_about_newer_version(newer_version, "Scenario", ask_tour_name)

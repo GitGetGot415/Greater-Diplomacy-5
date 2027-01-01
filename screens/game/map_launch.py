@@ -150,10 +150,10 @@ def _open_tournament_map_steps(app, screen, *, incremental=True):
     elif role == c.TOURNAMENT_SPECTATOR_ROLE:
         tournament_files.strip_sensitive_data_for_viewer(game_map, c.TOURNAMENT_SPECTATOR)
 
-    newer_version, missing = load_map.load_warnings(temp_dir)
+    newer_version, different_mods = load_map.load_warnings(temp_dir)
     warnings = [f"The tournament was made with {newer_version}. This game is {c.GAME_VERSION}."] if newer_version else []
-    if missing:
-        warnings.append(f"The tournament uses mods that are not on: {missing}.")
+    if different_mods:
+        warnings.append(f"The tournament has different mods. {different_mods}")
     if warnings:
         game_map.show_feedback(" ".join(warnings) + (" The host must approve your moves." if role == "PLAYER" else ""))
     shutil.rmtree(temp_dir, ignore_errors=True)

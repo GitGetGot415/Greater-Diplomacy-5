@@ -149,10 +149,28 @@ class MissingModTests(ModEventCase):
             _newer_version, message = load_map.load_warnings(folder)
             self.assertIn("Gone Mod", message)
             self.assertNotIn(MOD, message)
-            for damaged in ([], "text", [5], [{}]):
+            for damaged in ("text", [5], [{}]):
                 self.save(folder, damaged)
                 self.assertEqual(load_map.load_warnings(folder), (None, None))
         self.assertEqual(load_map.load_warnings("missing folder"), (None, None))
+
+    def test_a_save_names_the_mods_that_are_new_or_changed(self):
+        with tempfile.TemporaryDirectory() as folder:
+            self.save(folder, [])
+            self.assertEqual(load_map.load_warnings(folder), (None, None))
+            self.use(units={"Infantry": {"attack": 1}})
+            self.assertEqual(load_map.load_warnings(folder), (None, f"New: {MOD}."))
+            saved = mod_loader.gameplay_mods()
+            self.save(folder, saved)
+            self.assertEqual(load_map.load_warnings(folder), (None, None))
+            self.use(units={"Infantry": {"attack": 2}})
+            self.assertEqual(load_map.load_warnings(folder), (None, f"Changed: {MOD}."))
+            self.save(folder, [{"id": "Gone Mod"}])
+            self.assertEqual(load_map.load_warnings(folder), (None, f"Not on now: Gone Mod. New: {MOD}."))
+            # A save from before mods has no list.
+            with open(os.path.join(folder, "meta.json"), "w", encoding="utf-8") as f:
+                json.dump({}, f)
+            self.assertEqual(load_map.load_warnings(folder), (None, f"New: {MOD}."))
 
     def test_only_a_save_from_a_newer_game_names_its_version(self):
         newer = f"v{migrations.CURRENT_VERSION + 1}"
@@ -175,7 +193,7 @@ class MissingModTests(ModEventCase):
 
     def test_the_player_can_load_the_save_or_stop(self):
         screen = Load_Game()
-        mods, newer = "Missing Mods", "Newer Save"
+        mods, newer = "Different Mods", "Newer Save"
         for warnings, answers in (((None, None), []), ((None, "Gone Mod"), [(mods, True)]), ((None, "Gone Mod"), [(mods, False)]),
                                   (("v999", None), [(newer, True)]), (("v999", None), [(newer, False)]),
                                   (("v999", "Gone Mod"), [(newer, True), (mods, True)]),

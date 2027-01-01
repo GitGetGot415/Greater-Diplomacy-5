@@ -558,7 +558,7 @@ class Realtime_Scenario_Select(MenuListScreen, _RealtimeScreen):
         self.add_menu_list(self.entries, self.select)
 
     def select(self, path):
-        newer_version, _missing = load_warnings(path)
+        newer_version, _different_mods = load_warnings(path)
         map_launch.ask_about_newer_version(newer_version, "Scenario", lambda: self.use_scenario(path))
 
     def use_scenario(self, path):
