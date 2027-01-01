@@ -157,10 +157,20 @@ class VolunteerChoiceTests(VolunteerCase):
         self.threaten()
         self.assertEqual(self.offers(), {})
 
-    def test_volunteers_leave_a_host_that_became_a_rival(self):
+    def test_volunteers_leave_a_host_after_relations_turn_bad(self):
         self.deploy()
         self.feel("A", "B", -200)
         self.assertEqual(self.offers(), {"B": volunteers.RECALL_ACTION})
+
+    def test_volunteers_leave_a_host_that_claims_their_land(self):
+        self.deploy()
+        self.nations["B"]["claims"] = [self.home["id"]]
+        self.assertEqual(self.offers(), {"B": volunteers.RECALL_ACTION})
+
+    def test_volunteers_stay_with_a_host_that_holds_land_we_want(self):
+        self.deploy()
+        self.nations["A"]["claims"] = [self.game.home_of("B")["id"]]
+        self.assertEqual(self.offers(), {})
 
 
 class VolunteerUnitTests(VolunteerCase):

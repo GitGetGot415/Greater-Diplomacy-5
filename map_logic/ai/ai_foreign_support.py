@@ -65,8 +65,17 @@ def is_rival(world, nation, other):
                     and world.perceived_power_ratio(nation, other)[1] < 1.0))
 
 
+def _turned_against_us(world, ai_name, host):
+    """Whether a host lost our help: it claims our land, or relations with it are bad.
+
+    This is narrower than is_rival. A host that we help often takes land that
+    we want from our common enemy, and that is no reason to leave its war.
+    """
+    return bool(world.claim_pressure[(ai_name, host)] or world.relation(ai_name, host) <= ai_tuning.AI_THREAT_BAD_RELATION)
+
+
 def manage_volunteers(bag, context, ai_name, active_nations, world):
-    """Recalls volunteers from a host that became a rival, and offers some to one country at war.
+    """Recalls volunteers from a host that turned against us, and offers some to one country at war.
 
     Volunteers bring their donor nothing directly, so the reason to send them
     is an enemy of the host that is the donor's rival too.
@@ -82,7 +91,7 @@ def manage_volunteers(bag, context, ai_name, active_nations, world):
         return
 
     for host, mission in sorted(missions.items()):
-        if mission.get("state") in (volunteers.OUTBOUND, volunteers.DEPLOYED) and is_rival(world, ai_name, host):
+        if mission.get("state") in (volunteers.OUTBOUND, volunteers.DEPLOYED) and _turned_against_us(world, ai_name, host):
             bag.add(ai_candidates.make(volunteers.RECALL_ACTION, host, ai_tuning.AI_SCORE_RECALL_VOLUNTEERS,
                                        "we no longer wish to help them"))
     if any(border.threatened() for border in world.quiet_borders(ai_name)):

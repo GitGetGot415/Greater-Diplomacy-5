@@ -361,7 +361,7 @@ AI_SCORE_TRADE = 0.40                   # useful, rarely urgent
 AI_SCORE_CLAIM_LEADERSHIP = 0.70        # six turns in the making; do not sit on it
 AI_SCORE_MILITARY_ATTACHE = 0.35        # costs nothing, so it waits for everything else
 AI_SCORE_VOLUNTEERS = 0.35              # weakens a rival, but the divisions are gone from home
-AI_SCORE_RECALL_VOLUNTEERS = 0.75       # our divisions fight for a country that became a rival
+AI_SCORE_RECALL_VOLUNTEERS = 0.75       # our divisions fight for a country that turned against us
 
 # A country with fewer land divisions than this keeps them all at home.
 AI_VOLUNTEER_MIN_DIVISIONS = 6
