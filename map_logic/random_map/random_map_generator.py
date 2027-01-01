@@ -1,3 +1,5 @@
+"""Starting countries, buildings, and armies for a random scenario."""
+
 import random
 
 from data.state_access import world_for
@@ -5,398 +7,220 @@ import data.constants as c
 from data import queries
 from map_logic.ai import ai_construction
 
+
 def randomize_all_provinces(context, settings):
     world_state = world_for(context)
-    target_country_count = settings["countries"]
-    start_year = settings["year"]
-    island_filter_size = settings.get("island_filter_size", c.RANDOM_SCENARIO_DEFAULT_ISLAND_FILTER)
-    single_tile_start = settings.get("single_tile_start", c.RANDOM_SCENARIO_SINGLE_TILE_START)
-    resource_chance = settings.get("resource_chance", c.RANDOM_SCENARIO_DEFAULT_RESOURCE_CHANCE)
-
-    playable_nations = [
-        name for name, stats in world_state.nation_data.items()
-        if queries.is_playable(name, world_state.nation_data)
-    ]
-    
+    playable_nations = [name for name in world_state.nation_data if queries.is_playable(name, world_state.nation_data)]
     land_provinces = [p for p in world_state.map_data.values() if not queries.is_water_province(p)]
-    
     if not land_provinces or not playable_nations: return
 
     # Wipe existing map data clean
     for prov in land_provinces:
         prov.update({"owner": "Unclaimed", "cores": [], "resources": {}, "buildings": [], "units": []})
 
-    # --- Step 1: Island Filtering (Connected Components) ---
-    # We find all landmasses and only keep those with 4 or more connected provinces.
-    valid_land_provinces = []
-    visited = set()
-    land_ids = set(p["id"] for p in land_provinces)
-
-    for prov in land_provinces:
-        if prov["id"] in visited: continue
-        comp = [world_state.id_to_province[tile] for tile, _steps in queries.tiles_in_reach(
-            [prov["id"]], queries.map_neighbors(world_state.id_to_province), can_enter=land_ids.__contains__)]
-        visited.update(p["id"] for p in comp)
-
-        if len(comp) >= island_filter_size:
-            valid_land_provinces.extend(comp)
-            
-    if not valid_land_provinces: return
+    provinces = _large_landmasses(world_state, land_provinces, settings.get("island_filter_size", c.RANDOM_SCENARIO_DEFAULT_ISLAND_FILTER))
+    if not provinces: return
 
     random.shuffle(playable_nations)
-    
-    # 1. Adjust country count to not exceed available valid provinces
-    num_seeds = min(target_country_count, len(valid_land_provinces))
-    active_nations = playable_nations[:num_seeds]
-    
-    unassigned_land = set(p["id"] for p in valid_land_provinces)
-    frontiers = {nation: [] for nation in active_nations}
-    
-    # --- Step A: Plant Seeds ---
-    for nation in active_nations:
-        seed_id = random.choice(list(unassigned_land))
-        seed_prov = world_state.id_to_province[seed_id]
-        
-        seed_prov["owner"] = nation
-        seed_prov["cores"] = [nation]
-        unassigned_land.remove(seed_id)
-        
-        for n_id in seed_prov.get("neighbors", []):
-            if n_id in unassigned_land: frontiers[nation].append(n_id)
+    nations = playable_nations[:min(settings["countries"], len(provinces))]
+    _assign_land(world_state, provinces, nations, expand=not settings.get("single_tile_start", c.RANDOM_SCENARIO_SINGLE_TILE_START))
+    _add_bordering_cores(world_state, provinces, nations)
 
-    # --- Step B: Round-Robin Expansion (Ensures Even Sizes) ---
-    if not single_tile_start:
-        while unassigned_land:
-            expanded_this_round = False
-            for nation in active_nations:
-                frontier_list = [pid for pid in frontiers[nation] if pid in unassigned_land]
-                frontiers[nation] = frontier_list
-                
-                if frontier_list:
-                    target_id = frontier_list.pop(random.randint(0, len(frontier_list) - 1))
-                    target_prov = world_state.id_to_province[target_id]
-                    
-                    target_prov["owner"] = nation
-                    target_prov["cores"] = [nation]
-                    unassigned_land.remove(target_id)
-                    expanded_this_round = True
-                    
-                    for n_id in target_prov.get("neighbors", []):
-                        if n_id in unassigned_land: frontier_list.append(n_id)
-            
-            # Walled off island catch
-            if not expanded_this_round and unassigned_land:
-                target_id = random.choice(list(unassigned_land))
-                nation = random.choice(active_nations)
-                world_state.id_to_province[target_id]["owner"] = nation
-                world_state.id_to_province[target_id]["cores"] = [nation]
-                unassigned_land.remove(target_id)
-                for n_id in world_state.id_to_province[target_id].get("neighbors", []):
-                    if n_id in unassigned_land: frontiers[nation].append(n_id)
+    # Every country starts with the technology of the start year.
+    research = queries.get_time_appropriate_research(settings["year"], context=context)
+    for nation in nations:
+        world_state.nation_data[nation]["research"] = research.copy()
 
-    # --- Step B.5: Assign Bordering Cores ---
-    for nation in active_nations:
-        # Get all land provinces this nation ended up owning
-        owned_provs = [p for p in valid_land_provinces if p.get("owner") == nation]
-        
-        for prov in owned_provs:
-            # Check every neighbor of the owned province
-            for n_id in prov.get("neighbors", []):
-                n_prov = world_state.id_to_province.get(n_id)
-                
-                if n_prov:
-                    # Ignore water tiles
-                    if queries.is_water_province(n_prov):
-                        continue
-                    
-                    # If this neighbor belongs to someone else (or is unclaimed)
-                    if n_prov.get("owner") != nation:
-                        # Add a core for our nation if it doesn't have one already
-                        if nation not in n_prov.setdefault("cores", []):
-                            n_prov["cores"].append(nation)
+    buildings = _StartingBuildings(context, research)
+    buildings.scatter(provinces, settings.get("resource_chance", c.RANDOM_SCENARIO_DEFAULT_RESOURCE_CHANCE))
+    owned = {nation: [p for p in provinces if p["owner"] == nation] for nation in nations}
+    for nation in nations:
+        if owned[nation]:
+            buildings.guarantee_minimum(owned[nation])
 
-    # --- Step C: Tech & Building Assignment ---
-    baseline_tech = queries.get_time_appropriate_research(start_year, context=context)
-
-    # Apply base tech to all active nations
-    for nation in active_nations:
-        if "research" not in world_state.nation_data[nation]:
-            world_state.nation_data[nation]["research"] = {}
-        
-        # Overwrite with the calculated time-appropriate tech levels
-        world_state.nation_data[nation]["research"] = baseline_tech.copy()
-
-
-    # Determine which buildings are legally allowed to spawn based on tech
-    allowed_factories = []
-    if baseline_tech.get("basic_factory", 0) > 0:
-        allowed_factories.append(c.DEFAULT_STARTING_FACTORY)
-        
-    fac_lvl = baseline_tech.get("factory", 0)
-    for lvl in range(1, fac_lvl + 1):
-        allowed_factories.append(f"Factory Lvl {lvl}")
-
-    allowed_recruitment = []
-    if baseline_tech.get("basic_recruitment", 0) > 0:
-        allowed_recruitment.append("Basic Recruitment Center")
-        
-    rec_lvl = baseline_tech.get("recruitment_buildings", 0)
-    for lvl in range(1, rec_lvl + 1):
-        allowed_recruitment.append(f"Recruitment Building Lvl {lvl}")
-
-    # Give out random resources and buildings
-    for prov in valid_land_provinces:
-        if random.random() < resource_chance:
-            res_type = random.choice(list(c.NATURAL_RESOURCE_OUTPUTS))
-            prov["resources"] = {res_type: random.randint(20, 200)}
-            
-        prov.setdefault("buildings", [])
-        has_factory = False
-        
-        if allowed_factories and random.random() < 0.10:
-            fac = random.choice(allowed_factories)
-            prov["buildings"].append(fac)
-            if "Basic Factory" in fac or "Factory Lvl" in fac:
-                has_factory = True
-        
-        # Guarantee every factory gets a recruitment center of a random level (if unlocked)
-        if has_factory and allowed_recruitment:
-            prov["buildings"].append(random.choice(allowed_recruitment))
-
-    # --- Step D: Guarantee Minimum Buildings (Balanced by Tech) ---
-    # No fallback to c.DEFAULT_STARTING_FACTORY here: an empty allowed_factories
-    # means basic_factory (and every factory tier) is disabled for this
-    # scenario, and nations should end up with no factory at all rather than
-    # one hardcoded in regardless.
-    best_factory = allowed_factories[-1] if allowed_factories else None
-    best_recruitment = allowed_recruitment[-1] if allowed_recruitment else None
-    min_factories_required = c.RANDOM_SCENARIO_MIN_FACTORIES
-    building_library = queries.get_building_library(context)
-
-    for nation in active_nations:
-        owned_provs = [p for p in valid_land_provinces if p["owner"] == nation]
-        if not owned_provs: continue
-
-        factory_provs = []
-        recruitment_provs = []
-
-        for prov in owned_provs:
-            bldgs = prov.get("buildings", [])
-            
-            # Enforce rule: Recruitment centers always spawn with a factory if possible
-            has_fac = any("Factory" in b for b in bldgs)
-            if not has_fac and any("Recruitment" in b for b in bldgs):
-                # Remove the orphaned recruitment center
-                prov["buildings"] = [b for b in bldgs if "Recruitment" not in b]
-                bldgs = prov.get("buildings", [])
-                
-            # Enforce new rule: Every factory MUST have a recruitment center (if researched)
-            if has_fac and not any("Recruitment" in b for b in bldgs) and allowed_recruitment:
-                prov["buildings"].append(random.choice(allowed_recruitment))
-                bldgs = prov.get("buildings", [])
-                
-            if any("Factory" in b for b in bldgs): factory_provs.append(prov)
-            if any("Recruitment" in b for b in bldgs): recruitment_provs.append(prov)
-
-        # 1. Guarantee Minimum Factories (RANDOM_SCENARIO_MIN_FACTORIES unless 1 tile big)
-        target_factory_count = min(min_factories_required, len(owned_provs)) if allowed_factories else 0
-
-        while len(factory_provs) < target_factory_count:
-            no_fac_provs = [p for p in owned_provs if p not in factory_provs]
-            if not no_fac_provs: break # Failsafe
-
-            target_prov = random.choice(no_fac_provs)
-            fac_to_place = random.choice(allowed_factories)
-            target_prov.setdefault("buildings", []).append(fac_to_place)
-            
-            # Guarantee it gets a recruitment center if unlocked
-            if allowed_recruitment:
-                target_prov["buildings"].append(random.choice(allowed_recruitment))
-                if target_prov not in recruitment_provs:
-                    recruitment_provs.append(target_prov)
-            
-            factory_provs.append(target_prov)
-
-        # 2. Guarantee Best Factory
-        has_best_factory = any(best_factory in p.get("buildings", []) for p in factory_provs)
-        if best_factory and not has_best_factory and factory_provs:
-            # Upgrade an existing factory
-            target_prov = random.choice(factory_provs)
-            target_prov["buildings"] = queries.buildings_after_adding(target_prov.get("buildings", []), best_factory, building_library)
-
-        # 3. Guarantee Best Recruitment Center
-        has_best_recruitment = any(best_recruitment in p.get("buildings", []) for p in recruitment_provs)
-        if best_recruitment and not has_best_recruitment:
-            if factory_provs:
-                # Place it strictly on a factory province
-                target_prov = random.choice(factory_provs)
-                target_prov["buildings"] = queries.buildings_after_adding(target_prov.get("buildings", []), best_recruitment, building_library)
-                if target_prov not in recruitment_provs:
-                    recruitment_provs.append(target_prov)
-
-    # --- Step E: Generate Starting Armies & Spread Across Borders ---
     if c.RANDOM_SCENARIO_SPAWN_UNITS:
-        unit_library = queries.get_unit_library(context)
-        tech_tree = queries.get_tech_tree(context)
+        economies = queries.calculate_all_economies(world_state.map_data, world_state.nation_data, context=context)
+        for nation in nations:
+            if owned[nation] and economies.get(nation):
+                _spawn_army(context, nation, owned[nation], economies[nation]["total_inc"], buildings)
 
-        # Calculate starting economy so we can budget the starting armies
-        all_econ = queries.calculate_all_economies(world_state.map_data, world_state.nation_data, context=context)
+    context.show_feedback(f"Randomized {settings['countries']} countries for {settings['year']}.")
 
-        # Helper to generate a fresh unit dictionary so pointers aren't shared across provinces
-        def generate_unit(nation, u_name):
-            return queries.create_unit_dict(u_name, nation, unit_library, world_state.nation_data)
 
-        for nation in active_nations:
-            owned_provs = [p for p in valid_land_provinces if p["owner"] == nation]
-            if not owned_provs: continue
+def _large_landmasses(world_state, land_provinces, minimum_size):
+    """The provinces of every landmass that has at least this many connected provinces."""
+    kept = []
+    visited = set()
+    land_ids = set(p["id"] for p in land_provinces)
+    for prov in land_provinces:
+        if prov["id"] in visited: continue
+        landmass = [world_state.id_to_province[tile] for tile, _steps in queries.tiles_in_reach(
+            [prov["id"]], queries.map_neighbors(world_state.id_to_province), can_enter=land_ids.__contains__)]
+        visited.update(p["id"] for p in landmass)
+        if len(landmass) >= minimum_size:
+            kept.extend(landmass)
+    return kept
 
-            data = world_state.nation_data[nation]
-            econ = all_econ.get(nation)
-            if not econ: continue
 
-            # 1. Establish the Budget
-            inc_man = econ["total_inc"]["manpower"]
-            inc_mat = econ["total_inc"]["materials"]
-            inc_fuel = econ["total_inc"]["fuel"]
+def _assign_land(world_state, provinces, nations, *, expand):
+    """Give each country one random province. With `expand`, the countries then grow in turns until no land is left."""
+    unassigned = set(p["id"] for p in provinces)
+    frontiers = {nation: [] for nation in nations}
 
-            target_man = inc_man * c.AI_UPKEEP_TARGETS["manpower"]
-            target_mat = inc_mat * c.AI_UPKEEP_TARGETS["materials"]
-            target_fuel = inc_fuel * c.AI_UPKEEP_TARGETS["fuel"]
+    def claim(nation, tile):
+        province = world_state.id_to_province[tile]
+        province["owner"] = nation
+        province["cores"] = [nation]
+        unassigned.remove(tile)
+        frontiers[nation].extend(neighbor for neighbor in province.get("neighbors", []) if neighbor in unassigned)
 
-            # 2. Get highest unlocked tech
-            res_levels = data.get("research", {})
-            best_inf = queries.get_highest_infantry(data, tech_tree, unit_library, context=context)
-            best_tank = queries.get_best_offensive_unit(res_levels, unit_library, context=context)
-            best_navy = queries.get_best_naval_unit(res_levels, unit_library, context=context)
+    for nation in nations:
+        claim(nation, random.choice(list(unassigned)))
 
-            # 3. Identify physical boundaries for deployment
-            border_provs = []
-            coastal_provs = []
-            for prov in owned_provs:
-                # Filter out lake-only coasts using your query
-                if prov.get("is_coastal", False) and queries.borders_ocean(prov, world_state.id_to_province):
-                    coastal_provs.append(prov)
+    while expand and unassigned:
+        expanded = False
+        for nation in nations:
+            frontiers[nation] = frontier = [tile for tile in frontiers[nation] if tile in unassigned]
+            if frontier:
+                claim(nation, frontier.pop(random.randint(0, len(frontier) - 1)))
+                expanded = True
 
-                # Check if it touches anything not owned by this nation
-                for n_id in prov.get("neighbors", []):
-                    n_prov = world_state.id_to_province.get(n_id)
-                    if n_prov and n_prov.get("owner") != nation and not queries.is_water_province(n_prov):
-                        border_provs.append(prov)
-                        break # Already flagged as a border, move to next province
+        # No country can walk to the land that is left.
+        if not expanded:
+            tile = random.choice(list(unassigned))
+            claim(random.choice(nations), tile)
 
-            # The starting fleet uses the rule-based AI's warship target for this coastline.
-            target_navy_count = ai_construction.naval_need(len(border_provs), len(coastal_provs))
 
-            # Fallback if it's a completely isolated island with no land borders
-            if not border_provs:
-                border_provs = owned_provs
+def _add_bordering_cores(world_state, provinces, nations):
+    """Each country also gets cores on the foreign and unclaimed land next to it."""
+    for nation in nations:
+        for prov in [p for p in provinces if p.get("owner") == nation]:
+            for neighbor in _foreign_land_neighbors(world_state, prov, nation):
+                if nation not in neighbor.setdefault("cores", []):
+                    neighbor["cores"].append(nation)
 
-            # 4. Draft the Army Composition
-            units_to_spawn = []
-            upk_man, upk_mat, upk_fuel = 0, 0, 0
 
-            mat_to_man_ratio = inc_man / max(1.0, inc_mat)
-            dynamic_tank_ratio = max(1, int(mat_to_man_ratio * c.RANDOM_SCENARIO_INFANTRY_PER_TANK))
+def _foreign_land_neighbors(world_state, province, nation):
+    for tile in province.get("neighbors", []):
+        neighbor = world_state.id_to_province.get(tile)
+        if neighbor and neighbor.get("owner") != nation and not queries.is_water_province(neighbor):
+            yield neighbor
 
-            inf_count, tank_count, navy_count = 0, 0, 0
-            failsafe = 0
 
-            # Purchase loop: Stop when budget maxes out or if we hit the limit
-            while failsafe < 500:
-                failsafe += 1
-                unit_to_buy = None
+class _StartingBuildings:
+    """The factories and recruitment centers that the starting research allows, from worst to best.
 
-                # GUARANTEE GROUND ARMY FIRST (unless Infantry itself was disabled --
-                # fall through to whatever else is still buildable instead of
-                # stalling the whole purchase loop on a unit that doesn't exist)
-                if inf_count < c.RANDOM_SCENARIO_MIN_INFANTRY and best_inf:
-                    unit_to_buy = best_inf
-                elif navy_count < target_navy_count and best_navy:
-                    unit_to_buy = best_navy
-                elif best_tank and (inf_count / max(1, tank_count)) > dynamic_tank_ratio:
-                    unit_to_buy = best_tank
-                else:
-                    unit_to_buy = best_inf or best_tank or best_navy
+    An empty list means that the scenario disabled them, so the countries start without any.
+    """
 
-                if not unit_to_buy: break
+    def __init__(self, context, research):
+        self.library = queries.get_building_library(context)
+        self.factories = [c.DEFAULT_STARTING_FACTORY] if research.get("basic_factory", 0) > 0 else []
+        self.factories += [f"Factory Lvl {level}" for level in range(1, research.get("factory", 0) + 1)]
+        self.recruitment = ["Basic Recruitment Center"] if research.get("basic_recruitment", 0) > 0 else []
+        self.recruitment += [f"Recruitment Building Lvl {level}" for level in range(1, research.get("recruitment_buildings", 0) + 1)]
 
-                upkeep = queries.get_unit_upkeep(unit_library.get(unit_to_buy, {}))
-                u_man, u_mat, u_fuel = upkeep["manpower"], upkeep["materials"], upkeep["fuel"]
+    def add_factory(self, province):
+        """Add a random factory. Every factory gets a recruitment center if the country can build one."""
+        province.setdefault("buildings", []).append(random.choice(self.factories))
+        if self.recruitment:
+            province["buildings"].append(random.choice(self.recruitment))
 
-                if upk_man + u_man <= target_man and upk_mat + u_mat <= target_mat and upk_fuel + u_fuel <= target_fuel:
-                    units_to_spawn.append(unit_to_buy)
-                    upk_man += u_man
-                    upk_mat += u_mat
-                    upk_fuel += u_fuel
+    def scatter(self, provinces, resource_chance):
+        """Give out random resources and factories."""
+        for prov in provinces:
+            if random.random() < resource_chance:
+                resource = random.choice(list(c.NATURAL_RESOURCE_OUTPUTS))
+                prov["resources"] = {resource: random.randint(20, 200)}
+            if self.factories and random.random() < 0.10:
+                self.add_factory(prov)
 
-                    if unit_to_buy == best_navy: navy_count += 1
-                    elif unit_to_buy == best_tank: tank_count += 1
-                    else: inf_count += 1
-                else:
-                    # If we couldn't afford the preferred unit (like an expensive tank/ship), fallback to infantry
-                    if unit_to_buy != best_inf and best_inf:
-                        upkeep = queries.get_unit_upkeep(unit_library.get(best_inf, {}))
-                        u_man, u_mat, u_fuel = upkeep["manpower"], upkeep["materials"], upkeep["fuel"]
-                        
-                        if upk_man + u_man <= target_man and upk_mat + u_mat <= target_mat and upk_fuel + u_fuel <= target_fuel:
-                            units_to_spawn.append(best_inf)
-                            upk_man += u_man
-                            upk_mat += u_mat
-                            upk_fuel += u_fuel
-                            inf_count += 1
-                        else:
-                            break
-                    else:
-                        break
+    def guarantee_minimum(self, owned_provs):
+        """Give one country its minimum number of factories, and one of the best of each building."""
+        with_factory = [prov for prov in owned_provs if any("Factory" in b for b in prov["buildings"])]
+        target_count = min(c.RANDOM_SCENARIO_MIN_FACTORIES, len(owned_provs)) if self.factories else 0
+        while len(with_factory) < target_count:
+            prov = random.choice([p for p in owned_provs if p not in with_factory])
+            self.add_factory(prov)
+            with_factory.append(prov)
 
-            # Guarantee at least 1 unit to prevent a totally defenseless nation
-            # -- but only if something is actually buildable; a scenario that
-            # disabled every unit family should spawn nations with nothing,
-            # not a unit type that no longer exists in the library.
-            if not units_to_spawn:
-                fallback_unit = best_inf or best_tank or best_navy
-                if fallback_unit:
-                    units_to_spawn.append(fallback_unit)
-                    inf_count += 1
+        for choices in (self.factories, self.recruitment):
+            if choices and with_factory and not any(choices[-1] in p["buildings"] for p in with_factory):
+                prov = random.choice(with_factory)
+                prov["buildings"] = queries.buildings_after_adding(prov["buildings"], choices[-1], self.library)
 
-            # GUARANTEE COASTAL FACTORY IF NAVY SPAWNS
-            if navy_count > 0 and coastal_provs:
-                has_coastal_factory = False
-                for p in coastal_provs:
-                    if queries.has_basic_factory(p):
-                        has_coastal_factory = True
-                        break
-                    
-                if not has_coastal_factory and allowed_factories:
-                    # Inject a factory into the first coastal province to validate the ships
-                    fac_to_place = random.choice(allowed_factories)
-                    coastal_provs[0].setdefault("buildings", []).append(fac_to_place)
-                    
-                    # Also spawn a random level recruitment center
-                    if allowed_recruitment:
-                        coastal_provs[0]["buildings"].append(random.choice(allowed_recruitment))
 
-            # 5. Distribute Units Evenly Across Borders
-            random.shuffle(border_provs)
-            random.shuffle(coastal_provs)
+def _choose_army(context, nation, income, navy_target):
+    """Returns (unit names that the country can sustain, number of ships)."""
+    nations = world_for(context).nation_data
+    library = queries.get_unit_library(context)
+    research = nations[nation].get("research", {})
+    infantry = queries.get_highest_infantry(nations[nation], queries.get_tech_tree(context), library, context=context)
+    tank = queries.get_best_offensive_unit(research, library, context=context)
+    ship = queries.get_best_naval_unit(research, library, context=context)
+    infantry_per_tank = max(1, int(income["manpower"] / max(1.0, income["materials"]) * c.RANDOM_SCENARIO_INFANTRY_PER_TANK))
 
-            border_idx = 0
-            coast_idx = 0
+    budget = {resource: income[resource] * c.AI_UPKEEP_TARGETS[resource] for resource in c.ECON_RESOURCE_KEYS}
+    used = dict.fromkeys(budget, 0)
+    army = []
+    counts = {"infantry": 0, "tank": 0, "ship": 0}
 
-            for u_name in units_to_spawn:
-                stats = unit_library.get(u_name, {})
-                is_naval = stats.get("naval_unit", False)
+    def buy(name):
+        upkeep = queries.get_unit_upkeep(library.get(name, {}))
+        if any(used[resource] + upkeep[resource] > budget[resource] for resource in budget):
+            return False
+        for resource in used:
+            used[resource] += upkeep[resource]
+        army.append(name)
+        counts["ship" if name == ship else "tank" if name == tank else "infantry"] += 1
+        return True
 
-                # Route naval units strictly to ocean coasts, otherwise put land units on borders
-                if is_naval:
-                    if coastal_provs:
-                        target_prov = coastal_provs[coast_idx % len(coastal_provs)]
-                        coast_idx += 1
-                        target_prov.setdefault("units", []).append(generate_unit(nation, u_name))
-                    # If they have no valid ocean coast, the ship just doesn't spawn.
-                else:
-                    target_prov = border_provs[border_idx % len(border_provs)]
-                    border_idx += 1
-                    target_prov.setdefault("units", []).append(generate_unit(nation, u_name))
+    for _ in range(500):
+        # Ground troops come first. A scenario can disable a type of unit, so each step needs the unit to exist.
+        if counts["infantry"] < c.RANDOM_SCENARIO_MIN_INFANTRY and infantry:
+            choice = infantry
+        elif counts["ship"] < navy_target and ship:
+            choice = ship
+        elif tank and counts["infantry"] / max(1, counts["tank"]) > infantry_per_tank:
+            choice = tank
+        else:
+            choice = infantry or tank or ship
+        # Infantry takes the place of a tank or a ship that costs too much.
+        if not choice or not (buy(choice) or choice != infantry and infantry and buy(infantry)):
+            break
 
-    context.show_feedback(f"Randomized {target_country_count} countries for {start_year}.")
+    # Every country gets at least one unit, if there is a unit that it can build.
+    fallback = infantry or tank or ship
+    if not army and fallback:
+        army.append(fallback)
+    return army, counts["ship"]
+
+
+def _spawn_army(context, nation, owned_provs, income, buildings):
+    """Buy one country's army within its upkeep limits and spread it over the borders."""
+    world_state = world_for(context)
+    library = queries.get_unit_library(context)
+    borders = [prov for prov in owned_provs if any(_foreign_land_neighbors(world_state, prov, nation))]
+    coasts = [prov for prov in owned_provs
+              if prov.get("is_coastal", False) and queries.borders_ocean(prov, world_state.id_to_province)]
+
+    # The starting fleet uses the rule-based AI's warship target for this coastline.
+    army, ship_count = _choose_army(context, nation, income, ai_construction.naval_need(len(borders), len(coasts)))
+
+    # Ships need a factory on a coast.
+    if ship_count > 0 and coasts and buildings.factories and not any(queries.has_basic_factory(p) for p in coasts):
+        buildings.add_factory(coasts[0])
+
+    # A country on an isolated island has no land borders.
+    borders = borders or owned_provs
+    random.shuffle(borders)
+    random.shuffle(coasts)
+    placed = {True: 0, False: 0}
+    for name in army:
+        is_naval = library.get(name, {}).get("naval_unit", False)
+        sites = coasts if is_naval else borders
+        # A ship without an ocean coast does not spawn.
+        if sites:
+            province = sites[placed[is_naval] % len(sites)]
+            placed[is_naval] += 1
+            province.setdefault("units", []).append(queries.create_unit_dict(name, nation, library, world_state.nation_data))

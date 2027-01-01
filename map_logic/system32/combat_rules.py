@@ -541,6 +541,46 @@ def single_attacker_signature(unit):
             queries.unit_is_air_drop_recovering(unit), queries.unit_supply_multiplier(unit))
 
 
+def _grounded_aircraft_profiles(sides, nation_data, grounded_sides):
+    """{id(unit): its ground combat profile} for aircraft that enemies catch on the ground."""
+    profiles = {}
+    for side_index, side in enumerate(sides):
+        if side_index not in grounded_sides:
+            continue
+        enemies = (side if len(sides) == 1 else
+                   [u for index, other_side in enumerate(sides) if index != side_index for u in other_side])
+        caught_by_owner = {}
+        for unit in side:
+            profile = unit
+            if queries.is_air_transport(unit, context=nation_data):
+                profile = dict(unit)
+                queries.revert_transport(profile, context=nation_data)
+            if not queries.is_air_unit(profile, context=nation_data):
+                continue
+            owner = queries.get_unit_combat_owner(profile)
+            # Aircraft at this endpoint share opponents. Hostility depends
+            # on combat owner, so scan those opponents once per country.
+            if owner not in caught_by_owner:
+                caught_by_owner[owner] = queries.aircraft_caught_in_ground_combat(
+                    profile, enemies, nation_data, context=nation_data)
+            if caught_by_owner[owner]:
+                profiles[id(unit)] = queries.ground_combat_profile(profile, context=nation_data)
+    return profiles
+
+
+def _share_air_efficiency(groups, flying, profiles):
+    """Each coalition's flying aircraft share one attack efficiency."""
+    for group in groups:
+        aircraft = [unit for i in group for unit in flying.get(i, ())]
+        if not aircraft:
+            continue
+        efficiency = queries.air_stack_attack_efficiency(len(aircraft))
+        for unit in aircraft:
+            profile = dict(profiles.get(id(unit), unit))
+            profile["attack"] = profile.get("attack", c.DEFAULT_UNIT_ATK) * efficiency
+            profiles[id(unit)] = profile
+
+
 def build_battle(sides, nation_data, width=None, full_rank_for=None, terrain=None, air_combat=False,
                  convert_aircraft=True, grounded_sides=None, air_mission_sides=None, tiles=()):
     """Who duels whom, and who is in the front rank, for one fight.
@@ -585,29 +625,8 @@ def build_battle(sides, nation_data, width=None, full_rank_for=None, terrain=Non
     # lane seating and volleys in non-mutating UI and AI forecasts as well.
     if grounded_sides is None:
         grounded_sides = set(range(len(sides))) if terrain not in c.WATER_TERRAINS else set()
-    profiles = {}
-    if convert_aircraft and not air_combat:
-        for side_index, side in enumerate(sides):
-            if side_index not in grounded_sides or side_index in air_mission_sides:
-                continue
-            enemies = (side if len(sides) == 1 else
-                       [u for index, other_side in enumerate(sides) if index != side_index for u in other_side])
-            caught_by_owner = {}
-            for unit in side:
-                profile = unit
-                if queries.is_air_transport(unit, context=nation_data):
-                    profile = dict(unit)
-                    queries.revert_transport(profile, context=nation_data)
-                if not queries.is_air_unit(profile, context=nation_data):
-                    continue
-                owner = queries.get_unit_combat_owner(profile)
-                # Aircraft at this endpoint share opponents. Hostility depends
-                # on combat owner, so scan those opponents once per country.
-                if owner not in caught_by_owner:
-                    caught_by_owner[owner] = queries.aircraft_caught_in_ground_combat(
-                        profile, enemies, nation_data, context=nation_data)
-                if caught_by_owner[owner]:
-                    profiles[id(unit)] = queries.ground_combat_profile(profile, context=nation_data)
+    profiles = (_grounded_aircraft_profiles(sides, nation_data, set(grounded_sides).difference(air_mission_sides))
+                if convert_aircraft and not air_combat else {})
     columns = _columns([[unit for unit in side
                          if profiles.get(id(unit), unit).get("health", 1) > 0]
                         for side in sides])
@@ -630,15 +649,7 @@ def build_battle(sides, nation_data, width=None, full_rank_for=None, terrain=Non
     flying_ids = {id(unit) for units in flying.values() for unit in units}
     for i in available:
         available[i] = [unit for unit in available[i] if id(unit) not in flying_ids]
-    for group in groups:
-        aircraft = [unit for i in group for unit in flying.get(i, ())]
-        if not aircraft:
-            continue
-        efficiency = queries.air_stack_attack_efficiency(len(aircraft))
-        for unit in aircraft:
-            profile = dict(profiles.get(id(unit), unit))
-            profile["attack"] = profile.get("attack", c.DEFAULT_UNIT_ATK) * efficiency
-            profiles[id(unit)] = profile
+    _share_air_efficiency(groups, flying, profiles)
     eager = ({i for i, col in enumerate(columns) if col[1] == full_rank_for}
              if full_rank_for else ())
     caps = _caps(groups, duels, lanes_of, available, slots, eager)
