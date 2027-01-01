@@ -543,10 +543,6 @@ def refund_queue_item(nation_data_block, item, owner=None, map_data=None, *, con
     what a cancellation should hand back -- the library price can have changed
     since (a discount, a tech, a different owner). Older saves predate that
     field, so fall back to pricing the item from the libraries.
-
-    Callers used to spell this out themselves, and one of them
-    (map_logic/ai/automation_logic.py) read a "building_type" key that queue
-    entries never had, so cancelling a building queue refunded nothing at all.
     """
     if "refund" in item:
         refund_resources(nation_data_block, item["refund"])

@@ -1,16 +1,15 @@
 """Carrying out an accepted deal, one clause at a time.
 
-Every clause is executed by a primitive that already existed and is already
-used by some other path -- conquer_province, assign_puppet, finalize_neutral,
-finalize_faction_leave. Nothing here invents a new way to change the world; it
-only decides in what order, and what to do about the terms that have gone stale
-between the offer being sent and the answer coming back.
+Every clause is executed by a primitive that some other path also uses --
+conquer_province, assign_puppet, finalize_neutral, finalize_faction_leave.
+Nothing here invents a new way to change the world; it only decides in what
+order, and what to do about the terms that have gone stale between the offer
+being sent and the answer coming back.
 
-That staleness is real and used to be unhandled. A treaty travels for at least
-a turn, and a province promised in it can be captured by a third party, or by
-the other signatory, before the ink is dry. execute_peace_treaty simply skipped
-any province whose owner had changed, silently; now the deal is re-validated and
-the dropped terms are reported back so the players can be told.
+A treaty travels for at least a turn, and a province promised in it can be
+captured by a third party, or by the other signatory, before the ink is dry.
+The deal is re-validated, and the dropped terms are reported back so the players
+can be told.
 """
 
 from contextlib import contextmanager
@@ -35,15 +34,10 @@ _TURN_ECONOMIES = ContextVar("turn_economies", default=None)
 def _hand_over_the_land_only(context, prov, receiver):
     """Marches everyone else's army off a province that has just changed hands.
 
-    A treaty moves ground. It does not move the men standing on it, and it never
-    did -- conquer_province has never so much as read province["units"] -- but
-    what happened instead was that they stayed put, owned by whoever they had
-    always been owned by, until process_stranded_units swept the map at the end
-    of the turn. Between those two moments a province could be bought and come
-    with somebody else's garrison sitting on it, which is what a trade looks
-    like from the outside whether or not any owner field changed.
-
-    So the sweep happens here, for that tile, at the instant the land moves: the
+    A treaty moves ground. It does not move the men standing on it.
+    process_stranded_units sweeps the map only at the end of the turn, and until
+    then a bought province would come with somebody else's garrison. So the
+    sweep happens here, for that tile, at the instant the land moves: the
     seller's armies go home the way an exiled army does, and nothing about who
     owns which unit is touched by a deal at all. Ships are left alone, as they
     are by the end-of-turn pass -- they answer to coastal access, not to who
@@ -175,8 +169,8 @@ def prune(deal, context):
 
         if kind == deal_mod.TILES:
             # Who currently holds a promised province decides almost nothing.
-            # The old rule -- the named giver must still own it, or the term is
-            # struck -- was wrong in both directions:
+            # A rule that the named giver must still own it is wrong in both
+            # directions:
             #
             #  * A demand is usually for ground the *demander* is already
             #    standing on. That is what winning a war looks like, and the
@@ -284,12 +278,10 @@ def execute(context, deal, escrowed=None):
     # their side is delivered out of the held pool; anyone else pays now, and
     # pays in full.
     #
-    # Both of those used to clamp to what the payer happened to hold, and that
-    # made every number in a deal a suggestion: a term was *priced* at what it
-    # said and *collected* at whatever was in the bank, so anything on the map
-    # could be bought with money that did not exist. What bounds a promise now
-    # is deal.resource_cap -- one turn of output -- and what a country cannot
-    # cover out of stock it owes.
+    # Neither is clamped to what the payer holds, or a country could buy
+    # anything with money that does not exist. What bounds a promise is
+    # deal.resource_cap -- one turn of output -- and what a country cannot cover
+    # out of stock it owes.
     #
     # The debt is safe to write because it is bounded on both sides. It can
     # never exceed the ceiling that allowed the term, and process_economy adds
@@ -385,26 +377,17 @@ def restore_occupied(context, deal, ceded, *, baseline=None):
     """Hands back every province one side holds of the other's and did not win
     in the treaty. Returns notes for the settlement message.
 
-    Peace used to leave the map exactly as the armies had left it, so a white
-    peace -- which described itself as "the fighting stops, the map stands", and
-    now says the pre-war borders are restored, because they are -- froze every
-    conquest permanently and made the tile clauses in a treaty decorative: you
-    kept what you held either way. It also made a treaty impossible to read.
-    A player who took twenty-two British provinces at the table could not tell
-    which of the changes on the map afterwards were the treaty's doing and which
-    were the previous turn's fighting, and reasonably assumed the treaty had done
-    something strange.
+    A white peace restores the pre-war borders. Only the tile clauses of a treaty
+    keep a conquest.
 
     Only land taken *from the other side of this war* goes home, and only to
     whoever held it when the war began. Conquests from a third party are not this
     treaty's business, and land the treaty names has just been transferred on
     purpose -- `ceded` is that set.
 
-    That rule is deal.baseline_owners now rather than a second copy of itself
-    here. It was written in this function and known nowhere else, so valuation,
-    the builder screen and the preview map all went on measuring against the
-    live map while execution measured against the pre-war one -- the game
-    priced, drew and explained a different treaty from the one it carried out.
+    That rule is deal.baseline_owners. Valuation, the builder screen, and the
+    preview map read it too, so the game carries out the treaty that it priced
+    and drew.
     """
     world_state = world_for(context)
     if baseline is None:
@@ -459,11 +442,8 @@ def announce(context, deal, dropped=()):
 # ESCROW
 # ==========================================
 # What a proposer promises is taken out of their hands when the offer is *sent*
-# and given back if it is refused or lapses. This used to live in the trade
-# screen, which meant it applied to the player and to nobody else: an AI's offer
-# cost it nothing, so an accepted AI trade created materials out of thin air,
-# and the old refund helper then *refunded* the AI for a rejected offer it had
-# never paid for. One place, both sides, no minting.
+# and given back if it is refused or lapses. This is the one place for both
+# sides, so neither the AI nor the player can create materials from an offer.
 
 def escrow_holdings(deal, country, economies=None):
     """{resource: amount} this country has promised away in `deal`.
@@ -485,12 +465,10 @@ def hold_escrow(nation_data, deal, country, economies=None):
     """Takes the promised resources out of circulation. Returns what was held.
 
     Takes the whole promise, into the negative if the stockpile does not cover
-    it. It used to clamp, which sounds prudent and was the mechanism of the
-    exploit: escrowing the stockpile against a promise of any size meant a
-    country could offer a number it had never had, be believed, and pay what was
-    in the till. Promising is spending now, and what a country may promise is
-    bounded instead -- one turn's output, which is also the income that arrives
-    to clear the debt.
+    it. Do not clamp it: a country could then offer a number it never had, be
+    believed, and pay only what is in the till. Promising is spending, and what
+    a country may promise is bounded instead -- one turn's output, which is also
+    the income that arrives to clear the debt.
     """
     held = {}
     stock = nation_data.setdefault(country, {})

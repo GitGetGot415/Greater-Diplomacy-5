@@ -505,8 +505,7 @@ class UnitCommandControls(map_input.MapViewKeys, AircraftCommandControls, UnitCo
                 lambda idx=index, p=province, key=row_key: self.start_bombard_targeting(idx, p, key),
                 "Bombardment Arrows", sound_kind="bombardment_selected")
 
-        # Rename gets the name field and one Save glyph to itself. This is the
-        # compact counterpart of the old row hiding its other five buttons.
+        # Rename gets the name field and one Save glyph to itself.
         if self.renaming_unit_index == row_key:
             for button in buttons:
                 if button is not btn_rename:

@@ -510,9 +510,7 @@ def roman_to_int(s):
     """Converts a roman numeral string to an integer.
 
     Reads its symbol table from constants, so it understands exactly the
-    numerals _gen_roman can produce. It used to carry its own {I, V, X} and
-    score everything else as zero, which disagreed with both the generator and
-    with get_base_item_name's [IVXLCDM]+ regex above.
+    numerals _gen_roman can produce.
     """
     if not s: return 0
     rom_val = c.ROMAN_LETTER_VALUES

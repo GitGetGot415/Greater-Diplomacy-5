@@ -311,17 +311,14 @@ def send_message(context, sender, receiver, content, msg_type="TEXT", extra=None
 
     `extra` is stamped onto both copies. It exists for the terms of a trade: the
     numbers live on the sender's pending_diplomacy entry, which is deleted the
-    moment the offer resolves, so a player who accepted a trade had no way to
-    see afterwards what they had agreed to. Recorded on the message itself it
-    outlives the offer, and costs nothing to persist -- nation_data is
+    moment the offer resolves, so the terms are recorded on the message itself.
+    There it outlives the offer, and costs nothing to persist -- nation_data is
     serialized wholesale by build_save_dict. The action a message announced
     rides along the same way, for the same reason.
 
     `llm` records that a model wrote this line rather than the canned table
-    picking one. The two used to be indistinguishable the moment they left
-    ai_evaluation -- the fallback is substituted by dict.get's default and
-    travels the identical path -- so there was no way to see which of the
-    things a country said it had actually thought of.
+    picking one. Nothing else tells the two apart after they leave
+    ai_evaluation.
     """
     world_state = world_for(context)
     nation_data = world_state.nation_data
@@ -478,8 +475,7 @@ def send_treaty_message(context, sender, receiver, action, custom_msg="", parame
     A trade's `parameters` ride along on the message so its terms survive the
     offer being resolved and cleared -- see send_message. `action` rides along
     for the same reason: it lives on the sender's pending_diplomacy entry,
-    which is deleted on resolution, so afterwards nothing recorded whether a
-    message had been a trade offer or a declaration of war.
+    which is deleted on resolution.
 
     `note` is whatever the sender wrote to go with the offer, as opposed to the
     itemized terms. It is quoted under them so the thread reads as one letter.

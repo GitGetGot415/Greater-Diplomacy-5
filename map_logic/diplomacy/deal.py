@@ -1,22 +1,8 @@
 """An itemized diplomatic agreement: what each side hands the other.
 
-Peace terms used to be a *sentence*. The three buttons on the peace screen
-produced strings like
-
-    "Demand Claims (Territories demanded: 12, 44, 91 + cores)"
-
-which were stored in pending_diplomacy, shown to the player, matched with
-`str.startswith` to decide who had won, and finally read back with a regex to
-find out which provinces were meant. Three
-separate places had to agree about how to read that sentence and they did not:
-the projected-peace map tested `prov["id"] in claims` where the execution tested
-`was_original_owner`, and an AI's peace offer -- which carried prose rather than
-one of the three magic prefixes -- matched none of the branches at all, so it
-was accepted unconditionally and then executed as a white peace.
-
-A deal is data now. The same shape carries a peace treaty and a trade, because
-"you give me these two provinces and I give you four thousand tons of fuel" is
-the same sentence either way; the only thing peace adds is that the war ends.
+A deal is data. The same shape carries a peace treaty and a trade, because "you
+give me these two provinces and I give you four thousand tons of fuel" is the
+same sentence either way; the only thing peace adds is that the war ends.
 
     {"v": 1,
      "kind": "PEACE" | "TRADE",
@@ -238,8 +224,8 @@ def tile_transfers(deal, map_data=None, nation_data=None):
     """{prov_id: new_owner} for everything the deal moves.
 
     Drives both the projected-map preview and the execution, so the two cannot
-    disagree the way the string-based versions did. `map_data`/`nation_data` are
-    only needed to expand a legacy clause's `plus_originals`.
+    disagree. `map_data`/`nation_data` are only needed to expand a legacy
+    clause's `plus_originals`.
     """
 
     transfers = {}
@@ -410,10 +396,8 @@ def promised_elsewhere(deal, target, pending, nation_data):
 def _out_of_reach(clause, map_data, reach_index=None, pending=()):
     """Complaints about provinces the receiver has no way of getting to.
 
-    Land you cannot reach is not land you can be given. A demand used to be
-    bounded only by who was at war with whom, so a treaty with the United
-    Kingdom could name Australia, and a trade could move a province between two
-    countries on opposite sides of the world.
+    Land you cannot reach is not land you can be given. Without this check, a
+    treaty with the United Kingdom could name Australia.
 
     Judged on the *receiver* of each term rather than on whoever drafted the
     deal, which is what closes the obvious way round it: handing unreachable
@@ -466,22 +450,19 @@ def tile_value_between(prov, giver, receiver, nation_data, perspective=RECEIVER)
     """What this province is worth in a deal, on `perspective`'s books.
 
     Their own core land hurts to lose; land the receiver has long claimed is
-    cheaper to give up, which is now the whole job claims do at the peace table.
+    cheaper to give up, which is the whole job claims do at the peace table.
 
     The third modifier, "the receiver's army is already standing on it", applies
     only to the *receiver*. It is a real discount on what taking the tile is
-    worth -- you already have it, the treaty only makes it official -- and it was
-    nonsense on the giver's side: having your province occupied does not make you
-    value it less, and pretending it does is double-counting, because occupation
-    is already what decides how much can be demanded of you at all.
+    worth -- you already have it, the treaty only makes it official -- but it
+    makes no sense on the giver's side: having your province occupied does not
+    make you value it less, and pretending it does is double-counting, because
+    occupation is already what decides how much can be demanded of you at all.
 
-    Left in, the two discounts compounded: a core the receiver claimed and
-    occupied came out at 2.0 x 0.5 x 0.6 = 0.6, cheaper than a bare tile the
-    giver did not even core. Worse, country_total_value -- the denominator every
-    demand is measured against -- has no receiver to apply them for, so the same
-    land was priced high as part of the country and low as part of the demand.
-    That gap is a large part of why the United Kingdom agreed to hand over the
-    British Isles.
+    With both discounts, a core that the receiver claimed and occupied would be
+    cheaper than a bare tile. country_total_value, the denominator every demand
+    is measured against, has no receiver, so the same land would also be priced
+    high as part of the country and low as part of the demand.
     """
     value = tile_value(prov)
 
@@ -596,17 +577,12 @@ def baseline_owners(deal, map_data, nation_data):
 
     The map a treaty is measured against. For a peace that is the pre-war map
     between the two sides, because unnamed occupied land goes home when the
-    fighting stops -- see deal_effects.restore_occupied, which is where that rule
-    was written and, until this function existed, the only place it was known.
+    fighting stops -- see deal_effects.restore_occupied, which carries that rule
+    out.
 
-    Everything else on the screen was still measuring against the *current* map,
-    and the gap between the two is not cosmetic. deal_screen named the current
-    holder as a term's giver, so demanding land you already occupy emitted
-    {from: You, to: You}: a clause the other side is not party to, worth nothing
-    in their ledger, leaving the verdict bit-identical to a white peace. The
-    mirror of it was worse -- handing back a province that was reverting anyway
-    scored as a gift, so a player could fill the give column with land they were
-    losing regardless and have it read as generosity.
+    Do not measure against the *current* map. Then demanding land you already
+    occupy is a clause from you to you, which is worth nothing to the other
+    side, and handing back a province that reverts anyway looks like a gift.
 
     Only land taken from the other side of *this* war moves. A conquest from a
     third party is not this treaty's business and stands, and a trade ends no
@@ -643,8 +619,7 @@ def country_total_value(country, map_data, nation_data):
 
     Stockpiles are not counted. A country is its territory; its treasury is
     recoverable and, at the prices above, a full warchest can outweigh a core
-    province, which made giving one up read as a quarter of the country rather
-    than a third of it.
+    province, which would make giving one up look too cheap.
 
     The core multiplier is applied here as well as in tile_value_between so the
     two sides of the fraction are measured the same way. Without it a demand for
@@ -653,12 +628,10 @@ def country_total_value(country, map_data, nation_data):
 
     A country is worth its *homeland* -- what it holds now, plus what has been
     taken from it in the war -- and not merely what it still holds. Counting only
-    current holdings made a country worth less the worse the war went for it, so
-    the same province read as a third of a country that had lost nothing and as
-    all of one that was down to its last two, and every demand looked more
-    outrageous the more justified it had become. It also put this figure in a
-    different currency from war_score.occupation, which has always measured the
-    pre-war homeland -- and the AI compares the two directly.
+    current holdings makes a country worth less the worse the war goes for it, so
+    every demand looks more outrageous the more justified it is.
+    war_score.occupation also measures the pre-war homeland -- and the AI
+    compares the two directly.
 
     Never zero: a country reduced to one province still has to be able to say that
     giving up that province would be everything.
@@ -952,14 +925,9 @@ def occupied_fraction(deal, country, map_data, nation_data, whole_side=True, *, 
     compared directly: what may be demanded of a country is capped by how much of
     it the demander actually holds.
 
-    That comparison used to be made against war_score.between's occupation
-    figure, which is a different measurement in a different currency with a
-    different denominator -- it resolves the whole coalition on each side and
-    prices tiles bare, without the core multiplier. On the save this was found
-    in, Germany's grip on twenty-two British provinces came out as 7% (of the
-    entire Allied homeland, bare) and was tested against a demand of 36% (of the
-    United Kingdom, cored). Demanding two provinces out of the twenty-two it was
-    already holding was refused outright.
+    war_score.between's occupation figure is a different measurement: it
+    resolves the whole coalition on each side and prices tiles bare, without the
+    core multiplier. Do not compare a demand with it.
     """
     side = side_of(deal, country)
     if side is None:
@@ -1054,9 +1022,8 @@ def describe(deal, viewer=None, nation_data=None):
                          f"against {name(clause.get('against', ''))}.")
 
     # One line per side rather than one line naming everybody. A treaty between
-    # two coalitions can bind thirty countries, and this used to join all of them
-    # into a single string that the treaty viewer then blitted into a 460-pixel
-    # box with no wrapping and no clip.
+    # two coalitions can bind thirty countries, and one line with all of them
+    # does not fit in the treaty viewer.
     for key, label in (("a", "Signed by"), ("b", "Against")):
         members = [n for n in deal["sides"].get(key, []) if n != viewer]
         if len(members) > 1:

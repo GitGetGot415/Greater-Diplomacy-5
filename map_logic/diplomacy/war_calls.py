@@ -6,24 +6,12 @@ There are exactly two of these messages and they are mirror images:
     JOIN_WARS      "let us fight in a war of yours"      -- the target is at war
 
 Which one is correct is not a matter of taste, it is a fact about the two
-countries' war lists, and until now nothing checked it. The proactive AI pass
-worked it out properly (ai_diplomacy._call_faction_to_arms and
-_join_faction_wars_proactively each look for wars the other side is missing),
-but the branch that queues a *model's* chosen action did not: JOIN_WARS,
-PEACE_TREATY and JOIN_FACTION_REQ each got a guard and CALL_TO_ARMS got a single
-unguarded line. `ai_prompts` states the rule in prose to the model and hopes.
+countries' war lists. The model can choose the wrong one, so this module checks
+it.
 
-So a country in no faction, at war with nobody, could call the player to arms --
-which is what `Hungary left and then asked to join in a faction war what` is a
-save of:
-
-    Hungary: faction = ""  at_war_with = []
-             pending_diplomacy = {"German Reich": {"action": "CALL_TO_ARMS", ...}}
-
-and an autonomous puppet, whose wars are by definition its master's already,
-could call its own master to arms in them. It had picked the wrong one of the
-pair: what it meant was "let us join you", and the fix is to send that instead
-of the reverse of it.
+The wars of an autonomous puppet are its master's already. When such a puppet
+calls its own master to arms, it means "let us join you", so that is what it
+sends.
 
 Deliberately its own module rather than an addition to data/queries/ -- a mod
 may ship its own copy of one of those files and shadow it wholesale, taking a new

@@ -1,11 +1,9 @@
 """Editing what an AI country is like -- see screens/editors/__init__.py.
 
 Personality drives war appetite, peace terms, who a country will ally with and
-whether it keeps a promise, but until this screen there was no way to set it
-short of hand-editing a scenario JSON: ai_personality_overrides had a reader,
-two tests and no writer at all. Without an override the traits are procedural,
-which means reproducible but historically arbitrary -- this seed gives the 1939
-German Reich an aggression of 0.51 and the USSR 0.04.
+whether it keeps a promise, and this screen sets it. Without an override the
+traits are procedural, which means reproducible but historically arbitrary --
+this seed gives the 1939 German Reich an aggression of 0.51 and the USSR 0.04.
 
 Saving goes through ai_personality.set_authored, which stamps the traits
 `_source: "editor"` so nothing regenerates them, and they persist for free

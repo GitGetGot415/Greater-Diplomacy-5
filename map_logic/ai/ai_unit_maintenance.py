@@ -64,10 +64,9 @@ def _may_leave_the_line(unit, prov, ctx):
     stays. A unit in a battle is decided by _wounded_who_can_leave, which asks
     whether the front stays covered.
 
-    A war border, or a tile next to a battle, used to keep every unit on it.
-    That kept the wounded where they were most needed to be gone: a stack that
-    fell back from a lost battle stood next to it, could not leave, and was
-    sent straight back in.
+    A war border, or a tile next to a battle, does not keep every unit on it.
+    Otherwise a stack that falls back from a lost battle could not leave, and it
+    would go straight back in.
     """
     if prov["id"] in ctx["active_battles"]:
         return False
@@ -267,11 +266,7 @@ class _MaintenanceOrders:
         #
         # A haven is a factory tile of ours with no enemy on it, which is
         # exactly the pair of conditions the player's orders panel spells out as
-        # "Needs Factory" and "In Combat". The AI used to skip that half of the
-        # rule entirely and upgrade wherever a unit happened to be idle -- which
-        # is how two American divisions re-equipped themselves to Infantry Type
-        # 1943 while adrift in the sea off Spain in saves/HOW DO YOU LAUNCH
-        # ARTILLERY FROM THE OCEAN.
+        # "Needs Factory" and "In Combat".
         # A volunteer upgrades with its donor's research, so its host's plan never offers one.
         is_idle = (not is_naval_combatant and curr_id in self.havens
                   and not ai_movement_paths.is_guest(self.ai_country, unit)

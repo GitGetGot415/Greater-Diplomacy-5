@@ -1,20 +1,7 @@
 """What actually happens when a diplomatic proposal is accepted.
 
-This switch used to exist twice in diplomacy_processor -- once for a proposal a
-player (or a queued answer) accepted, once for one an AI accepted -- with the
-two roles spelled out under different variable names and, in one branch, in the
-opposite order. Predictably they drifted:
-
-- An AI accepting a trade that included a puppet clause transferred the
-  resources but never created the puppet. The player-side branch did.
-- The player-side branch looked up an ACCEPT_PEACE fallback message that was
-  never defined, so accepting a peace treaty delivered a message with no
-  content at all.
-- Only the AI-side branch logged a global event when a faction was founded.
-- The two read the peace-treaty type out of different places.
-
-There is one implementation now, phrased in terms of who proposed and who
-accepted rather than which pass is running, so the two can no longer disagree.
+There is one implementation, phrased in terms of who proposed and who accepted
+rather than which pass is running.
 
 The processor calls this shared implementation for both player and AI acceptance.
 """

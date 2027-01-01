@@ -210,14 +210,11 @@ def get_best_preferred_unit(player_research, unit_library, preference_list, *, c
 def _best_unit_for_role(player_research, unit_library, role, preference_list, *, context=None):
     """Highest-scoring unlocked unit filling a role, by stats rather than by name.
 
-    These two used to walk a hand-written list in constants.py backwards, so the
-    last entry won: Main Battle Tanks and Destroyers the moment either was
-    researched, whatever they cost, and Heavy Tanks, Artillery, Submarines and
-    Carriers never. They keep their signatures because the random map generator
-    seeds starting armies with them and mods may call them, but the answer now
-    comes from map_logic.ai.ai_unit_eval like every other unit decision.
+    The answer comes from map_logic.ai.ai_unit_eval like every other unit
+    decision. The random map generator seeds starting armies with these two
+    functions, and mods may call them.
 
-    The old preference list survives as the fallback for a caller with no
+    The preference list in constants.py is the fallback for a caller with no
     research at all, where there is nothing to score.
     """
     # Local import: avoids a circular import with map_logic.ai.ai_unit_eval.

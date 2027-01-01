@@ -215,12 +215,9 @@ def get_unread_message_count(country, nation_data):
         # The message service uses queries for country names and diplomacy state.
         from map_logic.diplomacy.diplomacy_messages import system_notice_id
 
-        # Calling get_pending_request_senders() once per playable country -- as this
-        # used to -- reruns its full nation_data scan every time, which makes the
-        # whole thing O(countries^2). Every pending request lives as one entry in its
-        # sender's own pending_diplomacy dict, so a single pass building a
-        # recipient -> count map does the exact same accounting in O(countries +
-        # pending requests) instead, with identical results.
+        # One pass that builds a recipient -> count map. Calling
+        # get_pending_request_senders() for each playable country gives the same
+        # counts, but it scans nation_data every time.
         pending_counts = {}
         for sender, sender_data in nation_data.items():
             for recipient, req in sender_data.get("pending_diplomacy", {}).items():

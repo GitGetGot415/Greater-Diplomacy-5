@@ -189,8 +189,7 @@ def process_basic_proactive_ai(context):
 #: One row per proposal the AI opens on its own initiative.
 #: fallback_key  -- entry in ai_prompts.AI_FALLBACK_RESPONSES
 #: fallback      -- the same line again, so a mod that trims that table gets a
-#:                  sensible message instead of a KeyError. Two of the seven
-#:                  sections used to index the table directly and would crash.
+#:                  sensible message instead of a KeyError.
 #: queued_message-- overrides what is stored on the queued action itself; only
 #:                  a war declaration uses it, to name the wargoal. The words
 #:                  the leader says then ride on the entry's `prose` instead,
@@ -307,9 +306,8 @@ def _queue_proactive_proposal(context, pending, ai_country, target, action,
         "turns": 0,
         "message": spec.queued_message or words,
         "prose": words,
-        # The model's line and the canned one used to land in `message`
-        # indistinguishably, which is the whole reason nothing downstream could
-        # tell a leader's own words from the table's.
+        # Record whether the model or the table wrote the line, because both
+        # look the same in `message`.
         "llm": bool(message and message.strip()),
     }
     if parameters:
@@ -379,14 +377,10 @@ def _victors_terms(context, ai_country, enemy, leverage):
     the obvious demand and the one most likely to be agreed to, since occupied
     land is already discounted at the table.
 
-    How much of it depends on leverage, and asking for *nothing* is no longer
-    one of the answers while we hold anything. It used to be: below
-    AI_PEACE_DEMAND_LEVERAGE this returned a bare white peace, and a white peace
-    hands every unnamed occupied province back to its pre-war owner
-    (deal_effects.restore_occupied). So a bloc leader signing on behalf of a
-    member gave away that member's conquests without either of them asking for
-    a thing -- France took Switzerland down to its last province and Russia
-    handed all four back, which is saves/FRANCE JUST LET SWITZERLAND GO.
+    How much of it depends on leverage, but a country that holds anything never
+    asks for *nothing*: a white peace hands every unnamed occupied province back
+    to its pre-war owner (deal_effects.restore_occupied). A bloc leader who
+    signs for a member would then give away that member's conquests.
 
     At AI_PEACE_DEMAND_LEVERAGE and above it asks for everything it holds.
     Below, it asks for that share of it, most valuable tiles first, so a narrow
@@ -812,13 +806,11 @@ def _declare_war_for_cores_and_claims(bag, context, ai_country, my_enemies, my_m
 
         # Land-front superiority (or overall power across nearby water),
         # alliance/economic power and how distracted the target already is
-        # all inform war desire; this
-        # block used to recompute every one of them and throw the result
-        # away, which cost several full map scans per candidate target.
-        # Not "could I win" but "do I want this": the odds still dominate, but a
-        # country we are on good terms with, a promise we made, and the two wars
-        # we are already losing all count now -- and an aggressive country will
-        # gamble on odds a cautious one turns down.
+        # all inform war desire. Not "could I win" but "do I want this": the
+        # odds still dominate, but a country we are on good terms with, a
+        # promise we made, and the two wars we are already losing all count now
+        # -- and an aggressive country will gamble on odds a cautious one turns
+        # down.
         desire = ai_opinion.war_desire(world, ai_country, target, world_state.scenario_settings)
         if (desire >= ai_tuning.AI_WAR_DESIRE_THRESHOLD
                 and ai_opinion.may_reopen_war(world, ai_country, target)):
@@ -860,15 +852,11 @@ def _declare_war_for_cores_and_claims(bag, context, ai_country, my_enemies, my_m
 def _drain_llm_requests(bag, context, ai_country, data, my_enemies, active_countries, world):
     """Section 5.5: reconsiders what the leader asked for last turn.
 
-    The model can push for an action while answering a proposal. That used to be
-    executed on the spot, which meant a war declaration skipped the waiting
-    period, the border requirement and the need for a wargoal, and went ahead
-    with WARGOAL_NO_CB against a country the AI might not be able to reach.
-
-    Requests are now offered here instead, and only if they clear exactly the
-    same checks as anything the staff proposed. A legal one carries a bonus,
-    because the leader wanting it is real information -- an illegal one is
-    dropped, with a rumour in the log so the pressure is still visible.
+    The model can push for an action while answering a proposal. Requests are
+    offered here, and only if they clear exactly the same checks as anything the
+    staff proposed. A legal one carries a bonus, because the leader wanting it
+    is real information -- an illegal one is dropped, with a rumour in the log
+    so the pressure is still visible.
     """
     world_state = world_for(context)
     requests = data.get("ai_requests") or []
@@ -944,8 +932,9 @@ def _trade_partners(ai_country, world, nation_data):
     """Countries this country deals with: across a border or a short sea
     crossing, in its faction, or its master or subjects.
 
-    Trade has no reach rule of its own, and it used to be land neighbours only,
-    so an island country or a bloc split by water never traded with its own side.
+    Trade has no reach rule of its own. Land neighbours alone are not enough,
+    because an island country or a bloc split by water must also trade with its
+    own side.
     """
     data = nation_data.get(ai_country, {})
     partners = set(world.war_targets(ai_country))
@@ -1092,9 +1081,7 @@ def _offer_own_initiatives(bag, context, ai_country, pending, active_countries, 
         offers = []
 
         # Access only where it leads to a war. Offered to every correspondent,
-        # it was the free pick on every menu: in the extensive testing save
-        # about half of all access requests went between countries with no
-        # enemy to reach, one "to discuss Germany's aggressive wars".
+        # it would be a free pick on every menu.
         common, _ = war_actions.shared_war_access(ai_country, other, nation_data)
         reachable = next((e for e in enemies if e in common
                           and queries.needs_military_access_request(ai_country, other, nation_data)
@@ -1240,8 +1227,8 @@ def _run_basic_proactive_ai(context):
 
     # Nothing below redraws the map, so every border, strength and relation
     # this pass asks about is the same for every country in it. The snapshot
-    # holds the reachability graph that used to be built here, plus the
-    # per-pair answers each section below would otherwise sweep the map for.
+    # holds the reachability graph and the per-pair answers each section below
+    # would otherwise sweep the map for.
     world = ai_world.for_screen(context)
     session_state.proactive_choices = []
 
@@ -1266,9 +1253,8 @@ def _run_basic_proactive_ai(context):
         ai_politics.decide(world, ai_country, world_state.nation_data)
 
         # Battle Royale has no diplomacy to run, but the cooldown/access
-        # upkeep above still applies to every country -- this used to `return`
-        # from inside the loop, which skipped that upkeep for every country
-        # after the first and left the loading bar stuck below its total.
+        # upkeep above still applies to every country -- so do not `return` from
+        # inside the loop.
         if queries.get_scenario_flag("battle_royale", context.world.scenario_settings):
             session_state.progress["proactive_tasks"].completed += 1
             continue
@@ -1276,11 +1262,8 @@ def _run_basic_proactive_ai(context):
         is_already_at_war = len(my_enemies) > 0
 
         # Every section offers what it would like to do and the arbiter picks.
-        # They used to write straight into pending_diplomacy, which holds one
-        # action per target, so whichever section ran first won the slot and the
-        # rest were silently discarded -- a Call to Arms from section 2 starved
-        # the war declaration section 4 wanted to send to the same country, and
-        # nothing anywhere compared the two.
+        # pending_diplomacy holds one action per target, so a section must not
+        # write into it.
         bag = ai_candidates.Collector(ai_country, pending, context=context)
 
         peace_targets = set(my_enemies)

@@ -1,12 +1,5 @@
 """What researching a tech is actually worth to a particular country.
 
-The AI used to order its research by `(years overdue, is it new, cost)`. Every
-already-historical tech ties at zero on the first term, so in practice it
-researched whichever brand-new tech was cheapest -- with no notion of whether
-the thing it unlocked was any use. An island power researched armour, a country
-being overrun by tanks researched recruitment buildings, and neither ever
-noticed.
-
 Value here is what the tech changes about the choices the country has:
 
   - a tech that unlocks a unit is worth how much better that unit is than the
@@ -208,9 +201,7 @@ class UnitGains:
 
         When we have nothing in that role at all, the comparison falls back to
         the best unit we field of any kind. Otherwise the baseline is zero and
-        every first-of-its-kind unlock scores a gain however bad it is: a
-        one-attack, ten-health unit that costs a fortune counted as progress
-        purely because it was the only thing in its column.
+        every first-of-its-kind unlock scores a gain however bad it is.
         """
         unlocked = [self._values[name] for name in self._unlocks.get(tech_key, ()) if name in self._values]
         return max(0.0, _best_improvement(unlocked, self._best_now), self._training_gains.get(tech_key, 0.0))
@@ -356,15 +347,11 @@ def rank_available(available, research, unit_library, building_library, ctx,
 
     `available` is (tech_key, target_year, cost, is_new). Value per point of
     research, weighted by schedule_pressure: discounted for a tech ahead of its
-    historical year, and pulled up for one the world has already had. That term
-    used to be the primary sort key, which is why the AI's research order was
-    essentially "whatever is cheapest and historical".
+    historical year, and pulled up for one the world has already had.
 
     Ties break on schedule. Two techs of equal value are not equally sensible
-    picks, and a valuation of exactly zero -- a tech level that unlocks nothing
-    better than what we already field -- used to hand the slot to whichever
-    worthless tech had the larger epsilon, which in practice meant one fifty
-    years early.
+    picks, and many techs have a valuation of exactly zero: a tech level that
+    unlocks nothing better than what we already field.
     """
     if not available:
         return available

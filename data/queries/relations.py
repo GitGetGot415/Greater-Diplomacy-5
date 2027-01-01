@@ -118,16 +118,13 @@ def _relation_factors(country_a, country_b, nation_data, claim_count):
         yield "temporary", modifier_value(entry), (name, entry)
 
 
-# A relation modifier is stored either as a bare int -- every modifier written
-# before this existed, and every one in an old save -- or as a dict carrying how
+# A relation modifier is stored either as a bare int or as a dict carrying how
 # fast it fades and how long it lasts:
 #
 #     -40                                              decays 1/turn, as always
 #     {"value": -40, "decay": 0, "turns": 60, ...}     durable: 60 turns, no fade
 #
-# Nothing migrates in place. An int keeps behaving exactly as it always has, for
-# as long as it exists, and a mixed dict is fine. Grudges that actually last are
-# what make a betrayal cost something later.
+# The modifiers of one country can have both forms.
 def modifier_value(entry):
     """The score contribution of a modifier, in either storage form."""
     if isinstance(entry, dict):
@@ -165,8 +162,7 @@ def add_temporary_modifier(country_a, country_b, mod_name, value, nation_data,
                            decay=1, turns=None, reason=""):
     """Adds or updates a temporary relation modifier. General opinions stack.
 
-    decay/turns/reason are keyword arguments with the old behaviour as their
-    defaults, so every existing call site is unchanged.
+    By default, a modifier fades by 1 each turn.
     """
     if country_a not in nation_data: return
     mods = nation_data.setdefault(country_a, {}).setdefault("temp_modifiers", {}).setdefault(country_b, {})

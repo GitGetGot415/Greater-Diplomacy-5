@@ -761,8 +761,8 @@ class Research_Screen(Screen):
     def refresh_ui(self):
         self.elements = []
         # "is the subject a real country" rather than "is the player not None":
-        # the literal "Spectator" is not a key in nation_data, which is what
-        # used to make this screen unreachable for them at all.
+        # the literal "Spectator" is not a key in nation_data, so a test of the
+        # player would make this screen unreachable for them.
         if not self.map_screen or (not self.picking_node and self.subject not in self.map_screen.world.nation_data):
             return
         player_data = self.subject_data

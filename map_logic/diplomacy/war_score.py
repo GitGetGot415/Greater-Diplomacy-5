@@ -1,11 +1,5 @@
 """Who is winning, as a number both the player and the AI can argue from.
 
-There was no such thing before. `will_ai_accept_peace` flipped on
-`ai_thinks_it_can_win`, a boolean about *future* prospects, so a country sitting
-on half its enemy's territory had no more claim at the table than one that had
-taken nothing -- and the comment on that function said as much: "This query acts
-as a centralized place to expand logic later (e.g. check war score)."
-
 Leverage is advisory, not a budget. Nothing here forbids a demand; it decides
 how absurd one looks. That is the difference between this and a Hearts of Iron
 war-score bar, and it is deliberate: an outrageous offer should be *refused*,
@@ -16,12 +10,8 @@ Two things make up a hand:
   occupation  how much of the other side's pre-war homeland you are standing on
   strength    both blocs' armies and economies, as a share
 
-There was a third, weariness: how long the other side had been at it, on the
-theory that a tired enemy concedes sooner. It was a turn counter and nothing
-else, so it credited a side with leverage for the passage of time rather than
-for anything it had done, and at 0.15 it could tip a stalemate on the calendar
-alone. The whole mechanic is gone; its weight went to occupation, which is the
-thing it was standing in for.
+The length of the war is deliberately not part of it: a side must not gain
+leverage from the passage of time.
 
 Deliberately not in data/queries/: a mod can ship its own copy of one of those files
 and shadow it wholesale, which would take a brand new function down with it.

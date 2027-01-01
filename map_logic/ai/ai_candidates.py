@@ -1,18 +1,14 @@
 """The legal diplomatic moves a country could make this turn, each with a price.
 
-The proactive pass used to write straight into pending_diplomacy, which holds
-one action per target. Eight sections ran in a fixed order competing for that
-slot, so a Call to Arms queued by section 2 silently starved the war
-declaration section 4 wanted to send to the same country -- the earliest-numbered
-section won, not the most important one, and nothing anywhere compared them.
+pending_diplomacy holds one action per target, so the sections of the proactive
+pass compete for that slot.
 
-Sections now emit candidates and an arbiter picks. With the model switched off
-that arbiter is `sorted(by score)`, which on its own fixes the starvation. With
-it on (phase 4) the same list becomes the menu the model chooses from -- and
-because every candidate was built by the ordinary rules, complete with its
-cooldowns, truces and wargoal checks, there is nothing illegal on it for the
-model to pick. That invariant is what makes handing a language model the
-diplomacy of a whole map safe.
+Sections emit candidates and an arbiter picks the most important one. With the
+model switched off that arbiter is `sorted(by score)`. With it on, the same list
+becomes the menu the model chooses from -- and because every candidate was built
+by the ordinary rules, complete with its cooldowns, truces and wargoal checks,
+there is nothing illegal on it for the model to pick. That invariant is what
+makes handing a language model the diplomacy of a whole map safe.
 
 Stdlib and `data` only.
 """
@@ -251,14 +247,8 @@ def resource_offer(world, country, partner, scenario_settings=None):
     Looks for a genuine complementarity: something we have spare that they are
     short of, against something they have spare that we are short of.
 
-    The asking price used to be `int(their_surplus * 0.5)` -- computed entirely
-    from the *recipient's* economy with a flat constant and no variation of any
-    kind. Every country on the map therefore asked the same player for the
-    identical number, and it only moved when the player's own income did, so a
-    dozen different countries would open with a request for exactly 3,140 fuel.
-
-    What a country asks for is now what it is short of, scaled by how pushy it is
-    and how much it likes you, wobbled per pair and rounded to a number somebody
+    What a country asks for is what it is short of, scaled by how pushy it is and
+    how much it likes you, wobbled per pair and rounded to a number somebody
     would actually say out loud -- and what it offers in return is priced against
     that ask rather than against its own bank balance.
     """
@@ -305,14 +295,10 @@ def resource_offer(world, country, partner, scenario_settings=None):
 
     # What we are prepared to pay for that, priced in our own scarcity terms.
     #
-    # The two halves of an offer used to be computed from entirely separate
-    # quantities -- what we could spare against what they could spare -- and were
-    # never compared. Since a great power's materials surplus runs to five
-    # figures while a small neighbour's spare fuel runs to two, the AI would
-    # cheerfully offer 12,000 materials for 40 fuel and mean it. The comment here
-    # used to say the recipient would price it properly, which was true and no
-    # help at all: the goods valuation only ever runs on the receiving side, so an
-    # absurdly generous offer was generated and then trivially accepted.
+    # The two halves of an offer must be compared here. The goods valuation only
+    # runs on the receiving side, and a great power's materials surplus runs to
+    # five figures while a small neighbour's spare fuel runs to two, so the AI
+    # would offer 12,000 materials for 40 fuel.
     prices = ai_unit_eval.resource_prices(econ_a, world.nation_data.get(country, {}))
     max_generosity = ai_tuning.AI_TRADE_EXCHANGE_BASE + ai_tuning.AI_TRADE_EXCHANGE_NEED
     exchange = min(max_generosity,

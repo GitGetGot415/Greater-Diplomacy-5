@@ -1,22 +1,14 @@
 """Lets the model decide which of a country's legal options it actually takes.
 
-Until now the model wrote prose. Every decision -- accept or reject, declare war
-or not, who to ally with -- was made in Python before it was ever called, and
-the prompt then told it what had been decided so it could phrase it. The one
-lever it had was a follow-up action applied afterwards, which bypassed the war
-prerequisites entirely (see the note in ai_reply_handling).
+The heuristic layer builds the menu -- scored, with reasons, and every entry
+already checked against cooldowns, truces, wargoals and puppet status -- and the
+model picks from it. It cannot invent an action, name a country that does not
+exist, or start a war the rules forbid, because those never make it onto the
+menu. That invariant is what makes this safe to hand to a language model at all,
+and tests/test_ai_candidates.py guards it.
 
-Here it chooses. The heuristic layer builds the menu -- scored, with reasons,
-and every entry already checked against cooldowns, truces, wargoals and puppet
-status -- and the model picks from it. It cannot invent an action, name a
-country that does not exist, or start a war the rules forbid, because those
-never make it onto the menu. That invariant is what makes this safe to hand to a
-language model at all, and tests/test_ai_candidates.py guards it.
-
-One call per country per turn, not one per action. And because the same reply
-carries the wording, this call replaces the whole separate proactive-text batch
-that used to run afterwards: strictly fewer requests per turn than before, while
-doing considerably more.
+One call per country per turn, not one per action. The same reply carries the
+wording.
 """
 
 import json

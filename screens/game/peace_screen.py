@@ -1,18 +1,10 @@
 """Reading a treaty somebody has offered you.
 
-The screen that *built* peace terms lived here too, offering Surrender / Demand
-Claims / Ceasefire and nothing else. It is gone: terms are itemized now and
-assembled in deal_screen.py, which builds a trade the same way for the same
-reason. What is left is the other half -- looking at what has been proposed to
-you, on the map, before answering it.
+deal_screen.py builds the terms. This screen is for looking at what has been
+proposed to you, on the map, before answering it.
 
-That view used to lie. It read the terms out of `parameters` falling back to
-`message`, and an AI's offer carried prose in both, so the old projection found
-a string starting with none of the three magic prefixes, concluded from that
-that *you* were the winner, and painted every province you had ever claimed as
-about to become yours. Then the treaty executed as a white peace and nothing
-moved at all. It reads the deal's own transfer list now, which is the same list
-deal_effects will act on.
+It reads the deal's own transfer list, which is the same list deal_effects will
+act on.
 """
 
 import pygame

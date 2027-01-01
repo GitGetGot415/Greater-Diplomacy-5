@@ -90,11 +90,7 @@ class Declare_War_Screen(MapOverlayScreen):
                                    lambda idx=i: self.select_wg(idx), enabled=opt["enabled"])
             )
 
-        # Making a claim used to be a whole tab of its own, reached from the
-        # left bar and unconnected to anything -- you claimed land in one place
-        # and declared war in another, and nothing on either screen said the two
-        # were related. Fabricating a case is a step of declaring war now, which
-        # is the only thing claims were ever for.
+        # Fabricating a claim is a step of declaring war.
         if not self.is_editing:
             self.elements.append(
                 Button(self.panel_rect.centerx - 75, self.panel_rect.bottom - 110,

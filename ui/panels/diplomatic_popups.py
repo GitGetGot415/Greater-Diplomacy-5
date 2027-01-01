@@ -192,9 +192,7 @@ def is_spent(map_screen, popup):
     """Whether this popup has stopped telling the player anything new.
 
     Two ways it can: the message has been read, or the request it was announcing
-    has been answered. Neither used to close it -- popups were created and then
-    never looked at again, so accepting a trade left its alert sitting on screen
-    until it was dismissed by hand, next to an offer that no longer existed.
+    has been answered. Both close the popup.
 
     Closing one by hand is deliberately not the same thing: the X leaves the
     message unread, because dismissing an alert is not reading your mail.

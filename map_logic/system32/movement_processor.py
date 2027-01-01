@@ -345,8 +345,8 @@ def _move_step(context, moving_units, step, active_ids):
             # somewhere else makes them meaningless at best and misleading at
             # worst, so neither follows the army across the map -- being
             # ignored where it does not apply is not the same as being right.
-            # A stale RESERVE in particular used to sit on a unit forever and
-            # quietly keep it out of every battle it ever stood in.
+            # A stale RESERVE would quietly keep a unit out of every later
+            # battle.
             unit.pop("lane_target", None)
             unit.pop("combat_stance", None)
 
@@ -526,11 +526,8 @@ def process_beached_units(context):
     its move order: a convoy may sail into an adjacent land tile and unpacks on
     arrival, so an invasion that was already under way still lands.
 
-    Written for saves/HOW DO YOU LAUNCH ARTILLERY FROM THE OCEAN, where a
-    meeting engagement fought across a shoreline unpacked three convoys that
-    were still at sea (see combat_processor.resolve_meeting_engagement, now
-    fixed). This is the net under that: it heals the saves the old rule already
-    damaged, and closes off any other route to the same state.
+    This also repairs old saves where a meeting engagement across a shoreline
+    unpacked convoys that were still at sea.
     """
     world_state = world_for(context)
     unit_library = queries.get_unit_library(context)

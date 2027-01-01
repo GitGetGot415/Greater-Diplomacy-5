@@ -473,7 +473,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
 
         # Kept well clear of the card's own right edge (timeline_rect.right - 20,
         # see the card_rect built in draw_elements) and the scrollbar track
-        # beside it -- previously this sat past the card's edge entirely.
+        # beside it.
         del_btn = Button(self.timeline_rect.right - 65, row1_y - 4, "tiny_square", "red", "X",
                          lambda e=entry: self.delete_entry(e), font_preset="button_small")
         self.add_pane_row("timeline", del_btn)

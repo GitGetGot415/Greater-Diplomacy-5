@@ -193,11 +193,8 @@ def retire_landless_country(context, country, *, force=False, new_owner=None):
     force=True permits annexation to end a faction-backed exile. `new_owner` is
     the country that took the last province.
 
-    Two jobs used to be one, behind a gate that only opened for a puppet the
-    player had created or a rebellion put down mid-war. Everything else -- an
-    ordinary conquest, or annexing a puppet the scenario shipped with -- left a
-    landless country sitting on its faction's roster forever: saves/Tannu Tuva
-    Gone but not forgotten had three of them, only one of which was a puppet.
+    These are two jobs: cleaning up after a landless country, and erasing its
+    cores and its record.
 
     A faction member is the exception: it remains as a government in exile.
     Faction membership is the canonical backing for that status, so it retains

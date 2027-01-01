@@ -789,9 +789,7 @@ class Settings(Screen):
     def apply_setting(self, key, value, refresh=True):
         """Stores a path/color on the screen, the controller and constants at once.
 
-        All three had to be written together for the change to take effect, and
-        forgetting one was the failure mode of the per-setting methods this
-        replaces.
+        All three must be written together for the change to take effect.
         """
         const_attr = (self.DIR_FIELDS.get(key) or self.COLOR_FIELDS[key])[0]
         setattr(self, key, value)

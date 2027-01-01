@@ -125,17 +125,14 @@ def _import_project_modules():
     #
     # mod_loader.BASE_DIR is already the answer -- it is the game folder for
     # every build shape, worked out once with the packaging caveats spelled out
-    # in its docstring. This used to restate the same frozen/PyInstaller/py2app
-    # branch with a py2app arm written a different way (dirname(__file__)),
-    # which happens to land in the same place only because py2app leaves this
-    # script loose in Contents/Resources rather than zipping it.
+    # in its docstring.
     os.chdir(mod_loader.BASE_DIR)
 
     import platform
     import pygame
 
-    # The macOS Tkinter/NSApplication claim that used to happen here is gone: no
-    # screen the game opens is a Tk window any more, so pygame owns the app outright.
+    # No screen that the game opens is a Tk window, so pygame owns the macOS
+    # application outright.
 
     # Tell Python 3.8+ to trust the current folder for DLLs
     if os.name == 'nt':
@@ -939,9 +936,8 @@ class Controller:
 
             # Re-check: handle_events above may have just pushed or popped a modal
             # (e.g. a button click opened a confirm dialog). Whatever is on top now
-            # is what gets updated/drawn this frame, matching how the old blocking
-            # dialogs took over instantly, within the same call, with no extra frame
-            # of the screen underneath rendering first.
+            # is what gets updated/drawn this frame, so the screen underneath never
+            # gets an extra frame first.
             top_modal = modal_stack.active()
 
             # Same idea for an ordinary state switch: a button clicked just above

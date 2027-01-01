@@ -108,13 +108,12 @@ def _keep_own_pre_war_borders(nation_data, leaver, fac):
     """Carries a departing member's pre-war borders out of the faction with it.
 
     A faction's snapshot is the only record of where its members' borders were
-    when the war started, and walking out used to delete this country's share of
-    it outright. That was harmless while the snapshot only fed a map mode. It is
-    not now: peace hands unnamed occupied land back to its pre-war owner, and
-    with no record left the fallback is the first core on the tile -- so a country
-    that bought its way out of a bloc war with a separate peace, which is exactly
-    the manoeuvre that ends with somebody leaving a faction, would have its
-    borders reconstructed from guesswork at the moment it mattered most.
+    when the war started, so this country's share of it must not be deleted. Peace
+    hands unnamed occupied land back to its pre-war owner, and with no record left
+    the fallback is the first core on the tile -- so a country that bought its way
+    out of a bloc war with a separate peace, which is exactly the manoeuvre that
+    ends with somebody leaving a faction, would have its borders reconstructed
+    from guesswork at the moment it mattered most.
     """
     snapshot = faction_records.pre_war_map(nation_data, fac)
     if not isinstance(snapshot, dict) or not queries.get_enemies(leaver, nation_data):
@@ -267,20 +266,16 @@ def finalize_faction_leave(nation_data, leaver, *, rejoin_block_turns=0):
 def why_an_ai_may_not_leave(country, nation_data):
     """Why this country's AI must not walk out of its faction, or None if it may.
 
-    The one branch of _process_ai_retaliation's action chain that checked
-    nothing at all. Its neighbours test war state, faction and negotiating
-    rights; LEAVE_FACTION was a single unguarded append, and an LLM answering
-    any message with it defected on the spot -- taking its puppets, which follow
-    it automatically, and leaving its former allies fighting the war it had been
-    fighting beside them. Both halves of the Allies split in saves/"what
-    happened to the allies" are that line.
+    Without this check, an LLM that answers any message with LEAVE_FACTION
+    defects on the spot, takes its puppets with it, and leaves its former allies
+    in the war it had been fighting beside them.
 
     Deliberately a rule about the AI and not about the game: a player may leave
     a faction whenever they like, and finalize_faction_leave is unchanged.
 
     The shared-war test is the one that matters. Everything else here is
     bookkeeping; walking out of a bloc in the middle of a war you are fighting
-    *together* is the move that made the save unreadable.
+    *together* is the move that must not happen.
     """
     data = nation_data.get(country, {})
     fac = queries.get_country_faction(country, nation_data)

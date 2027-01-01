@@ -767,7 +767,7 @@ class Screen(ScrollPaneOwner, metaclass=_ScreenType):
 
         Every "queue this for next turn" button on a map-layered screen does
         the same three things -- toggle, report the returned message, refresh --
-        and each one used to spell them out. They now use the same diplomacy owner.
+        so they share this.
         """
         msg = diplomacy_processor.toggle_diplomacy_action(
             self.map_screen, self.map_screen.session.player_country, target, action)
@@ -968,10 +968,7 @@ class MapOverlayScreen(Screen):
     scroll_anywhere = False
 
     # Panel chrome, the same contract ModalScreen declares -- unpack one of
-    # constants' PANEL_THEME_* tuples into the first three. Every subclass used
-    # to pass these to ui_bars.draw_modal_box by hand, and then draw its own
-    # title underneath, so a panel's look lived in its draw_content body rather
-    # than anywhere you could see all of them at once.
+    # constants' PANEL_THEME_* tuples into the first three.
     PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_INFO
     PANEL_STYLE = None
     #: Header text drawn inside the panel. Override get_panel_title() instead
@@ -1035,8 +1032,7 @@ class MapOverlayScreen(Screen):
         """Draws the bordered panel and its title -- call this from draw_content.
 
         Wherever a screen draws other things first (the peace screen previews
-        the post-treaty map underneath its panel), call this at the point the
-        old draw_modal_box call sat, so the layering is unchanged.
+        the post-treaty map underneath its panel), call this after those things.
         """
         ui_bars.draw_screen_panel(surface, self, self.get_panel_title())
 

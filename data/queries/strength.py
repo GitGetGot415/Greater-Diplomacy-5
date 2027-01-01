@@ -151,8 +151,7 @@ def get_top_attackers(units, count=None):
     An ESTIMATE, for the AI and the UI. It is not what the resolver does and
     must never be used to decide a fight: how many of these units actually fire
     depends on how many ways the tile splits into lanes, which only
-    combat_rules.build_battle can answer. This used to be the one place combat
-    width was applied, which is why the drift is worth naming here.
+    combat_rules.build_battle can answer.
     """
     if count is None: count = typical_lane_slots()
     return sorted(units, key=lambda x: x.get("attack", c.DEFAULT_UNIT_ATK), reverse=True)[:count]

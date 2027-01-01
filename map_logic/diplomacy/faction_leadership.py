@@ -153,12 +153,8 @@ def _holds_land(context, country):
 def promote(context, faction, world=None):
     """Puts the strongest surviving member at the head of a leaderless faction.
 
-    A faction whose leader was annexed used to keep its roster and lose its
-    head, and nothing ever gave it another one: peace is negotiated with a
-    bloc's leader (peace_scope.negotiation_role), and a bloc with no leader is
-    one nobody can make peace with, ever. saves/PORTUGAL IS GONE WHY UK CANT
-    PEACE is the United Kingdom stuck alone in The Portugal Pact for exactly
-    that reason.
+    Peace is negotiated with a bloc's leader (peace_scope.negotiation_role), so
+    nobody can make peace with a bloc that has no leader.
 
     Strength is war_score.country_power, the same scale a challenge is judged on,
     so the country that inherits the chair is the one that would have taken it.

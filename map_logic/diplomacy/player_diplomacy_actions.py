@@ -52,8 +52,8 @@ def handle_declare_war(context):
     # This is also the peace button -- map_buttons.py relabels it "Offer Peace"
     # against a country we are already fighting, without changing the callback.
     # So the war gates below have to come *after* that hand-off, not before it:
-    # a puppet asking for peace used to be told it "can only declare war on
-    # their master", which is a true sentence about a thing it was not doing.
+    # a puppet that asks for peace must not be told that it "can only declare
+    # war on their master".
     # Whether it may make peace, and the wording of that refusal, belongs to
     # peace_scope via open_peace_offer.
     if (queries.are_at_war(player, target, context.world.nation_data)

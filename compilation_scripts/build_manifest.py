@@ -81,8 +81,8 @@ WEB_EXCLUDED_SUBPACKAGES = ()
 DEV_ONLY_PACKAGES = ("data.generators",)
 DEV_ONLY_FILES = ("run_tests.py",)
 
-# Keep each dynamic import explicit. Package discovery previously omitted screens
-# from Windows archives even when discovery reported them.
+# Keep each dynamic import explicit. Package discovery can omit screens from
+# Windows archives even when it reports them.
 HIDDEN_IMPORTS = (
     "screens.game.automation_screen",
     "screens.game.declare_independence",

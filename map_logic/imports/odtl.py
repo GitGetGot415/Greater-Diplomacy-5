@@ -121,17 +121,14 @@ def _load():
 
     # Web. The .so sits beside the game inside pygbag's archive.
     #
-    # BY ABSOLUTE PATH, and that is the whole of this bug. A bare soname is
-    # resolved by emscripten's own loader, which looks next to the CPython
-    # runtime -- on pygame-web's CDN -- and not in the game's directory at all.
-    # The player saw:
+    # BY ABSOLUTE PATH. A bare soname is resolved by emscripten's own loader,
+    # which looks next to the CPython runtime -- on pygame-web's CDN -- and not
+    # in the game's directory at all. The player would see:
     #
     #   Could not load dynamic lib: libdragoman.so
     #   .../cdn/0.9.3/cpython312/libdragoman.so: file not found
     #
-    # which names a path nobody could put a file into. It worked when tried by
-    # hand only because that test app's working directory happened to be the
-    # one holding the library.
+    # which names a path nobody can put a file into.
     tried = []
     for candidate in (os.path.join(game_root(), WASM_LIBRARY),
                       os.path.abspath(WASM_LIBRARY),

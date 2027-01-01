@@ -100,10 +100,9 @@ class AIWorld:
         #: country -> [province]. Every province with a truthy owner, including
         #: the unplayable pseudo-owners; callers filter as their query does.
         self.provs_by_owner = collections.defaultdict(list)
-        #: country -> [(unit, province)].  The movement pass used to rebuild
-        #: this list by scanning every province once per AI country.  Keep the
-        #: live dictionaries here, rather than copying units, so order writes
-        #: made later in the AI phase remain authoritative.
+        #: country -> [(unit, province)]. Keep the live dictionaries here,
+        #: rather than copying units, so order writes made later in the AI phase
+        #: remain authoritative.
         self.units_by_owner = collections.defaultdict(list)
         #: The same pairs by the side each unit fights for: a volunteer is under its host.
         self.units_by_side = collections.defaultdict(list)
@@ -265,7 +264,7 @@ class AIWorld:
 
         The query scans the whole map per country asked about, and
         alliance_strength asks about every friendly country in turn, so a single
-        can-we-win check used to cost a sweep per member of both alliances.
+        can-we-win check would cost a sweep per member of both alliances.
         Summing per owner as the sweep goes makes all of them one pass.
         """
         return self._military.get(country, 0)

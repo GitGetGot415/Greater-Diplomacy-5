@@ -1,26 +1,13 @@
-"""Assembling an itemized deal: the screen that replaced three buttons.
+"""Assembling an itemized deal.
 
-The peace screen offered Surrender / Demand Claims / Ceasefire and nothing else,
-and which provinces moved was decided for you by whatever you happened to have
-claimed. The trade screen offered four number boxes. Between them that was the
-whole vocabulary of the diplomacy: you could not cede one province, or ask for
-reparations, or trade a border town for fuel, or say "keep your capital, give me
-the coast".
-
-One screen builds both now, because a peace treaty and a trade are the same
-document -- a list of terms and two sides -- and only peace adds that the war
-ends. What you assemble here is exactly what map_logic/diplomacy/deal.py
-executes, and the acceptance line under it asks the same function the engine
-will ask when the answer comes back. That last part is not a nicety: the old
-screen called queries.will_ai_accept_peace while the engine called
-ai_opinion.accepts_peace, so it could tell you "the AI will REJECT this" and
-then watch the AI accept it.
+One screen builds both a peace treaty and a trade, because they are the same document -- a list of
+terms and two sides -- and only peace adds that the war ends. What you assemble here is exactly what
+map_logic/diplomacy/deal.py executes, and the acceptance line under it asks the same function the
+engine will ask when the answer comes back. So the prediction and the answer agree.
 
 Everything on it is measured against `deal.baseline_owners` -- the map this
 treaty starts from, which for a peace is the pre-war border rather than the
 front line, because unnamed occupied land goes home when the fighting stops.
-That rule used to live only in deal_effects, so this screen priced, drew and
-explained a different treaty from the one the engine carried out.
 """
 
 import pygame
@@ -121,12 +108,7 @@ class Deal_Screen(MapOverlayScreen):
 
     # --- Layout ---------------------------------------------------------
     # Every offset below is from the panel's own top-left, and no two of them
-    # overlap. The panel used to be 285px tall and they did, badly: the 28px
-    # column headings were blitted four pixels above the 18px row labels at the
-    # same x, so "YOU RECEIVE" and "Provinces:" were printed on top of each
-    # other; the hint line landed inside the first toggle button; the verdict
-    # clipped the Send button; and the Send button itself hung six pixels below
-    # the panel. Anything with a variable length -- a bloc roster, a verdict
+    # overlap. Anything with a variable length -- a bloc roster, a verdict
     # sentence -- is passed through text_utils rather than trusted to fit, and
     # LayoutTests fails on any two controls sharing ground.
     WIDTH, HEIGHT = 920, 392
@@ -379,8 +361,7 @@ class Deal_Screen(MapOverlayScreen):
                 clauses.append(deal_mod.tiles_clause(giver, receiver, group))
 
         # Trimmed to what the payer produces in a turn, so the deal that is
-        # priced here is the deal that will be paid. A promise used to be worth
-        # whatever it said and collected at whatever was in the bank.
+        # priced here is the deal that will be paid.
         for resource, take_attr, give_attr in (
                 ("materials", "take_mats_str", "give_mats_str"),
                 ("fuel", "take_fuel_str", "give_fuel_str")):
@@ -429,20 +410,13 @@ class Deal_Screen(MapOverlayScreen):
         """{(giver, receiver): [province id, ...]} for the provinces picked.
 
         `picks` is {province id: chosen recipient or None}. One clause per giver
-        *and* recipient. Grouping by giver alone and then picking one recipient
-        for the whole batch is what this used to do, and it read the batch as a
-        set: if any single province in it had belonged to a bloc member before
-        the war, and no other member had a claim on any of the others, that one
-        province decided where all of them went. Twenty-two British provinces
-        would be handed to the Netherlands because one of them was Dutch once.
-        Each province is routed on its own history now, or on the recipient the
-        player named for it.
+        *and* recipient. Each province is routed on its own history, or on the
+        recipient the player named for it.
 
         The giver is read off the deal's *baseline* -- who holds the province if
-        the treaty names no land at all. Naming the current occupier is how
-        demanding land you already stand on came out as {from: You, to: You}: a
-        term the other side was not party to, worth nothing in their ledger, and
-        so worth nothing to their answer.
+        the treaty names no land at all. Naming the current occupier would make
+        a demand for land you already stand on a term from you to you, which is
+        worth nothing to the other side.
         """
         baseline = self.baseline_owners()
         anchor = self.player if receiver_side is self.my_side else self.target_country
@@ -493,11 +467,8 @@ class Deal_Screen(MapOverlayScreen):
     def can_pick(self, prov, side):
         """Whether this province belongs in that column at all.
 
-        TAKE used to accept only land the other side currently owns, which
-        excluded every province you had actually conquered -- the ones a treaty
-        most needs to name, now that unnamed occupied land goes home. They could
-        only be added by the all-or-nothing "demand everything" button, so the
-        choice was forty provinces or none of them.
+        TAKE also accepts the provinces that you have conquered. A treaty must
+        name them, because unnamed occupied land goes home.
         """
         owner = prov.get("owner")
         if side == GIVE:
@@ -525,10 +496,8 @@ class Deal_Screen(MapOverlayScreen):
     def take_everything_occupied(self):
         """Puts every province we are standing on into the demand, in one click.
 
-        Without this the new rule is a trap: the treaty decides the map, so a
-        player who conquers forty provinces and forgets to list them signs them
-        all away. Forty clicks is not a decision, it is a chore -- but they are
-        forty separate clicks when you want them to be, which they were not.
+        The treaty decides the map, so a player who conquers forty provinces and
+        forgets to list them signs them all away.
         """
         occupied = self.occupied_of_theirs()
         if occupied <= set(self.take_ids):
@@ -724,12 +693,7 @@ class Deal_Screen(MapOverlayScreen):
         return self.panel_rect.x + self.PAD + (0 if side == TAKE else self.COL_W)
 
     def _terms_x(self):
-        """Left edge of the third column, where the on/off terms live.
-
-        They used to sit in a full-width row underneath everything, which is
-        what the footer text then had to be drawn on top of. Standing them up
-        beside the two number columns uses the width the panel already had.
-        """
+        """Left edge of the third column, where the on/off terms live."""
         return self.panel_rect.right - 230
 
     def input_rects(self):
@@ -872,11 +836,9 @@ class Deal_Screen(MapOverlayScreen):
         self.transfers = deal_mod.tile_transfers(agreement, self.map_screen.world.map_data,
                                                  self.map_screen.world.nation_data)
 
-        # A verdict is read out in five steps rather than two. The old line said
-        # ACCEPT or REFUSE and nothing else, which made the whole negotiation a
-        # lock to be picked: nudge a number until the word changes, then send.
-        # The dots say how much room there is either side of the line, and the
-        # sentence says which term is deciding it.
+        # A verdict is read out in five steps rather than two. The dots say how
+        # much room there is either side of the line, and the sentence says which
+        # term is deciding it.
         self.verdict_dots = None
         self.verdict_accepted = None
         self.verdict_slack = None
@@ -956,9 +918,7 @@ class Deal_Screen(MapOverlayScreen):
         """What the other side makes of that exchange, as a ratio.
 
         The same numbers trade_verdict decides on -- one arithmetic, two
-        readers, because a screen that prices a deal differently from the engine
-        is how the old peace screen came to predict the opposite of what
-        happened.
+        readers, so the screen and the engine price a deal the same way.
         """
         gained, lost = ai_opinion.trade_balance(
             self.world, self.target_country, self.player, agreement,
@@ -1025,11 +985,10 @@ class Deal_Screen(MapOverlayScreen):
     def get_panel_title(self):
         """One line, and one that fits.
 
-        This used to join both bloc rosters in full and hand the result to
-        draw_centered_title, which centres on the screen with no wrap, no
-        truncation and no clip -- so a fourteen-country peace ran off both edges
-        of the window at once. The rosters are named under the leverage bar
-        instead, where there is room and where a long list can be trimmed.
+        draw_centered_title has no wrap, no truncation and no clip, so the full
+        bloc rosters would run off the window. The rosters are named under the
+        leverage bar instead, where there is room and where a long list can be
+        trimmed.
         """
         if not self.is_peace:
             return f"{TRADE_DEAL_TITLE}: " + queries.get_country_display_name(
@@ -1198,11 +1157,9 @@ class Deal_Screen(MapOverlayScreen):
     def _draw_balance(self, surface):
         """What each side is putting up, and what they make of it.
 
-        A trade has no leverage bar, so these two rows were empty -- while the
-        only reading of the deal anywhere on the screen was a single sentence at
-        the bottom which, for a land-for-cash offer, used to say "they are asking
-        nothing of them". The figures are ai_opinion's own, in its own currency,
-        so this line and the verdict under it cannot come apart.
+        A trade has no leverage bar, so its figures go in these two rows. The
+        figures are ai_opinion's own, in its own currency, so this line and the
+        verdict under it cannot come apart.
         """
         left = self.panel_rect.x + self.PAD
         width = self.panel_rect.right - self.PAD - (left + self.LABEL_W)

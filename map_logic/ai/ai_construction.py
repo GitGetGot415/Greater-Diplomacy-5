@@ -217,10 +217,8 @@ def _update_conscription_slider(data, state):
     """If AI has excess manpower but needs materials, convert manpower to
     materials. 1.0 = keep all, 0.0 = convert all.
 
-    The first branch used to be "save up for a tank we are below quota on".
-    There is no quota any more -- the purchase loop buys what is worth the most
-    and stops when it stops being worth it -- so the slider keys purely off the
-    upkeep ratios, which is what the remaining branches always did.
+    The purchase loop buys what is worth the most and stops when it stops being
+    worth it, so the slider keys purely off the upkeep ratios.
     """
     if state["ratio_mat"] > state["target_mat"] and _can_spare_source(data, state, "conscription"):
         slider = 0.5 # Convert 50%
@@ -248,13 +246,12 @@ def _update_fuel_conversion_slider(data, state):
 
     With materials to spare it converts what the army's upkeep needs beyond
     fuel income and stock: the stock must last AI_UPKEEP_HORIZON turns, the
-    same runway a purchase past the upkeep target needs (_can_sustain). It used
-    to compare upkeep to an income that already included the conversion, so it
-    turned on and off every turn whatever the stock was.
+    same runway a purchase past the upkeep target needs (_can_sustain). Compare
+    upkeep to the income without the conversion, or it turns on and off every
+    turn.
 
-    In an emergency it uses all of the legal conversion. Half of it left armies
-    fuel-starved while materials piled up (saves/runv3: Germany at 0.07 of
-    0.14, materials upkeep at 40% of a 90% target, and no tank affordable).
+    In an emergency it uses all of the legal conversion. Half of it can leave
+    armies short of fuel while materials pile up.
     """
     max_conversion = queries.get_max_fuel_conversion(data)
     needed = state["upk_fuel"] - state["raw_fuel"] - data.get("fuel", 0) / ai_tuning.AI_UPKEEP_HORIZON
@@ -292,20 +289,15 @@ def _disband_worst_unit_if_deficit(context, data, my_provs, ai_country, deficits
     """If any resource is in deficit, gives up the one unit worth least to this
     country that costs a resource it is short of.
 
-    It used to rank by raw `attack`, which is not what the AI buys by: the
-    purchase loop takes the argmax of ai_unit_eval's marginal score, so a country
-    would pay for the unit its evaluator rated best and then delete that same
-    unit as its "worst" -- Japan, the German Reich and France were each buying
-    and disbanding one type in the same turn. Selling by the valuation it buys
-    with is the whole of the fix; obsolescence stays the first key, because that
-    part was always right.
+    The ranking uses the same valuation that the purchase loop buys with.
+    Otherwise a country can buy a unit and disband the same unit in one turn.
+    Obsolescence is the first key.
 
-    Two things it will not do, both of which it used to:
+    What it will not do:
 
-      - touch a unit that is fighting or has an enemy next door. Nothing here
-        ever looked at where a unit was standing, which is why they went missing
-        off the front line. If every candidate is at the front, give up nothing:
-        losing the war costs more than the deficit does.
+      - touch a unit that is fighting or has an enemy next door. If every
+        candidate is at the front, give up nothing: losing the war costs more
+        than the deficit does.
       - delete a type this country is currently producing. Whatever the scores
         say, paying for a unit and scrapping its twin in one turn is incoherent.
       - delete the unit a tactical-mode player is playing as. See
@@ -316,9 +308,7 @@ def _disband_worst_unit_if_deficit(context, data, my_provs, ai_country, deficits
     there is an enemy standing on home soil. A country being overrun fails the
     upkeep ratio *because* it is being overrun -- the invader is sitting on the
     income -- so the worse the war goes the more units it decides it cannot
-    afford, which is the one moment that answer is certainly wrong. France in
-    saves/"france disbanding their tanks despite losing" went from 61 units to
-    28 that way, one per turn, while holding 20,526 materials.
+    afford, which is the one moment that answer is certainly wrong.
 
     Occupation rather than mere contact, so this is a shield for the invaded and
     not for everyone at war: a country whose war is entirely on somebody else's
@@ -390,13 +380,11 @@ def _disband_worst_unit_if_deficit(context, data, my_provs, ai_country, deficits
 def _panic_unit(context, ai_country, prov, candidates, unit_library, turns=1):
     """The best land unit `prov` can raise in `turns` turns, or None.
 
-    Chosen from data, not by name. It used to be the best tier of the Militia
-    family whatever the rules said: with militia set to two turns no panic
-    build ever happened, and a unit made to build in one turn never counted.
-    Now every buildable land unit whose production time is `turns` under the
-    active rules qualifies, if production_actions would accept it in this
-    province, and the highest score from the purchase loop's own valuation
-    (ai_unit_eval) wins. Ties go to the name, so the choice is reproducible.
+    Chosen from data, not by name. Every buildable land unit whose production
+    time is `turns` under the active rules qualifies, if production_actions
+    would accept it in this province, and the highest score from the purchase
+    loop's own valuation (ai_unit_eval) wins. Ties go to the name, so the choice
+    is reproducible.
     """
     best = None
     for value in candidates.values():
@@ -501,9 +489,7 @@ def _train_for_emergency(context, ai_country, data, prov, unit_library, state, r
         return production_actions.prepare_production(
             context, ai_country, prov, "unit_queue", {"unit_type": name}, unit_library=unit_library).order
 
-    # Only units that build in one turn are candidates, so the
-    # production-time test the Militia branch used to make here is
-    # part of the choice itself.
+    # Only units that build in one turn are candidates.
     panic_name = recruit(1)
 
     rushed = _rushed_order(context, ai_country, prov, queue[0], roles) if queue else None
@@ -647,15 +633,13 @@ def _panic_build_and_tally_forces(context, ai_country, data, my_provs, unit_libr
 def naval_need(land_border_count, sea_border_count):
     """How many warships this country's coastline justifies.
 
-    A count, where this used to be a percentage of the whole army. The
-    percentage had to be enforced by buying ships first whenever the fleet was
-    below quota; a count is just another role target, so ships compete on value
-    against everything else through the same marginal loop -- and an island
-    country ends up with a fleet because its coastline is long, not because a
-    ratio said so.
+    A count, not a percentage of the whole army. It is a role target like the
+    others, so ships compete on value against everything else through the same
+    marginal loop -- and an island country ends up with a fleet because its
+    coastline is long, not because a ratio said so.
 
-    The tiny-coast rule survives: two beach tiles and a land war on the other
-    side is not a reason to build a navy.
+    Two beach tiles and a land war on the other side is not a reason to build a
+    navy.
     """
     if sea_border_count <= 0:
         return 0.0
@@ -887,14 +871,9 @@ def _run_purchase_loop(context, ai_country, data, my_provs, unit_library, state,
         # Would something it cannot pay for today be markedly better? Then bank
         # the money instead of spending it on the cheapest thing available.
         #
-        # The old loop got this right for the wrong reason: a hardcoded quota of
-        # one tank per 2000 materials of income, which made it stop buying
-        # entirely until the tank was paid for -- and hang forever if it never
-        # could be. Without any equivalent the AI simply never bought anything
-        # expensive, because there was always an affordable infantryman and the
-        # budget was gone by the time armour came up. The rule here is general:
-        # save only for something genuinely better, and only if income actually
-        # closes the gap in a few turns.
+        # Without this the AI would never buy anything expensive, because there
+        # is always an affordable infantryman. Save only for something genuinely
+        # better, and only if income actually closes the gap in a few turns.
         # Saving up for something it cannot run is the same mistake as buying
         # it, so a country over its fuel target does not bank money for a tank.
         savable = {n: v for n, v in allowed.items()

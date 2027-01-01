@@ -132,10 +132,8 @@ def cache_box(key, build):
 #: The border + colorized symbol art for one (unit type, country color,
 #: inverted) combination, before the per-turn unit count is drawn on top.
 #: Unlike UNIT_BOXES this key excludes `count` and `size` -- a stack's count
-#: changes almost every turn on an active front, which used to invalidate the
-#: whole box (colorize the symbol, draw the border, fit it to width) even
-#: though none of that actually depends on how many units are in the stack.
-#: This stays a near-permanent cache instead of being rebuilt every turn.
+#: changes almost every turn on an active front, and the art does not depend on
+#: it. This stays a near-permanent cache instead of being rebuilt every turn.
 _BOX_TEMPLATES = {}
 _BOX_TEMPLATE_CACHE_LIMIT = 500
 

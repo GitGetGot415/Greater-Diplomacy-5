@@ -342,9 +342,9 @@ class Diplomacy_Editor_Screen(ScrollPanes, EditorOverlayScreen):
         """Return only the panes currently visible to the player.
 
         The core and agreements views occupy identical columns but keep their
-        own scroll offsets.  Routing every region here left the hidden view's
-        previously drawn scrollbar track live, so after changing tabs it could
-        consume a click meant for Guarantees, Attachés, or Military Access.
+        own scroll offsets. With every region here, the scrollbar track of the
+        hidden view would stay live and could consume a click meant for
+        Guarantees, Attachés, or Military Access.
         """
         if not self.target:
             return {"nations": self.regions["nations"]}

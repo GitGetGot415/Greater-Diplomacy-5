@@ -1,12 +1,10 @@
 # ==========================================
 # FALLBACK / MANUAL AI RESPONSES
 # ==========================================
-# Every line the AI says when the model is not consulted. These used to be a
-# fifty-entry dict compiled into this file, one string per situation, so the
-# same war produced the same sentence every time and nobody could add a line
-# without editing Python. They now live in data/json/ai_responses.json, read
-# through the same cache as unit_data.json and the rest -- see resolve() for
-# the shape, and the _README key in the file itself for the authoring notes.
+# Every line the AI says when the model is not consulted. They live in
+# data/json/ai_responses.json, read through the same cache as unit_data.json and
+# the rest -- see resolve() for the shape, and the _README key in the file
+# itself for the authoring notes.
 
 from map_logic.ai import ai_settings
 from map_logic.diplomacy.action_definitions import ACTION_DEFINITIONS
@@ -263,12 +261,10 @@ def build_world_context(current_date, ai_country, active_countries_str, manpower
 
     That ordering is the whole reason this is worth writing down. A local model
     re-reads the prompt from the first token that differs, and the world picture
-    is around ninety percent of it -- so weaving each country's own relation
-    scores through the politics block, which is what this used to do, meant
-    twelve countries paid the full cost twelve times. Measured against llama3 on
-    a 12k-character prompt: 9.5s of prompt evaluation cold, 0.2s when the
-    prefix matches the previous call. Nothing here is hidden from the model
-    that was visible before; it is the same text in a different order.
+    is around ninety percent of it -- so text about one country in the middle of
+    it makes every country pay the full cost again. Measured against llama3 on a
+    12k-character prompt: 9.5s of prompt evaluation cold, 0.2s when the prefix
+    matches the previous call.
     """
     # --- shared prefix: identical for every country asked this turn ----------
     context = f"Current Date: {current_date}\n"
@@ -341,12 +337,8 @@ def get_unilateral_receive_context(action_type, sender_country, custom_msg=""):
 def get_bilateral_receive_context(action_type, sender_country, custom_msg="", note=""):
     """What was proposed, and what its proposer said about it.
 
-    Two different things, and they used to share one field. `custom_msg` is the
-    terms -- for a trade it was literally rendered as "Terms: {custom_msg}", and
-    the "official message" line below was skipped for trades on the strength of
-    that. So a player could attach words to a treaty and have them read as terms,
-    or attach them to a trade and have the model never see the terms at all.
-    Terms are generated from the deal now; `note` is what the player wrote.
+    Two different things. `custom_msg` is the terms, which are generated from the
+    deal; `note` is what the player wrote.
     """
     definition = ACTION_DEFINITIONS.get(action_type)
     notice = (definition.proposal_notice if definition else None) or "{sender} has proposed a {name}."
@@ -497,9 +489,6 @@ def get_bilateral_system_prompt(accepted, allow_override=False, reason="", confi
     it, which is both correct and cheaper to generate. When the call is
     genuinely marginal the recommendation is offered with its reasoning and the
     leader may overrule it.
-
-    Every proposal used to take the first form: "you have already decided to
-    strongly ACCEPT", with no reasoning attached and no way to disagree.
     """
     decision_str = 'ACCEPT' if accepted else 'REJECT'
     reply_rules = action_rules_and_schema(

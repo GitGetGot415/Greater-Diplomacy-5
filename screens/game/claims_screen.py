@@ -15,12 +15,11 @@ from data.io import country_io
 class Claims_Screen(MapOverlayScreen):
     """The map view of who claims what, and where a claim is made.
 
-    Two lives now. In the scenario editor it is still the browsable overview of
-    every claim on the map, which is authoring work and belongs there. In an
-    actual game there is no Claims tab any more: a claim is something you
-    fabricate as a justification for a specific war, so this opens from the
-    declare-war window pointed at one country, and clicking their provinces is
-    how you build a case against them.
+    Two uses. In the scenario editor it is the browsable overview of every claim
+    on the map, which is authoring work and belongs there. In an actual game, a
+    claim is something you fabricate as a justification for a specific war, so
+    this opens from the declare-war window pointed at one country, and clicking
+    their provinces is how you build a case against them.
 
     `target_country` is what tells the two apart.
     """
@@ -275,10 +274,8 @@ class Claims_Screen(MapOverlayScreen):
         """The panel's contents, as a list of (header, header color, rows,
         empty-state text) where each row is (text, color).
 
-        Drawing and scroll measurement both walk this one list. They used to be
-        a drawing loop and a parallel `40 + len(...) * 25` expression sitting
-        next to each other, so the scrollbar could be sized from a height the
-        rows on screen didn't actually add up to.
+        Drawing and scroll measurement both walk this one list. So the scrollbar
+        always fits the rows on screen.
         """
         if self.view_mode == "GLOBAL":
             rows = [(f"- Province {item['prov_id']} ({self._country_label(item['nation'])})",

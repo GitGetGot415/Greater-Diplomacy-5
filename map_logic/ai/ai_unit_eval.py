@@ -1,13 +1,10 @@
 """What a unit is worth to a particular country right now, from its stats.
 
-The AI used to pick units off two hand-written lists in constants.py, walked in
-reverse so the last entry won. That meant Main Battle Tanks and Destroyers the
-moment either was researched, at any price, and Heavy Tanks, Super Heavy Tanks,
-Artillery, Submarines and Carriers never, because nobody had put them on a list.
-Rebalancing unit_data.json changed nothing about how the AI played.
+Unit choices follow the values in unit_data.json, so a change there changes what
+the AI builds.
 
-Everything here is derived instead, and it is derived from how combat actually
-resolves rather than from a general notion of "good stats":
+Everything here is derived from how combat actually resolves rather than from a
+general notion of "good stats":
 
   - A tile splits into lanes -- one duel per pair of hostile powers on it --
     and only a lane's front rank deals damage. typical_lane_slots() of them in an
@@ -19,16 +16,15 @@ resolves rather than from a general notion of "good stats":
     (combat_processor.apply_group_damage). So defense is worth much more than
     its magnitude suggests. Bodies past the front absorb NOTHING -- they wait in
     reserve, untouchable, which is worth something as a queue of replacements
-    and nothing at all as protection. Under the pot this replaced they thinned
-    the volley for the whole stack, which is why AI_RESERVE_DEPTH now caps how
-    many of them are worth buying.
+    and nothing at all as protection. AI_RESERVE_DEPTH caps how many of them are
+    worth buying.
   - Terrain modifiers depend on the tile a unit fights on, which is not known
     when it is built, so terrain is not scored.
 
 Cost is priced against the country's own scarcity rather than in absolute
-numbers, which is what replaces the old `fuel_shortage` boolean: a country with
-no fuel income prices fuel near the cap, so every fuel-burning unit falls to the
-bottom on its own, and recovers on its own when the oil starts flowing.
+numbers: a country with no fuel income prices fuel near the cap, so every
+fuel-burning unit falls to the bottom on its own, and recovers on its own when
+the oil starts flowing.
 
 Stdlib and `data` only, so it imports under Pyodide with the rest of the
 heuristic AI.
@@ -285,10 +281,9 @@ def _mean(values):
 def bombard_range(name, stats):
     """How far this unit shells, from its own stats first.
 
-    The stats-win-over-table rule now lives in queries.get_bombardment_range, so
-    what the AI values and what the turn processor lets a unit do are the same
-    number. They used to be derived separately, which meant a unit given a
-    bombard_range by hand was priced for a barrage it could never fire.
+    The stats-win-over-table rule is in queries.get_bombardment_range, so what
+    the AI values and what the turn processor lets a unit do are the same
+    number.
 
     `stats` is still consulted first for callers holding a synthetic library the
     real one has never heard of -- which is every test in this module.
@@ -347,12 +342,10 @@ def evaluate(names, unit_library, ctx):
         # apply_group_damage deals sum(max(0, volley/N - defense_i)), so with
         # defense 0 that sum is exactly `volley` for any N -- splitting a stack
         # into more zero-defense bodies reduces incoming damage by nothing at
-        # all. This term used to be flat, on the reasoning that dividing damage
-        # across more defenders helps whatever the body is made of; the combat
-        # model says otherwise, and the flat version is why a country with cheap
-        # manpower would fill its queues with militia. Scaled by health it would
-        # count health twice, since durability above already has it; scaled by
-        # what a body soaks, it does the one thing it should.
+        # all. With a flat term, a country with cheap manpower fills its queues
+        # with militia.
+        # Scaled by health it would count health twice, since durability above
+        # already has it; scaled by what a body soaks, it does the one thing it should.
         soak_share = min(defense, share) / share if share > 0 else 0.0
         combat = (offense + durability / mean_durability
                   + ai_tuning.AI_W_SOAK * soak_share)
@@ -486,20 +479,15 @@ def role_targets(ctx, naval_need, values=None, owned_pain=0.0):
 
     Targets are a division of what this country can actually spend, not of the
     front it would like to hold. That distinction is the whole function:
-    scaling them with frontline instead produced targets in the high hundreds
-    for any large country, so no role ever saturated, the diminishing-returns
-    term never bit, and the single best value-per-pain unit won every purchase
-    for the rest of the game -- which is how the first version of this ended up
-    building 83% infantry and not one tank.
+    scaling them with frontline instead gives targets in the high hundreds for
+    any large country, so no role ever saturates, and the single best
+    value-per-pain unit wins every purchase.
 
     Within the budget:
       - assault is additionally capped by the combat rules, since only a lane's
         front rank fires and the unit after that contributes nothing
-      - depth is capped too, which is new. Under the pot this replaced an extra
-        body always thinned somebody's volley, so depth had unbounded if
-        diminishing value; under lanes a body past the relief rank absorbs
-        nothing at all, so it is pure waste and AI_LINE_SPEND_RATIO is no longer
-        the only thing bounding it
+      - depth is capped too: a body past the relief rank absorbs nothing at all,
+        so it is pure waste
       - depth and guns take their share by *spend*, because a heavy tank costs
         seventeen infantry and a count-based split silently commits the whole
         budget to armour
@@ -507,8 +495,8 @@ def role_targets(ctx, naval_need, values=None, owned_pain=0.0):
     The budget is only what can still be spent, and the targets are compared
     with the whole army. `owned_pain` is what the units already owned or on
     order cost in the same terms, without ships, whose target is `naval_need`.
-    Left out, every large army read as several times its target, so a country
-    with a full stock bought nothing (saves/NormalGermanyRunForOnce, turn 50).
+    Without it, every large army reads as several times its target, so a country
+    with a full stock buys nothing.
 
     `values` is optional only so targets can be asked for before a valuation
     exists; without one it falls back to plain counts.
@@ -558,9 +546,7 @@ def marginal_score(value, have, targets):
     """A unit's score discounted by how saturated its role already is.
 
     Diminishing rather than capped, so a role past its target still wins if
-    nothing else is worth buying -- which is what stops the AI hoarding, the way
-    the old force-tank quota did when it could not afford the tank it was
-    saving for.
+    nothing else is worth buying -- which is what stops the AI hoarding.
     """
     target = targets.get(value.role, 0.0)
     if target <= 0:

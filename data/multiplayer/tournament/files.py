@@ -789,8 +789,8 @@ def load_move_files(context, move_file_paths, keys_dict, *, accept_older_version
             reject(file_path, country_id, "Players cannot replace faction records.")
             continue
         if country_id in processed_move_cids:
-            # A country gets one coherent submission per selected batch. Applying two
-            # files in picker order previously made the last one silently win.
+            # A country gets one coherent submission per selected batch. If two were
+            # applied in picker order, the last one would silently win.
             reject(file_path, country_id, "This country already has a loaded move in this import.")
             continue
         try:

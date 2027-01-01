@@ -152,16 +152,10 @@ RATIFICATION_TURNS = 1
 DEAL_DEMILITARIZE_TURNS = 6         # how long a demilitarization clause runs
 #: How many turns of raw output one deal may move, per resource and per payer.
 #:
-#: The number in the box used to mean nothing. Both halves of paying clamped to
-#: the payer's stockpile -- escrow when the offer went out, delivery when it was
-#: signed -- so a promise of 99,999,999 materials was priced at 99,999,999 and
-#: collected at whatever was in the bank. Anything could be bought with money
-#: that did not exist.
-#:
-#: A term is now capped at what a country actually produces, and collected in
-#: full: see deal.resource_cap and the payment loop in deal_effects.execute.
-#: One turn also bounds the debt that collection can leave behind, because the
-#: income arriving next turn is the same figure that set the ceiling.
+#: A term is capped at what a country produces, and it is collected in full: see
+#: deal.resource_cap and the payment loop in deal_effects.execute. So the debt
+#: that collection can leave behind is never more than the income of the next
+#: turn.
 DEAL_MAX_RESOURCE_TURNS = 1
 #: The most digits that a payment in a deal may have. Far above any real output, so
 #: deal.resource_cap stays the gameplay limit. This one keeps the deal screen fast
@@ -309,13 +303,9 @@ AI_GLOBAL_STRENGTH_THRESHOLD = 0.8 # AI must have at least 80% of the target's t
 AI_DIPLO_COOLDOWN = 12 # How many turns before AI can retry a rejected/ignored proactive diplomatic action. -1 means infinite.
 AI_WAR_COOLDOWN = 12
 # How long an AI must have been in a faction before it will consider walking
-# out. Nothing in the game measured membership at all: the LLM could answer a
-# message with {"action": "LEAVE_FACTION"} and that was the entire process, no
-# war state, no relations, no delay. In saves/"what happened to the allies" the
-# United Kingdom and then the United States each left the Allies that way, ~14
-# turns apart, and each dragged its puppets with it -- which is the whole of how
-# a faction of thirteen became a faction of six with the rest sitting in a rival
-# bloc. Applies to the AI only; a player may still leave whenever they like.
+# out. Without this limit the model can leave a faction in the middle of a war,
+# and its puppets go with it. Applies to the AI only; a player may still leave
+# whenever they like.
 AI_FACTION_MIN_TENURE = 15
 AI_WEAK_NEIGHBOR_STRENGTH_RATIO = 0.60 # Target must be this much weaker (e.g. 60% of AI's power) to be bullied with claims
 AI_NEARBY_SEA_TILES = 3 # Longest water crossing considered nearby for AI claims and wars
@@ -572,9 +562,8 @@ TRUCE_TURNS = DEFAULT_TRUCE_TURNS
 # ratios between these matter.
 
 #: How long a covering note attached to an offer may be, and how many names a
-#: roster prints before it gives up and says "+N more". Both exist because a
-#: bloc-wide treaty has to fit on one screen: the panel title used to join both
-#: sides' full membership and ran off both edges of the window at once.
+#: roster prints before it gives up and says "+N more". A treaty between blocs
+#: must fit on one screen.
 DEAL_NOTE_MAX_LEN = 160
 DEAL_NAMES_SHOWN = 3
 
@@ -594,12 +583,9 @@ DEAL_VALUE_OCCUPIED_MULT = 0.6      # already under the receiver's guns
 #: -- the AI's *trade* pricing is the separate scarcity-based
 #: ai_unit_eval.resource_prices and is not affected by this.
 #:
-#: Quartered from 0.08/0.2/0.12. A stockpile is a short-term gain and a province
-#: is a permanent one, and the old table did not say so: a demand summed land and
-#: goods into one figure, so on the save these were measured from, the German
-#: treasury of 33,000 materials read as 34% of the Netherlands -- about five of
-#: its core provinces -- and 14% of Hungary. A bare province now costs about
-#: 12,500 materials, which is more than most countries hold.
+#: Kept low because a stockpile is a short-term gain and a province is a
+#: permanent one. A bare province costs about 12,500 materials, which is more
+#: than most countries hold.
 DEAL_VALUE_RESOURCE_PRICES = {"materials": 0.02, "fuel": 0.05, "manpower": 0.03}
 DEAL_VALUE_VASSAL_FRACTION = 0.75   # of everything the subject owns
 DEAL_VALUE_DEMILITARIZE_PER_TURN = 60.0
@@ -763,10 +749,7 @@ HUD_PANEL_BORDER = (100, 100, 250)
 #     class Declare_War_Screen(MapOverlayScreen):
 #         PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_DANGER
 #
-# Seventeen panels used to pass their own hand-picked RGB straight to
-# ui_bars.draw_modal_box -- no two calls alike, several a couple of RGB points
-# apart from each other, and two files repeating the same tuple twice. The
-# border is what carries a panel's identity, so the backgrounds are all
+# The border is what carries a panel's identity, so the backgrounds are all
 # MODAL_BG apart from the deliberately red-tinted danger one.
 PANEL_THEME_DANGER  = ((40, 30, 30), (255, 50, 50), 3)   # declaring war, leaving, wiping the map
 PANEL_THEME_CONFIRM = (MODAL_BG, (76, 175, 80), 3)       # agreeing to something: peace, trade
@@ -917,10 +900,7 @@ CUSTOM_BATTLE_UNITS_PER_COLUMN = 2
 CUSTOM_BATTLE_MAX_UNITS_PER_SIDE = CUSTOM_BATTLE_MAX_COLUMNS_PER_SIDE * CUSTOM_BATTLE_UNITS_PER_COLUMN
 
 #: The roman numeral alphabet, largest first. Both directions of the conversion
-#: read it, so they cannot disagree about which symbols exist: data/queries/unit_info.py's
-#: roman_to_int used to know only I/V/X while _gen_roman could emit L and C, so
-#: a tier numeral past XLIX parsed as a smaller number (or as zero) and the tier
-#: suffix silently failed to strip off a unit's name.
+#: read it, so they cannot disagree about which symbols exist.
 ROMAN_SYMBOL_VALUES = (
     ("M", 1000), ("CM", 900), ("D", 500), ("CD", 400),
     ("C", 100), ("XC", 90), ("L", 50), ("XL", 40),
@@ -1130,12 +1110,6 @@ AI_WAR_DECLARATION_CHANCE = get_starting_value("scenario_settings.json", "ai_war
 # actually build from its stats, so a change to unit_data.json changes what the AI
 # builds without anyone editing a list here. queries.get_best_offensive_unit and
 # get_best_naval_unit read these lists only for a country with no research to score.
-#
-# For the record, what they used to do: get_best_preferred_unit walks them in
-# REVERSE, so the last entry won. That meant the AI always reached for Main
-# Battle Tanks and Destroyers the moment it had a single level of either,
-# whatever they cost, and never built Heavy Tanks, Super Heavy Tanks, Artillery,
-# Submarines or Carriers at all -- three of those aren't even on the lists.
 AI_OFFENSIVE_UNIT_PREFERENCE = [
     "Cavalry",
     # the stuff below requires fuel, make sure the ai can handle it
@@ -1379,8 +1353,7 @@ MOUSE_BUTTON_ACTIONS = default_mouse_button_actions()
 # ==========================================
 # A handful of settings are mirrored onto this module because the code that
 # reads them -- the renderer, the camera, the save paths -- is too low-level to
-# reach the Controller. Every one of them used to be copied across by hand at
-# six different call sites, and the lists had already fallen out of step.
+# reach the Controller.
 
 #: setting name (as used by data/io/settings_schema.py) -> constant name here.
 RUNTIME_SETTINGS = {

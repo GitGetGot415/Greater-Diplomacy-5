@@ -155,25 +155,13 @@ def canned_verdict_reply(nation_data, map_data, ai_country, sender_country, acti
                          verdict=None):
     """The rules' own answer, in canned words. Never touches the model.
 
-    Two callers, and until now they disagreed about something they had no
-    business disagreeing about. This one -- the ordinary "the LLM is not
-    consulted for this exchange" path -- has always answered with
-    evaluate_verdict. The give-up paths did not: an aborted turn and an
-    abandoned batch each returned a flat `accepted=True`, so a proposal that
-    reached the model queue and did not come back was *agreed to* rather than
-    judged.
+    Two callers: the ordinary path where the LLM is not consulted for an
+    exchange, and the paths that give up on the model (an aborted turn or an
+    abandoned batch).
 
-    That is not a fallback, it is a different game. saves/oh my god germany
-    italy wtf is one turn of it: six treaties every one of which the rules had
-    refused -- Germany signing away Finnish provinces while holding a quarter of
-    the Soviet Union, and five Axis members buying separate peaces that emptied
-    the faction -- all executed because the turn ran out of model budget.
-
-    Giving up on the prose was never a reason to give up on the decision. The
+    Giving up on the prose is not a reason to give up on the decision. The
     decision is pure arithmetic and costs microseconds; only the sentence needs
-    a provider. The proactive passes already knew this -- ai_diplomacy's
-    director fallback is a bare `pass  # already holds the heuristic's own pick`
-    -- and this is the same principle, for the half of the AI that answers.
+    a provider. Never answer an abandoned proposal with a flat acceptance.
 
     Pass `verdict` when the caller has already worked it out, so the ordinary
     path does not price every clause twice.
@@ -449,12 +437,9 @@ def _standing(nation_data, active_countries, country, world=None, current_date=N
 
 #: What the AI decided about an incoming proposal, and how firmly.
 #:
-#: `confidence` is 1.0 for every path today, which is what makes the extraction
-#: of this block a pure refactor. Phase 3 fills it in -- a hard rule (an
-#: integrated puppet cannot trade) stays at 1.0 while a marginal peace call
-#: drops -- and Phase 4 uses it to decide whether the model is allowed to
-#: overrule the recommendation. `reason` is the sentence shown to the model
-#: alongside it.
+#: A hard rule has a `confidence` of 1.0, and a marginal peace call has less. It
+#: decides whether the model is allowed to overrule the recommendation. `reason`
+#: is the sentence shown to the model alongside it.
 Verdict = collections.namedtuple("Verdict", "accepted confidence reason")
 
 
@@ -554,10 +539,8 @@ def evaluate_verdict(nation_data, map_data, ai_country, sender_country, action_t
                 and queries.can_negotiate_peace(sender_country, ai_country, nation_data)):
             return Verdict(False, 1.0, "a puppet cannot settle a war on its own authority")
 
-        # One brain, always. The no-world path used to fall through to
-        # queries.will_ai_accept_peace, which refused any demand for claims
-        # outright -- so what the peace screen predicted and what the engine
-        # actually decided could and did disagree in front of the player.
+        # One brain, always. The peace screen and the engine must read the same
+        # verdict.
         if world is None:
             world = ai_world.AIWorld(map_data, nation_data,
                                      {prov["id"]: prov for prov in map_data.values()},
@@ -565,10 +548,7 @@ def evaluate_verdict(nation_data, map_data, ai_country, sender_country, action_t
 
         terms = _peace_terms(nation_data, sender_country, ai_country)
         # One number decides and explains, so the sentence under the player's
-        # verdict bar and the answer the engine gives cannot drift apart. The
-        # confidence used to be derived from peace_appetite alone -- a quantity
-        # that is only one of four the decision rests on -- so a treaty refused
-        # on its terms could still be reported as a close call.
+        # verdict bar and the answer the engine gives cannot drift apart.
         peace = ai_opinion.peace_answer(world, ai_country, sender_country, terms,
                                         scenario_settings)
         return Verdict(peace.accepted, _confidence(peace.slack), peace.reason)
@@ -594,11 +574,9 @@ def evaluate_verdict(nation_data, map_data, ai_country, sender_country, action_t
         if queries.are_at_war(ai_country, sender_country, nation_data):
             return Verdict(False, 1.0, "we do not trade with an enemy")
 
-        # An integrated puppet used to be barred from trading with anyone but
-        # its master; that restriction is gone and subjects trade like anyone
-        # else. A clause that would hand a country over is still not something
-        # the receiving side can be talked into -- a structural impossibility,
-        # not a judgement call, so only the Comically Naive AI rule above accepts it.
+        # A clause that would hand a country over is not something the receiving
+        # side can be talked into -- a structural impossibility, not a judgement
+        # call, so only the Comically Naive AI rule above accepts it.
         if deal_mod.vassalizes(agreement, ai_country):
             return Verdict(False, 1.0, "the terms are not ours to agree to")
 
@@ -687,8 +665,7 @@ async def evaluate_diplomatic_proposal(nation_data, map_data, active_countries, 
     if isinstance(reply, dict) and not reply.get("error") and allow_override and isinstance(reply.get("accepted"), bool):
         accepted = reply["accepted"]
 
-    # The rules' own wording for the decision actually taken. An abandoned
-    # call used to answer "We accept" here even when the proposal was refused.
+    # The rules' own wording for the decision actually taken.
     def canned():
         return canned_verdict_reply(nation_data, map_data, ai_country, sender_country,
                                     action_type, world=world,
@@ -762,10 +739,7 @@ async def generate_proactive_text(nation_data, active_countries, ai_country, tar
         custom_voice=bool(ai_personality.llm_behavior(nation_data, ai_country)))
     user_prompt = f"{context}\nWrite the message."
 
-    # This used to be its own copy of ai_handler's provider ladder, built its
-    # own genai client, and reported provider failures as the message itself --
-    # so a bad API key was delivered to the player as the text of a war
-    # declaration. None means "no answer", and the caller uses its fallback line.
+    # None means "no answer", and the caller uses its fallback line.
     result = await ai_handler._run_provider(mode, system_prompt, user_prompt, turn_id, None, raw=True,
                                             schema=ai_prompts.MESSAGE_SCHEMA)
     message = result.get("message") if isinstance(result, dict) and not result.get("error") else None

@@ -240,7 +240,7 @@ def process_pinning(context):
 
         # "Not at war with the tile's owner" is not the same as "in this fight".
         # A third country sitting here on military access is at war with neither
-        # side, and used to both add its attack to the defence and eat the
+        # side, so it must not add its attack to the defence or take the
         # charge's damage. Keep only the defenders these attackers are actually
         # fighting.
         friendly_defenders = [
@@ -420,12 +420,9 @@ def resolve_meeting_volley(prov1, prov2, units1, units2, nation_data):
 
     # Unpack Convoys Caught in Land Engagements -- only those in the fight, and
     # only the ones actually standing on land. Each side is still in its own
-    # province here, so that is the tile that decides it. The old test asked
-    # whether *either* end of the swap was land, which unpacked a convoy at sea
-    # whenever the enemy came from the shore: that is how three loaded divisions
-    # became land units floating in the middle of province 620 in
-    # saves/HOW DO YOU LAUNCH ARTILLERY FROM THE OCEAN, from where one of them
-    # went on to shell Spain. process_combat has always read it this way.
+    # province here, so that is the tile that decides it. A test of *either* end
+    # of the swap would unpack a convoy at sea whenever the enemy comes from the
+    # shore. process_combat reads it the same way.
     for side_units, side_prov in ((units1, prov1), (units2, prov2)):
         if queries.is_water_province(side_prov):
             continue
@@ -530,10 +527,10 @@ def process_combat(context):
 
         # Wipe queues and destroy misplaced naval units ONLY if combat is still ongoing
         if battle.lanes:
-            # Pinned by its OWN enemies, not by anyone else's. The tile-wide test
-            # that used to sit here froze a bystander in place because two other
-            # countries were shooting at each other around it. Read after the
-            # dead are cleared, so a side that wiped its enemy out is free again.
+            # Pinned by its OWN enemies, not by anyone else's. A tile-wide test
+            # would freeze a bystander in place because two other countries fight
+            # around it. Read after the dead are cleared, so a side that wiped
+            # its enemy out is free again.
             still_fighting = {
                 owner for owner in fighters
                 if queries.is_country_in_combat_here(owner, province, world_state.nation_data)
@@ -584,12 +581,10 @@ def check_for_post_combat_captures(context):
         # You can't steal land from someone you are at peace with! A tile that
         # changed hands THIS TURN is judged against both the owner it started
         # the turn with and the owner it has now, so neither claim is lost to
-        # order-of-execution in movement processing. Reading only the turn-start
-        # owner -- which is what this used to do -- threw away the second half:
-        # in saves/GERMAN TANK IN YUGOSLAVIA BUT NOT TAKEN, Yugoslavia retook
-        # province 818 from Italy during movement, so the German tank that then
-        # killed the garrison was judged against Italy, an ally, and could not
-        # take a tile it had just cleared of every defender.
+        # order-of-execution in movement processing. For example, Yugoslavia
+        # retakes a province from Italy during movement. A German tank that then
+        # kills the garrison must be able to take the tile, although Germany is
+        # not at war with Italy.
         claim_owners = {current_owner, turn_start_owner}
         valid_capturer_units = [
             u for u in units

@@ -19,8 +19,7 @@ from screens.game import country_summary
 # The three panels that sit on the map at fixed screen rects: Buildings/Garrison,
 # Diplomatic Info and the production queue overlay. Each publishes a rect and a
 # scroll ceiling under these attribute prefixes, and all three want identical
-# treatment -- block the map underneath, take the wheel, and be draggable. They
-# were previously three copy-pasted blocks per behaviour, nine in total.
+# treatment -- block the map underneath, take the wheel, and be draggable.
 MAP_PANELS = ("sidebar", "diplomatic", "queue")
 
 # The map maker's brushes use the left and right buttons, so they never pan there.
@@ -737,7 +736,7 @@ def _handle_country_selection(map_screen, event, mx, my, on_ui):
 
 def _handle_combat_bubble_click(map_screen, event, on_ui, origin=None):
     """A province combat bubble opens that tile's Orders view with its battle
-    inspector already visible. Midpoint records are not produced anymore."""
+    inspector already visible."""
     if (event.type != pygame.MOUSEBUTTONDOWN or event.button != 1
             or map_screen.session.viewing_ai_moves or on_ui
             or map_screen._ignore_left_until_release):

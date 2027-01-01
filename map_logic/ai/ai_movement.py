@@ -668,8 +668,8 @@ class _UnitOrders:
         """Attack the enemy or expedition target next door that has the fewest attackers."""
         curr_id = prov["id"]
         # A wounded unit does not charge: it would be the weakest body in the
-        # fight, and this branch is what used to send a routed stack straight
-        # back into the tile it had just fled.
+        # fight, and a routed stack would go straight back into the tile that it
+        # fled.
         if self.at_war and not is_naval_combatant and not wounded:
             # Include expedition targets in the adjacent strike check so they can push off allied territory.
             # Empty enemy ground and fights already under way only: a new fight is the strike planner's.

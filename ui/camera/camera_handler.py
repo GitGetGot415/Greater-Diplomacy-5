@@ -35,7 +35,7 @@ class MapCamera:
         self._middle_drag_last_pos = None
         self._ignore_middle_until_release = False
         # Mouse Settings can assign map panning to any of the three buttons.
-        # The old middle-button attribute remains as a mirror for map overlays.
+        # The middle-button attribute is a mirror for map overlays.
         self._pan_drag_button = None
         self._pan_drag_last_pos = None
         self._pan_drag_moved = False

@@ -58,12 +58,7 @@ def process_ai_research(context, *, countries=None):
         # how much better the unit it unlocks is than what we already field, or
         # what the building or bonus adds, priced against our own scarcity.
         #
-        # The old sort was (years overdue, is it new, cost). Every already
-        # historical tech ties at zero on the first term, so it came down to
-        # "cheapest brand-new tech", with no notion of whether the thing it
-        # unlocked was any use: an island power researched armour and a country
-        # being overrun researched recruitment buildings. The historical-pace
-        # term survives, but as a multiplier on value rather than as the key.
+        # The historical pace is a multiplier on value rather than the key.
         # Quality shifts the year the ahead-of-time penalty measures from.
         current_year = queries.get_research_year(world_state.nation_data, ai_country, world_state.time_manager.year)
         available_techs = _rank_for_country(

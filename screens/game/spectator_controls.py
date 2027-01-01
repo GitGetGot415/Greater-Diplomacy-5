@@ -106,9 +106,7 @@ def spec_invite_faction(map_screen):
     open_spectator_action_menu(map_screen, "INVITE_FACTION")
 
 #: One row per spectator force-action. `candidates` picks who may be targeted,
-#: `apply` performs it, `feedback` is the confirmation line. Both used to be
-#: written as separate if/elif ladders over the same action_type, which is how
-#: the two got to disagree about what "playable" meant.
+#: `apply` performs it, `feedback` is the confirmation line.
 SpectatorAction = namedtuple("SpectatorAction", "candidates apply feedback")
 
 
@@ -144,8 +142,7 @@ SPECTATOR_ACTIONS = {
         "Forced Invite: {tgt} joined {src}"),
 }
 
-#: An unrecognised action still opens the picker but does nothing on confirm,
-#: which is what the old ladders' `else` branch amounted to.
+#: An unrecognised action still opens the picker but does nothing on confirm.
 _UNKNOWN_ACTION = SpectatorAction(
     lambda ms, src, living: sorted(
         n for n, d in ms.world.nation_data.items() if d.get("is_playable") and n != src),

@@ -7,11 +7,8 @@ chance to refuse -- and refusing means leaving the faction and fighting on
 alone, which is a real price rather than a free veto.
 
 Both blocs, not just the one that spoke first. A treaty has two negotiators and
-either of them can be binding a bloc behind it, but the round used to be run
-from the *proposer* alone -- so a bloc whose leader *accepted* somebody else's
-terms had no veto at all. That is saves/oh my god germany italy wtf: the Soviet
-Union proposed, Germany accepted for the Axis, four Finnish provinces changed
-hands, and Finland was never asked. Which side happened to draft the paper is
+either of them can be binding a bloc behind it, so the round includes the bloc
+whose leader *accepted* the terms too. Which side happened to draft the paper is
 not a fact about who it binds.
 
 AI members answer on the spot. Only a human being asked needs a round trip, so
@@ -59,10 +56,8 @@ def _members_with_something_to_lose(context, deal, signatory):
     The second is silence. Peace hands every occupied province the treaty does
     not name back to its pre-war owner (deal_effects.restore_occupied), so a
     member standing on enemy ground the deal says nothing about loses all of it
-    -- and a bare white peace, which names nobody at all, used to make that
-    unanimous and unaskable. France was never put the question about the four
-    Swiss provinces its leader gave back on its behalf. What a treaty does not
-    say is exactly what a member most needs a vote on.
+    -- and a bare white peace names nobody at all. What a treaty does not say is
+    exactly what a member most needs a vote on.
     """
     world_state = world_for(context)
 

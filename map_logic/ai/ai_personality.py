@@ -1,10 +1,5 @@
 """Per-country temperament, so two countries in the same position play differently.
 
-Every AI country used to reason identically: the same strength thresholds, the
-same willingness to declare war, the same answer to every proposal. Two
-neighbours with the same borders and the same army made the same choices, every
-game, forever.
-
 Traits are procedural and deterministic -- the same scenario always produces the
 same personalities -- so a game is reproducible and a player can learn that a
 particular neighbour is not to be trusted. A scenario can override any of them

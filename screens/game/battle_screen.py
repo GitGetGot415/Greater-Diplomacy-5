@@ -19,10 +19,10 @@ player with no units here):
     other two do not inherit four idle slots -- all four are still fielded.
 
 Both are written straight onto the unit dict, where combat_rules.build_battle is
-the only thing that reads them back. That is deliberate: a second store for
-"who is fighting whom" is how the four callers of the old firing_lines drifted
-apart in the first place. The screen is opened from Orders and closes back to
-that Orders screen so battle inspection never strands the order controls.
+the only thing that reads them back. That is deliberate: a second store for "who
+is fighting whom" could disagree with it. The screen is opened from Orders and
+closes back to that Orders screen so battle inspection never strands the order
+controls.
 
 A panel owned by the Orders screens rather than a registered state, because it
 inspects one province and closes. Its battle data is a BattleView, which the

@@ -77,11 +77,9 @@ AI_RATIFY_STRICTNESS = 0.8
 #: Below this an army that has taken a few tiles offers a white peace instead of
 #: a demand it would only be refused for.
 #:
-#: Lower than it was. A white peace used to be free for the winner -- the map
-#: stood as the armies had left it -- so holding out for one cost nothing. Now
-#: that unnamed occupied land returns to its pre-war owner, an army that signs a
-#: white peace hands back everything it took, so anyone actually holding enemy
-#: ground should be asking to keep it.
+#: Kept low because unnamed occupied land returns to its pre-war owner: an army
+#: that signs a white peace hands back everything it took, so anyone actually
+#: holding enemy ground should be asking to keep it.
 AI_PEACE_DEMAND_LEVERAGE = 0.55
 
 # ==========================================
@@ -108,11 +106,10 @@ AI_CLAIM_COOLDOWN = 12 # How many turns the AI waits before trying to fabricate 
 # ==========================================
 # AI DESIRE WEIGHTS (map_logic/ai/ai_opinion.py)
 # ==========================================
-# War used to be two thresholds and nothing else. These turn the same
-# quantities into degrees, and add the things the old logic had no way to say:
-# that we like them, that we are already fighting two wars, that we promised not
-# to. The odds terms and the appetite terms each sum to 1.0, so a country with
-# perfect odds and maximum appetite sits at 2.0 before restraint pulls it back.
+# These are degrees, not thresholds: how good the odds are, that we like them,
+# that we are already fighting two wars, that we promised not to. The odds terms
+# and the appetite terms each sum to 1.0, so a country with perfect odds and
+# maximum appetite sits at 2.0 before restraint pulls it back.
 
 # How the two halves of the decision trade off. They are averaged rather than
 # added -- see the note in war_desire -- so odds take this share and appetite the rest.
@@ -131,11 +128,9 @@ AI_W_OVEREXTENSION = 0.45   # every war already being fought makes the next one 
 # share the target's border. ai_opinion scales this by the guarantor's power.
 AI_GUARANTEE_RESTRAINT = 0.55
 
-# Measured over 20 turns of the 1939 scenario against the old boolean, which
-# declared 33 wars and ended 8. This gives 23 declared and 7 ended: a
-# noticeably less trigger-happy world where a larger share of wars actually
-# resolve, without making it inert. 0.62 gives 16/6 and 0.70 gives 11/7, both
-# too quiet for a scenario that should catch fire.
+# Measured over 20 turns of the 1939 scenario: this gives 23 wars declared and 7
+# ended. 0.62 gives 16/6 and 0.70 gives 11/7, both too quiet for a scenario that
+# should catch fire.
 AI_WAR_DESIRE_THRESHOLD = 0.55
 AI_WAR_REENTRY_DEFENSIVE_TURNS = 2
 AI_WAR_REENTRY_POWER_RATIO = 2.0
@@ -146,13 +141,8 @@ AI_WAR_LOAD_SATURATION = 3.0    # wars at which a country counts as fully commit
 
 # Peace. Losing and cautious push toward the table.
 #
-# There used to be a third term, war weariness: a counter of how many turns a
-# war had run, which by itself pushed any war older than twenty-five turns
-# toward a settlement whoever was winning it. Nobody asked for the mechanic and
-# it was doing real damage -- at 0.35 it was the second-heaviest weight here,
-# so a country overrunning its enemy would sue for peace on the strength of the
-# calendar. Its weight is redistributed rather than replaced: a country wants out
-# of a war because it is losing one, not because it is bored of it.
+# The length of the war has no weight: a country wants out of a war because it is
+# losing one, not because it is bored of it.
 AI_PEACE_LOSING_SHARE = 0.8  # losing takes this share of peace appetite; caution takes the rest
 # How strongly losing its homeland pushes a country toward peace, on top of
 # losing the military balance. The two combine as independent pressures --
@@ -185,9 +175,7 @@ AI_TRADE_GOODWILL_DISCOUNT = 0.5
 AI_ALLY_RELATION_SHARE = 0.5
 AI_ALLIANCE_DESIRE_THRESHOLD = 0.55
 
-# How many proposals one country may have in flight at once. The pass used to
-# allow exactly one per target with no comparison between them, so whichever
-# section ran first won the slot.
+# How many proposals one country may have in flight at once.
 AI_MAX_ACTIONS_PER_TURN = 3
 
 # Proposing a trade. Stock counts toward what a country can spare, spread over
@@ -201,9 +189,8 @@ AI_TRADE_OFFER_FRACTION = 0.5
 AI_TRADE_MIN_AMOUNT = 250
 
 # How big an ask is, as a share of what the other side can spare -- and how much
-# that share varies. It used to be the flat AI_TRADE_OFFER_FRACTION with nothing
-# else in it, so every AI on the map requested the identical amount of the same
-# player and the offers read as one copy-pasted message.
+# that share varies. Without the variation, every AI on the map asks the same
+# player for the same amount.
 AI_TRADE_ASK_BASE_SHARE = 0.35  # a reasonable opening ask
 # How far each pressure moves the ask: a pushy country asks for more (ambition,
 # centred on 0.5), a country that likes you asks for less, and a country
@@ -518,17 +505,13 @@ AI_ROLE_DIMINISH = 0.35
 # budget, which at 1.0 means "about as much again".
 #
 # It has to be expressed as spend rather than as a number of units, because a
-# heavy tank costs seventeen infantry. A count-based depth target quietly
-# committed 90% of the budget to armour and produced an army that lost to every
-# mixed composition in a round-robin under the real combat rules.
+# heavy tank costs seventeen infantry. A count-based depth target commits 90% of
+# the budget to armour, and that army loses to every mixed composition under the
+# real combat rules.
 #
-# 2.0 was picked by measurement under the model the lane system replaced, where
-# an extra body always thinned somebody's volley and depth therefore had
-# unbounded if diminishing value. It does not any more: useful line bodies are
-# typical_lane_slots() x frontline x (AI_RESERVE_DEPTH - 1), which at depth 2.0 is
-# the same count as the assault target, and a 1:1 spend split is what that
-# implies. That is a derivation, not a measurement -- the harness the old number
-# came from was run offline and does not exist in tests/.
+# Useful line bodies are typical_lane_slots() x frontline x (AI_RESERVE_DEPTH -
+# 1), which at depth 2.0 is the same count as the assault target, and a 1:1 spend
+# split is what that implies. That is a derivation, not a measurement.
 AI_LINE_SPEND_RATIO = 1.0
 # Guns went from support to the only thing that reaches a reserve, and deep
 # reserve stacks are the formation the lane model encourages.
@@ -676,12 +659,11 @@ AI_TECH_OVERDUE_CAP = 20
 AI_TECH_EARLY_HORIZON = 8
 
 # How long a BUILDING gets to earn back what it cost to put up. A separate
-# number from the one above, which they used to share: that one scales an
-# income stream against an army, while this one is a payback period, and a
-# building keeps producing long after the thirty turns a division is costed
-# against. At thirty every building in the game -- including the first Basic
-# Factory -- read as a loss, which is the opposite of the error it was meant
-# to correct. Sixty turns is roughly when a factory upgrade breaks even.
+# number from the one above: that one scales an income stream against an army,
+# while this one is a payback period, and a building keeps producing long after
+# the thirty turns a division is costed against. At thirty every building in the
+# game, including the first Basic Factory, reads as a loss.
+# Sixty turns is roughly when a factory upgrade breaks even.
 AI_BUILDING_PAYBACK_TURNS = 60.0
 
 # How many building levels the AI will research ahead of what it has actually

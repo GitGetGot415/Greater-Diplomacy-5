@@ -1,16 +1,9 @@
 """The shared chrome for a modal tool window: dimmed freeze-frame, bordered
 panel, centred title.
 
-Seven screens repeated the same four-line __init__ and the same four-step draw,
-each with slightly different values -- overlay alpha 190 or 210, panel fill
-(35,35,45) or (40,40,40), title offset +12, +14 or +20. Those are now one look,
-taken from the palette in data/constants.py, with the numbers still overridable
-per screen for anything that genuinely needs to differ.
-
-The class was previously buried in screens/editors/scripted_events_editor.py as _ModalScreen,
-which meant every other screen would have had to import a private name out of an
-unrelated 1200-line editor to reuse it. That module keeps a _ModalScreen subclass
-that sets its own panel style.
+One look for all of them, taken from the palette in data/constants.py, with the
+numbers still overridable per screen for anything that genuinely needs to
+differ.
 
 Import-graph note: ui.dialogs builds its dialogs on ModalScreen, so this module
 loads ui.dialogs and its pickers inside the method that needs them.

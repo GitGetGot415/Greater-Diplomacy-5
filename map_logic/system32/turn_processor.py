@@ -96,8 +96,7 @@ async def _prepare_turn(context):
     print("--- [PHASE 1] AI PREPARATION START ---")
 
     # The turn's model time starts running here, once, and the three phases
-    # below draw shares from the same clock. They used to ask for the budget
-    # separately, each measuring it from its own start, so `45` bought 135.
+    # below draw shares from the same clock.
     ai_llm_runner.begin_turn()
 
     # --- NEW: Check if AI is turned off ---
@@ -165,8 +164,8 @@ async def _prepare_turn(context):
             if director is not None:
                 director.close()
             # --- TACTICAL RESTORE ---
-            # In a finally because an AI pass that raises used to leave the
-            # player's own unit owned by TACTICAL_HIDDEN for the rest of the game.
+            # In a finally, or an AI pass that raises leaves the player's own unit
+            # owned by TACTICAL_HIDDEN for the rest of the game.
             if is_tactical:
                 session_state.player_unit["owner"] = session_state.player_country
 

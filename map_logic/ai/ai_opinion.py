@@ -1,13 +1,5 @@
 """How much a country wants a thing, rather than whether it is merely allowed.
 
-The AI's grand strategy ran on two booleans. `ai_thinks_it_can_win` returned
-true when border strength was 1.2x and global power 0.8x, and that was the whole
-of its reasoning about war; `will_ai_accept_peace` flipped on the same function.
-Relations were computed, displayed on the map, and consulted by exactly one
-branch of one function -- which OR'd them with a shared-enemy check that usually
-bypassed them anyway. A country you had been friendly with for a hundred turns
-was exactly as likely to be invaded as a sworn enemy.
-
 Everything here is a degree instead of a threshold, so the same position can
 produce different choices from different countries, and relations and temperament
 both count. It works with the LLM off; Phase 4 layers a model on top of these
@@ -47,8 +39,7 @@ def war_load(world, country):
     """How stretched this country already is, 0..1.
 
     A country at war with three neighbours should be markedly less keen on a
-    fourth, which nothing in the old logic expressed -- it evaluated every
-    target in isolation.
+    fourth, so targets are not evaluated in isolation.
     """
     enemies = [e for e in queries.get_enemies(country, world.nation_data)
                if e in world.nation_data]
@@ -71,9 +62,8 @@ def war_desire(world, country, target, scenario_settings=None):
     nearby water, overall power stands in for a nonexistent land front. The
     terms are read as degrees rather than as a pass/fail, with the crossover moved
     by how cautious this country is, so a bold country gambles on odds a careful
-    one turns down. The remaining terms are what the old logic had no way to
-    say at all: that we like them, that their guarantors would join, that we
-    are already fighting two wars.
+    one turns down. The remaining terms are that we like them, that their
+    guarantors would join, that we are already fighting two wars.
     """
     person = traits(world, country, scenario_settings)
     caution = person.get("caution", 0.5)
@@ -81,10 +71,9 @@ def war_desire(world, country, target, scenario_settings=None):
     border_ratio, global_ratio = world.war_power_ratio(country, target)
 
     # Each of these is 0..1 in its own right and they are *averaged*, not added.
-    # Summing them saturated the clamp at the top of the range -- any country
-    # with decent odds came out at 1.0 whatever it thought of the target -- and
-    # in a full run that produced almost twice as many wars as the old boolean
-    # it was supposed to be a more considered version of.
+    # Summing them would saturate the clamp at the top of the range -- any
+    # country with decent odds comes out at 1.0 whatever it thinks of the
+    # target.
     odds = (ai_tuning.AI_WAR_BORDER_SHARE * _sigmoid(border_ratio,
                                              c.AI_WAR_STRENGTH_THRESHOLD * (0.7 + 0.6 * caution),
                                              ai_tuning.AI_ODDS_STEEPNESS)
@@ -152,13 +141,9 @@ def wars_to_join(world, fighter, joiner):
 def peace_appetite(world, country, enemy, scenario_settings=None, *, agreement=None, scores=None):
     """How much this country wants out of its war with `enemy`, 0..1.
 
-    Losing and cautious push toward the table. There was a third term, war
-    weariness -- how many turns the war had run, over a fixed twenty-five -- and
-    it is gone. It was the second-heaviest weight here, which meant a country
-    winning a long war would sue for peace because of the calendar rather than
-    because of anything happening on the map, and the same counter was reading
-    as "leverage" on the war-score bar besides. What a country wants out of a war
-    is now decided by how the war is going.
+    Losing and cautious push toward the table. The length of the war is
+    deliberately not a term: a country that wins a long war must not sue for
+    peace because of the calendar.
 
     How the war is going has two halves: the military balance, and how much of
     the country's homeland the enemy is standing on. Reading only the first, a
@@ -231,11 +216,7 @@ def reason_about(verdict):
 def peace_verdict(world, country, proposer, agreement, scenario_settings=None):
     """What this country makes of the offered terms, and by how much.
 
-    It reads the terms rather than the first two words of the sentence they were
-    written in -- the version before the rework tested `peace_type.startswith`
-    against three constants and fell through to `return True`, so every AI peace
-    was agreed unconditionally. That is long fixed. What this rewrite adds is a
-    price on *stopping*.
+    It prices the terms, and it also puts a price on *stopping*.
 
     Four quantities, all as fractions of what this country is worth to itself:
 
@@ -248,18 +229,14 @@ def peace_verdict(world, country, proposer, agreement, scenario_settings=None):
             and  demand fits inside what their occupation entitles them to ask
             and  willingness + sweetener >= demand + war_prize + margin
 
-    The two gates in the middle are the ones that were missing, and each maps to
-    a save that went wrong. Without `war_prize`, peace was free: a country being
-    handed anything at all -- one material, in `ITS THAT SIMPLE` -- came out
-    ahead by arithmetic and signed, one turn into a war it was winning, because
-    the old shortcut read `demand <= 0` and returned `gain > 0`. Without the
-    occupation ceiling, a demand was weighed only against a *share* of leverage,
-    which never approaches zero, so Germany could be handed the British Isles
-    without a soldier on them.
+    Without `war_prize`, peace is free: a country that is handed anything at all
+    would sign one turn into a war that it is winning. Without the occupation
+    ceiling, a demand is weighed only against a *share* of leverage, which never
+    approaches zero, so Germany could be handed the British Isles without a
+    soldier on them.
 
     The ceiling is _land_cap_breach, and both sides of its comparison are shares
-    of the same country priced the same way. They were not, which made it far too
-    strict in exactly the situation it was written for -- see the note there.
+    of the same country priced the same way. See the note there.
     """
 
     nation_data = world.nation_data
@@ -279,9 +256,9 @@ def peace_verdict(world, country, proposer, agreement, scenario_settings=None):
                             f"{{we}} will consider leaving {{our}} faction when at least "
                             f"{_pct(ai_tuning.AI_SEPARATE_PEACE_OCCUPATION)} of {{our}} homeland is occupied")
 
-    # Stopping a war we have barely started is its own decision. This used to be
-    # waived for anyone offering us something, which is precisely how a war two
-    # turns old was settled for a single material.
+    # Stopping a war we have barely started is its own decision. Do not waive it
+    # for a country that offers us something, or a war two turns old can end for
+    # a single material.
     if not departing and duration < ai_tuning.MIN_TURNS_FOR_PEACE:
         return _verdict(False, _REFUSED_FLAT,
                         f"{{we}} have been at war {count_label(duration, 'turn')}; "
@@ -402,11 +379,8 @@ def _land_cap_breach(deal, country, map_data, nation_data, net_demand):
     The rule -- you may demand at most AI_PEACE_LAND_ALLOWANCE times the share of
     a country you are actually holding -- is the one that stops an army which has
     not landed in Britain being handed Britain. Both halves have to be shares of
-    the *same* thing for that comparison to mean anything, and they were not:
-    the demand was measured against the hardest-hit member, and the occupation
-    against the whole coalition in a different price table. Twenty-two British
-    provinces read as 7% of the Allied homeland against a demand of 36% of the
-    United Kingdom, so asking for two of the twenty-two was refused outright.
+    the *same* thing for that comparison to mean anything, so do not measure the
+    demand against one member and the occupation against the whole coalition.
 
     Checked at both levels, each against itself: a coalition cannot be stripped
     beyond what is held of it, and neither can any one member of it.

@@ -57,7 +57,7 @@ class ActionDefinition:
 
 def _check_existing(context, sender, target, action_type, nation_data, sender_data, target_data):
     # These actions retain their effect owner's checks and existing idempotent behavior.
-    # This refactor adds no independent proposal restriction for them.
+    # They have no independent proposal restriction.
     return True, ""
 
 

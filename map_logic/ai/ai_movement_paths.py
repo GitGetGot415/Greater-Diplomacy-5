@@ -266,8 +266,8 @@ def bfs_nearest_target(context, unit, start_id, target_ids, allowed_prov_ids, ta
 # and where its borders/targets/dangers are, tally how many units are already
 # assigned to each one, then walk its units assigning orders against those
 # tallies. Each phase reads/writes a shared `ctx` dict rather than a long
-# parameter list, since the phases were originally one function's locals and
-# the next phase often needs several of the previous one's results at once.
+# parameter list, since a phase often needs several of the previous one's
+# results at once.
 
 def build_shared_pathing_caches(context):
     """Water-tile lookup and neighbour index: identical for every country this

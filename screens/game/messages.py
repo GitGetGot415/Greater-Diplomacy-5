@@ -825,8 +825,7 @@ class Messages_Screen(Screen):
                                "Mark Unread", self.mark_thread_unread, font_preset="button_small")
         unread_button.disabled = not self.selected_recipient
         self.elements.append(unread_button)
-        # Integrated puppets used to be barred from trading with anyone but
-        # their master. They trade like anyone else now.
+        # Integrated puppets trade like anyone else.
         trade_button = Button(trade_x, MSG_HEADER_BUTTON_Y, (MSG_HEADER_TRADE_W, MSG_HEADER_BUTTON_H), "orange", "Trade", self.open_trade,
                               font_preset="button_small")
         trade_button.visible = not self.viewing_game_notices

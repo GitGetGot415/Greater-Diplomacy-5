@@ -103,9 +103,7 @@ class CountryEditor:
         """Writes the country table out and drops the game's cached copy.
 
         Both halves have to happen together -- a write without the cache bust
-        leaves the running game reading the old data -- so the three places
-        that saved used to spell out the pair, and the comment about it, each
-        in their own way.
+        leaves the running game reading the old data.
         """
         write_countries(self.data, self.defaults, PATH)
         queries.clear_json_caches()

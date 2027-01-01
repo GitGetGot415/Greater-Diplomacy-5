@@ -148,12 +148,11 @@ def run_background(fn, *args, **kwargs):
       audio scheduling) alive during heavy turn processing -- every `await`
       inside `fn` hands control back to the render loop for a frame.
     - Desktop: a daemon thread running its own private event loop (via
-      `asyncio.run`), preserving the old fully-parallel behavior -- the render
-      thread never has to wait for `fn`'s `await` points at all.
+      `asyncio.run`), so the render thread never has to wait for `fn`'s `await`
+      points at all.
 
-    Plain (non-async) `fn` keeps the old behavior: a daemon thread on desktop,
-    or run synchronously right now on web (only safe for call sites that are
-    already tolerant of that).
+    Plain (non-async) `fn` runs on a daemon thread on desktop, or synchronously
+    right now on web (only safe for call sites that already tolerate that).
     """
     if asyncio.iscoroutinefunction(fn):
         if IS_WEB:

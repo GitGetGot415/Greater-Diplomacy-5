@@ -216,11 +216,10 @@ def finalize_war(map_data, nation_data, a, b, activate_guarantees=True):
     # A faction cannot contain belligerents. Usually the declarer leaves before
     # the war begins. A master/puppet war is different: the puppet is about to
     # become independent, so it must leave instead. finalize_faction_leave
-    # correctly refuses to move an ordinary puppet on its own, but that rule
-    # used to leave the newly independent puppet in its former master's faction
-    # after this branch broke the puppet link below (Italy/Albania was the
-    # visible case). leave_faction is the shared, ungated mutation used by that
-    # forced independence transition.
+    # correctly refuses to move an ordinary puppet on its own, so that rule
+    # would keep the newly independent puppet in its former master's faction.
+    # leave_faction is the shared, ungated mutation used by that forced
+    # independence transition.
     if queries.are_in_same_faction(a, b, nation_data):
         if master_a == b:
             leave_faction(nation_data, a)
@@ -250,10 +249,8 @@ def finalize_war(map_data, nation_data, a, b, activate_guarantees=True):
             save_own_pre_war_map(map_data, nation_data, country)
 
     # Going to war ends passage between the two, both the standing grant and any
-    # request still in flight. This used to inline the grant half only, so a
-    # REQ_MILITARY_ACCESS pending when war was declared survived it and could
-    # still be answered mid-war; the puppet and faction paths, which go through
-    # sever_military_access, always cleared both.
+    # request still in flight. A request that survives could be answered
+    # mid-war, so sever_military_access clears both.
     sever_military_access(nation_data, a, b)
 
     # The ordinary declaration UI refuses to break a truce, but a defensive

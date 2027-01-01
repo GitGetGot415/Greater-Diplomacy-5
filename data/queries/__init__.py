@@ -1,10 +1,10 @@
 """Shared state queries, rule helpers, caches, and the save-dictionary builder.
 
-This package replaces the former single module `data/queries.py`. It re-exports the public names
-of each submodule, so callers keep writing `queries.get_unit_library(...)`.
-A new public name needs no entry here. Do not use a public name in two submodules.
-Add a private name below only when a caller outside its submodule reads it through this package.
-The submodules are layered. A module imports only from modules earlier in this list:
+This package re-exports the public names of each submodule, so callers keep writing
+`queries.get_unit_library(...)`. A new public name needs no entry here. Do not use a public name
+in two submodules. Add a private name below only when a caller outside its submodule reads it
+through this package. The submodules are layered. A module imports only from modules earlier in
+this list:
 
     content         Cached game content and settings: JSON cache, libraries, scenario flags, settings, keybinds, music choices, and historical leader timelines.
     geometry        Province geometry and map/screen coordinate helpers.

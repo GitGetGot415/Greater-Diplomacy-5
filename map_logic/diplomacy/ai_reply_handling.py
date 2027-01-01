@@ -81,17 +81,14 @@ def _get_fallback_ai_result(task, nation_data=None, world=None, map_data=None,
                             scenario_settings=None):
     """The answer for a job the model never got to -- skipped, timed out, or offline.
 
-    A proposal is answered by the rules, not agreed to. This used to return a
-    flat `"accepted": True` for every bilateral action, so a batch that ran out
-    of the turn's LLM budget signed every treaty on the table on its way out --
-    including ones the very same rules had already refused. See
+    A proposal is answered by the rules, not agreed to. See
     ai_evaluation.canned_verdict_reply, which is the whole argument and the
     shared implementation; this wrapper exists because the batch runner hands
     back a task dict rather than the eight arguments that function takes.
 
     A unilateral action and a plain message are not proposals -- nobody is being
-    asked anything, so `accepted` is meaningless for them and they keep the flat
-    answer they always had.
+    asked anything, so `accepted` is meaningless for them and they keep a flat
+    answer.
     """
 
     action = task["action"]
@@ -175,16 +172,11 @@ async def execute_ai_tasks(context, ai_tasks, active_countries_list):
 
     # One tick per task the model was actually asked about.
     #
-    # This used to restate the immersion rules to decide which tasks the bar had
-    # been sized for -- a fourth copy of them, and it had drifted: there was no
-    # MAJOR branch at all, so the whole phase ran with the bar reading 0/0 at the
-    # level the game recommends. The queue below is now the same list the bar is
-    # sized from, so there is nothing left to keep in step.
+    # The queue below is the same list the bar is sized from.
     count = ai_llm_runner.make_progress_counter(context, "responsive_tasks")
 
-    # Filtered once, up front. The three paths used to disagree about an
-    # action that is neither a known proposal nor a custom message: two
-    # skipped it, the Force Skip path gave it a canned acceptance.
+    # Filtered once, up front. Every path skips an action that is neither a
+    # known proposal nor a custom message.
     answerable = [t for t in ai_tasks
                   if t["action"] in UNILATERAL_ACTIONS
                   or t["action"] in BILATERAL_ACTIONS
@@ -203,11 +195,9 @@ async def execute_ai_tasks(context, ai_tasks, active_countries_list):
     answerable.sort(key=_player_first)
 
     # Only the ones that will actually ask the model are put under the model's
-    # budget. At MAJOR immersion 177 of those 192 proposals are answered from
-    # the rules in microseconds without a network call anywhere -- and they were
-    # being abandoned by a deadline that exists to bound *model* time, so a slow
-    # local llama3 answering twelve countries left a hundred and eighty proposals
-    # resolved by a fallback verdict instead of the evaluation they were owed.
+    # budget. Most proposals are answered from the rules in microseconds without
+    # a network call, so a deadline that exists to bound *model* time must not
+    # abandon them.
     #
     # This only decides which queue a task joins. Both queues run the same
     # `call`, which asks _use_canned_reply again for itself, so a task sorted
@@ -339,14 +329,14 @@ def _retaliate_join_wars(move):
     elif war_calls.are_pledged(move.country, move.target, nation_data):
         # A puppet is bound to its master without necessarily sharing its
         # faction, and offering to join the wars it is already being dragged
-        # into is the one diplomatic move it has. It used to fall through to
-        # the branch below and file a war declaration on every enemy of its
+        # into is the one diplomatic move it has. It must not fall through to
+        # the branch below, which files a war declaration on every enemy of its
         # own overlord.
         move.queue("JOIN_WARS", move.target, move.worded("PROACTIVE_JOIN_WAR"))
     else:
-        # Asking to join a non-faction-mate's war used to silently expand
-        # into a declaration on every one of that country's enemies at once.
-        # Filed as requests, one per enemy, each judged on its own merits.
+        # Asking to join a non-faction-mate's war is not a declaration on every
+        # one of that country's enemies at once. Filed as requests, one per
+        # enemy, each judged on its own merits.
         requests = nation_data[move.country].setdefault("ai_requests", [])
         for enemy in queries.get_enemies(move.target, nation_data):
             requests.append({
@@ -391,11 +381,9 @@ def _retaliate_peace(move):
 
 
 def _retaliate_call_to_arms(move):
-    # The one branch in this chain that checked nothing at all. Its
-    # neighbours test faction, war state and negotiating rights; this queued
-    # whatever the model said, so a country in no faction and at war with
-    # nobody could call the player to arms, and a puppet could call its own
-    # master into wars that were the master's to begin with.
+    # Without this check, a country in no faction and at war with nobody could
+    # call the player to arms, and a puppet could call its own master into the
+    # master's wars.
     #
     # war_calls decides which of the pair the two countries' war lists
     # actually support. A puppet asking for aid it cannot need is a puppet

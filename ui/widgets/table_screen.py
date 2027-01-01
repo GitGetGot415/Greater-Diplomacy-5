@@ -29,8 +29,8 @@ class TableColumn:
         self.render = render
 
 class TableScreen(Screen):
-    """Full-screen sortable data table -- the pygame stand-in for the old
-    read-only ttk.Treeview overviews (global economy, messages, expenses).
+    """Full-screen sortable data table for the overviews (global economy,
+    messages, expenses).
     """
     ROW_HEIGHT = 30
     GROUP_LABEL_Y = 65

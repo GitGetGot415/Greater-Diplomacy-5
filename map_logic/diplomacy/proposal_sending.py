@@ -52,10 +52,7 @@ def _hold_offer_escrow(context, sender, target, info):
     more than it had escrowed less, and refunding the promise would have minted
     the difference.
 
-    This used to happen in the trade screen, which meant only the player ever
-    paid: an AI's offer cost it nothing, an accepted AI trade created materials
-    from thin air, and the old refund helper then handed the AI a refund for an
-    offer it had never funded. Both sides go through here now.
+    Both the player and the AI go through here.
     """
     world_state = world_for(context)
 
@@ -147,11 +144,8 @@ def _send_war_declaration(send):
     world.nation_data[send.country].setdefault("wargoals", {})[send.target] = {"type": send.custom_msg}
     log_global_event(world.nation_data, f"WAR DECLARED: {send.country} has declared war on {send.target}!")
     # `custom_msg` is the wargoal here, not anything anyone said,
-    # so the words come off `prose` -- which is where they had to
-    # go once the wargoal took the message field. This line used
-    # to be a hardcoded sentence that ignored the model and the
-    # canned table alike, so at ABSOLUTE every war in the game
-    # was declared in exactly the same words.
+    # so the words come off `prose`, because the wargoal takes the message
+    # field.
     words = send.info.get("prose") or "We have declared war!"
     goal = f" ({c.WARGOAL_LABELS.get(send.custom_msg, send.custom_msg)})" if send.custom_msg else ""
     declaration_message = send_message(

@@ -6,15 +6,13 @@ Two questions live here.
 garrisons swapping places: the units in province P ordered into Q, against the
 units in Q ordered into P. Two places need to know about them -- the prediction
 bubble the player sees before ending their turn (data/queries/strength.py) and the combat
-that actually resolves (map_logic/system32/combat_processor.py) -- and
-each carried its own implementation of the same rule, so a change to one
-silently made the bubble lie about the other.
+that actually resolves (map_logic/system32/combat_processor.py) -- and both must
+use the same rule, or the bubble lies about the combat.
 
-Only the resolution side has ever been the truth, so this is that version,
-with one addition the prediction side needs: `visible_to`. In a hotseat game
-the player must not be shown movements they did not order, so the prediction
-call passes the set of countries whose orders it may reveal and the resolution
-call passes None, meaning everything.
+The prediction side needs one addition: `visible_to`. In a hotseat game the
+player must not be shown movements they did not order, so the prediction call
+passes the set of countries whose orders it may reveal and the resolution call
+passes None, meaning everything.
 
 The pairs are found up front but the units on each side are gathered per pair,
 as the resolver walks them. That ordering is load-bearing: a unit killed in one
@@ -23,8 +21,7 @@ next engagement that province takes part in.
 
 **Who then duels whom, once they are in the same place.** `build_battle`, below.
 Four callers need that answer -- the tile fight, the head-on fight, the
-prediction bubble and the sidebar's combat roster -- which is three more than
-have ever agreed on it.
+prediction bubble and the sidebar's combat roster.
 
 A tile is not one pot. It is a container that splits into *lanes*: one duel per
 pair of hostile **sides**. A side is a coalition -- everyone here who is fighting
@@ -225,12 +222,10 @@ def lane_slots(num_lanes, width=None):
 def _duels(coalition_groups, can_fight):
     """Pairs of coalition-group indices to fight as lanes, in a stable order.
 
-    One lane per pair of hostile coalitions, and that is the whole rule. An
-    earlier version matched the two groups member to member round-robin, which
-    put A against X and B against Y and left A and Y unable to touch each other
-    while standing on the same tile at war -- the "strange how that works" save,
-    where Germany and the United Kingdom shared a province and fought different
-    people. A front is not a set of private quarrels.
+    One lane per pair of hostile coalitions, and that is the whole rule. Do not
+    match the two groups member to member. That puts A against X and B against
+    Y, and leaves A and Y unable to touch each other while they stand on the
+    same tile at war. A front is not a set of private quarrels.
 
     A pair becomes a lane as soon as *any* member of one is at war with any
     member of the other. Which of them may then shoot which is settled per
@@ -345,16 +340,9 @@ def _availability(columns, profiles=None):
     every unheld one already has a slot -- which is the rotation the flag is for
     -- but it is still seated rather than leaving the width short.
 
-    Filtering held units out instead is what left front slots empty with bodies
-    standing on the tile. _caps reads its demand off this list, so a country that
-    held four of ten units back was not merely fielding its healthy six: it was
-    *granted* six slots out of the six it was entitled to, and the four it gave
-    up went to nobody. Province 1724 of the "province 907" save is the extreme
-    of it -- Japan seating one unit of six slots with five more standing there.
-
-    The `or pool` fallback this replaced was the same idea applied only to the
-    all-held case, after a stale flag on a wounded unit made Nationalist China's
-    only unit on a tile refuse to fight Japan and the battle silently not happen.
+    Do not filter held units out. _caps reads its demand off this list, so a
+    country that holds units back would be granted fewer slots, and front slots
+    would stay empty with bodies standing on the tile.
     """
     available = {}
     for i, (_side, _owner, units) in enumerate(columns):
@@ -448,11 +436,10 @@ def _seat(columns, lanes_of, foes, caps, available):
                 seats[(column_index, duel_index)].append(rest.pop(0))
 
         # A country with fewer units than fronts holds every one of them anyway,
-        # by fighting on more than one. Leaving a front empty used to dissolve
-        # the duel, so a lone defender facing two attackers was fought by
-        # whichever of them happened to be heavier and simply ignored the other.
-        # Firing once a turn is a rule about a country's output; it was never a
-        # reason for an enemy standing in front of it to be unable to attack.
+        # by fighting on more than one. An empty front would dissolve the duel,
+        # and one of two attackers could then not attack a lone defender. Firing
+        # once a turn is a rule about a country's output, not a reason for an
+        # enemy in front of it to be unable to attack.
         for duel_index in my_lanes:
             if seats[(column_index, duel_index)]:
                 continue
@@ -925,9 +912,8 @@ def projected_incoming_damage(battle, nation_data=None, defense_bonus_fn=None):
 def slots_held(battle, country):
     """How many front slots `country` was given across this whole fight.
 
-    One answer, because two callers used to work it out from the lane list
-    themselves and both would have had to learn that a side's allowance is now
-    split between its members.
+    A side's allowance is split between its members, so callers must not work
+    this out from the lane list.
     """
     return sum(member.slots
                for lane in battle.lanes
@@ -943,15 +929,12 @@ def country_front_capacity(country, province, nation_data):
     fight on it answers with a typical lane, since that is what would open if
     one started.
 
-    Could fill, not does fill. This used to hand back slots_held, which _caps
-    bounds by the units already standing here -- so a lone defender was told its
-    tile seats one, ai_movement doubled that for the relief rank, and a province
-    with five empty slots in front of it sorted as full against a quiet border
-    worth twelve. One man held the line while seven reserves next door marched
-    somewhere else, every turn: saves/THEYRE NOT PUTTING IN THEIR RESERVES.
-    Asking instead for the allowance a full rank would be given still splits the
-    width fairly against allies who are actually here; it only stops our own
-    absence from being the thing that makes the tile look full.
+    Could fill, not does fill. _caps bounds slots_held by the units already
+    standing here, so with that answer a tile with one defender looks full, and
+    the reserves next door march somewhere else. Asking instead for the
+    allowance a full rank would be given still splits the width fairly against
+    allies who are actually here; it only stops our own absence from being the
+    thing that makes the tile look full.
     """
     width = combat_width_for_terrain(province.get("terrain"))
     battle = build_battle([list(province.get("units", ()))], nation_data, width,

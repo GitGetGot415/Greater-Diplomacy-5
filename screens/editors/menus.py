@@ -42,10 +42,7 @@ MESSAGE_FORWARDED_ROW_COLOR = (36, 74, 48)
 
 
 def _has_active_countries(map_screen):
-    """Guards the tools that operate on the live country list.
-
-    Six of them used to carry this check written out verbatim, message and all.
-    """
+    """Guards the tools that operate on the live country list."""
     if not queries.get_living_countries(map_screen.world.map_data):
         map_screen.show_feedback("No active countries on the map.")
         return False
