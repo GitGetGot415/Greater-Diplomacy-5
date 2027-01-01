@@ -69,7 +69,7 @@ def decay_modifiers_and_truces(context):
 
 
 def process_claim_queues(context):
-    """Ticks down every nation's claim/revoke/return/puppet-release queues by
+    """Ticks down every country's claim/revoke/return/puppet-release queues by
     one turn, applying whichever entries finish this turn."""
     world_state = world_for(context)
     session_state = session_for(context)
@@ -144,20 +144,20 @@ def process_claim_queues(context):
                     ready_to_release.insert(0, release_queue.pop(i))
 
             for rq in ready_to_release:
-                core_nation = rq["core_nation"]
+                core_country = rq["core_nation"]
                 release_type = rq["release_type"]
-                plan = plan_puppet_release(world_state.map_data, world_state.nation_data, country_name, core_nation,
+                plan = plan_puppet_release(world_state.map_data, world_state.nation_data, country_name, core_country,
                                            release_type, rq.get("keep_cores", False), destination=rq.get("destination"))
                 if plan.action:
                     country = apply_puppet_release(world_state.map_data, world_state.nation_data,
-                                                   country_name, core_nation, context, release_type, plan)
+                                                   country_name, core_country, context, release_type, plan)
                     name = queries.get_country_display_name(country, world_state.nation_data)
                     session_state.releases_this_turn[country, country_name] = name
                     if country_name == session_state.player_country:
                         count = len(plan.provinces)
                         context.show_feedback(f"Transferred {count} {'province' if count == 1 else 'provinces'} to {name}.")
                 else:
-                    core_name = queries.get_country_display_name(core_nation, world_state.nation_data, use_library=True)
+                    core_name = queries.get_country_display_name(core_country, world_state.nation_data, use_library=True)
                     text = ai_prompts.AI_FALLBACK_RESPONSES["RELEASE_FAILED"].format(country=core_name, reason=plan.reason)
                     send_game_notice(context, country_name, text, action=RELEASE_FAILED_ACTION)
 
@@ -170,7 +170,7 @@ def report_release_territory_losses(context):
         return
     session_state.releases_this_turn = {}
     world = world_for(context)
-    living = queries.get_living_nations(world.map_data)
+    living = queries.get_living_countries(world.map_data)
     for (country, receiver), name in releases.items():
         if country in living:
             continue

@@ -1,4 +1,4 @@
-"""Faction and alliance membership, leadership, friendly-nation lookups, and pre-war snapshots."""
+"""Faction and alliance membership, leadership, friendly-country lookups, and pre-war snapshots."""
 
 import contextlib
 import data.constants as c
@@ -8,7 +8,7 @@ from data.queries.diplomacy import get_enemies
 
 
 # Faction and alliance membership are pure derived data, but resolving either
-# means scanning every nation -- and AI pathfinding asks for them hundreds of
+# means scanning every country -- and AI pathfinding asks for them hundreds of
 # thousands of times per turn. diplomacy_snapshot() memoises those lookups for
 # the length of a pass that only reads them. It is deliberately opt-in and
 # thread-local: outside the block, and on every other thread, these queries
@@ -43,28 +43,28 @@ def diplomacy_snapshot(freeze_access=True):
         _DIPLO_LOCAL.store = None
 
 
-def iter_masters(nation, nation_data):
+def iter_masters(country, nation_data):
     """Visit every master above a country once, from its own master up, even if old data contains a cycle."""
-    visited = {nation}
-    while (nation := nation_data.get(nation, {}).get("master")) and nation not in visited:
-        visited.add(nation)
-        yield nation
+    visited = {country}
+    while (country := nation_data.get(country, {}).get("master")) and country not in visited:
+        visited.add(country)
+        yield country
 
 
-def get_imperial_family(nation, nation_data):
-    """Return the nation, every master above it, and every puppet at any level below the highest master."""
-    line = [nation, *iter_masters(nation, nation_data)]
+def get_imperial_family(country, nation_data):
+    """Return the country, every master above it, and every puppet at any level below the highest master."""
+    line = [country, *iter_masters(country, nation_data)]
     return {*line, *iter_puppet_descendants(line[-1], nation_data)}
 
 
-def are_distant_family(nation, other, nation_data):
+def are_distant_family(country, other, nation_data):
     """Whether two countries share an imperial family but are not direct master and puppet.
 
     Only a war between a master and its own puppet ends a puppet link. Any other
     war inside a family would leave its members linked and at war.
     """
-    return (nation != other and other in get_imperial_family(nation, nation_data)
-            and nation_data.get(nation, {}).get("master") != other and nation_data.get(other, {}).get("master") != nation)
+    return (country != other and other in get_imperial_family(country, nation_data)
+            and nation_data.get(country, {}).get("master") != other and nation_data.get(other, {}).get("master") != country)
 
 
 def iter_puppet_descendants(master, nation_data):
@@ -80,61 +80,61 @@ def iter_puppet_descendants(master, nation_data):
         pending.extend(reversed(nation_data.get(puppet, {}).get("puppets", [])))
 
 
-def get_country_faction(nation, nation_data):
+def get_country_faction(country, nation_data):
     """Return the faction's display name for a country, or an empty string."""
-    record = faction_records.country_record(nation_data, nation)
+    record = faction_records.country_record(nation_data, country)
     return record["name"] if record else ""
 
 
-def _compute_friendly_nations(nation, nation_data):
-    friendly = get_imperial_family(nation, nation_data)
-    faction = get_country_faction(nation, nation_data)
+def _compute_friendly_countries(country, nation_data):
+    friendly = get_imperial_family(country, nation_data)
+    faction = get_country_faction(country, nation_data)
     if faction:
         friendly.update(get_faction_members(faction, nation_data))
     return friendly
 
 
-def friendly_nations_view(nation, nation_data):
-    """Friendly-nation lookup for membership tests only -- never mutate the result.
+def friendly_countries_view(country, nation_data):
+    """Friendly-country lookup for membership tests only -- never mutate the result.
 
     Hands back the snapshot's shared frozenset when one is active, which is what
     makes the movement rules cheap enough to call once per pathfinding edge.
-    Callers that need their own mutable copy want get_all_friendly_nations.
+    Callers that need their own mutable copy want get_all_friendly_countries.
     """
     store = getattr(_DIPLO_LOCAL, "store", None)
     if store is None:
-        return _compute_friendly_nations(nation, nation_data)
+        return _compute_friendly_countries(country, nation_data)
 
-    key = (id(nation_data), nation)
+    key = (id(nation_data), country)
     cached = store["friendly"].get(key)
     if cached is None:
-        cached = frozenset(_compute_friendly_nations(nation, nation_data))
+        cached = frozenset(_compute_friendly_countries(country, nation_data))
         store["friendly"][key] = cached
     return cached
 
 
-def get_all_friendly_nations(nation, nation_data):
-    """Fetch a nation, its faction members, and its imperial family."""
-    return set(friendly_nations_view(nation, nation_data))
+def get_all_friendly_countries(country, nation_data):
+    """Fetch a country, its faction members, and its imperial family."""
+    return set(friendly_countries_view(country, nation_data))
 
 
-def are_in_same_faction(nation_a, nation_b, nation_data):
+def are_in_same_faction(country_a, country_b, nation_data):
     """Return whether both countries belong to the same faction."""
-    faction = faction_records.country_identity(nation_data, nation_a)
-    return faction is not None and faction == faction_records.country_identity(nation_data, nation_b)
+    faction = faction_records.country_identity(nation_data, country_a)
+    return faction is not None and faction == faction_records.country_identity(nation_data, country_b)
 
 
 def get_country_side(country, nation_data):
-    """Fetch a country's friendly nations and all their direct subjects."""
-    friendly = get_all_friendly_nations(country, nation_data)
+    """Fetch a country's friendly countries and all their direct subjects."""
+    friendly = get_all_friendly_countries(country, nation_data)
     return friendly | {subject for member in friendly
                        for subject in nation_data.get(member, {}).get("puppets", ())}
 
 
-def allied_war_conflicts(nation, other, nation_data):
-    """Return other's enemies on nation's side, then nation's enemies on other's side."""
-    return (get_country_side(nation, nation_data).intersection(get_enemies(other, nation_data)),
-            get_country_side(other, nation_data).intersection(get_enemies(nation, nation_data)))
+def allied_war_conflicts(country, other, nation_data):
+    """Return other's enemies on country's side, then country's enemies on other's side."""
+    return (get_country_side(country, nation_data).intersection(get_enemies(other, nation_data)),
+            get_country_side(other, nation_data).intersection(get_enemies(country, nation_data)))
 
 
 def get_faction_names(nation_data):
@@ -142,20 +142,20 @@ def get_faction_names(nation_data):
 
 
 def get_faction_members(faction_name, nation_data):
-    """Returns a list of all nations currently in the specified faction."""
+    """Returns a list of all countries currently in the specified faction."""
     record = faction_records.find(nation_data, faction_name) if faction_name else None
     return list(record["members"]) if record else []
 
 
-def get_faction_research_bonus(nation, tech_key, target_level, nation_data):
+def get_faction_research_bonus(country, tech_key, target_level, nation_data):
     """Return this faction's research-sharing bonus for one tech level.
 
-    Only *other* members of the nation's current faction count, and a member
-    must have completed at least the level the nation is pursuing.  That makes
+    Only *other* members of the country's current faction count, and a member
+    must have completed at least the level the country is pursuing.  That makes
     a faction member with Infantry III useful for an ally researching Infantry
     I or II, but not for an ally moving on to Infantry IV.
     """
-    faction = get_country_faction(nation, nation_data)
+    faction = get_country_faction(country, nation_data)
     if not faction:
         return 0.0
 
@@ -169,7 +169,7 @@ def get_faction_research_bonus(nation, tech_key, target_level, nation_data):
 
     completed_by_partners = sum(
         1 for member in get_faction_members(faction, nation_data)
-        if member != nation
+        if member != country
         and nation_data.get(member, {}).get("research", {}).get(tech_key, 0) >= target_level
     )
     return min(completed_by_partners * c.FACTION_RESEARCH_BONUS_PER_MEMBER,
@@ -194,15 +194,15 @@ def set_faction_leadership(nation_data, country, is_leader):
     faction_records.set_leadership(nation_data, country, is_leader)
 
 
-def is_faction_leader(nation, nation_data):
-    """Returns True if the nation is currently a faction leader."""
-    record = faction_records.country_record(nation_data, nation)
-    return record is not None and record["leader"] == nation
+def is_faction_leader(country, nation_data):
+    """Returns True if the country is currently a faction leader."""
+    record = faction_records.country_record(nation_data, country)
+    return record is not None and record["leader"] == country
 
 
-def can_invite_to_faction(nation, nation_data):
+def can_invite_to_faction(country, nation_data):
     """Only the leader of an existing faction can invite new members."""
-    return bool(get_country_faction(nation, nation_data) and is_faction_leader(nation, nation_data))
+    return bool(get_country_faction(country, nation_data) and is_faction_leader(country, nation_data))
 
 
 def faction_request_leadership_error(sender, target, action, nation_data):
@@ -214,20 +214,20 @@ def faction_request_leadership_error(sender, target, action, nation_data):
     return None
 
 
-def get_integrated_overlord(nation, nation_data, keeps=lambda record: False):
+def get_integrated_overlord(country, nation_data, keeps=lambda record: False):
     """Return the country that an integrated puppet belongs to, or the country itself.
 
     keeps(record) stops at an integrated puppet that acts for itself.
     """
     visited = set()
-    while nation in nation_data and nation not in visited:
-        visited.add(nation)
-        record = nation_data[nation]
+    while country in nation_data and country not in visited:
+        visited.add(country)
+        record = nation_data[country]
         master = record.get("master")
         if record.get("puppet_type") != c.PUPPET_TYPE_INTEGRATED or keeps(record) or not master or master not in nation_data:
             break
-        nation = master
-    return nation
+        country = master
+    return country
 
 
 def resolve_integrated_puppet_owner(province, new_owner, nation_data):
@@ -242,7 +242,7 @@ def get_faction_core_transfer_target(capturer, province, nation_data):
     who has a core on it, OR who originally owned it before the war began.
     Returns the true owner to assign the province to.
     """
-    if capturer in c.UNPLAYABLE_NATIONS:
+    if capturer in c.UNPLAYABLE_COUNTRIES:
         return capturer
 
     # Integrated puppets pass non-starting conquests to their master before faction transfer runs.

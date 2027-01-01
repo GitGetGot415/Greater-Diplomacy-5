@@ -4,7 +4,7 @@ Terms used to be a string like "Demand Claims (Territories demanded: 12, 44 +
 cores)", read back with a regex and matched with str.startswith in three
 different places that did not agree with each other. The two things that matter
 here are that a deal never lies about itself -- validate catches a term naming a
-nation that is not party to it, or a province its giver does not hold -- and
+country that is not party to it, or a province its giver does not hold -- and
 that every old shape still loads, because a save can have one travelling.
 """
 
@@ -35,11 +35,11 @@ class ConstructionTests(unittest.TestCase):
         self.assertIsNone(deal.side_of(agreement, "C"))
         self.assertEqual(deal.opponents_of(agreement, "A"), ["B"])
 
-    def test_add_clause_does_not_touch_the_original(self):
+    def test_with_clauses_does_not_touch_the_original(self):
         """Deals are immutable once queued: snapshot_history copies nation_data
         only two levels deep, so a deal edited in place would rewrite the past."""
         original = deal.new(deal.KIND_PEACE, ["A"], ["B"], [deal.white_peace()])
-        extended = deal.add_clause(original, deal.tiles_clause("B", "A", [3]))
+        extended = deal.with_clauses(original, [*deal.clauses(original), deal.tiles_clause("B", "A", [3])])
 
         self.assertEqual(len(deal.clauses(original)), 1)
         self.assertEqual(len(deal.clauses(extended)), 1)
@@ -50,8 +50,8 @@ class ConstructionTests(unittest.TestCase):
         clause = deal.tiles_clause("B", "A", [7, 3, 7, "5"])
         self.assertEqual(clause["ids"], [3, 5, 7])
 
-    def test_a_ceasefire_is_a_deal_with_one_clause(self):
-        agreement = deal.ceasefire_deal("A", "B")
+    def test_a_white_peace_is_a_deal_with_one_clause(self):
+        agreement = deal.white_peace_deal("A", "B")
         self.assertTrue(deal.is_white_peace(agreement))
         self.assertTrue(deal.ends_war(agreement))
 
@@ -68,7 +68,7 @@ class AffectedNationTests(unittest.TestCase):
             deal.tiles_clause("B", "A", [3]),
             deal.resources_clause("C", "A", "materials", 500),
         ])
-        self.assertEqual(deal.affected_nations(agreement), ["B", "C"])
+        self.assertEqual(deal.affected_countries(agreement), ["B", "C"])
 
     def test_without_nation_strips_only_that_nations_terms(self):
         """What a faction member's refusal to ratify does: their column comes
@@ -77,7 +77,7 @@ class AffectedNationTests(unittest.TestCase):
             deal.tiles_clause("B", "A", [3]),
             deal.tiles_clause("C", "A", [4]),
         ])
-        remaining = deal.without_nation(agreement, "C")
+        remaining = deal.without_country(agreement, "C")
 
         self.assertEqual(len(deal.clauses(remaining)), 1)
         self.assertEqual(deal.clauses(remaining)[0]["from"], "B")
@@ -161,14 +161,14 @@ class ValidationTests(unittest.TestCase):
 
         for label, change in (("grant", {"B": {"military_access": ["A"]}}), ("puppet", {"A": {"puppets": ["B"]}, "B": {"master": "A"}})):
             with self.subTest(label=label):
-                nations = {**self.nation_data, **change}
-                self.assertEqual(deal.validate(agreement, self.map_data, nations),
-                                 [deal.access_already_available(deal.clauses(agreement)[0], nations)])
+                countries = {**self.nation_data, **change}
+                self.assertEqual(deal.validate(agreement, self.map_data, countries),
+                                 [deal.access_already_available(deal.clauses(agreement)[0], countries)])
 
 
 class ReadTermsTests(unittest.TestCase):
     def test_a_deal_is_returned_unchanged(self):
-        agreement = deal.ceasefire_deal("A", "B")
+        agreement = deal.white_peace_deal("A", "B")
         self.assertIs(deal.read_terms(agreement, "A", "B", deal.KIND_PEACE), agreement)
 
     def test_an_offer_without_a_deal_is_an_empty_offer_of_its_kind(self):
@@ -325,7 +325,7 @@ class DescriptionTests(unittest.TestCase):
         self.assertTrue(any("Signed by: Ally, Other" in line for line in lines), lines)
 
     def test_a_long_roster_stops_naming_everybody(self):
-        """It used to join thirty nations into one line, which the treaty viewer
+        """It used to join thirty countries into one line, which the treaty viewer
         then blitted into a 460-pixel box with no wrapping and no clip."""
         crowd = [f"N{i}" for i in range(20)]
         agreement = deal.new(deal.KIND_PEACE, ["A"], crowd, [deal.white_peace()])
@@ -336,7 +336,7 @@ class DescriptionTests(unittest.TestCase):
         self.assertLess(len(line), 80)
 
     def test_describe_ignores_something_that_is_not_a_deal(self):
-        self.assertEqual(deal.describe("Ceasefire"), [])
+        self.assertEqual(deal.describe("White Peace"), [])
 
 
 if __name__ == "__main__":

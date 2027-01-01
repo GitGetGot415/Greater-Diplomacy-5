@@ -1,17 +1,17 @@
-"""A nation fires once a turn, and only at the enemy it is standing in front of.
+"""A country fires once a turn, and only at the enemy it is standing in front of.
 
 The rule, stated by the playtest that found the pair loop broken, and then
 narrowed by the lane model that replaced the pot:
 
-    A tile splits into duels -- one per pair of hostile powers on it. A nation's
+    A tile splits into duels -- one per pair of hostile powers on it. A country's
     volley is the attack of its front rank in a lane, split across the opposing
-    front rank in that same lane, and nothing else. A nation on the tile at war
+    front rank in that same lane, and nothing else. A country on the tile at war
     with nobody present takes no damage and is not part of any combat
     calculation.
 
 Two defects are pinned here, the second of which is why the first stopped being
 enough. process_combat once walked every hostile *pair* independently and fired
-each nation's full attack once per enemy, so a crowded tile did more total damage
+each country's full attack once per enemy, so a crowded tile did more total damage
 the more sides joined it. Pooling the volley fixed that but left the receiving
 side uncapped: damage divided across every hostile unit present, so bodies were
 a way to thin somebody else's fire and a small ally beside a large one had its
@@ -48,8 +48,8 @@ from tests.combat_fixtures import install_neutral_territory
 install_neutral_territory(globals())
 
 
-def five_nation_tile():
-    """The tile from the request. Returns (screen, province, units by nation).
+def five_country_tile():
+    """The tile from the request. Returns (screen, province, units by country).
 
     A is at war with B and C. B is at war with A, C and D. C is at war with A
     and B. D is at war with B. E is at war with nobody and is only here because
@@ -59,11 +59,11 @@ def five_nation_tile():
     whole claim is about the size of the denominator.
     """
     screen = StubBattleMap()
-    screen.add_nation("A", at_war_with=["B", "C"])
-    screen.add_nation("B", at_war_with=["A", "C", "D"])
-    screen.add_nation("C", at_war_with=["A", "B"])
-    screen.add_nation("D", at_war_with=["B"])
-    screen.add_nation("E")
+    screen.add_country("A", at_war_with=["B", "C"])
+    screen.add_country("B", at_war_with=["A", "C", "D"])
+    screen.add_country("C", at_war_with=["A", "B"])
+    screen.add_country("D", at_war_with=["B"])
+    screen.add_country("E")
 
     troops = {
         "A": [unit("A", attack=100)],
@@ -78,21 +78,21 @@ def five_nation_tile():
 
 
 def lanes_of(screen, prov):
-    """{(nation, nation): lane} for the fight on this tile, keys order-free.
+    """{(country, country): lane} for the fight on this tile, keys order-free.
 
     A lane's half is a side, so one lane can answer for several pairs -- every
-    nation on the left against every nation on the right. The key is "these two
+    country on the left against every country on the right. The key is "these two
     can shoot each other here", which is the question every caller is asking.
     """
     battle = combat_rules.build_battle([prov["units"]], screen.world.nation_data)
     return {frozenset((mine, theirs)): lane
             for lane in battle.lanes
-            for mine in lane.a.nations for theirs in lane.b.nations}
+            for mine in lane.a.countries for theirs in lane.b.countries}
 
 
 class OneVolleyPerNationTests(unittest.TestCase):
     def test_a_splits_one_volley_between_the_fronts_it_is_holding(self):
-        screen, prov, troops = five_nation_tile()
+        screen, prov, troops = five_country_tile()
 
         # Silence everyone else so what lands is A's volley and nothing else.
         for name in ("B", "C", "D", "E"):
@@ -118,7 +118,7 @@ class OneVolleyPerNationTests(unittest.TestCase):
             msg="A dealt more or less than its own attack")
 
     def test_a_nation_deals_its_front_rank_s_attack_once(self):
-        screen, prov, troops = five_nation_tile()
+        screen, prov, troops = five_country_tile()
 
         # Measured before combat lands, same as exchange() itself: health-based
         # damage scaling (combat_rules.health_damage_multiplier) means a unit's
@@ -139,7 +139,7 @@ class OneVolleyPerNationTests(unittest.TestCase):
         self.assertAlmostEqual(dealt, expected, places=6)
 
     def test_the_share_is_per_enemy_unit_in_this_lane_only(self):
-        screen, _prov, troops = five_nation_tile()
+        screen, _prov, troops = five_country_tile()
 
         combat_processor.process_combat(screen)
 
@@ -148,7 +148,7 @@ class OneVolleyPerNationTests(unittest.TestCase):
         # they are standing on. E is at war with nobody and is untouched.
         #
         # Nobody deals more or less than their own attack, and nobody's damage
-        # reaches a nation they share no lane with. That pair of properties is
+        # reaches a country they share no lane with. That pair of properties is
         # the whole rule; the individual totals below just pin the arithmetic.
         self.assertAlmostEqual(damage_taken(troops["A"]), 60.0, places=6)
         self.assertAlmostEqual(damage_taken(troops["B"]), 150.0, places=6)
@@ -162,8 +162,8 @@ class OneVolleyPerNationTests(unittest.TestCase):
 
     def test_a_nation_facing_more_enemies_does_not_deal_more_damage(self):
         alone = StubBattleMap()
-        alone.add_nation("A", at_war_with=["B"])
-        alone.add_nation("B", at_war_with=["A"])
+        alone.add_country("A", at_war_with=["B"])
+        alone.add_country("B", at_war_with=["A"])
         solo_a = [unit("A", attack=100)]
         solo_b = [unit("B", attack=1)]
         alone.add_province("p1", "A", units=solo_a + solo_b)
@@ -171,9 +171,9 @@ class OneVolleyPerNationTests(unittest.TestCase):
         one_front = damage_taken(solo_b)
 
         crowded = StubBattleMap()
-        crowded.add_nation("A", at_war_with=["B", "C", "D"])
+        crowded.add_country("A", at_war_with=["B", "C", "D"])
         for name in ("B", "C", "D"):
-            crowded.add_nation(name, at_war_with=["A"])
+            crowded.add_country(name, at_war_with=["A"])
         many_a = [unit("A", attack=100)]
         others = [unit(n, attack=1) for n in ("B", "C", "D")]
         crowded.add_province("p1", "A", units=many_a + others)
@@ -189,19 +189,19 @@ class OneVolleyPerNationTests(unittest.TestCase):
         """The headline of the rework. Width is a tile budget, not a per-flag one.
 
         Under the rule this replaced the cap was applied inside
-        queries.get_top_attackers, once per nation column, so five countries on
+        queries.get_top_attackers, once per country column, so five countries on
         a tile fielded five times the width and the number stopped meaning
         anything the moment a second flag turned up.
         """
         screen = StubBattleMap()
         names = ("A", "B", "C", "D", "E")
         for name in names:
-            screen.add_nation(name, at_war_with=[n for n in names if n != name])
+            screen.add_country(name, at_war_with=[n for n in names if n != name])
 
         # Everyone at war with everyone. Each power sits in one lane per enemy, and
         # brings more units than the floor seats across those lanes.
-        per_nation = (len(names) - 1) * c.MIN_LANE_SLOTS_PER_SIDE + 4
-        troops = {n: [unit(n, attack=10) for _ in range(per_nation)] for n in names}
+        per_country = (len(names) - 1) * c.MIN_LANE_SLOTS_PER_SIDE + 4
+        troops = {n: [unit(n, attack=10) for _ in range(per_country)] for n in names}
         prov = screen.add_province(
             "p1", "A", units=[u for side in troops.values() for u in side])
 
@@ -219,8 +219,8 @@ class OneVolleyPerNationTests(unittest.TestCase):
 
     def test_the_lane_slot_cap_applies_to_each_side(self):
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
 
         # One more unit than the lane can seat. sorted() puts the weakest last,
         # so it is the one left in reserve and it adds nothing to the volley.
@@ -236,8 +236,8 @@ class OneVolleyPerNationTests(unittest.TestCase):
 
     def test_a_dying_nation_still_fires_this_turn(self):
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
 
         doomed = [unit("B", attack=25, health=1)]
         killer = [unit("A", attack=1000, health=100000)]
@@ -253,14 +253,14 @@ class OneVolleyPerNationTests(unittest.TestCase):
 
 class BystanderTests(unittest.TestCase):
     def test_a_neutral_on_the_tile_takes_no_damage(self):
-        screen, _prov, troops = five_nation_tile()
+        screen, _prov, troops = five_country_tile()
 
         combat_processor.process_combat(screen)
 
         self.assertEqual(damage_taken(troops["E"]), 0)
 
     def test_a_neutral_deals_no_damage_however_strong_it_is(self):
-        screen, prov, troops = five_nation_tile()
+        screen, prov, troops = five_country_tile()
 
         # E's unit has attack 999, far above anyone else on the tile.
 
@@ -278,7 +278,7 @@ class BystanderTests(unittest.TestCase):
         self.assertNotIn("E", [n for pair in lanes_of(screen, prov) for n in pair])
 
     def test_a_neutral_keeps_its_marching_orders(self):
-        screen, _prov, troops = five_nation_tile()
+        screen, _prov, troops = five_country_tile()
         for side in troops.values():
             for u in side:
                 u["order"]["path"] = ["p2"]
@@ -304,7 +304,7 @@ class BystanderTests(unittest.TestCase):
 
         B now holds all three fronts, splitting its attack between them.
         """
-        screen, prov, troops = five_nation_tile()
+        screen, prov, troops = five_country_tile()
 
         battle = combat_rules.build_battle([prov["units"]], screen.world.nation_data)
         self.assertNotIn("D", battle.bystanders)
@@ -316,9 +316,9 @@ class BystanderTests(unittest.TestCase):
 
     def test_a_neutral_convoy_stays_loaded(self):
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
-        screen.add_nation("E")
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
+        screen.add_country("E")
 
         def convoy(owner):
             u = unit(owner, attack=10, kind="Convoy")
@@ -337,9 +337,9 @@ class BystanderTests(unittest.TestCase):
 
     def test_a_neutral_warship_in_a_contested_port_survives(self):
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
-        screen.add_nation("E")
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
+        screen.add_country("E")
 
         theirs = unit("A", attack=10, kind="Destroyer I")
         mine = unit("B", attack=10)
@@ -356,10 +356,10 @@ class BystanderTests(unittest.TestCase):
 class WhoIsActuallyFightingTests(unittest.TestCase):
     def test_a_nation_at_war_with_someone_who_is_not_here_is_a_bystander(self):
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
-        screen.add_nation("F", at_war_with=["Z"])
-        screen.add_nation("Z", at_war_with=["F"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
+        screen.add_country("F", at_war_with=["Z"])
+        screen.add_country("Z", at_war_with=["F"])
 
         elsewhere = unit("F", attack=500)
         here = [unit("A", attack=10), unit("B", attack=10), elsewhere]
@@ -375,8 +375,8 @@ class WhoIsActuallyFightingTests(unittest.TestCase):
         # the answer depended on the order units happened to sit in the province.
         def run(order):
             screen = StubBattleMap()
-            screen.add_nation("A", at_war_with=["B"])
-            screen.add_nation("B")               # B's list never got A added
+            screen.add_country("A", at_war_with=["B"])
+            screen.add_country("B")               # B's list never got A added
             troops = {"A": [unit("A", attack=100)], "B": [unit("B", attack=40)]}
             screen.add_province("p1", "A", units=[troops[n][0] for n in order])
             combat_processor.process_combat(screen)
@@ -386,7 +386,7 @@ class WhoIsActuallyFightingTests(unittest.TestCase):
         self.assertEqual(run(("A", "B")), (40.0, 100.0))
 
     def test_build_battle_leaves_out_everyone_with_nobody_to_shoot(self):
-        screen, prov, _troops = five_nation_tile()
+        screen, prov, _troops = five_country_tile()
 
         battle = combat_rules.build_battle([prov["units"]], screen.world.nation_data)
 
@@ -397,12 +397,12 @@ class WhoIsActuallyFightingTests(unittest.TestCase):
 
     def test_a_column_marching_the_same_way_is_not_fought(self):
         # Two sides means a head-on clash, and a lane always crosses the divide.
-        # Two nations at war while marching together settle it where they land,
+        # Two countries at war while marching together settle it where they land,
         # not while they cross.
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B", "C"])
-        screen.add_nation("B", at_war_with=["A", "C"])
-        screen.add_nation("C", at_war_with=["A", "B"])
+        screen.add_country("A", at_war_with=["B", "C"])
+        screen.add_country("B", at_war_with=["A", "C"])
+        screen.add_country("C", at_war_with=["A", "B"])
 
         # Two A units, so A can turn up to both of its lanes and the only thing
         # left to explain a missing lane is the rule under test.
@@ -413,7 +413,7 @@ class WhoIsActuallyFightingTests(unittest.TestCase):
         battle = combat_rules.build_battle([[b, cc], a], screen.world.nation_data)
 
         pairs = {frozenset((mine, theirs)) for lane in battle.lanes
-                 for mine in lane.a.nations for theirs in lane.b.nations}
+                 for mine in lane.a.countries for theirs in lane.b.countries}
         self.assertEqual(pairs, {frozenset(("B", "A")), frozenset(("C", "A"))})
         self.assertNotIn(frozenset(("B", "C")), pairs)
 
@@ -423,9 +423,9 @@ class HeadOnTests(unittest.TestCase):
 
     def build(self):
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["C"])
-        screen.add_nation("C", at_war_with=["A"])
-        screen.add_nation("E")
+        screen.add_country("A", at_war_with=["C"])
+        screen.add_country("C", at_war_with=["A"])
+        screen.add_country("E")
         return screen
 
     def test_a_neutral_crossing_alongside_is_not_shot_at(self):
@@ -500,9 +500,9 @@ class PredictionBubbleTests(unittest.TestCase):
         screen = StubBattleMap()
         screen.session.player_country = "A"
         screen.visible_provinces = None
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
-        screen.add_nation("NEUTRAL")
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
+        screen.add_country("NEUTRAL")
         troops = [
             unit("A", attack=100, health=100, kind="Forecast fixture"),
             unit("B", attack=0, health=200, kind="Forecast fixture"),
@@ -546,7 +546,7 @@ class PredictionBubbleTests(unittest.TestCase):
 
     def test_volunteer_winner_uses_host_allegiance(self):
         screen, province = self.winner_fixture()
-        screen.add_nation("DONOR")
+        screen.add_country("DONOR")
         province["units"][0].update(owner="DONOR", volunteer_host="A")
 
         outcome = combat_forecast.estimated_combat_outcome(
@@ -627,8 +627,8 @@ class PredictionBubbleTests(unittest.TestCase):
         screen = StubBattleMap()
         screen.session.player_country = "A"
         screen.session.viewing_ai_moves = False
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
 
         attacker = unit("A", path=["target"])
         departing_defender = unit("B", path=["other"])
@@ -647,9 +647,9 @@ class PredictionBubbleTests(unittest.TestCase):
         screen = StubBattleMap()
         screen.session.player_country = "A"
         screen.session.viewing_ai_moves = False
-        screen.add_nation("A", at_war_with=["C"])
-        screen.add_nation("B", at_war_with=["C"])
-        screen.add_nation("C", at_war_with=["A", "B"])
+        screen.add_country("A", at_war_with=["C"])
+        screen.add_country("B", at_war_with=["C"])
+        screen.add_country("C", at_war_with=["A", "B"])
         queries.set_country_faction(screen.world.nation_data, 'A', 'PACT')
         queries.set_country_faction(screen.world.nation_data, 'B', 'PACT')
 
@@ -675,9 +675,9 @@ class PredictionBubbleTests(unittest.TestCase):
 
     def test_a_three_way_fight_trades_fire_lane_by_lane(self):
         screen = StubBattleMap()
-        screen.add_nation("P", at_war_with=["X"])
-        screen.add_nation("X", at_war_with=["P", "Y"])
-        screen.add_nation("Y", at_war_with=["X"])
+        screen.add_country("P", at_war_with=["X"])
+        screen.add_country("X", at_war_with=["P", "Y"])
+        screen.add_country("Y", at_war_with=["X"])
 
         mine = [unit("P", attack=60)]
         theirs = [unit("X", attack=100), unit("X", attack=100)]
@@ -696,9 +696,9 @@ class ChargeTests(unittest.TestCase):
 
     def test_a_bystander_neither_absorbs_nor_answers_a_doomed_charge(self):
         screen = StubBattleMap()
-        screen.add_nation("DEF", at_war_with=["ATK"])
-        screen.add_nation("ATK", at_war_with=["DEF"])
-        screen.add_nation("E")
+        screen.add_country("DEF", at_war_with=["ATK"])
+        screen.add_country("ATK", at_war_with=["DEF"])
+        screen.add_country("E")
 
         defender = unit("DEF", attack=1000, health=100000)
         neutral = unit("E", attack=1000, health=100000)

@@ -121,12 +121,8 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(results, {number * 1000: [2000] * 100 for number in range(6)})
 
 
-class GameFunctionTests(unittest.TestCase):
+class GameFunctionTests(app_harness.AppTestCase):
     """The table must fit the functions of the game."""
-
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
 
     def test_every_function_exists_with_the_same_arguments(self):
         for name, function in mod_javascript.FUNCTIONS.items():

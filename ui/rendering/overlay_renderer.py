@@ -27,6 +27,10 @@ CONVERSION_ICONS = {
 OVERLAY_STATUS_ICON_SCALE = 0.6
 OVERLAY_STATUS_ICON_ALPHA = 180  # 0 to 255 transparency scale
 BUILDING_ICON_SCALE = 1.0
+# The square of a resource that has no picture
+RESOURCE_FALLBACK_COLORS = {
+    "Iron": (180, 180, 180), "Coal": (50, 50, 50), "Oil": (30, 30, 30), "Wheat": (220, 200, 60), "Fish": (90, 150, 210),
+}
 
 
 def status_icon(map_screen, name):
@@ -68,19 +72,159 @@ def draw_map_highlight(surface, map_screen, pid, color, base_radius=10, inset=0,
             pygame.draw.ellipse(surface, color, pygame.Rect(int(sx) - radius_x, int(sy) - radius_y, radius_x*2, radius_y*2), max(2, int(2*map_screen.camera.zoom)))
 
 
+def _draw_status_icon(map_screen, surface, name, position):
+    icon = status_icon(map_screen, name)
+    if icon:
+        surface.blit(icon, icon.get_rect(center=position))
+
+
+def _fallback_icon(map_screen, color, size):
+    """A plain square that stands in for a picture that is missing."""
+    zoom = map_screen.camera.zoom
+    tilt = map_screen.camera.tilt_factor if c.APPLY_TILT_TO_OVERLAYS else 1.0
+    icon = pygame.Surface((int(size * zoom), int(size * zoom * tilt)))
+    icon.fill(color)
+    pygame.draw.rect(icon, c.COLOR_WHITE, icon.get_rect(), 1)
+    return icon
+
+
+def _tilted_symbol(map_screen, name, scale, **options):
+    symbol = symbol_loader.get_symbol(name, map_screen.camera.zoom * scale, **options)
+    return symbol and map_utils.apply_tilt(symbol, map_screen.camera.tilt_factor, c.APPLY_TILT_TO_OVERLAYS)
+
+
+def _conversion_icon(units):
+    """The icon of the first unit that changes between a land unit, a truck, a ship, and a convoy."""
+    order = next((unit["order"] for unit in units if unit.get("order", {}).get("type") == "CONVERT"), None)
+    icon = CONVERSION_ICONS.get(order.get("to")) if order else None
+    if icon in (ICON_CONVERTING_TO_TRUCK, ICON_CONVERTING_TO_SHIP):
+        return f"{icon} {max(1, min(c.MAX_CONVERSION_TURNS, order.get('turns_left', 1)))}"
+    return icon
+
+
+def _draw_units(map_screen, surface, province, sx, sy, is_partial, unit_index, hidden_unit_ids):
+    """Draw the unit boxes and order icons of one province. Hidden units are in a compact marker or a battle bubble."""
+    # Filtered once per province: a hidden submarine must not trip any
+    # per-unit indicator (disband, conversion, the "?" blip) even in an
+    # otherwise fully-visible province -- full province visibility and
+    # per-submarine visibility are separate layers.
+    units = [unit for unit in queries.filter_visible_units(
+                unit_index.view_units_by_province.get(id(province), ()),
+                map_screen.session.player_country, province, map_screen.world.nation_data)
+             if id(unit) not in hidden_unit_ids]
+    if units:
+        draw_unit_icon(map_screen, surface, sx, sy, province, is_partial,
+                       units=units, units_are_visible=True)
+    if is_partial:
+        return
+
+    orders = {unit.get("order", {}).get("type") for unit in units}
+    icons = [id(province) in unit_index.training_province_object_ids and ICON_TRAINING,
+             "DISBAND" in orders and ICON_DISBANDING,
+             "REPAIR" in orders and ICON_REPAIRING,
+             "UPGRADE" in orders and ICON_UPGRADING,
+             _conversion_icon(units)]
+    for icon in filter(None, icons):
+        _draw_status_icon(map_screen, surface, icon, (sx, sy))
+
+
+def _draw_buildings(map_screen, surface, province, sx, sy, is_partial, unit_index):
+    """Draw the economy view of one province."""
+    if is_partial:
+        # An unknown building marker shows that there is something, and nothing more.
+        if province.get("buildings") or province.get("building_queue"):
+            marker = _tilted_symbol(map_screen, "Unknown Building", BUILDING_ICON_SCALE)
+            if marker:
+                surface.blit(marker, (sx - marker.get_width() // 2, sy - marker.get_height() // 2))
+        return
+
+    library = queries.get_building_library(map_screen)
+    buildings = list(province.get("buildings", []))
+    queue = province.get("building_queue", [])
+    if queue and queue[0].get("item_name") == "Basic Factory":
+        # A factory shows its workshop stages while it is built.
+        buildings.append(f"Workshop Lvl {queries.basic_factory_stage(queue[0], library) + 1}")
+
+    # Forts form the bottom layer, with factories/workshops in the middle and
+    # recruitment centers on top. The sprites share a visual baseline even
+    # though fort sprites grow in height with their level.
+    layer_order = {"fortification": 0, "industry": 1, "recruitment": 2}
+    buildings.sort(key=lambda name: layer_order.get(library.get(name, {}).get("group"), 1))
+
+    # Match the baseline to the exact factory sprite that the centered
+    # buildings use, including zoom and optional tilt rounding.
+    reference = _tilted_symbol(map_screen, "Factory Lvl 1", BUILDING_ICON_SCALE)
+    bottom = sy + (reference.get_height() + 1) // 2 if reference else sy
+
+    # The game's own buildings share one place. New buildings of mods stand beside it,
+    # first on the right, then on the left, and then farther away.
+    beside = [name for name in buildings if "line" in library.get(name, {})]
+    beside_step = reference.get_width() if reference else int(20 * map_screen.camera.zoom)
+
+    for name in buildings:
+        x = sx
+        if name in beside:
+            place = beside.index(name)
+            x += (place // 2 + 1) * beside_step * (-1 if place % 2 else 1)
+        group = library.get(name, {}).get("group")
+        busy_factory = group == "industry" and id(province) in unit_index.producing_unit_province_object_ids
+        symbol = _tilted_symbol(map_screen, name, BUILDING_ICON_SCALE, grayscale=busy_factory)
+        if not symbol:
+            color = (150, 150, 150)
+            if "Factory" in name and not busy_factory:
+                color = (100, 100, 200)
+            if "Fort" in name:
+                color = (120, 120, 120)
+            symbol = _fallback_icon(map_screen, color, 12)
+        # Fort sprites use their bottom edge as the baseline of the other
+        # sprites, which keeps the fort visually underneath them.
+        y = bottom - symbol.get_height() if group == "fortification" else sy - symbol.get_height() // 2
+        surface.blit(symbol, (x - symbol.get_width() // 2, y))
+
+    if queries.is_constructing_building(province):
+        _draw_status_icon(map_screen, surface, ICON_CONSTRUCTION, (sx, sy))
+
+
+def _draw_resources(map_screen, surface, province, sx, sy):
+    """Draw the resource icons of one province in a centered row."""
+    resources = province.get("resources", {})
+    if not isinstance(resources, dict):
+        return
+    icons = [_tilted_symbol(map_screen, name, 0.8)
+             or _fallback_icon(map_screen, RESOURCE_FALLBACK_COLORS.get(name, (200, 200, 200)), 15)
+             for name, amount in resources.items() if amount > 0]
+    if not icons:
+        return
+    spacing = max(1, int(20 * map_screen.camera.zoom))
+    x = sx - (sum(icon.get_width() for icon in icons) + spacing * (len(icons) - 1)) // 2
+    for icon in icons:
+        surface.blit(icon, icon.get_rect(center=(x + icon.get_width() // 2, sy)))
+        x += icon.get_width() + spacing
+
+
+def _province_visibility(map_screen, province):
+    """"full", "partial", or None for a province that the fog of war hides fully."""
+    visible, partial = map_screen.visible_provinces, map_screen.partial_visible_provinces
+    if visible is None or province["id"] in visible:
+        return "full"
+    strength = map_screen.world.scenario_settings.get("fog_of_war_strength", c.DEFAULT_FOG_OF_WAR_STRENGTH)
+    if partial is not None and province["id"] in partial or strength == "lite":
+        return "partial"
+    return None
+
+
 def draw_overlay_content(map_screen, surface, draw_combat=True):
     """Orchestrates what icons/symbols to draw over the map."""
-    if map_screen.secondary_mode == "BLANK":
+    mode = map_screen.secondary_mode
+    if mode == "BLANK":
         return []
 
-    # --- Render Combat Prediction Bubbles ---
     combat_records = []
     combat_unit_ids = set()
-    if map_screen.secondary_mode == "UNITS":
+    if mode == "UNITS":
         combat_records = combat_bubbles.combat_bubble_records(map_screen)
         combat_unit_ids = {unit_id for record in combat_records
                            for unit_id in record.get("hidden_unit_ids", set())}
-    # ---------------------------------------------
     # The compact-marker helpers are shared with the economy/resource views
     # while a transition is settling, so keep one index for the whole overlay
     # pass even when the final map layer is not the unit layer.
@@ -92,296 +236,62 @@ def draw_overlay_content(map_screen, surface, draw_combat=True):
     army_markers.space_compact_groups(desired_groups)
     compact_groups, transition_units, compact_unit_object_ids = army_markers.army_group_presentation(
         map_screen, desired_groups, combat_unit_ids)
-    strategic_unit_alphas = army_markers.strategic_unit_fade_alphas(map_screen)
     # This is transient render state, consumed by map_renderer when it draws
     # movement arrows later in the same frame; it is never part of a save.
     map_screen.compact_army_unit_object_ids = compact_unit_object_ids
+    hidden_unit_ids = combat_unit_ids | compact_unit_object_ids
 
-    if map_screen.secondary_mode == "UNITS":
+    if mode == "UNITS":
         # Include training queues without deployed units. Cull inactive and
         # off-screen provinces before checking fog and drawing their icons.
         render_candidates = unit_index.culled_candidates(map_screen, surface)
     else:
         render_candidates = unit_index.culled_provinces(map_screen, surface)
 
+    map_w = map_screen.world.map_w
+    offsets = [0, -map_w, map_w] if map_screen.world.loop_map else [0]
     for province, culled_sx, culled_sy in render_candidates:
-        
-        # --- FOG OF WAR VISIBILITY CHECK ---
-        is_partial = False
-        if map_screen.visible_provinces is not None and province["id"] not in map_screen.visible_provinces:
-            if map_screen.partial_visible_provinces is not None and province["id"] in map_screen.partial_visible_provinces:
-                is_partial = True
-            elif map_screen.world.scenario_settings.get("fog_of_war_strength", c.DEFAULT_FOG_OF_WAR_STRENGTH) == "lite":
-                is_partial = True
-            else:
-                continue # Completely hidden
-            
-        cx, cy = province["center"]
+        visibility = _province_visibility(map_screen, province)
+        if not visibility:
+            continue
+        is_partial = visibility == "partial"
 
-        # Wrapping logic for screen coordinates.  For the common non-looping
-        # unit view, the vectorized cull already calculated the screen centre.
-        offsets = [0, -map_screen.world.map_w, map_screen.world.map_w] if map_screen.world.loop_map else [0]
-        
         for offset in offsets:
-            if culled_sx is not None and not offset:
+            # For the common non-looping unit view, the vectorized cull already
+            # calculated the screen centre.
+            is_culled = culled_sx is not None and not offset
+            if is_culled:
                 sx, sy = culled_sx, culled_sy
             else:
-                sx, sy = queries.world_to_screen((cx, cy), map_screen, offset)
+                sx, sy = queries.world_to_screen(province["center"], map_screen, offset)
             sx, sy = int(sx), int(sy)
 
-            # Culling. The height half of this was missing, so a zoomed-in map
-            # composed and blitted the icons for every tile above and below the
-            # viewport -- most of the map, at the zoom people actually fight at.
             # The margin is generous because these are centre points and a tall
             # stack of unit boxes or a big building sprite hangs well outside it.
-            if (-unit_render_index.CULL_MARGIN < sx < surface.get_width() + unit_render_index.CULL_MARGIN
-                    and -unit_render_index.CULL_MARGIN < sy < surface.get_height() + unit_render_index.CULL_MARGIN
-                    or culled_sx is not None and not offset and id(province) in unit_index.launching_province_object_ids):
+            if not (_on_screen(surface, sx, sy)
+                    or is_culled and id(province) in unit_index.launching_province_object_ids):
+                continue
+            if mode == "UNITS":
+                _draw_units(map_screen, surface, province, sx, sy, is_partial, unit_index, hidden_unit_ids)
+            elif mode == "ECONOMY":
+                _draw_buildings(map_screen, surface, province, sx, sy, is_partial, unit_index)
+            elif mode == "RESOURCES" and not is_partial:
+                _draw_resources(map_screen, surface, province, sx, sy)
 
-                # --- UNIT VIEW ---
-                if map_screen.secondary_mode == "UNITS":
-                    # .get, like every other read of this key below it. A
-                    # province dict is not guaranteed to carry one -- the editor
-                    # and the map tools both build provinces without it.
-                    #
-                    # Filtered once per province: a hidden submarine must not
-                    # trip any per-unit indicator (disband, conversion, the "?"
-                    # blip) even in an otherwise fully-visible province -- full
-                    # province visibility and per-submarine visibility are
-                    # separate layers.
-                    visible_units = [unit for unit in queries.filter_visible_units(
-                        unit_index.view_units_by_province.get(id(province), ()), map_screen.session.player_country,
-                        province, map_screen.world.nation_data)
-                        if id(unit) not in combat_unit_ids]
-                    display_units = [unit for unit in visible_units
-                                     if id(unit) not in compact_unit_object_ids]
-                    units_by_alpha = {}
-                    target_area_picker_alpha = getattr(
-                        map_screen, "_target_area_unit_box_alpha", 255)
-                    for unit in display_units:
-                        alpha = min(strategic_unit_alphas.get(id(unit), 255),
-                                    target_area_picker_alpha)
-                        if alpha > 0:
-                            units_by_alpha.setdefault(alpha, []).append(unit)
-                    for alpha, alpha_units in units_by_alpha.items():
-                        draw_unit_icon(map_screen, surface, sx, sy, province,
-                                       is_partial, units=alpha_units,
-                                       units_are_visible=True, alpha=alpha)
-                    status_units = [unit for unit in display_units
-                                    if strategic_unit_alphas.get(id(unit), 255) == 255]
-
-                    if not is_partial and id(province) in unit_index.training_province_object_ids:
-                        training_sym = status_icon(map_screen, ICON_TRAINING)
-                        if training_sym:
-                            rect = training_sym.get_rect(center=(sx, sy))
-                            surface.blit(training_sym, rect)
-
-                    # --- Disband Indicator ---
-                    if not is_partial and any(u.get("order", {}).get("type") == "DISBAND" for u in status_units):
-                        disband_sym = status_icon(map_screen, ICON_DISBANDING)
-                        if disband_sym:
-                            rect = disband_sym.get_rect(center=(sx, sy))
-                            surface.blit(disband_sym, rect)
-
-                    # --- Repair Indicator ---
-                    if not is_partial and any(u.get("order", {}).get("type") == "REPAIR" for u in status_units):
-                        repair_sym = status_icon(map_screen, ICON_REPAIRING)
-                        if repair_sym:
-                            rect = repair_sym.get_rect(center=(sx, sy))
-                            surface.blit(repair_sym, rect)
-
-                    # --- Upgrade Indicator ---
-                    if not is_partial and any(u.get("order", {}).get("type") == "UPGRADE" for u in status_units):
-                        upgrade_sym = status_icon(map_screen, ICON_UPGRADING)
-                        if upgrade_sym:
-                            rect = upgrade_sym.get_rect(center=(sx, sy))
-                            surface.blit(upgrade_sym, rect)
-
-                    # --- Conversion Indicator (Convoy/Truck transformations) ---
-                    if not is_partial:
-                        convert_order = next((u.get("order", {}) for u in status_units
-                                               if u.get("order", {}).get("type") == "CONVERT"), None)
-                        convert_icon = None
-                        if convert_order:
-                            base_icon = CONVERSION_ICONS.get(convert_order.get("to"))
-                            if base_icon in (ICON_CONVERTING_TO_TRUCK, ICON_CONVERTING_TO_SHIP):
-                                turns_left = max(1, min(c.MAX_CONVERSION_TURNS, convert_order.get("turns_left", 1)))
-                                convert_icon = f"{base_icon} {turns_left}"
-                            else:
-                                convert_icon = base_icon
-                        if convert_icon:
-                            convert_sym = status_icon(map_screen, convert_icon)
-                            if convert_sym:
-                                rect = convert_sym.get_rect(center=(sx, sy))
-                                surface.blit(convert_sym, rect)
-
-                # --- ECONOMY VIEW ---
-                elif map_screen.secondary_mode == "ECONOMY":
-                    if is_partial:
-                        # Show an unknown building marker if any infrastructure exists
-                        if province.get("buildings") or province.get("building_queue"):
-                            sym = symbol_loader.get_symbol("Unknown Building", map_screen.camera.zoom * BUILDING_ICON_SCALE)
-                            if sym:
-                                sym = map_utils.apply_tilt(sym, map_screen.camera.tilt_factor, c.APPLY_TILT_TO_OVERLAYS)
-                                draw_x = sx - (sym.get_width() // 2)
-                                draw_y = sy - (sym.get_height() // 2)
-                                surface.blit(sym, (draw_x, draw_y))
-                        continue # Hide specific economy details in partial vision
-                    
-                    # Draw Buildings
-                    buildings = province.get("buildings", []).copy()
-                    
-                    # --- NEW: Inject transitional workshop building ---
-                    b_queue = province.get("building_queue", [])
-                    if b_queue and b_queue[0].get("item_name") == "Basic Factory":
-                        stage = queries.basic_factory_stage(b_queue[0], queries.get_building_library(map_screen))
-                        buildings.append(f"Workshop Lvl {stage + 1}")
-
-                    # Forts form the bottom layer, with factories/workshops in
-                    # the middle and recruitment centers on top.  The sprites
-                    # share a visual baseline even though fort sprites grow in
-                    # height with their level.
-                    b_lib = queries.get_building_library(map_screen)
-                    layer_order = {"fortification": 0, "industry": 1, "recruitment": 2}
-                    buildings = sorted(
-                        buildings,
-                        key=lambda b: layer_order.get(b_lib.get(b, {}).get("group"), 1),
-                    )
-
-                    # Match the baseline to the exact factory sprite that the
-                    # existing centered-building path uses, including zoom and
-                    # optional tilt rounding.
-                    building_zoom = map_screen.camera.zoom * BUILDING_ICON_SCALE
-                    reference_symbol = symbol_loader.get_symbol("Factory Lvl 1", building_zoom)
-                    if reference_symbol:
-                        reference_symbol = map_utils.apply_tilt(
-                            reference_symbol, map_screen.camera.tilt_factor,
-                            c.APPLY_TILT_TO_OVERLAYS)
-                        building_bottom = sy + (reference_symbol.get_height() + 1) // 2
-                    else:
-                        building_bottom = sy
-                    
-                    # The game's own buildings share one place. New buildings of mods stand beside it,
-                    # first on the right, then on the left, and then farther away.
-                    beside = [name for name in buildings if "line" in b_lib.get(name, {})]
-                    beside_step = reference_symbol.get_width() if reference_symbol else int(20 * map_screen.camera.zoom)
-
-                    for b_name in buildings:
-
-                        offset_x = 0
-                        if b_name in beside:
-                            place = beside.index(b_name)
-                            offset_x = (place // 2 + 1) * beside_step * (-1 if place % 2 else 1)
-                        offset_y = 0
-                        
-                        sym_name = b_name
-                        busy_factory = (
-                            b_lib.get(b_name, {}).get("group") == "industry"
-                            and id(province) in unit_index.producing_unit_province_object_ids)
-                        symbol = symbol_loader.get_symbol(sym_name, building_zoom, grayscale=busy_factory)
-                        
-                        if symbol:
-                            symbol = map_utils.apply_tilt(symbol, map_screen.camera.tilt_factor, c.APPLY_TILT_TO_OVERLAYS)
-                            # All building sprites share the tile's horizontal
-                            # centre. Fort sprites use their bottom edge as the
-                            # same baseline as those 19px-high sprites, keeping
-                            # the fort visually underneath them.
-                            is_fort = b_lib.get(b_name, {}).get("group") == "fortification"
-                            draw_x = sx + offset_x - (symbol.get_width() // 2)
-                            if is_fort:
-                                draw_y = building_bottom + offset_y - symbol.get_height()
-                            else:
-                                draw_y = sy + offset_y - (symbol.get_height() // 2)
-                            surface.blit(symbol, (draw_x, draw_y))
-                        else:
-                            # Fallback colored squares for different types
-                            color = (150, 150, 150) # Grey for any other building
-                            if "Factory" in b_name and not busy_factory:
-                                color = (100, 100, 200) # Blue-ish for an idle factory
-                            if "Fort" in b_name: color = (120, 120, 120) # Grey for fort
-                            
-                            w_scaled = int(12 * map_screen.camera.zoom)
-                            h_scaled = int(12 * map_screen.camera.zoom * (map_screen.camera.tilt_factor if c.APPLY_TILT_TO_OVERLAYS else 1.0))
-                            
-                            # Center the rect using the same logic
-                            is_fort = b_lib.get(b_name, {}).get("group") == "fortification"
-                            fallback_y = (building_bottom + offset_y - h_scaled
-                                          if is_fort
-                                          else sy + offset_y - (h_scaled // 2))
-                            rect = pygame.Rect(
-                                sx + offset_x - (w_scaled // 2),
-                                fallback_y,
-                                w_scaled, 
-                                h_scaled
-                            )
-                            pygame.draw.rect(surface, color, rect)
-                            pygame.draw.rect(surface, c.COLOR_WHITE, rect, 1) # Border
-                    
-                    # Draw Construction Hammer
-                    if queries.is_constructing_building(province):
-                        hammer_sym = status_icon(map_screen, ICON_CONSTRUCTION)
-                        if hammer_sym:
-                            rect = hammer_sym.get_rect(center=(sx, sy))
-                            surface.blit(hammer_sym, rect)
-                
-                # --- RESOURCES VIEW ---
-                elif map_screen.secondary_mode == "RESOURCES":
-                    if is_partial: continue # Hide resources in partial vision
-                    
-                    resources = province.get("resources", {})
-                    if isinstance(resources, dict) and resources:
-                        resource_items = [(res_type, amount) for res_type, amount in resources.items() if amount > 0]
-                        if resource_items:
-                            icon_spacing = max(1, int(20 * map_screen.camera.zoom))
-                            icons = []
-                            for res_type, amount in resource_items:
-                                sym = symbol_loader.get_symbol(res_type, map_screen.camera.zoom * 0.8)
-                                if sym:
-                                    sym = map_utils.apply_tilt(sym, map_screen.camera.tilt_factor, c.APPLY_TILT_TO_OVERLAYS)
-                                    icons.append((sym, res_type))
-                                else:
-                                    c_col = (200, 200, 200)
-                                    if res_type == "Iron": c_col = (180, 180, 180)
-                                    if res_type == "Coal": c_col = (50, 50, 50)
-                                    if res_type == "Oil": c_col = (30, 30, 30)
-                                    if res_type == "Wheat": c_col = (220, 200, 60)
-                                    if res_type == "Fish": c_col = (90, 150, 210)
-                                    w_scaled = int(15 * map_screen.camera.zoom)
-                                    h_scaled = int(15 * map_screen.camera.zoom * (map_screen.camera.tilt_factor if c.APPLY_TILT_TO_OVERLAYS else 1.0))
-                                    icons.append((None, res_type, c_col, w_scaled, h_scaled))
-
-                            total_width = 0
-                            for icon in icons:
-                                if icon[0] is not None:
-                                    total_width += icon[0].get_width()
-                                else:
-                                    total_width += icon[3]
-                            total_width += icon_spacing * (len(icons) - 1)
-
-                            current_x = sx - (total_width // 2)
-                            for icon in icons:
-                                if icon[0] is not None:
-                                    sym = icon[0]
-                                    rect = sym.get_rect(center=(current_x + sym.get_width() // 2, sy))
-                                    surface.blit(sym, rect)
-                                    current_x += sym.get_width() + icon_spacing
-                                else:
-                                    c_col, w_scaled, h_scaled = icon[2], icon[3], icon[4]
-                                    rect = pygame.Rect(current_x, sy - (h_scaled // 2), w_scaled, h_scaled)
-                                    pygame.draw.rect(surface, c_col, rect)
-                                    pygame.draw.rect(surface, c.COLOR_WHITE, rect, 1)
-                                    current_x += w_scaled + icon_spacing
-
-    if map_screen.secondary_mode == "UNITS":
+    if mode == "UNITS":
         draw_army_group_transition_units(map_screen, surface, transition_units)
         army_markers.draw_compact_army_groups(map_screen, surface, compact_groups)
-
-    # Map rendering passes draw_combat=False and paints these after movement
-    # and bombardment arrows. Direct callers retain the old self-contained
-    # behavior by leaving draw_combat at its default.
-    if draw_combat and map_screen.secondary_mode == "UNITS":
-        combat_bubbles.draw_combat_bubbles(map_screen, surface, combat_records)
+        # Map rendering passes draw_combat=False and paints these after movement
+        # and bombardment arrows. Direct callers retain the old self-contained
+        # behavior by leaving draw_combat at its default.
+        if draw_combat:
+            combat_bubbles.draw_combat_bubbles(map_screen, surface, combat_records)
     return combat_records
+
+
+def _on_screen(surface, sx, sy):
+    margin = unit_render_index.CULL_MARGIN
+    return -margin < sx < surface.get_width() + margin and -margin < sy < surface.get_height() + margin
 
 
 def draw_army_group_transition_units(map_screen, surface, transition_units):
@@ -394,8 +304,7 @@ def draw_army_group_transition_units(map_screen, surface, transition_units):
     for (_province_id, position), records in stacks.items():
         for offset in offsets:
             sx, sy = queries.world_to_screen(position, map_screen, offset)
-            if (-unit_render_index.CULL_MARGIN < sx < surface.get_width() + unit_render_index.CULL_MARGIN
-                    and -unit_render_index.CULL_MARGIN < sy < surface.get_height() + unit_render_index.CULL_MARGIN):
+            if _on_screen(surface, sx, sy):
                 draw_unit_icon(map_screen, surface, int(sx), int(sy),
                                records[0]["province"], units=[record["unit"] for record in records],
                                units_are_visible=True)
@@ -489,11 +398,11 @@ def _arranged_box_stacks(map_screen, unit_index, province, units, compact):
 
 
 def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
-                   units=None, units_are_visible=False, alpha=255):
+                   units=None, units_are_visible=False):
     # Target-area pickers make force boxes translucent so their tiles remain
     # selectable underneath. The flag is transient and absent during ordinary
     # map rendering.
-    alpha = min(alpha, getattr(map_screen, "_target_area_unit_box_alpha", 255))
+    alpha = getattr(map_screen, "_target_area_unit_box_alpha", 255)
     # Unknown stacks have no knowable domain. Keep their question marks in
     # All view only so toggling filters cannot reveal a fogged force's type.
     if (is_partial and map_screen.unit_view_filter != "ALL"):
@@ -553,7 +462,7 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
             continue
 
         unit_count = len(owner_units)
-        owner_color = map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR)
+        owner_color = map_screen.country_colors.get(owner, country_io.DEFAULT_COUNTRY_COLOR)
 
         # --- TACTICAL MODE INVERSION ---
         is_player_tactical = map_screen.session.tactical_mode and map_screen.session.player_unit is best_unit
@@ -587,4 +496,4 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
         # publishing a hidden stack here prevents fog-of-war leakage.
         if alpha == 255:
             unit_boxes.publish_unit_stack_hitbox(map_screen, surface, rect, province,
-                                                 owner_units, owner, display_scale)
+                                                 owner_units, display_scale)

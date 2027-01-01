@@ -144,7 +144,7 @@ class Politics_Screen(Screen):
         self._set_panel_rects()
 
         self.is_valid_player = (self.player in self.map_screen.world.nation_data
-                                and self.player not in c.UNPLAYABLE_NATIONS + ["Editor"])
+                                and self.player not in c.UNPLAYABLE_COUNTRIES + ["Editor"])
         self._title = (f"{queries.get_country_display_name(self.player, map_screen.world.nation_data)} Politics"
                        if self.is_read_only else "Politics")
 

@@ -33,7 +33,7 @@ def load_tests(loader, suite, pattern):
 
 
 def _first_base_map():
-    """A shipped map with real nations in it, preferring one whose names have
+    """A shipped map with real countries in it, preferring one whose names have
     bytes above 0x7F -- those are the maps that broke."""
     if not os.path.isdir(c.BASE_MAPS_DIR):
         return None
@@ -53,7 +53,7 @@ def test_every_shipped_base_map_converts():
     """Every one of them, not a sample.
 
     Ten of the twelve failed once, and the two that passed were the two with
-    no accented nation names in them -- so a test that stopped at the first
+    no accented country names in them -- so a test that stopped at the first
     map would have reported success on a library that could convert a sixth of
     what shipped with the game.
     """

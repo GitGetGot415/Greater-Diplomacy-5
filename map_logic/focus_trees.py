@@ -13,7 +13,7 @@ PREREQUISITE_MODES = {"all": "Require All", "any": "Require Any"}
 
 
 def enabled(world):
-    return get_scenario_flag("use_focus_trees", c.DEFAULT_USE_FOCUS_TREES, world.scenario_settings)
+    return get_scenario_flag("use_focus_trees", world.scenario_settings)
 
 
 def has_trees(world):
@@ -23,7 +23,7 @@ def has_trees(world):
 def tree_for(world, country_id):
     """Return the country's tree or the shared map default."""
     country = world.nation_data.get(country_id)
-    if country_id in c.UNPLAYABLE_NATIONS or not isinstance(country, dict):
+    if country_id in c.UNPLAYABLE_COUNTRIES or not isinstance(country, dict):
         return {}
     return country.get("focus_tree") or world.default_focus_tree
 
@@ -77,7 +77,7 @@ def validate_selection(world, country_id, node_id):
     """Validate a focus ID against current authoritative country state."""
     if not enabled(world):
         raise ValueError("Focus trees are off.")
-    if country_id not in queries.get_living_nations(world.map_data):
+    if country_id not in queries.get_living_countries(world.map_data):
         raise ValueError("This country has no territory.")
     tree = tree_for(world, country_id)
     if not isinstance(node_id, str) or node_id not in tree:
@@ -106,7 +106,7 @@ def queue_ai_focuses(context):
     world = context.world
     if not enabled(world):
         return
-    for country_id in queries.get_active_ai_nations(context, randomize=False):
+    for country_id in queries.get_active_ai_countries(context, randomize=False):
         tree = tree_for(world, country_id)
         progress = progress_for(world, country_id)
         available = [node_id for node_id in tree
@@ -121,7 +121,7 @@ def start_queued(context):
     world = context.world
     if not enabled(world):
         return
-    for country_id in sorted(queries.get_living_nations(world.map_data)):
+    for country_id in sorted(queries.get_living_countries(world.map_data)):
         progress = progress_for(world, country_id)
         queued = progress.pop("queued", None)
         if queued is None:
@@ -146,7 +146,7 @@ def tick(context):
     world = context.world
     if not enabled(world):
         return
-    for country_id in sorted(queries.get_living_nations(world.map_data)):
+    for country_id in sorted(queries.get_living_countries(world.map_data)):
         progress = progress_for(world, country_id)
         active = progress.get("active")
         if not active:

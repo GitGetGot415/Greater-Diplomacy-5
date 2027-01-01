@@ -37,12 +37,12 @@ def spec_annex_country(map_screen):
     if source is None:
         return
     source_name = queries.get_country_display_name(source, map_screen.world.nation_data)
-    candidates = sorted(country for country in queries.get_living_nations(map_screen.world.map_data)
+    candidates = sorted(country for country in queries.get_living_countries(map_screen.world.map_data)
                         if country != source and queries.is_playable(country, map_screen.world.nation_data))
 
     def selected(target):
         if (_selected_country_for_removal(map_screen) != source
-                or target not in queries.get_living_nations(map_screen.world.map_data)):
+                or target not in queries.get_living_countries(map_screen.world.map_data)):
             return
         target_name = queries.get_country_display_name(target, map_screen.world.nation_data)
         if finalize_spectator_country_removal(map_screen, target, source):
@@ -81,13 +81,13 @@ def _spec_faction_action(map_screen, fn, verb, wants_map_data=False):
     map_data, and the past-tense verb in the feedback line.
     """
     if not map_screen.selected_province: return
-    source_nation = map_screen.selected_province.get("owner")
+    source_country = map_screen.selected_province.get("owner")
     if wants_map_data:
-        fn(map_screen.world.map_data, map_screen.world.nation_data, source_nation)
+        fn(map_screen.world.map_data, map_screen.world.nation_data, source_country)
     else:
-        fn(map_screen.world.nation_data, source_nation)
+        fn(map_screen.world.nation_data, source_country)
     map_screen.show_feedback(f"{verb} Faction: " + queries.get_country_display_name(
-        source_nation, map_screen.world.nation_data))
+        source_country, map_screen.world.nation_data))
     map_screen.refresh_diplomacy_maps()
 
 def spec_create_faction(map_screen):
@@ -106,14 +106,12 @@ def spec_invite_faction(map_screen):
     open_spectator_action_menu(map_screen, "INVITE_FACTION")
 
 #: One row per spectator force-action. `candidates` picks who may be targeted,
-#: `apply` performs it, `feedback` is the confirmation line. Both used to be
-#: written as separate if/elif ladders over the same action_type, which is how
-#: the two got to disagree about what "playable" meant.
+#: `apply` performs it, `feedback` is the confirmation line.
 SpectatorAction = namedtuple("SpectatorAction", "candidates apply feedback")
 
 
-def _enemies_of(map_screen, nation):
-    return map_screen.world.nation_data[nation].get("at_war_with", [])
+def _enemies_of(map_screen, country):
+    return map_screen.world.nation_data[country].get("at_war_with", [])
 
 
 SPECTATOR_ACTIONS = {
@@ -144,8 +142,7 @@ SPECTATOR_ACTIONS = {
         "Forced Invite: {tgt} joined {src}"),
 }
 
-#: An unrecognised action still opens the picker but does nothing on confirm,
-#: which is what the old ladders' `else` branch amounted to.
+#: An unrecognised action still opens the picker but does nothing on confirm.
 _UNKNOWN_ACTION = SpectatorAction(
     lambda ms, src, living: sorted(
         n for n, d in ms.world.nation_data.items() if d.get("is_playable") and n != src),
@@ -154,41 +151,41 @@ _UNKNOWN_ACTION = SpectatorAction(
 
 def open_spectator_action_menu(map_screen, action_type):
     if not map_screen.selected_province: return
-    source_nation = map_screen.selected_province.get("owner")
-    if source_nation in c.UNPLAYABLE_NATIONS: return
+    source_country = map_screen.selected_province.get("owner")
+    if source_country in c.UNPLAYABLE_COUNTRIES: return
 
     if action_type == "INVITE_FACTION":
         leadership_error = queries.faction_request_leadership_error(
-            source_nation, "", "FACTION_INVITE", map_screen.world.nation_data)
+            source_country, "", "FACTION_INVITE", map_screen.world.nation_data)
         if leadership_error:
             map_screen.show_feedback(leadership_error)
             return
 
     action = SPECTATOR_ACTIONS.get(action_type, _UNKNOWN_ACTION)
-    living_nations = queries.get_living_nations(map_screen.world.map_data)
-    items = action.candidates(map_screen, source_nation, living_nations)
+    living_countries = queries.get_living_countries(map_screen.world.map_data)
+    items = action.candidates(map_screen, source_country, living_countries)
 
-    def cb(target_nation):
+    def cb(target_country):
         if action_type == "INVITE_FACTION":
             leadership_error = queries.faction_request_leadership_error(
-                source_nation, target_nation, "FACTION_INVITE", map_screen.world.nation_data)
+                source_country, target_country, "FACTION_INVITE", map_screen.world.nation_data)
             if leadership_error:
                 map_screen.show_feedback(leadership_error)
                 return
         if action.apply:
-            if action.apply(map_screen, source_nation, target_nation) is False:
+            if action.apply(map_screen, source_country, target_country) is False:
                 faction_action = "FACTION_INVITE" if action_type == "INVITE_FACTION" else "JOIN_FACTION_REQ"
-                reason = restrictions.faction_request_block_reason(faction_action, source_nation, target_nation,
+                reason = restrictions.faction_request_block_reason(faction_action, source_country, target_country,
                                                                   map_screen.world.nation_data)
                 map_screen.show_feedback(reason or "The action is no longer available.")
                 return
             map_screen.show_feedback(action.feedback.format(
-                src=queries.get_country_display_name(source_nation, map_screen.world.nation_data),
-                tgt=queries.get_country_display_name(target_nation, map_screen.world.nation_data)))
+                src=queries.get_country_display_name(source_country, map_screen.world.nation_data),
+                tgt=queries.get_country_display_name(target_country, map_screen.world.nation_data)))
         map_screen.refresh_diplomacy_maps()
 
     pickers.open_listbox_selector(
         map_screen,
-        f"{action_type} for " + queries.get_country_display_name(source_nation, map_screen.world.nation_data),
+        f"{action_type} for " + queries.get_country_display_name(source_country, map_screen.world.nation_data),
         f"Select Target for {action_type}:",
         queries.country_picker_items(items, map_screen.world.nation_data), cb)

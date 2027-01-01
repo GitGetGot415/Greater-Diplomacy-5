@@ -8,7 +8,7 @@ still at war with one member of another faction, and just ignoring them".
 Two questions, and the whole rework of faction peace is the answers:
 
   war_sides       -- given two belligerents, the two blocs a settlement binds
-  negotiation_role -- what this nation is entitled to propose, if anything
+  negotiation_role -- what this country is entitled to propose, if anything
 
 The rules, in the order they are decided:
 
@@ -38,11 +38,11 @@ from data import queries
 from data.world_nations import WorldNations
 from map_logic.diplomacy import deal as deal_mod, diplomacy_lifecycle as lifecycle
 
-PEACE_ACTIONS = frozenset(("PEACE_TREATY", "CEASEFIRE"))
+PEACE_ACTION = "PEACE_TREATY"
 CHOICE_ACTION = "PEACE_CHOICE"
 CHOICE_PROMPT = "You both accepted different peace terms. Select one treaty to put into effect."
 
-#: This nation speaks for its whole bloc; the deal binds every member.
+#: This country speaks for its whole bloc; the deal binds every member.
 BLOC_LEADER = "BLOC_LEADER"
 #: A faction member buying its own way out. Signing costs it its membership.
 SEPARATE_PEACE = "SEPARATE_PEACE"
@@ -53,20 +53,20 @@ MEMBER_SEPARATE_PEACE = "MEMBER_SEPARATE_PEACE"
 BILATERAL = "BILATERAL"
 
 
-def _faction_of(nation, nation_data):
-    return queries.get_country_faction(nation, nation_data)
+def _faction_of(country, nation_data):
+    return queries.get_country_faction(country, nation_data)
 
 
-def _bloc(nation, nation_data, include_faction):
-    """Everyone a settlement with `nation` has to speak for.
+def _bloc(country, nation_data, include_faction):
+    """Everyone a settlement with `country` has to speak for.
 
     The role sets whether the signatory speaks for its faction. Puppets ride
     along with the countries they serve because they settle with their masters.
     """
-    faction = _faction_of(nation, nation_data) if include_faction else ""
-    members = queries.get_faction_members(faction, nation_data) if faction else [nation]
-    if nation not in members:
-        members = list(members) + [nation]
+    faction = _faction_of(country, nation_data) if include_faction else ""
+    members = queries.get_faction_members(faction, nation_data) if faction else [country]
+    if country not in members:
+        members = list(members) + [country]
 
     roster = dict.fromkeys(members)
     for member in members:
@@ -87,20 +87,20 @@ def with_defeated_puppets(side, fighters, nation_data):
               if n not in fighters
               and any(master in fighters for master in queries.iter_masters(n, nation_data))}
     if fallen:
-        fallen = fallen - queries.get_living_nations(nation_data.world.map_data) if isinstance(nation_data, WorldNations) else set()
+        fallen = fallen - queries.get_living_countries(nation_data.world.map_data) if isinstance(nation_data, WorldNations) else set()
     return [n for n in side if n in fighters or n in fallen]
 
 
-def war_sides(nation, opponent, nation_data, *, include_our_faction=True, include_their_faction=True):
+def war_sides(country, opponent, nation_data, *, include_our_faction=True, include_their_faction=True):
     """The two blocs a settlement between these two would bind.
 
-    Restricted to nations actually in the fight, and to the puppets they lost in
+    Restricted to countries actually in the fight, and to the puppets they lost in
     it: a faction-mate at peace with the other side is not dragged to the table,
     and cannot have its land put on it. The two signatories are always on it regardless -- a leader negotiating
     on its bloc's behalf may not itself be at war with anyone left standing, and
     a deal nobody signed is not a deal.
     """
-    mine = _bloc(nation, nation_data, include_our_faction)
+    mine = _bloc(country, nation_data, include_our_faction)
     theirs = _bloc(opponent, nation_data, include_their_faction)
 
     def belligerents(side, other_side, anchor):
@@ -109,21 +109,21 @@ def war_sides(nation, opponent, nation_data, *, include_our_faction=True, includ
         bound = with_defeated_puppets(side, fighters, nation_data)
         return [n for n in side if n == anchor or n in bound]
 
-    return (belligerents(mine, theirs, nation), belligerents(theirs, mine, opponent))
+    return (belligerents(mine, theirs, country), belligerents(theirs, mine, opponent))
 
 
-def negotiation_role(nation, opponent, nation_data):
-    """What `nation` may propose to `opponent`, or None if nothing.
+def negotiation_role(country, opponent, nation_data):
+    """What `country` may propose to `opponent`, or None if nothing.
 
     Paired with `refusal_reason`, which says the same thing in words for a
     player who just clicked the button.
     """
-    if not queries.can_negotiate_peace(nation, opponent, nation_data):
+    if not queries.can_negotiate_peace(country, opponent, nation_data):
         return None
 
-    my_faction = _faction_of(nation, nation_data)
+    my_faction = _faction_of(country, nation_data)
     their_faction = _faction_of(opponent, nation_data)
-    i_am_leader = queries.is_faction_leader(nation, nation_data)
+    i_am_leader = queries.is_faction_leader(country, nation_data)
     they_are_leader = queries.is_faction_leader(opponent, nation_data)
 
     # A leader may settle their bloc's war with one named member of the other
@@ -157,22 +157,22 @@ def negotiation_role(nation, opponent, nation_data):
     return SEPARATE_PEACE
 
 
-def refusal_reason(nation, opponent, nation_data):
-    """Why `nation` cannot open talks with `opponent`, or "" if it can.
+def refusal_reason(country, opponent, nation_data):
+    """Why `country` cannot open talks with `opponent`, or "" if it can.
 
     The wording a player sees, so every gate that refuses has a sentence rather
     than a button that quietly does nothing.
     """
-    if not queries.can_negotiate_peace(nation, opponent, nation_data):
+    if not queries.can_negotiate_peace(country, opponent, nation_data):
         return "Puppets can only make peace with their master!"
-    if not queries.can_negotiate_peace(opponent, nation, nation_data):
+    if not queries.can_negotiate_peace(opponent, country, nation_data):
         return f"{opponent} is a puppet -- negotiate with its master instead!"
 
     their_faction = _faction_of(opponent, nation_data)
     if their_faction and not queries.is_faction_leader(opponent, nation_data):
         leader = queries.get_faction_leader(their_faction, nation_data)
         if leader:
-            if queries.is_faction_leader(nation, nation_data):
+            if queries.is_faction_leader(country, nation_data):
                 return ""
             return f"{opponent} cannot settle alone -- negotiate with {leader}, who leads {their_faction}."
         # A leaderless bloc has nobody to redirect to, so there is no reason to
@@ -234,22 +234,22 @@ def has_current_terms(agreement, sender, target, nation_data):
             and agreement == with_separate_peace_cost(agreement, sender, target, nation_data))
 
 
-def deal_sides(nation, opponent, nation_data, role=None):
+def deal_sides(country, opponent, nation_data, role=None):
     """The two side rosters to build a deal with, given the proposer's role.
 
     A separate peace includes the signatory and its puppets. A faction leader
     can also speak for other members and their puppets within the treaty's scope.
     """
     if role is None:
-        role = negotiation_role(nation, opponent, nation_data)
+        role = negotiation_role(country, opponent, nation_data)
 
     if role == MEMBER_SEPARATE_PEACE:
-        proposer_leads = queries.is_faction_leader(nation, nation_data)
-        return war_sides(nation, opponent, nation_data, include_our_faction=proposer_leads, include_their_faction=not proposer_leads)
-    return war_sides(nation, opponent, nation_data, include_our_faction=role == BLOC_LEADER)
+        proposer_leads = queries.is_faction_leader(country, nation_data)
+        return war_sides(country, opponent, nation_data, include_our_faction=proposer_leads, include_their_faction=not proposer_leads)
+    return war_sides(country, opponent, nation_data, include_our_faction=role == BLOC_LEADER)
 
 
-def has_settleable_war(nation, opponent, nation_data):
+def has_settleable_war(country, opponent, nation_data):
     """Whether the peace scope contains at least one live enemy pair.
 
     A faction leader can represent a member who is still fighting even after
@@ -257,12 +257,12 @@ def has_settleable_war(nation, opponent, nation_data):
     only at the two clicked country ids would label that situation as a new war
     declaration rather than the faction-level peace it actually is.
     """
-    role = negotiation_role(nation, opponent, nation_data)
+    role = negotiation_role(country, opponent, nation_data)
     if role is None:
         return False
-    mine, theirs = deal_sides(nation, opponent, nation_data, role)
-    return any(queries.are_at_war(ours, theirs_nation, nation_data)
-               for ours in mine for theirs_nation in theirs)
+    mine, theirs = deal_sides(country, opponent, nation_data, role)
+    return any(queries.are_at_war(ours, theirs_country, nation_data)
+               for ours in mine for theirs_country in theirs)
 
 
 def bound_members(deal_sides_for_proposer, proposer):
@@ -270,20 +270,16 @@ def bound_members(deal_sides_for_proposer, proposer):
     return [n for n in deal_sides_for_proposer if n != proposer]
 
 
-def offered_peace(sender, target, action, params, nation_data):
-    """The terms of a peace offer. A CEASEFIRE, or an offer without a deal, is a white peace."""
-    if action != "CEASEFIRE" and deal_mod.is_deal(params):
+def offered_peace(sender, target, params, nation_data):
+    """The terms of a peace offer. An offer without a deal is a white peace."""
+    if deal_mod.is_deal(params):
         return params
     ours, theirs = deal_sides(sender, target, nation_data)
     return deal_mod.new(deal_mod.KIND_PEACE, ours, theirs, [deal_mod.white_peace()])
 
 
-def action_for(agreement):
-    return "CEASEFIRE" if deal_mod.is_white_peace(agreement) else "PEACE_TREATY"
-
-
 def recorded_offer(sender, target, request, nation_data):
-    return offered_peace(sender, target, request["action"], request.get("parameters"), nation_data)
+    return offered_peace(sender, target, request.get("parameters"), nation_data)
 
 
 def live_war_pairs(agreement, nation_data):
@@ -306,10 +302,10 @@ def prepare_offer(sender, target, request, nation_data):
     return agreement if has_current_terms(agreement, sender, target, nation_data) else None
 
 
-def war_age(agreement, nation, opponent, nation_data):
+def war_age(agreement, country, opponent, nation_data):
     """The direct war age, or the oldest active front the leaders represent."""
-    durations = nation_data.get(nation, {}).get("war_durations", {})
-    if queries.are_at_war(nation, opponent, nation_data):
+    durations = nation_data.get(country, {}).get("war_durations", {})
+    if queries.are_at_war(country, opponent, nation_data):
         return durations.get(opponent, 0)
     ages = [durations.get(opponent, 0)]
     for pair in live_war_pairs(agreement, nation_data):
@@ -359,7 +355,7 @@ def offer_block_reason(sender, target, nation_data, *, responses=None, send_turn
     if pending_choice(nation_data, sender, target):
         return "Select one of the accepted peace offers first."
     reverse = nation_data[target].get("pending_diplomacy", {}).get(sender, {})
-    if (isinstance(reverse, dict) and reverse.get("action") in PEACE_ACTIONS
+    if (isinstance(reverse, dict) and reverse.get("action") == PEACE_ACTION
             and reverse.get("turns", 0) > 0
             and (send_turn is None or reverse.get("delivered_turn") != send_turn)):
         if responses is None:
@@ -367,7 +363,7 @@ def offer_block_reason(sender, target, nation_data, *, responses=None, send_turn
         reply = responses.get(target, {})
         if reply.get("verdict") != "REJECT" or not lifecycle.response_matches_request(reply, reverse):
             return "Decline their peace offer before sending your own."
-    white_peace = offered_peace(sender, target, "CEASEFIRE", None, nation_data)
+    white_peace = offered_peace(sender, target, None, nation_data)
     if ratification_covers(live_war_pairs(white_peace, nation_data), nation_data):
         return "A peace treaty for this war is awaiting ratification."
     return ""

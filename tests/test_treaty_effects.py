@@ -21,8 +21,8 @@ from map_logic.diplomacy import action_definitions, diplomacy_messages, diplomac
 
 
 class TreatyEffectTests(unittest.TestCase):
-    def world(self, *nations):
-        return StubMapScreen(nations or ("A", "B"))
+    def world(self, *countries):
+        return StubMapScreen(countries or ("A", "B"))
 
     def apply(self, host, action, proposer="A", accepter="B", params=None):
         return treaty_effects.apply_treaty_effect(host, action, proposer, accepter, params)
@@ -246,10 +246,10 @@ class TreatyEffectTests(unittest.TestCase):
         self.apply(host, "JOIN_FACTION_REQ", "A", "B")
         self.assertEqual(queries.get_country_faction('A', host.world.nation_data), "Pact")
 
-    def test_ceasefire_ends_the_war_both_ways(self):
+    def test_white_peace_ends_the_war_both_ways(self):
         host = self.world()
         host.set_war("A", "B")
-        self.apply(host, "CEASEFIRE")
+        self.apply(host, "PEACE_TREATY")
         self.assertNotIn("B", host.world.nation_data["A"]["at_war_with"])
         self.assertNotIn("A", host.world.nation_data["B"]["at_war_with"])
 

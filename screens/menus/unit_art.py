@@ -96,7 +96,7 @@ def _family_display_name(base):
     return base[:-len(suffix)] if base.endswith(suffix) else base
 
 
-def _family_kind(base, first_name):
+def _family_kind(first_name):
     """Read the tier kind used by the gallery's year and number display modes.
 
     Named equipment stages use metadata dates. Other families can use numbered tiers.
@@ -105,7 +105,7 @@ def _family_kind(base, first_name):
     return queries.get_unit_metadata(first_name).get("tier_kind", "other")
 
 
-def _level_label(mode, base, kind, years_list, idx_by_name, first, last, default_label):
+def _level_label(mode, kind, years_list, idx_by_name, first, last, default_label):
     """Select the label above a gallery cell.
 
     Default mode uses equipment names. Number mode uses positions within the family.
@@ -161,8 +161,8 @@ def build_gallery_rows(style, country=None, level_display="default", show_all_ar
     unrestricted art -- the same view every country without its own
     dedicated pictures gets. Two countries can produce different cell counts
     for the same family: a family collapses to as many cells as it has
-    distinct pictures *for that country*, so a family with nation-specific
-    eras only gains extra cells for the nations that have them.
+    distinct pictures *for that country*, so a family with country-specific
+    eras only gains extra cells for the countries that have them.
 
     A non-classic style only lists what it actually draws differently: a run
     that resolves all the way through to classic (nothing in `style` covers
@@ -193,7 +193,7 @@ def build_gallery_rows(style, country=None, level_display="default", show_all_ar
         group = family_group[base]
         resolved = [symbol_loader.resolve(n, style, country) for n in names]
 
-        kind = _family_kind(base, names[0])
+        kind = _family_kind(names[0])
         if len({queries.get_unit_metadata(name).get("tier_kind", "other") for name in names}) > 1:
             kind = "mixed"
         years_list = None
@@ -220,7 +220,7 @@ def build_gallery_rows(style, country=None, level_display="default", show_all_ar
                 default_sublabel = full_label
             else:
                 default_sublabel = full_label[len(prefix):] if full_label.startswith(prefix) else ""
-            sublabel = _level_label(level_display, base, kind, years_list, idx_by_name,
+            sublabel = _level_label(level_display, kind, years_list, idx_by_name,
                                     first, last, default_sublabel)
             if level_display == "default" and queries.get_unit_display_name(first, unit_library) == base:
                 sublabel = ""

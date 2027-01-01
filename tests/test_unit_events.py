@@ -34,10 +34,10 @@ def fixture():
         "units": [], "neighbors": [], "resources": {}, "buildings": [], "cores": [],
         "unit_queue": [], "building_queue": [], "orders": [], "center": (pid * 10, 10)}
         for pid, owner in ((1, "A"), (2, "B"))}
-    nations = {owner: {"name": owner, "is_playable": True, "research": {},
+    countries = {owner: {"name": owner, "is_playable": True, "research": {},
         "at_war_with": [enemy]} for owner, enemy in (("A", "B"), ("B", "A"))}
     return map_double(map_data={str(pid): province for pid, province in provinces.items()},
-        id_to_province=provinces, nation_data=nations, scenario_settings={"fog_of_war": False},
+        id_to_province=provinces, nation_data=countries, scenario_settings={"fog_of_war": False},
         player_country="A", tactical_mode=False, player_unit=None, mode=LOCAL_PLAY,
         time_manager=SimpleNamespace(total_turns=1, day=1, month_index=0, year=1939),
         unit_event_log={"turn": 1, "events": []}, unit_event_read_turns={},
@@ -551,7 +551,7 @@ class UnitEventScreenTests(unittest.TestCase):
         from screens.game.map import Map
         cls.game = Map(load_path=app_harness.SCENARIO_PATH, is_scenario=True)
         cls.game.session.selection_mode = False
-        cls.game.session.player_country = sorted(queries.get_living_nations(cls.game.world.map_data))[0]
+        cls.game.session.player_country = sorted(queries.get_living_countries(cls.game.world.map_data))[0]
 
     def setUp(self):
         self.game.world.unit_event_log = {"turn": self.game.world.time_manager.total_turns,

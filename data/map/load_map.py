@@ -85,7 +85,7 @@ def read_save_map_turns(load_path):
 
 
 def read_scenario_country_selection(load_path, *, legacy_export_settings=None):
-    """Read the nations and playable recommendations needed by the setup screen."""
+    """Read the countries and playable recommendations needed by the setup screen."""
     save_meta = _read_save_metadata(load_path)
     if save_meta is None:
         return {}, []
@@ -271,13 +271,8 @@ def _store_scenario_settings(context, scenario_settings):
     if scenario_settings is None:
         scenario_settings = queries.get_scenario_settings()
     # Ensure we always have a dictionary to reference
-    replace_mapping(world_state, "scenario_settings", copy.deepcopy(scenario_settings) if scenario_settings is not None else {
-        "fog_of_war": c.DEFAULT_FOG_OF_WAR,
-        "fog_of_war_strength": c.DEFAULT_FOG_OF_WAR_STRENGTH,
-        "casus_belli_required": c.DEFAULT_CASUS_BELLI,
-        "truce_turns": c.DEFAULT_TRUCE_TURNS,
-        "force_time_appropriate_research": c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH,
-    })
+    replace_mapping(world_state, "scenario_settings", copy.deepcopy(scenario_settings) if scenario_settings is not None
+                    else queries.get_default_scenario_settings())
     if session_for(context).selection_mode:
         for key, default in starting_defaults.get_starting_default("game_setup").items():
             world_state.scenario_settings.setdefault(key, default)
@@ -295,11 +290,11 @@ def _load_procedural_world(context, load_presentation):
     world_state.loop_map = True
     world_state.time_manager = TimeHandler(start_year=c.START_YEAR)
 
-    # Load the base nation templates so they are ready for the randomizer
+    # Load the base country templates so they are ready for the randomizer
     replace_mapping(world_state, "nation_data", copy.deepcopy(country_io.load_all_country_data()))
     faction_records.restore(world_state)
     _load_default_images(context, scrub_images=load_presentation)
-    context.nation_colors = country_io.nation_colors_from(world_state.nation_data)
+    context.country_colors = country_io.country_colors_from(world_state.nation_data)
     _apply_map_defaults(context, None)
     rebuild(context)
 
@@ -394,15 +389,13 @@ def _apply_saved_scenario_settings(context, save_meta):
     # Base maps and older scenarios may not have stored this setting yet. Add
     # the effective default to the live settings so an editor save writes it
     # explicitly to the new map's meta.json.
-    world_state.scenario_settings.setdefault(
-        "force_time_appropriate_research",
-        c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH,
-    )
+    world_state.scenario_settings.setdefault("force_time_appropriate_research",
+                                             starting_defaults.get_starting_rule("force_time_appropriate_research"))
 
 
-def _load_nation_records(context, save_meta, disabled_tech_keys):
+def _load_country_records(context, save_meta, disabled_tech_keys):
     world_state = world_for(context)
-    # --- 3. Load Nation Data (The Critical Fix) ---
+    # --- 3. Load Country Data (The Critical Fix) ---
     if save_meta and "nation_data" in save_meta:
         replace_mapping(world_state, "nation_data", save_meta["nation_data"])
         context.country_economy_summaries = save_meta.get("country_economy_summaries", {})
@@ -416,14 +409,14 @@ def _load_nation_records(context, save_meta, disabled_tech_keys):
 
     # queries.get_relation_score derives current opinions from the world state,
     # including the countries' political and economic positions.
-    if queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, world_state.scenario_settings):
-        playable_nations = [n for n in world_state.nation_data.keys() if queries.is_playable(n, world_state.nation_data)]
-        for c_name in playable_nations:
+    if queries.get_scenario_flag("battle_royale", world_state.scenario_settings):
+        playable_countries = [n for n in world_state.nation_data.keys() if queries.is_playable(n, world_state.nation_data)]
+        for c_name in playable_countries:
             c_data = world_state.nation_data[c_name]
             if "master" in c_data:
                 c_data["master"] = ""
             c_data["puppets"] = []
-            c_data["at_war_with"] = [other for other in playable_nations if other != c_name]
+            c_data["at_war_with"] = [other for other in playable_countries if other != c_name]
 
     if context.random_settings and "base_days_per_turn" in context.random_settings:
         world_state.scenario_settings["base_days_per_turn"] = context.random_settings["base_days_per_turn"]
@@ -435,8 +428,8 @@ def _load_nation_records(context, save_meta, disabled_tech_keys):
         # code that resolves "current researched year" from it (e.g.
         # get_infantry_family_year) falls back to a phantom unit name that was
         # just deleted from the library.
-        for nation in world_state.nation_data.values():
-            research = nation.get("research")
+        for country in world_state.nation_data.values():
+            research = country.get("research")
             if research:
                 for key in disabled_tech_keys:
                     research.pop(key, None)
@@ -495,7 +488,7 @@ def _restore_session_properties(context, save_meta):
 
     # Loading a scenario supplies its saved/default player metadata, which is
     # deliberately ``None`` for an unstarted map.  The editor is not an
-    # unstarted player session, though: it owns no nation and must retain its
+    # unstarted player session, though: it owns no country and must retain its
     # distinct sentinel after both its initial load and a later Load action.
     if session_state.is_editor:
         session_state.player_country = "Editor"
@@ -581,8 +574,8 @@ def _repair_factions(context, save_meta):
     diplomacy_lifecycle.normalize_diplomacy_channels(world_state.nation_data)
     migrations.repair_puppet_links(world_state.nation_data)
     factions_disabled = (
-        queries.get_scenario_flag("disable_factions", c.DEFAULT_DISABLE_FACTIONS, world_state.scenario_settings)
-        or queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, world_state.scenario_settings))
+        queries.get_scenario_flag("disable_factions", world_state.scenario_settings)
+        or queries.get_scenario_flag("battle_royale", world_state.scenario_settings))
     if save_meta and "factions" in save_meta:
         faction_records.restore(context, save_meta["factions"])
         if factions_disabled:
@@ -591,7 +584,7 @@ def _repair_factions(context, save_meta):
         faction_records.restore(context, {})
     else:
         # Preserve the established repair order before converting old country fields.
-        migrations.repair_faction_rosters(dict(world_state.nation_data), world_state.map_data)
+        migrations.repair_faction_rosters(dict(world_state.nation_data))
         faction_records.restore(context)
 
     # A saved game can be written immediately after the last territorial
@@ -600,9 +593,9 @@ def _repair_factions(context, save_meta):
     if not session_state.is_editor:
         exhausted_factions = ownership.retire_exhausted_factions(context)
         if exhausted_factions:
-            # Retiring a normal nation removes its diplomacy immediately; this
+            # Retiring a normal country removes its diplomacy immediately; this
             # completes the other half of ordinary cleanup for former exiles.
-            movement_processor.process_dead_nations(context)
+            movement_processor.process_dead_countries(context)
 
     # A faction needs a chair before any screen, peace negotiation, or AI can
     # reason about it.  Turn processing heals this state too, but a loaded save
@@ -708,11 +701,11 @@ def _load_map_asset_steps(context, load_path, scenario_settings=None, *, load_pr
     migrations.clamp_saved_unit_levels(save_meta or {}, raw_map_data, unit_lib)
 
     yield "Loading Countries..."
-    _load_nation_records(context, save_meta, disabled_tech_keys)
+    _load_country_records(context, save_meta, disabled_tech_keys)
 
     _load_default_images(context, scrub_images=load_presentation)
     # --- THE FIX: Use .get() with a fallback color ---
-    context.nation_colors = country_io.nation_colors_from(world_state.nation_data)
+    context.country_colors = country_io.country_colors_from(world_state.nation_data)
 
     _restore_session_properties(context, save_meta)
     if _is_base_map(load_path):
@@ -740,8 +733,8 @@ def _load_map_asset_steps(context, load_path, scenario_settings=None, *, load_pr
     yield "Preparing Diplomacy..."
     _repair_factions(context, save_meta)
     if save_meta and not (session_state.is_editor or session_state.selection_mode):
-        active_nations = queries.get_politically_active_nations(world_state.map_data, world_state.nation_data)
-        war_actions.reconcile_retired_military_access(world_state.nation_data, active_nations)
+        active_countries = queries.get_politically_active_countries(world_state.map_data, world_state.nation_data)
+        war_actions.reconcile_retired_military_access(world_state.nation_data, active_countries)
     treaty_effects.expire_obsolete_peace(world_state.nation_data)
 
     queries.repair_spawned_territories(world_state.nation_data, world_state.map_data)
@@ -764,11 +757,9 @@ def _load_map_asset_steps(context, load_path, scenario_settings=None, *, load_pr
     # Only when actually starting a fresh game from a scenario (selection_mode) --
     # never on a save already in progress, where research has since moved on
     # through normal play, and never on an editor load, which drives this itself
-    # (see research_screens.py / date_economy_screens.py) so manual per-nation
+    # (see research_screens.py / date_economy_screens.py) so manual per-country
     # edits between those triggers aren't clobbered on every re-open.
-    if session_state.selection_mode and queries.get_scenario_flag(
-            "force_time_appropriate_research", c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH,
-            world_state.scenario_settings):
+    if session_state.selection_mode and queries.get_scenario_flag("force_time_appropriate_research", world_state.scenario_settings):
         queries.apply_time_appropriate_research_to_map(context, world_state.time_manager.year)
 
     # A new game starts with no world events. This runs after the load repairs
@@ -778,9 +769,9 @@ def _load_map_asset_steps(context, load_path, scenario_settings=None, *, load_pr
 
 
 def load_backend_state(load_path, *, is_scenario=False, scenario_settings=None, history_turn=None,
-                       skip_initial_income=False, feedback=None):
+                       skip_initial_income=False):
     """Load the same world rules without surfaces, widgets, or a map screen."""
-    context = BackendState(feedback=feedback)
+    context = BackendState()
     context.load_path = load_path
     context.history_turn = history_turn
     context.session.selection_mode = is_scenario

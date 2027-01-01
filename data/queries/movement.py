@@ -16,7 +16,7 @@ from data.queries.unit_info import (
 )
 from data.queries.combat_state import get_unit_combat_owner, is_hostile_territory, unit_command_country
 from data.queries.diplomacy import are_at_war, get_enemies
-from data.queries.factions import friendly_nations_view
+from data.queries.factions import friendly_countries_view
 from data.queries.movement_access import can_convoy_enter, can_land_units_enter, can_ships_enter
 from map_logic.diplomacy import global_rules
 from data.queries.air import (
@@ -139,7 +139,7 @@ def move_route_enters_combat(context, unit, *, path=None, step=0, viewer=None):
     """
     world = world_for(context)
     side = get_unit_combat_owner(unit)
-    friendly = friendly_nations_view(side, world.nation_data)
+    friendly = friendly_countries_view(side, world.nation_data)
     if path is None:
         path = unit.get("order", {}).get("path", [])
     for province_id in path[:max(0, queries.unit_movement_speed(unit) - step)]:
@@ -172,7 +172,7 @@ def warship_withdraws_to_sea(context, unit, province, *, viewer=None):
 
 def can_unit_leave_current_combat(context, unit, province, *, step=0):
     """Allow a first-step friendly withdrawal, but never an advance out of combat."""
-    return (not queries.is_nation_in_combat_here(get_unit_combat_owner(unit), province, world_for(context).nation_data)
+    return (not queries.is_country_in_combat_here(get_unit_combat_owner(unit), province, world_for(context).nation_data)
             or (step == 0 and not move_route_enters_combat(context, unit, step=step)))
 
 

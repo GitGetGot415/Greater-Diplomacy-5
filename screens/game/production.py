@@ -168,7 +168,7 @@ BAR_STAT_COLOR = (200, 200, 200)
 BAR_PENALTY_COLOR = (255, 100, 100)
 ROW_STRIPE_COLOR = (0, 0, 0, 45)
 
-class Production_Screen(Screen):
+class Production_Screen(map_input.MapViewKeys, Screen):
     back_state = "MAP"
 
     def __init__(self):
@@ -258,49 +258,8 @@ class Production_Screen(Screen):
 
         super().handle_events(events)
 
-    def handle_orders_key(self):
-        """E. Same as clicking the Units button in the view-mode row; also
-        jumps screens when the Keybinds screen's per-key toggle is on -- see
-        screens.game.map_input.handle_view_mode_keybind."""
-        if self.map_screen.session.tactical_mode:
-            return
-        map_input.handle_view_mode_keybind(self.map_screen, "UNITS", "ORDERS", origin=self)
-
-    def handle_economy_key(self):
-        """R. Same as clicking the Economy button in the view-mode row; also
-        jumps screens when the Keybinds screen's per-key toggle is on -- see
-        screens.game.map_input.handle_view_mode_keybind."""
-        if self.map_screen.session.tactical_mode:
-            return
-        map_input.handle_view_mode_keybind(self.map_screen, "ECONOMY", "ECONOMY", origin=self)
-
-    def handle_terrain_key(self):
-        map_input.handle_map_layer_keybind(self.map_screen, "TERRAIN")
-
-    def handle_political_key(self):
-        map_input.handle_map_layer_keybind(self.map_screen, "POLITICAL")
-
-    def handle_relations_key(self):
-        map_input.handle_map_layer_keybind(self.map_screen, "RELATIONS")
-
-    def handle_cores_key(self):
-        map_input.handle_map_layer_keybind(self.map_screen, "CORES")
-
-    def handle_factions_key(self):
-        map_input.handle_map_layer_keybind(self.map_screen, "FACTIONS")
-
-    def handle_resources_key(self):
-        if self.map_screen.session.tactical_mode:
-            return
-        map_input.handle_view_toggle_keybind(self.map_screen, "RESOURCES", origin=self)
-
-    def handle_blank_key(self):
-        if self.map_screen.session.tactical_mode:
-            return
-        map_input.handle_view_toggle_keybind(self.map_screen, "BLANK", origin=self)
-
-    def handle_toggle_names_key(self):
-        map_input.handle_toggle_names_keybind(self.map_screen)
+    def view_mode_key_works(self, mode):
+        return not self.map_screen.session.tactical_mode
 
     def start_with_province(self, province, map_ref):
         self.target_province = province
@@ -408,7 +367,7 @@ class Production_Screen(Screen):
                               if getattr(self, f"{section[0]}_end_y") > getattr(self, f"{section[0]}_start_y")]
 
     def _spectator_locked(self):
-        return self.map_screen.session.player_country == "Spectator" and not c.SPECTATOR_CAN_EDIT_PRODUCTION
+        return self.map_screen.session.is_spectator and not c.SPECTATOR_CAN_EDIT_PRODUCTION
 
     def _owner_research(self):
         owner = self.target_province.get("owner")
@@ -685,9 +644,9 @@ class Production_Screen(Screen):
         # --- CUSTOM UNIT LOGIC ---
         # Lets a player build a specific researched tier (e.g. Medium Tank II) even
         # when a higher tier is researched and would otherwise be the only option shown.
-        owner_nation = self.target_province.get("owner")
+        owner_country = self.target_province.get("owner")
         research = self._owner_research()
-        p_data = self.map_screen.world.nation_data.get(owner_nation)
+        p_data = self.map_screen.world.nation_data.get(owner_country)
         owner_valid = p_data is not None
 
         custom_units = p_data.get("custom_production_units", []) if owner_valid else []
@@ -762,8 +721,8 @@ class Production_Screen(Screen):
             return
         if not self.map_screen: return
 
-        owner_nation = self.target_province.get("owner")
-        p_data = self.map_screen.world.nation_data.get(owner_nation)
+        owner_country = self.target_province.get("owner")
+        p_data = self.map_screen.world.nation_data.get(owner_country)
         if p_data is None: return
 
         player_research = p_data.get("research", {})
@@ -836,7 +795,7 @@ class Production_Screen(Screen):
 
         # The wheel also reports button presses, and a touch drag starts with one.
         if event.type == pygame.MOUSEBUTTONDOWN and event.button == 1 and not getattr(event, "mobile_drag", False):
-            if self.map_screen.session.player_country == "Spectator" and not c.SPECTATOR_CAN_EDIT_PRODUCTION:
+            if self.map_screen.session.is_spectator and not c.SPECTATOR_CAN_EDIT_PRODUCTION:
                 return
                 
             for rect, index in self.rush_hitboxes:
@@ -971,11 +930,11 @@ class Production_Screen(Screen):
         title_font = fonts.get("heading1")
 
         # Determine the name to display at the top of the production queue!
-        owner_nation = self.target_province.get("owner", "Unclaimed")
-        owner_name = self.map_screen.world.nation_data.get(owner_nation, {}).get("name", owner_nation)
+        owner_country = self.target_province.get("owner", "Unclaimed")
+        owner_name = self.map_screen.world.nation_data.get(owner_country, {}).get("name", owner_country)
         surface.blit(title_font.render(f"{owner_name} Production", True, c.COLOR_WHITE), HEADER_TITLE_POS)
 
-        resource_hud.draw_resource_bar(surface, self.map_screen, target_nation=owner_nation,
+        resource_hud.draw_resource_bar(surface, self.map_screen, target_country=owner_country,
                                        start_x=view_mode_buttons.RESOURCE_BAR_OFFSET_X)
 
         # Draw Queue (Returns hitbox rectangles for the event handler)

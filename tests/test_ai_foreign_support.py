@@ -23,28 +23,28 @@ def unit(owner, kind="Foot", speed=1, attack=100, health=1000, share=1.0, **fiel
 
 
 class SupportCase(unittest.TestCase):
-    NATIONS = ("A", "B", "C", "D")
+    COUNTRIES = ("A", "B", "C", "D")
 
     def setUp(self):
-        self.game = StubMapScreen(list(self.NATIONS), human_players=[])
-        self.nations = self.game.world.nation_data
+        self.game = StubMapScreen(list(self.COUNTRIES), human_players=[])
+        self.countries = self.game.world.nation_data
         self.game.world.scenario_settings.update(fog_of_war=True, casus_belli_required=True)
         self.enterContext(patch.object(queries, "get_unit_library", return_value=LIBRARY))
 
-    def feel(self, nation, other, value):
+    def feel(self, country, other, value):
         """Sets a lasting opinion that outweighs every other relation rule."""
-        self.nations[nation].setdefault("temp_modifiers", {})[other] = {"fixture": {"value": value, "decay": 0, "turns": 99}}
+        self.countries[country].setdefault("temp_modifiers", {})[other] = {"fixture": {"value": value, "decay": 0, "turns": 99}}
 
-    def offers(self, nation="A"):
-        """{target: action} that the staff would send for `nation`, from this section alone."""
+    def offers(self, country="A"):
+        """{target: action} that the staff would send for `country`, from this section alone."""
         world = ai_world.build(self.game)
-        bag = ai_candidates.Collector(nation, self.nations[nation]["pending_diplomacy"], context=self.game)
-        active = set(self.NATIONS)
-        enemies = queries.get_enemies(nation, self.nations)
+        bag = ai_candidates.Collector(country, self.countries[country]["pending_diplomacy"], context=self.game)
+        active = set(self.COUNTRIES)
+        enemies = queries.get_enemies(country, self.countries)
         if enemies:
-            ai_foreign_support.offer_attache(bag, nation, enemies, active, world)
+            ai_foreign_support.offer_attache(bag, country, enemies, active, world)
         else:
-            ai_foreign_support.manage_volunteers(bag, self.game, nation, active, world)
+            ai_foreign_support.manage_volunteers(bag, self.game, country, active, world)
         return {candidate.target: candidate.action for candidate in bag.ranked()}
 
 
@@ -73,11 +73,11 @@ class AttacheTests(SupportCase):
         self.game.set_war("D", "C")
         self.assertEqual(len(self.offers()), 1)
         self.game.set_faction("Pact", "B", "D")
-        military_attaches.send("A", "B", self.nations)
+        military_attaches.send("A", "B", self.countries)
         self.assertEqual(self.offers(), {})
 
     def test_no_request_after_a_refusal(self):
-        queries.set_ai_diplo_cooldown("A", "B", military_attaches.ACTION, self.nations)
+        queries.set_ai_diplo_cooldown("A", "B", military_attaches.ACTION, self.countries)
         self.assertEqual(self.offers(), {})
 
     def test_no_request_to_a_country_at_war_with_our_side(self):
@@ -87,12 +87,12 @@ class AttacheTests(SupportCase):
 
     def test_an_enemy_next_door_comes_first(self):
         game = self.game = StubMapScreen(["A", "B", "C", "D", "E"], human_players=[])
-        self.nations = game.world.nation_data
+        self.countries = game.world.nation_data
         game.world.scenario_settings.update(fog_of_war=True)
         for fighter, enemy in (("A", "C"), ("B", "C"), ("A", "D"), ("E", "D")):
             game.set_war(fighter, enemy)
         game.border(game.home_of("A")["id"], game.home_of("D")["id"])
-        with patch.object(self, "NATIONS", ("A", "B", "C", "D", "E")):
+        with patch.object(self, "COUNTRIES", ("A", "B", "C", "D", "E")):
             self.assertEqual(self.offers(), {"E": military_attaches.ACTION})
 
 
@@ -110,7 +110,7 @@ class VolunteerCase(SupportCase):
 class VolunteerChoiceTests(VolunteerCase):
     def test_a_friend_that_fights_our_rival_gets_an_offer(self):
         self.assertEqual(self.offers(), {"B": volunteers.ACTION})
-        self.assertFalse(self.nations["A"].get("volunteer_missions"), "an offer that is only considered holds no units")
+        self.assertFalse(self.countries["A"].get("volunteer_missions"), "an offer that is only considered holds no units")
 
     def test_no_offer_while_volunteers_are_off(self):
         self.game.world.scenario_settings["allow_volunteers"] = False
@@ -125,7 +125,7 @@ class VolunteerChoiceTests(VolunteerCase):
         self.assertEqual(self.offers(), {})
 
     def test_a_country_whose_land_we_claim_is_not_helped(self):
-        self.nations["A"]["claims"] = [self.game.home_of("B")["id"]]
+        self.countries["A"]["claims"] = [self.game.home_of("B")["id"]]
         self.assertEqual(self.offers(), {})
 
     def test_a_decided_war_gets_no_help(self):
@@ -141,8 +141,8 @@ class VolunteerChoiceTests(VolunteerCase):
     def test_a_refusal_or_a_recall_stops_new_offers(self):
         for action in (volunteers.ACTION, volunteers.RECALL_ACTION):
             with self.subTest(action=action):
-                self.nations["A"]["diplo_cooldowns"] = {}
-                queries.set_ai_diplo_cooldown("A", "B", action, self.nations)
+                self.countries["A"]["diplo_cooldowns"] = {}
+                queries.set_ai_diplo_cooldown("A", "B", action, self.countries)
                 self.assertEqual(self.offers(), {})
 
     def threaten(self):
@@ -157,7 +157,7 @@ class VolunteerChoiceTests(VolunteerCase):
         self.assertEqual(self.offers(), {})
 
     def deploy(self):
-        self.nations["A"]["volunteer_missions"] = {"B": {"state": volunteers.DEPLOYED, "travel_turns": 1, "held_units": []}}
+        self.countries["A"]["volunteer_missions"] = {"B": {"state": volunteers.DEPLOYED, "travel_turns": 1, "held_units": []}}
         self.game.home_of("B")["units"] = [unit("A", volunteer_host="B", volunteer_origin_id=self.home["id"])]
 
     def test_a_threat_at_home_does_not_bring_volunteers_back(self):
@@ -172,12 +172,12 @@ class VolunteerChoiceTests(VolunteerCase):
 
     def test_volunteers_leave_a_host_that_claims_their_land(self):
         self.deploy()
-        self.nations["B"]["claims"] = [self.home["id"]]
+        self.countries["B"]["claims"] = [self.home["id"]]
         self.assertEqual(self.offers(), {"B": volunteers.RECALL_ACTION})
 
     def test_volunteers_stay_with_a_host_that_holds_land_we_want(self):
         self.deploy()
-        self.nations["A"]["claims"] = [self.game.home_of("B")["id"]]
+        self.countries["A"]["claims"] = [self.game.home_of("B")["id"]]
         self.assertEqual(self.offers(), {})
 
 
@@ -217,11 +217,11 @@ class VolunteerUnitTests(VolunteerCase):
         fast, hurt = unit("A", "Horse", speed=2), [unit("A", share=0.1) for _ in range(20)]
         self.home["units"] = [*hurt, fast]
         self.assertGreater(volunteers.cap(self.game, "A"), 1)
-        self.nations["A"]["scripted_events"] = [
+        self.countries["A"]["scripted_events"] = [
             {"conditions": [{"kind": "always", "chain": "AND"}], "fire_once": True, "trigger_type": "Both",
              "actions": [{"kind": "offer_volunteers", "country": "B", "quantity": 2}]}]
         scripted_events.process_scripted_events(self.game)
-        held = [entry["unit"] for entry in self.nations["A"]["volunteer_missions"]["B"]["held_units"]]
+        held = [entry["unit"] for entry in self.countries["A"]["volunteer_missions"]["B"]["held_units"]]
         self.assertEqual(held, [fast, hurt[0]])
 
 
@@ -244,7 +244,7 @@ class FullTurnTests(VolunteerCase):
         self.assertEqual(len(self.home["units"]), before - details["count"])
         for _ in range(3 + details["travel_turns"]):
             self.game.run_turn()
-        self.assertEqual(volunteers.mission_state(self.nations, "A", "B"), volunteers.DEPLOYED)
+        self.assertEqual(volunteers.mission_state(self.countries, "A", "B"), volunteers.DEPLOYED)
         self.assertEqual(sum(entry.get("volunteer_host") == "B" for entry in self.game.home_of("B")["units"]), details["count"])
 
     def test_an_offer_that_the_leader_passes_over_holds_no_units(self):
@@ -254,7 +254,7 @@ class FullTurnTests(VolunteerCase):
             choice["chosen"] = []
         asyncio.run(ai_diplomacy.finish_proactive_llm_tasks(self.game, None))
         self.assertEqual(self.home["units"], before)
-        self.assertFalse(self.nations["A"].get("volunteer_missions"))
+        self.assertFalse(self.countries["A"].get("volunteer_missions"))
 
     def test_a_country_that_starts_its_own_war_holds_no_units(self):
         before = list(self.home["units"])
@@ -272,7 +272,7 @@ class FullTurnTests(VolunteerCase):
         self.assertEqual(self.game.pending_action("A", "B"), military_attaches.ACTION)
         for _ in range(3):
             self.game.run_turn()
-        self.assertEqual(military_attaches.hosts_for("A", self.nations), ["B"])
+        self.assertEqual(military_attaches.hosts_for("A", self.countries), ["B"])
         self.assertIn(self.game.home_of("B")["id"], queries.viewer_visible_provinces(self.game.world, "A"))
 
 

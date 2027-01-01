@@ -5,6 +5,7 @@ import os
 import tempfile
 from types import SimpleNamespace
 import unittest
+from tests import app_harness
 from unittest.mock import Mock, patch
 
 from data import constants as c, queries
@@ -252,12 +253,7 @@ class AirDropRecoveryTests(TransportFixture, unittest.TestCase):
             self.assertEqual(self.cargo["order"], {"type": "MOVE", "path": []})
 
 
-class RecoveryRuntimeTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        from tests import app_harness
-        cls.controller, cls.surface = app_harness.boot()
-
+class RecoveryRuntimeTests(app_harness.AppTestCase):
     def runtime(self, directory):
         install_transport_library(self)
         _game, _fighter, _rocket, path = make_runtime_save(directory)
@@ -310,7 +306,7 @@ class RecoveryRuntimeTests(unittest.TestCase):
             self.assertIn(cargo, target["units"])
             self.assertEqual(cargo["health"], health)
             self.assertTrue(queries.unit_is_air_drop_recovering(cargo))
-            self.assertFalse(queries.is_nation_in_combat_here("A", target, game.world.nation_data))
+            self.assertFalse(queries.is_country_in_combat_here("A", target, game.world.nation_data))
 
     def test_recovery_survives_actual_save_load_and_keeps_orders_read_only(self):
         from data.map import save_map

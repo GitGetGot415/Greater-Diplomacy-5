@@ -217,8 +217,8 @@ class ScenarioMetadataTests(unittest.TestCase):
         path, _sync = self.write_scenario("Scenario")
         game = {"scenario": path, "standalone_export_settings": {"interesting_countries": [entry]}}
         with mock.patch.object(standalone_export.standalone_game, "GAME", game):
-            nations, entries = standalone_export.standalone_game.country_selection(path)
-            self.assertTrue(nations["A"]["is_playable"])
+            countries, entries = standalone_export.standalone_game.country_selection(path)
+            self.assertTrue(countries["A"]["is_playable"])
             self.assertEqual(entries, [entry])
             queries.set_editor_metadata(self.game, "Scenario", "", "", interesting_countries=[])
             self.write_scenario(overwrite=True)
@@ -238,9 +238,9 @@ class ScenarioMetadataTests(unittest.TestCase):
         with mock.patch.object(load_map.history_io, "read") as history, \
                 mock.patch.object(c, "SCENARIOS_HISTORICAL_DIR", self.directory), \
                 mock.patch.object(queries, "apply_historical_leader_timeline") as apply_leaders:
-            nations, playable = load_map.read_scenario_country_selection(self.directory)
+            countries, playable = load_map.read_scenario_country_selection(self.directory)
         history.assert_not_called()
-        apply_leaders.assert_called_once_with(nations, 1918, 2, 12)
+        apply_leaders.assert_called_once_with(countries, 1918, 2, 12)
         self.assertEqual(playable, [entries[2], entries[0]])
 
     def test_existing_folder_requires_explicit_overwrite_in_the_writer(self):
@@ -497,7 +497,7 @@ class ScenarioMetadataTests(unittest.TestCase):
         self.assertEqual(game["standalone_export_settings"], settings)
         with mock.patch.object(standalone_export.standalone_game, "GAME", game):
             self.assertEqual(standalone_export.standalone_game.export_settings(), settings)
-            _nations, entries = standalone_export.standalone_game.country_selection(
+            _countries, entries = standalone_export.standalone_game.country_selection(
                 os.path.join(destination, game["scenario"]))
             self.assertEqual(entries, [entry])
         with mock.patch.object(standalone_export.standalone_game, "GAME", {"title": "Older export"}):

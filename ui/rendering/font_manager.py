@@ -165,12 +165,12 @@ class FontManager:
             self.cache[cache_key] = self._open(self.font_path, size, bold)
         return self.cache[cache_key]
 
-    def draw_text_with_shadow(self, surface, text, x, y, preset_name="normal", text_color=c.COLOR_WHITE, shadow_color=c.COLOR_BLACK, offset=1):
+    def draw_text_with_shadow(self, surface, text, x, y, preset_name="normal", text_color=c.COLOR_WHITE):
         """Helper to draw text with a drop shadow."""
         font = self.get(preset_name)
-        shadow_surf = font.render(text, True, shadow_color)
+        shadow_surf = font.render(text, True, c.COLOR_BLACK)
         text_surf = font.render(text, True, text_color)
-        surface.blit(shadow_surf, (x + offset, y + offset))
+        surface.blit(shadow_surf, (x + 1, y + 1))
         surface.blit(text_surf, (x, y))
         return text_surf.get_width(), text_surf.get_height()
 

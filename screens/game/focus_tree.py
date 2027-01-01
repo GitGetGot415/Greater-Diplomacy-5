@@ -300,8 +300,8 @@ def open_focus_tree(map_screen):
         return
     if not focus_trees.enabled(map_screen.world):
         return
-    if map_screen.session.player_country == "Spectator":
-        country_ids = queries.get_living_nations(map_screen.world.map_data)
+    if map_screen.session.is_spectator:
+        country_ids = queries.get_living_countries(map_screen.world.map_data)
         items = queries.country_picker_items(sorted(country_ids), map_screen.world.nation_data)
         items = [item for item in items if focus_trees.tree_for(map_screen.world, item[1])]
         if items:
@@ -320,6 +320,81 @@ def open_focus_tree(map_screen):
 def _open_country_tree(map_screen, country_id):
     map_screen.viewing_focus_country = country_id
     map_screen.change_state("FOCUS_TREE")
+
+
+class _DetailText:
+    """Lays out the lines of the focus details from top to bottom.
+
+    items holds (x, y, picture) for each line, and y is the top of the next line.
+    """
+
+    def __init__(self, width):
+        self.width = width
+        self.items = []
+        self.y = 0
+
+    def add_lines(self, text, font, color, *, indent=0, gap=DETAIL_LINE_GAP):
+        """Add wrapped text. Return its height."""
+        lines = wrap_text(text, font, max(1, self.width - indent))
+        step = font.get_linesize() + gap
+        for line in lines:
+            if line:
+                self.items.append((indent, self.y, font.render(line, True, color)))
+            self.y += step
+        return len(lines) * step - gap if lines else 0
+
+    def add_bullet(self, text, font, color):
+        self.add_lines(f"• {text}", font, color, indent=DETAIL_INDENT)
+
+    def add_divider(self):
+        self.y += 4
+        divider = pygame.Surface((self.width, 2))
+        divider.fill(DETAIL_DIVIDER_COLOR)
+        self.items.append((0, self.y, divider))
+        self.y += 2 + DETAIL_BLOCK_GAP
+
+    def add_pair(self, label, value, font, value_color=c.UI_TEXT_BRIGHT):
+        """Add a dim label and its value on one line, or as wrapped text if they do not fit."""
+        label_surf = font.render(label, True, c.UI_TEXT_DIM)
+        value_surf = font.render(value, True, value_color)
+        width = label_surf.get_width() + value_surf.get_width()
+        if width > self.width:
+            self.add_lines(f"{label}{value}", font, value_color)
+            return
+        row = pygame.Surface((width, max(label_surf.get_height(), value_surf.get_height())), pygame.SRCALPHA)
+        row.blit(label_surf, (0, 0))
+        row.blit(value_surf, (label_surf.get_width(), 0))
+        self.items.append((0, self.y, row))
+        self.y += font.get_linesize() + DETAIL_LINE_GAP
+
+    def add_heading(self, title, color=c.UI_TEXT_DIM):
+        self.y += DETAIL_SECTION_GAP - DETAIL_LINE_GAP
+        self.add_lines(title, fonts.get_size(16, bold=True), color, gap=2)
+
+    def add_quote(self, text, font):
+        """Add text with an accent bar on its left."""
+        top = self.y
+        height = self.add_lines(text, font, c.UI_TEXT_LIGHT, indent=DETAIL_INDENT, gap=3)
+        if height > 0:
+            bar = pygame.Surface((3, height))
+            bar.fill(c.UI_ACCENT_BLUE)
+            self.items.append((0, top, bar))
+        self.y += DETAIL_BLOCK_GAP
+
+    def add_reward(self, world, entry, font):
+        """Add one reward, with the resource's icon if it has one."""
+        description = focus_rules.describe(world, entry, focus_rules.REWARDS)
+        icon = None
+        if entry.get("kind") in focus_rules.RESOURCE_REWARDS:
+            icon_name = ui_elements.RESOURCE_ICONS.get(entry.get("resource"))
+            icon = ui_elements.scale_icon(icon_name, max(12, font.get_height() - 2)) if icon_name else None
+        if icon is None:
+            self.add_bullet(description, font, c.COLOR_SUCCESS_GREEN)
+            return
+        for line in render_inline_text([("• ", None), (description, icon)], font,
+                                       max(1, self.width - DETAIL_INDENT), c.COLOR_SUCCESS_GREEN, wrap=True):
+            self.items.append((DETAIL_INDENT, self.y, line))
+            self.y += max(font.get_linesize(), line.get_height()) + DETAIL_LINE_GAP
 
 
 class FocusTreeScreen(Screen):
@@ -446,141 +521,82 @@ class FocusTreeScreen(Screen):
         self.details_scroll.limit = 0
         if self.selected is None:
             return
-        node = self.tree[self.selected]
-        state, reason = self.states[self.selected]
-        world = self.map_screen.world
-        title_font = fonts.get_size(22, bold=True)
-        section_font = fonts.get_size(16, bold=True)
-        body_font = fonts.get("normal")
-        small_font = fonts.get("small")
-        wrap_width = self._detail_scrollbar_x() - self.details_scroll.content_rect.left - 10
-        cursor_y = 0
-
-        def add_lines(text, font, color, *, x_offset=0, gap=DETAIL_LINE_GAP):
-            nonlocal cursor_y
-            lines = wrap_text(text, font, max(1, wrap_width - x_offset))
-            step = font.get_linesize() + gap
-            for line in lines:
-                if line:
-                    self.detail_items.append((x_offset, cursor_y, font.render(line, True, color)))
-                cursor_y += step
-            return len(lines) * step - gap if lines else 0
-
-        def add_divider():
-            nonlocal cursor_y
-            cursor_y += 4
-            divider = pygame.Surface((wrap_width, 2))
-            divider.fill(DETAIL_DIVIDER_COLOR)
-            self.detail_items.append((0, cursor_y, divider))
-            cursor_y += 2 + DETAIL_BLOCK_GAP
-
-        def add_pair(label, value, value_color=c.UI_TEXT_BRIGHT, *, font=body_font):
-            nonlocal cursor_y
-            label_surf = font.render(label, True, c.UI_TEXT_DIM)
-            value_surf = font.render(value, True, value_color)
-            if label_surf.get_width() + value_surf.get_width() <= wrap_width:
-                height = max(label_surf.get_height(), value_surf.get_height())
-                row = pygame.Surface((label_surf.get_width() + value_surf.get_width(), height), pygame.SRCALPHA)
-                row.blit(label_surf, (0, 0))
-                row.blit(value_surf, (label_surf.get_width(), 0))
-                self.detail_items.append((0, cursor_y, row))
-                cursor_y += font.get_linesize() + DETAIL_LINE_GAP
-            else:
-                add_lines(f"{label}{value}", font, value_color)
-
-        def add_section_heading(title, color=c.UI_TEXT_DIM):
-            nonlocal cursor_y
-            cursor_y += DETAIL_SECTION_GAP - DETAIL_LINE_GAP
-            add_lines(title, section_font, color, gap=2)
-
-        def add_reward_entry(entry):
-            nonlocal cursor_y
-            description = focus_rules.describe(world, entry, focus_rules.REWARDS)
-            if entry.get("kind") in focus_rules.RESOURCE_REWARDS:
-                icon_name = ui_elements.RESOURCE_ICONS.get(entry.get("resource"))
-                icon = ui_elements.scale_icon(icon_name, max(12, body_font.get_height() - 2)) if icon_name else None
-                if icon is not None:
-                    lines = render_inline_text([("• ", None), (description, icon)], body_font,
-                                               max(1, wrap_width - DETAIL_INDENT), c.COLOR_SUCCESS_GREEN, wrap=True)
-                    for line_surf in lines:
-                        self.detail_items.append((DETAIL_INDENT, cursor_y, line_surf))
-                        cursor_y += max(body_font.get_linesize(), line_surf.get_height()) + DETAIL_LINE_GAP
-                    return
-            add_lines(f"• {description}", body_font, c.COLOR_SUCCESS_GREEN, x_offset=DETAIL_INDENT)
-
-        add_lines(node["name"], title_font, c.COLOR_GOLD_HIGHLIGHT, gap=2)
-        status_label, _ = STATUS.get(state, ("", "blue"))
-        if status_label:
-            add_pair("Status: ", status_label, STATUS_TEXT_COLORS.get(state, c.UI_TEXT_LIGHT), font=small_font)
-        add_divider()
-
-        description = node.get("description", "").strip()
-        if description:
-            desc_y = cursor_y
-            desc_height = add_lines(description, small_font, c.UI_TEXT_LIGHT, x_offset=DETAIL_INDENT, gap=3)
-            if desc_height > 0:
-                accent_bar = pygame.Surface((3, desc_height))
-                accent_bar.fill(c.UI_ACCENT_BLUE)
-                self.detail_items.append((0, desc_y, accent_bar))
-            cursor_y += DETAIL_BLOCK_GAP
-
-        turns = node["turns"]
-        add_pair("Duration: ", count_label(turns, "turn"))
-        if state == "active":
-            add_pair("Time Left: ", count_label(self.progress["turns_remaining"], "turn"), c.COLOR_GOLD_HIGHLIGHT)
-
-        completed = set(self.progress.get("completed", []))
-        chosen = completed | ({self.progress["active"]} if self.progress.get("active") else set())
-        prerequisites = node.get("prerequisites", [])
-        if prerequisites:
-            requires_any = focus_trees.prerequisite_mode(node) == "any" and len(prerequisites) > 1
-            add_section_heading("Prerequisites (Any)" if requires_any else "Prerequisites")
-            for key in prerequisites:
-                color = c.COLOR_SUCCESS_GREEN if state != "hidden" and key in completed else c.UI_TEXT_BRIGHT
-                add_lines(f"• {self.tree[key]['name']}", body_font, color, x_offset=DETAIL_INDENT)
-
-        excluded = focus_trees.exclusive_nodes(self.tree, self.selected)
-        if excluded:
-            add_section_heading("Mutually Exclusive")
-            for key in excluded:
-                color = DETAIL_WARNING_COLOR if state != "hidden" and key in chosen else c.UI_TEXT_BRIGHT
-                add_lines(f"• {self.tree[key]['name']}", body_font, color, x_offset=DETAIL_INDENT)
-
-        conditions = node.get("conditions", [])
-        if conditions:
-            add_section_heading("Start Conditions")
-            for entry in conditions:
-                add_lines(f"• {focus_rules.describe(world, entry, focus_rules.CONDITIONS)}",
-                          body_font, c.UI_TEXT_BRIGHT, x_offset=DETAIL_INDENT)
-
-        for field, heading in (("start_effects", "Starting Rewards"), ("effects", "Completion Rewards")):
-            entries = node.get(field, [])
-            if entries:
-                add_section_heading(heading)
-                for entry in entries:
-                    add_reward_entry(entry)
-
-        skipped = self.progress.get("skipped_rewards", {}).get(self.selected, [])
-        if skipped:
-            add_section_heading("Skipped Rewards", color=DETAIL_WARNING_COLOR)
-            for message in skipped:
-                add_lines(f"• {message}", small_font, c.UI_TEXT_LIGHT, x_offset=DETAIL_INDENT)
-
-        if reason:
-            cursor_y += 4
-            add_divider()
-            reason_color = DETAIL_WARNING_COLOR if state == "locked" else STATUS_TEXT_COLORS.get(state, c.UI_TEXT_LIGHT)
-            add_lines(reason, small_font, reason_color)
-
-        self.details_scroll.limit = min(0, self.details_scroll.content_rect.height - cursor_y)
+        text = _DetailText(self._detail_scrollbar_x() - self.details_scroll.content_rect.left - 10)
+        self._write_details(text)
+        self.detail_items = text.items
+        self.details_scroll.limit = min(0, self.details_scroll.content_rect.height - text.y)
         self.details_scroll.value = max(self.details_scroll.limit, self.details_scroll.value)
         if self.can_select():
+            state, _reason = self.states[self.selected]
             undo = state == "queued"
             button = ui_elements.Button(self.details.x + GAP, self.details.bottom - 50, (155, 34),
                                         "orange" if undo else "blue", "Undo Selection" if undo else "Start Focus",
                                         self.change_focus)
             button.disabled = state not in ("available", "queued")
             self.elements.append(button)
+
+    def _write_details(self, text):
+        """Write the selected focus: its status, requirements, and rewards."""
+        node = self.tree[self.selected]
+        state, reason = self.states[self.selected]
+        world = self.map_screen.world
+        body_font = fonts.get("normal")
+        small_font = fonts.get("small")
+
+        text.add_lines(node["name"], fonts.get_size(22, bold=True), c.COLOR_GOLD_HIGHLIGHT, gap=2)
+        status_label, _ = STATUS.get(state, ("", "blue"))
+        if status_label:
+            text.add_pair("Status: ", status_label, small_font, STATUS_TEXT_COLORS.get(state, c.UI_TEXT_LIGHT))
+        text.add_divider()
+
+        description = node.get("description", "").strip()
+        if description:
+            text.add_quote(description, small_font)
+
+        text.add_pair("Duration: ", count_label(node["turns"], "turn"), body_font)
+        if state == "active":
+            text.add_pair("Time Left: ", count_label(self.progress["turns_remaining"], "turn"), body_font, c.COLOR_GOLD_HIGHLIGHT)
+
+        # A hidden focus shows nothing about the progress of its country.
+        completed = set() if state == "hidden" else set(self.progress.get("completed", []))
+        chosen = completed if state == "hidden" else completed | {self.progress.get("active")}
+        prerequisites = node.get("prerequisites", [])
+        if prerequisites:
+            requires_any = focus_trees.prerequisite_mode(node) == "any" and len(prerequisites) > 1
+            text.add_heading("Prerequisites (Any)" if requires_any else "Prerequisites")
+            for key in prerequisites:
+                text.add_bullet(self.tree[key]["name"], body_font, c.COLOR_SUCCESS_GREEN if key in completed else c.UI_TEXT_BRIGHT)
+
+        excluded = focus_trees.exclusive_nodes(self.tree, self.selected)
+        if excluded:
+            text.add_heading("Mutually Exclusive")
+            for key in excluded:
+                text.add_bullet(self.tree[key]["name"], body_font, DETAIL_WARNING_COLOR if key in chosen else c.UI_TEXT_BRIGHT)
+
+        conditions = node.get("conditions", [])
+        if conditions:
+            text.add_heading("Start Conditions")
+            for entry in conditions:
+                text.add_bullet(focus_rules.describe(world, entry, focus_rules.CONDITIONS), body_font, c.UI_TEXT_BRIGHT)
+
+        for field, heading in (("start_effects", "Starting Rewards"), ("effects", "Completion Rewards")):
+            entries = node.get(field, [])
+            if entries:
+                text.add_heading(heading)
+                for entry in entries:
+                    text.add_reward(world, entry, body_font)
+
+        skipped = self.progress.get("skipped_rewards", {}).get(self.selected, [])
+        if skipped:
+            text.add_heading("Skipped Rewards", DETAIL_WARNING_COLOR)
+            for message in skipped:
+                text.add_bullet(message, small_font, c.UI_TEXT_LIGHT)
+
+        if reason:
+            text.y += 4
+            text.add_divider()
+            text.add_lines(reason, small_font,
+                           DETAIL_WARNING_COLOR if state == "locked" else STATUS_TEXT_COLORS.get(state, c.UI_TEXT_LIGHT))
 
     def change_focus(self):
         if not self.can_select():

@@ -26,7 +26,7 @@ def unit(owner, attack=0, defense=0, health=100000):
 class FortTests(unittest.TestCase):
     def test_fort_bonus_only_protects_owner_and_faction_members_in_combat(self):
         province = {"owner": "A", "buildings": ["Fort Lvl 20"], "units": []}
-        nations = {
+        countries = {
             "A": {"faction": "Allies", "at_war_with": ["C"]},
             "B": {"faction": "Allies", "at_war_with": ["C"]},
             "C": {"faction": "Enemy", "at_war_with": ["A", "B"]},
@@ -34,12 +34,12 @@ class FortTests(unittest.TestCase):
         province["units"] = [unit("A"), unit("C")]
 
         expected = queries.get_fort_level(province) * c.FORT_DEFENSE_PER_LEVEL
-        self.assertEqual(queries.get_fort_defense_bonus(province, unit("A"), nations), expected)
-        self.assertEqual(queries.get_fort_defense_bonus(province, unit("B"), nations), expected)
-        self.assertEqual(queries.get_fort_defense_bonus(province, unit("C"), nations), 0)
+        self.assertEqual(queries.get_fort_defense_bonus(province, unit("A"), countries), expected)
+        self.assertEqual(queries.get_fort_defense_bonus(province, unit("B"), countries), expected)
+        self.assertEqual(queries.get_fort_defense_bonus(province, unit("C"), countries), 0)
 
         province["units"] = [unit("A")]
-        self.assertEqual(queries.get_fort_defense_bonus(province, unit("A"), nations), 0)
+        self.assertEqual(queries.get_fort_defense_bonus(province, unit("A"), countries), 0)
 
     def test_fort_bonus_reduces_damage_in_tile_combat(self):
         province = {
@@ -47,7 +47,7 @@ class FortTests(unittest.TestCase):
             "buildings": ["Fort Lvl 20"],
             "units": [unit("A", defense=0), unit("C", attack=500)],
         }
-        nations = {
+        countries = {
             "A": {"at_war_with": ["C"]},
             "C": {"at_war_with": ["A"]},
         }
@@ -59,13 +59,13 @@ class FortTests(unittest.TestCase):
         combat_processor.apply_group_damage(
             500, [target],
             lambda defender: queries.get_fort_defense_bonus(
-                province, defender, nations, combat_active=True),
+                province, defender, countries, combat_active=True),
         )
         self.assertEqual(target["health"], before - max(0, 500 - bonus))
 
     def test_fort_bonus_is_not_reduced_when_the_defender_is_wounded(self):
         province = {"owner": "A", "buildings": ["Fort Lvl 5"], "units": []}
-        nations = {"A": {"at_war_with": ["B"]}, "B": {"at_war_with": ["A"]}}
+        countries = {"A": {"at_war_with": ["B"]}, "B": {"at_war_with": ["A"]}}
         target = unit("A", health=100000)
         target["max_health"] = 100000
         target["health"] = 50000
@@ -76,7 +76,7 @@ class FortTests(unittest.TestCase):
         combat_processor.apply_group_damage(
             100, [target],
             lambda defender: queries.get_fort_defense_bonus(
-                province, defender, nations, combat_active=True),
+                province, defender, countries, combat_active=True),
         )
 
         # Wounds must not reduce the fort's separate defense bonus.

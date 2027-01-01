@@ -10,7 +10,7 @@ The rule, as specified:
 Two things in there are easy to get quietly wrong and are pinned hardest here.
 The first is *whose* multiplier applies: a volley is measured off a LaneSide's
 front rank, which is a whole coalition's units, so applying one country's
-multiplier to the total would leak a nation's politics into its allies' guns.
+multiplier to the total would leak a country's politics into its allies' guns.
 The second is what happens at the end of the axis -- the direction has to clear
 itself, because the map button's badge reads "am I still drifting" and a
 country pressed against the wall forever would wear it forever.
@@ -331,10 +331,10 @@ class EconomicDriftTests(unittest.TestCase):
         self.assertEqual(politics.drift(screen.world.nation_data, "A"), -1)
 
 
-def screen_with(**by_nation):
-    """A nation_data holder where each nation is (value, drift)."""
+def screen_with(**by_country):
+    """A nation_data holder where each country is (value, drift)."""
     nation_data = {}
-    for name, (value, drift) in by_nation.items():
+    for name, (value, drift) in by_country.items():
         nation_data[name] = {"political_value": value, "political_drift": drift}
     return StubTurnScreen(nation_data)
 
@@ -798,11 +798,11 @@ class PolicyTests(unittest.TestCase):
 #                                THE DAMAGE                                    #
 # ============================================================================ #
 
-def two_nation_tile(a_value=c.POLITICS_START, b_value=c.POLITICS_START):
+def two_country_tile(a_value=c.POLITICS_START, b_value=c.POLITICS_START):
     """A and B at war on one tile, each with one unit. Returns (screen, prov)."""
     screen = StubBattleMap()
-    screen.add_nation("A", at_war_with=["B"])
-    screen.add_nation("B", at_war_with=["A"])
+    screen.add_country("A", at_war_with=["B"])
+    screen.add_country("B", at_war_with=["A"])
     politics.set_axis_value(screen.world.nation_data, "A", politics.QUALITY, a_value)
     politics.set_axis_value(screen.world.nation_data, "B", politics.QUALITY, b_value)
     prov = screen.add_province("p1", "A", units=[unit("A"), unit("B")])
@@ -811,7 +811,7 @@ def two_nation_tile(a_value=c.POLITICS_START, b_value=c.POLITICS_START):
 
 class CombatDamageTests(unittest.TestCase):
     def damage_dealt_by_a(self, a_value):
-        screen, prov = two_nation_tile(a_value=a_value)
+        screen, prov = two_country_tile(a_value=a_value)
         b_units = [u for u in prov["units"] if u["owner"] == "B"]
         combat_processor.process_combat(screen)
         return damage_taken(b_units)
@@ -832,7 +832,7 @@ class CombatDamageTests(unittest.TestCase):
 
     def test_it_applies_to_damage_dealt_while_defending_too(self):
         """A lane fight is simultaneous -- there is no attacker to single out."""
-        screen, prov = two_nation_tile(b_value=c.POLITICS_MAX)
+        screen, prov = two_country_tile(b_value=c.POLITICS_MAX)
         a_units = [u for u in prov["units"] if u["owner"] == "A"]
         combat_processor.process_combat(screen)
         # B fights on A's core, which is non-core territory for B.
@@ -848,9 +848,9 @@ class CombatDamageTests(unittest.TestCase):
         happened to read first would arm the other.
         """
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["C"])
-        screen.add_nation("B", at_war_with=["C"])
-        screen.add_nation("C", at_war_with=["A", "B"])
+        screen.add_country("A", at_war_with=["C"])
+        screen.add_country("B", at_war_with=["C"])
+        screen.add_country("C", at_war_with=["A", "B"])
         queries.set_country_faction(screen.world.nation_data, 'A', 'Fixture Coalition')
         queries.set_country_faction(screen.world.nation_data, 'B', 'Fixture Coalition')
         politics.set_axis_value(screen.world.nation_data, "A", politics.QUALITY, c.POLITICS_MAX)
@@ -883,8 +883,8 @@ class TerritoryDamageTests(unittest.TestCase):
     def observed_multiplier(self, tile_owner, cores, strategy=c.POLITICS_START, *, disable_cores=False):
         screen = StubBattleMap()
         screen.world.scenario_settings["disable_cores"] = disable_cores
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
         politics.set_axis_value(screen.world.nation_data, "A", politics.STRATEGY, strategy)
         a_unit, b_unit = unit("A"), unit("B")
         screen.add_province("p1", tile_owner, units=[a_unit, b_unit], cores=cores)
@@ -960,7 +960,7 @@ class DisplayedDamageTests(unittest.TestCase):
 
     The battle screen and the province sidebar both scale a unit's printed
     attack by how wounded it is. They have to scale it by the owner's politics
-    too, or an authoritarian nation's roster advertises a number the resolver
+    too, or an authoritarian country's roster advertises a number the resolver
     will not produce -- which is the same class of bug as the research screen
     quoting an unmodified pts/turn. One helper, read by both the screens and
     the resolver, is what keeps them from drifting.
@@ -995,7 +995,7 @@ class DisplayedDamageTests(unittest.TestCase):
     def test_the_printed_figure_matches_what_the_turn_deals(self):
         """The contract, end to end: one unit, one enemy, one exchange."""
         for value in (c.POLITICS_MIN, c.POLITICS_START, c.POLITICS_MAX):
-            screen, prov = two_nation_tile(a_value=value)
+            screen, prov = two_country_tile(a_value=value)
             attacker = next(u for u in prov["units"] if u["owner"] == "A")
             defenders = [u for u in prov["units"] if u["owner"] == "B"]
 
@@ -1010,8 +1010,8 @@ class DisplayedDamageTests(unittest.TestCase):
 class BombardmentDamageTests(unittest.TestCase):
     def bombardment_damage(self, a_value):
         screen = StubBattleMap()
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
         politics.set_axis_value(screen.world.nation_data, "A", politics.QUALITY, a_value)
 
         gun = unit("A", kind="Artillery")
@@ -1042,7 +1042,7 @@ class BombardmentDamageTests(unittest.TestCase):
 # ============================================================================ #
 
 class ResearchTests(unittest.TestCase):
-    """The resolver reads the multiplier off the nation whose queue it is on."""
+    """The resolver reads the multiplier off the country whose queue it is on."""
 
     def points_after_one_turn(self, political_value, economic_value=c.POLITICS_MAX):
         from map_logic.system32 import research_processor
@@ -1206,12 +1206,12 @@ class StubWorld:
         self.land_border_tiles = {}
         self.economies = {}
 
-    def power_ratio(self, nation, other):
-        return self._ratios.get((nation, other), (1.0, 1.0))
+    def power_ratio(self, country, other):
+        return self._ratios.get((country, other), (1.0, 1.0))
 
 
-def ai_world_with(*nations, **kwargs):
-    nation_data = {n: {"name": n, "at_war_with": []} for n in nations}
+def ai_world_with(*countries, **kwargs):
+    nation_data = {n: {"name": n, "at_war_with": []} for n in countries}
     return StubWorld(nation_data, **kwargs)
 
 
@@ -1225,9 +1225,9 @@ class AIPoliticsTests(unittest.TestCase):
         from map_logic.ai import ai_politics
         self.ai_politics = ai_politics
 
-    def land(self, world, cored, uncored, nation="A"):
-        world.provs_by_owner[nation] = ([{"owner": nation, "cores": [nation]} for _ in range(cored)]
-                                        + [{"owner": nation, "cores": []} for _ in range(uncored)])
+    def land(self, world, cored, uncored, country="A"):
+        world.provs_by_owner[country] = ([{"owner": country, "cores": [country]} for _ in range(cored)]
+                                         + [{"owner": country, "cores": []} for _ in range(uncored)])
 
     # --- Political and Economic follow how much land is cored --------------
 

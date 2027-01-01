@@ -234,7 +234,7 @@ class SupplySnapshot:
 
     def __init__(self, context, *, visible_to=None, visible_provinces=None, source=None):
         world = world_for(context)
-        self.nations = world.nation_data
+        self.countries = world.nation_data
         self.visible_to = visible_to
         self.visible_provinces = visible_provinces
         if source is None:
@@ -255,7 +255,7 @@ class SupplySnapshot:
                 for key, province in self.provinces.items()
             }
             self.occupied = tuple(key for key, province in self.provinces.items() if province.get("units"))
-            self.production = queries.ProvinceProduction(self.nations, context)
+            self.production = queries.ProvinceProduction(self.countries, context)
             self.income_conversions = {}
             self.access_grantors = defaultdict(set)
             self.land_access = {}
@@ -318,7 +318,7 @@ class SupplySnapshot:
                 if display_owner != visible_to and visible_to is not None:
                     if visible_provinces is not None and key not in visible_provinces:
                         continue
-                    if not queries.is_unit_visible_to(unit, visible_to, province, self.nations):
+                    if not queries.is_unit_visible_to(unit, visible_to, province, self.countries):
                         continue
                 occupants.add(owner)
                 self.visible_units.setdefault(key, []).append(unit)
@@ -329,7 +329,7 @@ class SupplySnapshot:
                 if visible_provinces is not None and display_owner != visible_to:
                     demand = queries.get_unit_upkeep(base_stats, unit=unit)
                 else:
-                    demand = existing.demand if existing else queries.get_live_unit_upkeep(unit, library, self.nations)
+                    demand = existing.demand if existing else queries.get_live_unit_upkeep(unit, library, self.countries)
                 self.land_units[owner][key].append(identity)
                 self.unit_data[identity] = SupplyUnit(unit, owner, display_owner, key, demand)
             if occupants:
@@ -363,7 +363,7 @@ class SupplySnapshot:
             unit_type = unit.get("type", "")
             stats = library.get(unit_type, {})
             base_stats = library.get(queries.get_base_unit_type(unit), stats)
-            draws_supply = not (owner not in self.nations or key in self.water or stats.get("air_role")
+            draws_supply = not (owner not in self.countries or key in self.water or stats.get("air_role")
                                 or base_stats.get("air_role") or base_stats.get("naval_unit") or unit.get("naval_unit")
                                 or unit_type.startswith("Convoy"))
             facts.append((unit, owner, display_owner, draws_supply, base_stats))
@@ -385,12 +385,12 @@ class SupplySnapshot:
     def _permitted_land_owners(self, country):
         if country not in self.land_access:
             if not self.access_grantors:
-                for owner, record in self.nations.items():
-                    for nation in record.get("military_access", ()) if isinstance(record, dict) else ():
-                        self.access_grantors[nation].add(owner)
+                for owner, record in self.countries.items():
+                    for grantee in record.get("military_access", ()) if isinstance(record, dict) else ():
+                        self.access_grantors[grantee].add(owner)
             with queries.diplomacy_snapshot(freeze_access=False):
-                owners = queries.passage_owners(country, self.nations, self.access_grantors)
-            self.land_access[country] = {owner for owner in owners.difference(c.OWNERLESS_OWNERS) if isinstance(self.nations.get(owner), dict)}
+                owners = queries.passage_owners(country, self.countries, self.access_grantors)
+            self.land_access[country] = {owner for owner in owners.difference(c.OWNERLESS_OWNERS) if isinstance(self.countries.get(owner), dict)}
         return self.land_access[country]
 
     def _traversable(self, country):
@@ -406,7 +406,7 @@ class SupplySnapshot:
             if key not in self.water:
                 owner = self.provinces[key]["owner"]
                 # The owner's side must still oppose every hostile blocker on land.
-                defenders = [member for member in occupants & queries.friendly_nations_view(owner, self.nations)
+                defenders = [member for member in occupants & queries.friendly_countries_view(owner, self.countries)
                              if key in self.land_units.get(member, {})]
                 if all(any(hostile in self._enemies(member) for member in defenders) for hostile in hostiles):
                     continue
@@ -426,14 +426,14 @@ class SupplySnapshot:
 
     def _enemies(self, country):
         if country not in self.country_enemies:
-            self.country_enemies[country] = set(queries.get_enemies(country, self.nations))
+            self.country_enemies[country] = set(queries.get_enemies(country, self.countries))
         return self.country_enemies[country]
 
     def _sharing_members(self, country):
         if not self.allies:
-            links = {member: set() for member in self.nations}
-            for recipient in self.nations:
-                friendly = queries.friendly_nations_view(recipient, self.nations) & self.nations.keys()
+            links = {member: set() for member in self.countries}
+            for recipient in self.countries:
+                friendly = queries.friendly_countries_view(recipient, self.countries) & self.countries.keys()
                 donors = {donor for donor in friendly - self._enemies(recipient) - {recipient}
                           if recipient not in self._enemies(donor)}
                 self.allies[recipient] = donors
@@ -777,7 +777,7 @@ class SupplySnapshot:
                     del locations[current.province]
                 data = replace(current, province=tile)
             else:
-                demand = queries.get_live_unit_upkeep(unit, library, self.nations)
+                demand = queries.get_live_unit_upkeep(unit, library, self.countries)
                 data = SupplyUnit(unit, country, unit["owner"], tile, demand)
             locations[tile] = [*locations[tile], identity]
             view.unit_data[identity] = data
@@ -819,7 +819,7 @@ class SupplySnapshot:
         if self.estimated_production is None:
             # Use visible province contents and public wars with default national multipliers.
             self.estimated_production = queries.ProvinceProduction(
-                {owner: {"at_war_with": queries.get_enemies(owner, self.nations)} for owner in self.nations}, self.production.context)
+                {owner: {"at_war_with": queries.get_enemies(owner, self.countries)} for owner in self.countries}, self.production.context)
         return self.estimated_production
 
     def neighboring_areas(self, network, tile):
@@ -1054,7 +1054,7 @@ class SupplySnapshot:
 
     def visible_supply_units(self, viewer, visible_provinces):
         return {identity: data.unit for identity, data in self.unit_data.items()
-                if is_unit_visible_on_map(data.unit, viewer, self.provinces[data.province], self.nations, visible_provinces)}
+                if is_unit_visible_on_map(data.unit, viewer, self.provinces[data.province], self.countries, visible_provinces)}
 
     def player_summary(self, player, visible_provinces, previous=None):
         """Share authoritative coverage for visible units, filling older owner-only projections."""

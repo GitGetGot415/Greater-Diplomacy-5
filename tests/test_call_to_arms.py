@@ -6,10 +6,10 @@ From the save "Hungary left and then asked to join in a faction war what":
              pending_diplomacy = {"German Reich": {"action": "CALL_TO_ARMS",
                                   "message": "The pact is being tested. Honour it."}}
 
-A nation in no faction, at war with nobody, calling the player to arms -- and
+A country in no faction, at war with nobody, calling the player to arms -- and
 that message is not even prose, it is the second PROACTIVE_CALL_TO_ARMS line off
 the fallback table. The branch that queues a model's chosen action checked
-faction membership for JOIN_WARS, war state for CEASEFIRE and existing
+faction membership for JOIN_WARS, war state for PEACE_TREATY and existing
 membership for JOIN_FACTION_REQ, and checked nothing whatsoever for
 CALL_TO_ARMS.
 
@@ -26,7 +26,7 @@ from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, treaty_
 from tests.stub_map_screen import MapDouble, StubMapScreen
 
 
-def nation(**over):
+def country(**over):
     base = {"at_war_with": [], "claims": [], "puppets": [],
             "master": "", "puppet_type": "", "faction": "", "is_faction_leader": False,
             "temp_modifiers": {}, "pending_diplomacy": {}, "inbox": [], "truces": {},
@@ -38,11 +38,11 @@ def nation(**over):
 class PledgeTests(unittest.TestCase):
     def setUp(self):
         self.nd = {
-            "Ally": nation(faction="Axis"),
-            "Caller": nation(faction="Axis"),
-            "Stranger": nation(),
-            "Master": nation(faction="Comintern", puppets=["Subject"]),
-            "Subject": nation(master="Master", puppet_type=c.PUPPET_TYPE_AUTONOMOUS),
+            "Ally": country(faction="Axis"),
+            "Caller": country(faction="Axis"),
+            "Stranger": country(),
+            "Master": country(faction="Comintern", puppets=["Subject"]),
+            "Subject": country(master="Master", puppet_type=c.PUPPET_TYPE_AUTONOMOUS),
         }
 
     def test_faction_mates_owe_each_other_help(self):
@@ -53,7 +53,7 @@ class PledgeTests(unittest.TestCase):
         self.assertFalse(war_calls.are_pledged("Stranger", "Caller", self.nd))
 
     def test_two_factionless_nations_are_not_pledged_by_sharing_nothing(self):
-        self.nd["Other"] = nation()
+        self.nd["Other"] = country()
         self.assertFalse(war_calls.are_pledged("Stranger", "Other", self.nd))
 
     def test_a_subject_and_its_master_are_pledged_without_a_faction(self):
@@ -67,13 +67,13 @@ class PledgeTests(unittest.TestCase):
 
 
 class DirectionTests(unittest.TestCase):
-    """Which of the mirrored pair the two nations' war lists actually support."""
+    """Which of the mirrored pair the two countries' war lists actually support."""
 
     def setUp(self):
         self.nd = {
-            "Caller": nation(faction="Axis"),
-            "Ally": nation(faction="Axis"),
-            "Enemy": nation(at_war_with=[]),
+            "Caller": country(faction="Axis"),
+            "Ally": country(faction="Axis"),
+            "Enemy": country(at_war_with=[]),
         }
 
     def at_war(self, who):
@@ -111,18 +111,18 @@ class DirectionTests(unittest.TestCase):
         self.assertIsNone(war_calls.intended_action("Caller", "Ally", self.nd))
 
     def test_a_puppet_cannot_decide_to_join_its_overlords_war(self):
-        nd = {"Master": nation(at_war_with=["Enemy"], puppets=["Subject"]),
-              "Subject": nation(master="Master", puppet_type=c.PUPPET_TYPE_AUTONOMOUS),
-              "Enemy": nation(at_war_with=["Master"])}
+        nd = {"Master": country(at_war_with=["Enemy"], puppets=["Subject"]),
+              "Subject": country(master="Master", puppet_type=c.PUPPET_TYPE_AUTONOMOUS),
+              "Enemy": country(at_war_with=["Master"])}
         self.assertEqual(war_calls.unshared_wars("Master", "Subject", nd), ["Enemy"])
         self.assertIsNone(war_calls.intended_action("Subject", "Master", nd))
 
 
 class HonestyTests(unittest.TestCase):
     def setUp(self):
-        self.nd = {"Caller": nation(faction="Axis", at_war_with=["Enemy"]),
-                   "Ally": nation(faction="Axis"),
-                   "Enemy": nation(at_war_with=["Caller"])}
+        self.nd = {"Caller": country(faction="Axis", at_war_with=["Enemy"]),
+                   "Ally": country(faction="Axis"),
+                   "Enemy": country(at_war_with=["Caller"])}
 
     def test_the_supported_message_is_honest(self):
         self.assertTrue(war_calls.is_honest("CALL_TO_ARMS", "Caller", "Ally", self.nd))
@@ -157,8 +157,8 @@ class BackstopTests(unittest.TestCase):
     def hungary(self):
         """The save's own line-up: Hungary in no faction and fighting nobody,
         the German Reich fighting the United Kingdom."""
-        return {"Hungary": nation(), "German Reich": nation(at_war_with=["UK"]),
-                "UK": nation(at_war_with=["German Reich"])}
+        return {"Hungary": country(), "German Reich": country(at_war_with=["UK"]),
+                "UK": country(at_war_with=["German Reich"])}
 
     def test_answering_a_call_with_no_war_behind_it_is_blocked(self):
         nd = self.hungary()
@@ -175,18 +175,18 @@ class BackstopTests(unittest.TestCase):
         self.assertEqual(nd["UK"]["at_war_with"], ["German Reich"])
 
     def test_a_real_call_between_faction_mates_still_goes_through(self):
-        nd = {"Caller": nation(faction="Axis", at_war_with=["Enemy"]),
-              "Ally": nation(faction="Axis"),
-              "Enemy": nation(at_war_with=["Caller"])}
+        nd = {"Caller": country(faction="Axis", at_war_with=["Enemy"]),
+              "Ally": country(faction="Axis"),
+              "Enemy": country(at_war_with=["Caller"])}
         outcome = treaty_effects.apply_treaty_effect(
             self.host(nd), "CALL_TO_ARMS", "Caller", "Ally")
         self.assertFalse(outcome.blocked)
         self.assertIn("Enemy", nd["Ally"]["at_war_with"])
 
     def test_a_real_offer_to_join_still_goes_through(self):
-        nd = {"Ally": nation(faction="Axis"),
-              "Fighter": nation(faction="Axis", at_war_with=["Enemy"]),
-              "Enemy": nation(at_war_with=["Fighter"])}
+        nd = {"Ally": country(faction="Axis"),
+              "Fighter": country(faction="Axis", at_war_with=["Enemy"]),
+              "Enemy": country(at_war_with=["Fighter"])}
         outcome = treaty_effects.apply_treaty_effect(
             self.host(nd), "JOIN_WARS", "Ally", "Fighter")
         self.assertFalse(outcome.blocked)

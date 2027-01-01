@@ -30,7 +30,7 @@ class TurnLoopTests(unittest.TestCase):
         cls.map = Map(load_path=app_harness.SCENARIO_PATH, is_scenario=True, num_players=1)
         cls.map.session.selection_mode = False
         cls.map.session.force_skip_llm = True
-        country = sorted(queries.get_living_nations(cls.map.world.map_data))[0]
+        country = sorted(queries.get_living_countries(cls.map.world.map_data))[0]
         cls.map.session.player_country = country
         cls.map.session.active_players = [country]
         cls.map.selected_province = next(province for province in cls.map.world.map_data.values()
@@ -55,7 +55,7 @@ class TurnLoopTests(unittest.TestCase):
             "units": sum(len(p.get("units", [])) for p in game_map.world.map_data.values()),
             "queued": sum(len(p.get("unit_queue", [])) + len(p.get("building_queue", []))
                           for p in game_map.world.map_data.values()),
-            "living": set(queries.get_living_nations(game_map.world.map_data)),
+            "living": set(queries.get_living_countries(game_map.world.map_data)),
         }
 
     @staticmethod
@@ -130,7 +130,7 @@ class TurnLoopTests(unittest.TestCase):
         for name, data in self.map.world.nation_data.items():
             if not isinstance(data, dict) or name == "GLOBAL_EVENTS":
                 continue
-            with self.subTest(nation=name):
+            with self.subTest(country=name):
                 self.assertIsInstance(data.get("at_war_with", []), list)
                 self.assertIsInstance(data.get("puppets", []), list)
 
@@ -138,10 +138,10 @@ class TurnLoopTests(unittest.TestCase):
         """Every deduction path is meant to be guarded by an affordability
         check or clamped at zero."""
         from data import queries
-        for name in queries.get_living_nations(self.map.world.map_data):
+        for name in queries.get_living_countries(self.map.world.map_data):
             data = self.map.world.nation_data.get(name, {})
             for resource in ("materials", "manpower", "fuel"):
-                with self.subTest(nation=name, resource=resource):
+                with self.subTest(country=name, resource=resource):
                     self.assertGreaterEqual(data.get(resource, 0), 0)
 
     def test_the_map_still_draws(self):

@@ -89,7 +89,6 @@ class ContentBrowserScreen(ScrollPanes, RefreshingMenuListScreen, FolderListStat
         self.preview_cache = {}
         self.sort_index = 0
         self.directory_error = ""
-        self.detail_note = ""
         self.empty_message = "No items available."
         self._search_was_active = False
         self._was_refreshing = False
@@ -127,9 +126,9 @@ class ContentBrowserScreen(ScrollPanes, RefreshingMenuListScreen, FolderListStat
         self.cancel_active_drags()
         super().set_sub_state(state)
 
-    def build_browser(self, directory, empty_message, note=""):
+    def build_browser(self, directory, empty_message):
         """Build controls from cached entries. Scrolling does not read files."""
-        self.empty_message, self.detail_note = empty_message, note
+        self.empty_message = empty_message
         if self.browser_directory != directory:
             self.browser_directory = directory
             self.entries, self.directory_error = self.read_directory(directory)
@@ -288,8 +287,6 @@ class ContentBrowserScreen(ScrollPanes, RefreshingMenuListScreen, FolderListStat
             texts = self.detail_texts(entry, summary)
             if self.selection_error:
                 texts = [self.selection_error, "", *texts]
-            if self.detail_note:
-                texts.extend(("", self.detail_note))
         return texts
 
     def _prepare_details(self):

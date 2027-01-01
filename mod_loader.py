@@ -1391,19 +1391,15 @@ async def restore_mods_dir_from_indexeddb():
     asyncio.run(_bootstrap()) is actually driving -- see main.py's
     _bootstrap()/_import_project_modules(), which call this before
     install() and before any other project module import. Calling this via
-    a second, separate asyncio.run() (as an earlier version of this function
-    did) does NOT work: pygbag's own aio.run() (see
+    a second, separate asyncio.run() does NOT work: pygbag's own aio.run() (see
     pygbag/support/cross/aio/__init__.py's run()) already calls itself once
-    internally before main.py ever starts executing, so every call after
-    that first one just logs "aio.run called twice" and returns immediately
-    without pumping anything -- the given coroutine gets queued onto pygbag's
-    requestAnimationFrame-driven task loop and only actually runs frames
-    later, long after whatever synchronous code called asyncio.run() has
-    already moved on. Confirmed by reading that file directly, and by the
-    browser console: the [gd5 mods] logs below printed in the wrong order
-    around install()'s own logging when this was called that way. A bare
-    `await` from within a coroutine that loop is already stepping (i.e.
-    _bootstrap()) doesn't have this problem.
+    internally before main.py ever starts executing, so every call after that
+    first one just logs "aio.run called twice" and returns immediately without
+    pumping anything -- the given coroutine gets queued onto pygbag's
+    requestAnimationFrame-driven task loop and only actually runs frames later,
+    long after whatever synchronous code called asyncio.run() has already moved
+    on. A bare `await` from within a coroutine that loop is already stepping
+    (i.e. _bootstrap()) doesn't have this problem.
 
     pygbag 0.9.3's WASM build only links MEMFS in (see the matching comment
     in data/platform.py), so the virtual filesystem starts completely empty

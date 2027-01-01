@@ -255,7 +255,7 @@ def landmass_blobs(map_screen, grouping_key_func):
             continue
 
         group_val = grouping_key_func(prov)
-        if not group_val or group_val in c.UNPLAYABLE_NATIONS:
+        if not group_val or group_val in c.UNPLAYABLE_COUNTRIES:
             continue
 
         # If we haven't checked this province yet, it's a new landmass

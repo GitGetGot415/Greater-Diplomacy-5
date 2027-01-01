@@ -15,12 +15,7 @@ from tests.stub_map_screen import state_owner
 from data.session_state import LOCAL_PLAY, MAP_EDITOR
 
 
-class MapMenuControlTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class MapMenuControlTests(app_harness.MapTestCase):
     def visible_controls(self, is_editor, selected=False):
         """Use the shared control rules without checking screen coordinates."""
         game = self.map
@@ -67,7 +62,7 @@ class MapMenuControlTests(unittest.TestCase):
         only place it needs to be reachable from. That is true of *making* a
         claim and false of reading the map: who is building a case against whom
         is information about the whole world, and the war screen only ever shows
-        one nation's worth of it. Both ways in exist now.
+        one country's worth of it. Both ways in exist now.
         """
         elements = self.visible_controls(is_editor=False)
         self.assertIn(self.map.btn_gp_claims, elements,
@@ -322,11 +317,10 @@ class MapMenuControlTests(unittest.TestCase):
             game.btn_setup_focus_trees.callback()
             self.assertEqual(map_buttons.focus_trees.enabled(game.world), not before_trees)
 
-            before_events = queries.get_scenario_flag(
-                "use_scripted_events", False, game.world.scenario_settings)
+            before_events = queries.get_scenario_flag("use_scripted_events", game.world.scenario_settings)
             game.btn_setup_scripted_events.callback()
             self.assertEqual(
-                queries.get_scenario_flag("use_scripted_events", False, game.world.scenario_settings),
+                queries.get_scenario_flag("use_scripted_events", game.world.scenario_settings),
                 not before_events)
             save_settings.assert_not_called()
 

@@ -15,7 +15,7 @@ from data import constants as c, queries
 from data.queries import movement, relations
 from map_logic import politics
 from map_logic.ai import ai_movement, ai_movement_paths, ai_retreat, ai_tech_eval, ai_unit_eval
-from map_logic.diplomacy import diplomacy_messages as messages, faction_records, order_clashes, treaty_effects
+from map_logic.diplomacy import deal, diplomacy_messages as messages, faction_records, order_clashes, treaty_effects
 from ui.information import ui_info_popup
 from ui.rendering import refresh_map
 from screens.game import map_input
@@ -63,8 +63,8 @@ class SparseDiplomacyTests(unittest.TestCase):
         data = game.world.nation_data
         for target in ("B", "C"):
             game.set_war("A", target)
-            messages.set_pending(data, "A", target, "CEASEFIRE")
-            messages.set_pending(data, target, "A", "CEASEFIRE")
+            messages.set_pending(data, "A", target, "PEACE_TREATY")
+            messages.set_pending(data, target, "A", "PEACE_TREATY")
 
         apply_effect = treaty_effects.apply_treaty_effect
 
@@ -75,9 +75,23 @@ class SparseDiplomacyTests(unittest.TestCase):
 
         with mock.patch.object(treaty_effects, "apply_treaty_effect", side_effect=settle) as effect:
             order_clashes.resolve_simultaneous_clashes(game)
-        effect.assert_called_once_with(game, "CEASEFIRE", "A", "B")
+        effect.assert_called_once_with(game, "PEACE_TREATY", "A", "B")
         self.assertFalse(queries.are_at_war("A", "B", data))
         self.assertTrue(queries.are_at_war("A", "C", data))
+
+
+class CrossedPeaceOfferTests(unittest.TestCase):
+    def test_only_two_white_peaces_settle_when_they_cross(self):
+        for demand in (False, True):
+            with self.subTest(demand=demand):
+                game = StubMapScreen(["A", "B"])
+                data = game.world.nation_data
+                game.set_war("A", "B")
+                clauses = [deal.tiles_clause("B", "A", [1])] if demand else [deal.white_peace()]
+                messages.set_pending(data, "A", "B", "PEACE_TREATY", parameters=deal.new(deal.KIND_PEACE, ["A"], ["B"], clauses))
+                messages.set_pending(data, "B", "A", "PEACE_TREATY")
+                order_clashes.resolve_simultaneous_clashes(game)
+                self.assertEqual(queries.are_at_war("A", "B", data), demand)
 
 
 class PathSearchCacheTests(unittest.TestCase):
@@ -221,7 +235,7 @@ class AttackPreviewCacheTests(unittest.TestCase):
     def test_shared_verdicts_match_a_full_forecast_of_each_attacker(self):
         rng = random.Random(5)
         target = self.screen.world.map_data["near"]
-        nations = self.screen.world.nation_data
+        countries = self.screen.world.nation_data
         verdicts = set()
         for _ in range(20):
             target["units"] = [dict(self.fixture.defender(attack=rng.randrange(1, 200), health=100), health=rng.randrange(1, 100))
@@ -230,8 +244,8 @@ class AttackPreviewCacheTests(unittest.TestCase):
             for _ in range(10):
                 unit = dict(self.fixture.attacker(attack=rng.randrange(1, 200), health=1000), health=rng.randrange(1, 1000),
                             defense=rng.randrange(60), combat_stance=rng.choice((None, "RESERVE")))
-                battle = combat_rules.build_battle([target["units"], [unit]], nations, terrain=target.get("terrain"), tiles=(target, target))
-                dies = combat_rules.projected_incoming_damage(battle, nations)[id(unit)] >= unit["health"]
+                battle = combat_rules.build_battle([target["units"], [unit]], countries, terrain=target.get("terrain"), tiles=(target, target))
+                dies = combat_rules.projected_incoming_damage(battle, countries)[id(unit)] >= unit["health"]
                 self.assertEqual(self.check(unit, cache), dies)
                 verdicts.add(dies)
         self.assertEqual(verdicts, {True, False})
@@ -356,7 +370,7 @@ class MapSurfaceCacheTests(unittest.TestCase):
         self.addCleanup(gaps.stop)
         self.screen = map_double(
             id_map=pygame.Surface((12, 6)), map_mode="POLITICAL", player_country="A",
-            nation_colors={"A": (200, 30, 20), "B": (30, 200, 20)},
+            country_colors={"A": (200, 30, 20), "B": (30, 200, 20)},
             nation_data={"A": {}, "B": {}}, selection_mode=False,
             viewing_ai_moves=False, active_players=["A"], scenario_settings={},
         )
@@ -394,7 +408,7 @@ class MapSurfaceCacheTests(unittest.TestCase):
         self.refresh(refresh_map.refresh_political_map)
         province = self.screen.world.id_to_province[1]
         for mutate in (lambda: province.update(owner="B"),
-                       lambda: self.screen.nation_colors.update(B=(10, 20, 200)),
+                       lambda: self.screen.country_colors.update(B=(10, 20, 200)),
                        lambda: province.update(terrain=next(iter(refresh_map.VISUAL_WATER_MAPPING))),
                        lambda: setattr(self.screen, "id_map", self.screen.id_map.copy())):
             previous = self.screen.political_map
@@ -436,8 +450,8 @@ class MapSurfaceCacheTests(unittest.TestCase):
     def test_relations_recompute_for_new_perspective_and_changed_scores(self):
         score = {"value": -100}
 
-        def scores(viewpoint, nations, *_args):
-            return {nation: score["value"] for nation in nations}
+        def scores(viewpoint, countries, *_args):
+            return {country: score["value"] for country in countries}
 
         with mock.patch.object(queries, "get_relation_scores_from", side_effect=scores):
             self.refresh(refresh_map.refresh_relations_map)
@@ -468,8 +482,8 @@ class MapSurfaceCacheTests(unittest.TestCase):
                 with self.subTest(viewpoint=viewpoint, with_claims=bool(id_to_province)):
                     self.assertEqual(
                         queries.get_relation_scores_from(viewpoint, list(data), data, id_to_province),
-                        {nation: queries.get_relation_score(viewpoint, nation, data, id_to_province)
-                         for nation in data})
+                        {country: queries.get_relation_score(viewpoint, country, data, id_to_province)
+                         for country in data})
 
     def test_relations_map_and_opinion_breakdown_follow_compass_drift(self):
         self.screen.map_mode = "RELATIONS"
@@ -879,7 +893,7 @@ class MapLayerShadingTests(unittest.TestCase):
         self.screen = map_double(
             id_map=pygame.Surface((self.CELL * self.COLUMNS, self.CELL * self.ROWS)),
             map_mode="POLITICAL", player_country="A",
-            nation_colors={"A": (200, 30, 20), "B": (30, 200, 20), "C": (20, 30, 200), "D": (250, 250, 0)},
+            country_colors={"A": (200, 30, 20), "B": (30, 200, 20), "C": (20, 30, 200), "D": (250, 250, 0)},
             nation_data={name: {} for name in self.owners},
         )
         self.screen.world.map_data = {}
@@ -910,11 +924,11 @@ class MapLayerShadingTests(unittest.TestCase):
                 owner, color = "Ocean", c.COLOR_CHROMA_PINK
             else:
                 owner = data["owner"]
-                color = self.screen.nation_colors.get(owner, refresh_map.UNOWNED_COLOR)
+                color = self.screen.country_colors.get(owner, refresh_map.UNOWNED_COLOR)
             pixels = np.all(id_3d == key, axis=2)
             owner_2d[pixels] = owner_ids.setdefault(owner, len(owner_ids) + 1)
             color_3d[pixels] = color
-        water = [owner_ids.get(name, -1) for name in ("Ocean", "Lakes", "Unclaimed")]
+        water = [owner_ids.get(name, -1) for name in c.OWNERLESS_OWNERS]
         level = _rolled_shading_levels(owner_2d, water)
         return refresh_map._SHADE_LUT[level[:, :, None], color_3d]
 

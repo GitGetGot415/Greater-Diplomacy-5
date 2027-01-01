@@ -2,7 +2,7 @@
 
 Two states nothing checked. A subject could join a faction on its own authority
 -- saves/Madagascar but not France has French Madagascar in the Axis while Vichy
-France, its master, is in nothing -- and a nation that lost its last province
+France, its master, is in nothing -- and a country that lost its last province
 stayed on its faction's roster, because the cleanup that removed one only ever
 ran for a puppet the player had created. saves/Tannu Tuva Gone but not forgotten
 carries three such ghosts, of which only Tannu Tuva is a puppet at all.
@@ -28,7 +28,7 @@ from tests.stub_map_screen import MapDouble, StubMapScreen, fill_state_defaults
 from data.session_state import LOCAL_PLAY, MAP_EDITOR
 
 
-def nation(**over):
+def country(**over):
     base = {"at_war_with": [], "claims": [], "puppets": [],
             "master": "", "puppet_type": "", "faction": "", "is_faction_leader": False,
             "temp_modifiers": {}, "pending_diplomacy": {}, "inbox": [], "relations": {},
@@ -64,10 +64,10 @@ def province(pid, owner, cores=None):
 class CanChooseOwnFactionTests(unittest.TestCase):
 
     def setUp(self):
-        self.nation_data = {"Free": nation(),
-                            "Subject": nation(master="Overlord",
-                                              puppet_type=c.PUPPET_TYPE_AUTONOMOUS),
-                            "Overlord": nation(puppets=["Subject"])}
+        self.nation_data = {"Free": country(),
+                            "Subject": country(master="Overlord",
+                                               puppet_type=c.PUPPET_TYPE_AUTONOMOUS),
+                            "Overlord": country(puppets=["Subject"])}
 
     def test_an_independent_nation_chooses_for_itself(self):
         self.assertTrue(queries.can_choose_own_faction("Free", self.nation_data))
@@ -91,10 +91,10 @@ class EngineBackstopTests(unittest.TestCase):
 
     def setUp(self):
         self.nation_data = {
-            "Leader": nation(faction="Pact", is_faction_leader=True),
-            "Free": nation(),
-            "Subject": nation(master="Overlord"),
-            "Overlord": nation(puppets=["Subject"]),
+            "Leader": country(faction="Pact", is_faction_leader=True),
+            "Free": country(),
+            "Subject": country(master="Overlord"),
+            "Overlord": country(puppets=["Subject"]),
         }
         self.map_data = {"1": province(1, "Free")}
         self.host = Screen(self.nation_data, self.map_data)
@@ -155,12 +155,12 @@ class RetireLandlessTests(unittest.TestCase):
 
     def build(self, **over):
         self.nation_data = {
-            "Empire": nation(faction="Pact", is_faction_leader=True,
-                             at_war_with=["Doomed"], puppets=["Doomed"]),
-            "Bystander": nation(faction="Pact", at_war_with=["Doomed"],
-                                pending_diplomacy={"Doomed": {"action": "TRADE"}}),
-            "Doomed": nation(faction="Pact", master="Empire",
-                             at_war_with=["Empire", "Bystander"], **over),
+            "Empire": country(faction="Pact", is_faction_leader=True,
+                              at_war_with=["Doomed"], puppets=["Doomed"]),
+            "Bystander": country(faction="Pact", at_war_with=["Doomed"],
+                                 pending_diplomacy={"Doomed": {"action": "TRADE"}}),
+            "Doomed": country(faction="Pact", master="Empire",
+                              at_war_with=["Empire", "Bystander"], **over),
         }
         self.map_data = {"1": province(1, "Empire", cores=["Empire", "Doomed"]),
                          "2": province(2, "Empire", cores=["Doomed"])}
@@ -189,44 +189,44 @@ class RetireLandlessTests(unittest.TestCase):
 
     def test_a_landless_faction_member_becomes_a_government_in_exile(self):
         screen = self.build()
-        own.retire_landless_nation(screen, "Doomed")
+        own.retire_landless_country(screen, "Doomed")
         self.assertIn("Doomed", queries.get_faction_members("Pact", self.nation_data))
         self.assertTrue(queries.is_government_in_exile(
             "Doomed", self.map_data, self.nation_data))
 
     def test_passage_ends_when_a_faction_exile_is_retired(self):
         nation_data = {
-            "Defender": nation(faction="Pact", is_faction_leader=True,
-                               military_access=["Neutral"], military_access_reasons={"Neutral": "war"}),
-            "Ally": nation(faction="Pact"),
-            "Neutral": nation(military_access=["Defender", "Taker"], military_access_reasons={"Defender": "war"}),
-            "Taker": nation(),
+            "Defender": country(faction="Pact", is_faction_leader=True,
+                                military_access=["Neutral"], military_access_reasons={"Neutral": "war"}),
+            "Ally": country(faction="Pact"),
+            "Neutral": country(military_access=["Defender", "Taker"], military_access_reasons={"Defender": "war"}),
+            "Taker": country(),
         }
         map_data = {"1": province(1, "Defender"), "2": province(2, "Ally"),
                     "3": province(3, "Neutral")}
         screen = Screen(nation_data, map_data)
-        nations = screen.world.nation_data
+        countries = screen.world.nation_data
 
         own.conquer_province(screen, map_data["1"], "Taker")
-        self.assertTrue(queries.has_military_access("Defender", "Neutral", nations))
-        self.assertTrue(queries.has_military_access("Neutral", "Defender", nations))
+        self.assertTrue(queries.has_military_access("Defender", "Neutral", countries))
+        self.assertTrue(queries.has_military_access("Neutral", "Defender", countries))
 
         own.conquer_province(screen, map_data["2"], "Taker")
-        self.assertEqual(queries.get_military_access_granted_by("Defender", nations), [])
-        self.assertEqual(queries.get_military_access_granted_to("Defender", nations), [])
-        self.assertNotIn("Neutral", nations["Defender"].get("military_access_reasons", {}))
-        self.assertNotIn("Defender", nations["Neutral"].get("military_access_reasons", {}))
-        self.assertTrue(queries.has_military_access("Taker", "Neutral", nations))
+        self.assertEqual(queries.get_military_access_granted_by("Defender", countries), [])
+        self.assertEqual(queries.get_military_access_granted_to("Defender", countries), [])
+        self.assertNotIn("Neutral", countries["Defender"].get("military_access_reasons", {}))
+        self.assertNotIn("Defender", countries["Neutral"].get("military_access_reasons", {}))
+        self.assertTrue(queries.has_military_access("Taker", "Neutral", countries))
 
     def test_its_wars_remain_the_factions_problem(self):
         screen = self.build()
-        own.retire_landless_nation(screen, "Doomed")
+        own.retire_landless_country(screen, "Doomed")
         self.assertEqual(self.nation_data["Empire"]["at_war_with"], ["Doomed"])
         self.assertEqual(self.nation_data["Bystander"]["at_war_with"], ["Doomed"])
 
     def test_pending_offers_to_an_exile_are_preserved(self):
         screen = self.build()
-        own.retire_landless_nation(screen, "Doomed")
+        own.retire_landless_country(screen, "Doomed")
         self.assertIn("Doomed", self.nation_data["Bystander"]["pending_diplomacy"])
 
     def test_its_own_proposals_survive_with_the_government(self):
@@ -234,26 +234,26 @@ class RetireLandlessTests(unittest.TestCase):
         self.nation_data["Doomed"]["pending_diplomacy"] = {
             "Bystander": {"action": "CREATE_FACTION", "turns": 1}}
         self.nation_data["Doomed"]["diplo_responses"] = {"Empire": {"verdict": "ACCEPT"}}
-        own.retire_landless_nation(screen, "Doomed")
+        own.retire_landless_country(screen, "Doomed")
         self.assertIn("Bystander", self.nation_data["Doomed"]["pending_diplomacy"])
         self.assertIn("Empire", self.nation_data["Doomed"]["diplo_responses"])
 
     def test_the_master_keeps_listing_an_exiled_puppet(self):
         screen = self.build()
-        own.retire_landless_nation(screen, "Doomed")
+        own.retire_landless_country(screen, "Doomed")
         self.assertEqual(self.nation_data["Empire"]["puppets"], ["Doomed"])
 
     def test_an_exiled_governments_units_are_not_deleted(self):
         screen = self.build()
         army = {"owner": "Doomed", "type": "Infantry"}
         self.map_data["1"]["units"].append(army)
-        own.retire_landless_nation(screen, "Doomed")
-        movement_processor.process_dead_nations(screen)
+        own.retire_landless_country(screen, "Doomed")
+        movement_processor.process_dead_countries(screen)
         self.assertEqual(self.map_data["1"]["units"], [army])
 
     def test_restored_territory_ends_exile_without_a_saved_flag(self):
         screen = self.build()
-        own.retire_landless_nation(screen, "Doomed")
+        own.retire_landless_country(screen, "Doomed")
         own.conquer_province(screen, self.map_data["1"], "Doomed")
         self.assertFalse(queries.is_government_in_exile(
             "Doomed", self.map_data, self.nation_data))
@@ -261,7 +261,7 @@ class RetireLandlessTests(unittest.TestCase):
     def test_a_faction_member_restores_an_exiles_prewar_territory(self):
         screen = self.build()
         faction_records.set_pre_war_map(self.nation_data, "Pact", {"1": "Doomed"})
-        own.retire_landless_nation(screen, "Doomed")
+        own.retire_landless_country(screen, "Doomed")
         self.assertEqual(queries.get_faction_core_transfer_target(
             "Empire", self.map_data["1"], self.nation_data), "Doomed")
 
@@ -269,7 +269,7 @@ class RetireLandlessTests(unittest.TestCase):
         """The requested rule: annexing an integrated puppet that existed at the
         start of the game leaves its cores on the map."""
         screen = self.build(puppet_type=c.PUPPET_TYPE_INTEGRATED)
-        own.retire_landless_nation(screen, "Doomed")
+        own.retire_landless_country(screen, "Doomed")
         self.assertIn("Doomed", self.map_data["1"]["cores"])
         self.assertIn("Doomed", self.map_data["2"]["cores"])
         self.assertIn("Doomed", self.nation_data, "it is retired, not erased")
@@ -277,25 +277,25 @@ class RetireLandlessTests(unittest.TestCase):
     def test_a_faction_backed_created_puppet_remains_in_exile(self):
         screen = self.build(puppet_type=c.PUPPET_TYPE_INTEGRATED,
                             is_created_integrated_puppet=True)
-        own.retire_landless_nation(screen, "Doomed")
+        own.retire_landless_country(screen, "Doomed")
         self.assertIn("Doomed", self.map_data["1"]["cores"])
         self.assertIn("Doomed", self.map_data["2"]["cores"])
         self.assertIn("Doomed", self.nation_data)
 
     def test_a_faction_backed_rebellion_remains_in_exile(self):
         screen = self.build(is_rebellion=True)
-        own.retire_landless_nation(screen, "Doomed")
+        own.retire_landless_country(screen, "Doomed")
         self.assertIn("Doomed", self.nation_data)
 
     def test_a_rebellion_that_settled_by_treaty_is_not(self):
         """No war still running means it ended at a table, not on a field."""
         screen = self.build(is_rebellion=True)
         self.nation_data["Doomed"]["at_war_with"] = []
-        own.retire_landless_nation(screen, "Doomed")
+        own.retire_landless_country(screen, "Doomed")
         self.assertIn("Doomed", self.nation_data)
 
     def test_a_nation_that_still_holds_land_is_untouched_by_a_conquest(self):
-        nation_data = {"Victim": nation(faction="Pact"), "Taker": nation()}
+        nation_data = {"Victim": country(faction="Pact"), "Taker": country()}
         map_data = {"1": province(1, "Victim"), "2": province(2, "Victim")}
         screen = Screen(nation_data, map_data)
         own.conquer_province(screen, map_data["1"], "Taker")
@@ -303,10 +303,10 @@ class RetireLandlessTests(unittest.TestCase):
 
     def test_a_faction_with_no_territorial_members_is_disbanded(self):
         nation_data = {
-            "Victim": nation(faction="Pact", is_faction_leader=True,
-                              at_war_with=["Taker"]),
-            "Already Exiled": nation(faction="Pact", at_war_with=["Taker"]),
-            "Taker": nation(at_war_with=["Victim", "Already Exiled"]),
+            "Victim": country(faction="Pact", is_faction_leader=True,
+                               at_war_with=["Taker"]),
+            "Already Exiled": country(faction="Pact", at_war_with=["Taker"]),
+            "Taker": country(at_war_with=["Victim", "Already Exiled"]),
             "FACTION_WAR_MAPS": {"Pact": {"1": "Victim"}},
         }
         map_data = {"1": province(1, "Victim")}
@@ -320,12 +320,12 @@ class RetireLandlessTests(unittest.TestCase):
         self.assertEqual(queries.get_country_faction('Already Exiled', nation_data), "")
         self.assertIsNone(faction_records.pre_war_map(nation_data, "Pact"))
         self.assertEqual(nation_data["Taker"]["at_war_with"], [])
-        self.assertNotIn("Victim", queries.get_politically_active_nations(
+        self.assertNotIn("Victim", queries.get_politically_active_countries(
             map_data, nation_data))
-        self.assertNotIn("Already Exiled", queries.get_politically_active_nations(
+        self.assertNotIn("Already Exiled", queries.get_politically_active_countries(
             map_data, nation_data))
 
-        movement_processor.process_dead_nations(screen)
+        movement_processor.process_dead_countries(screen)
         self.assertEqual(map_data["1"]["units"], [])
 
     def test_the_editor_does_not_dissolve_a_nation_you_are_repainting(self):
@@ -333,7 +333,7 @@ class RetireLandlessTests(unittest.TestCase):
         scenario's treaties for it would be destructive, not tidy."""
         screen = self.build()
         screen.session.mode = MAP_EDITOR
-        own.retire_landless_nation(screen, "Doomed")
+        own.retire_landless_country(screen, "Doomed")
         self.assertEqual(queries.get_country_faction('Doomed', self.nation_data), "Pact")
         self.assertEqual(self.nation_data["Empire"]["at_war_with"], ["Doomed"])
 
@@ -341,7 +341,7 @@ class RetireLandlessTests(unittest.TestCase):
         """That half always ran there and is how re-annexation cleans up."""
         screen = self.build(is_created_integrated_puppet=True)
         screen.session.mode = MAP_EDITOR
-        own.retire_landless_nation(screen, "Doomed")
+        own.retire_landless_country(screen, "Doomed")
         self.assertNotIn("Doomed", self.nation_data)
 
 
@@ -351,11 +351,11 @@ class AnnexedPuppetTests(unittest.TestCase):
     def build(self, *, puppet_owns_land=True, **over):
         owner = "Subject" if puppet_owns_land else "Enemy"
         nation_data = {
-            "Master": nation(faction="Pact", is_faction_leader=True, puppets=["Subject"], at_war_with=["Enemy"]),
-            "Ally": nation(faction="Pact", at_war_with=["Enemy"]),
-            "Subject": nation(faction="Pact", master="Master", puppet_type=c.PUPPET_TYPE_INTEGRATED,
-                              at_war_with=["Enemy"], spawned_territories=[2, 3], **over),
-            "Enemy": nation(at_war_with=["Master", "Ally", "Subject"]),
+            "Master": country(faction="Pact", is_faction_leader=True, puppets=["Subject"], at_war_with=["Enemy"]),
+            "Ally": country(faction="Pact", at_war_with=["Enemy"]),
+            "Subject": country(faction="Pact", master="Master", puppet_type=c.PUPPET_TYPE_INTEGRATED,
+                               at_war_with=["Enemy"], spawned_territories=[2, 3], **over),
+            "Enemy": country(at_war_with=["Master", "Ally", "Subject"]),
         }
         self.map_data = {"1": province(1, "Master"),
                          "2": province(2, owner, cores=["Subject"]),
@@ -368,7 +368,7 @@ class AnnexedPuppetTests(unittest.TestCase):
         puppet_actions.finalize_annexation(self.map_data, self.nation_data, "Master", "Subject", self.screen)
 
     def release(self):
-        puppet_actions.finalize_release(self.map_data, self.nation_data, "Master", "Subject", self.screen)
+        puppet_actions.finalize_release(self.map_data, self.nation_data, "Master", "Subject")
 
     def assert_faction_forgot_the_subject(self):
         self.assertEqual(set(queries.get_faction_members("Pact", self.nation_data)), {"Master", "Ally"})
@@ -422,17 +422,17 @@ class ReleasedPuppetTests(unittest.TestCase):
     """A released puppet is an ordinary country from then on."""
 
     def test_releasing_forgets_that_it_was_ever_created(self):
-        nation_data = {"Master": nation(puppets=["Made"]),
-                       "Made": nation(master="Master", puppet_type=c.PUPPET_TYPE_INTEGRATED,
-                                      is_created_integrated_puppet=True)}
+        nation_data = {"Master": country(puppets=["Made"]),
+                       "Made": country(master="Master", puppet_type=c.PUPPET_TYPE_INTEGRATED,
+                                       is_created_integrated_puppet=True)}
         puppet_actions.break_puppet_link(nation_data, "Master", "Made")
         self.assertNotIn("is_created_integrated_puppet", nation_data["Made"])
         self.assertEqual(nation_data["Made"]["master"], "")
 
     def test_and_so_keeps_its_cores_if_conquered_later(self):
-        nation_data = {"Master": nation(puppets=["Made"]), "Taker": nation(),
-                       "Made": nation(master="Master", puppet_type=c.PUPPET_TYPE_INTEGRATED,
-                                      is_created_integrated_puppet=True)}
+        nation_data = {"Master": country(puppets=["Made"]), "Taker": country(),
+                       "Made": country(master="Master", puppet_type=c.PUPPET_TYPE_INTEGRATED,
+                                       is_created_integrated_puppet=True)}
         map_data = {"1": province(1, "Made", cores=["Made"])}
         puppet_actions.break_puppet_link(nation_data, "Master", "Made")
         screen = Screen(nation_data, map_data)
@@ -445,13 +445,13 @@ class RosterRepairTests(unittest.TestCase):
 
     def setUp(self):
         self.nation_data = {
-            "Reich": nation(faction="Axis", is_faction_leader=True),
-            "Vichy": nation(puppets=["Madagascar"]),
-            "Madagascar": nation(faction="Axis", master="Vichy",
-                                 puppet_type=c.PUPPET_TYPE_INTEGRATED),
-            "Ghost": nation(faction="Axis"),
-            "Italy": nation(faction="Axis"),
-            "Loyal": nation(faction="Axis", master="Reich"),
+            "Reich": country(faction="Axis", is_faction_leader=True),
+            "Vichy": country(puppets=["Madagascar"]),
+            "Madagascar": country(faction="Axis", master="Vichy",
+                                  puppet_type=c.PUPPET_TYPE_INTEGRATED),
+            "Ghost": country(faction="Axis"),
+            "Italy": country(faction="Axis"),
+            "Loyal": country(faction="Axis", master="Reich"),
         }
         # Madagascar holds land, so only the master-mismatch rule can drop it --
         # otherwise this passes whether that rule works or not.
@@ -460,7 +460,7 @@ class RosterRepairTests(unittest.TestCase):
                          "5": province(5, "Madagascar")}
 
     def repair(self):
-        migrations.repair_faction_rosters(self.nation_data, self.map_data)
+        migrations.repair_faction_rosters(self.nation_data)
         return set(queries.get_faction_members("Axis", self.nation_data))
 
     def test_a_puppet_whose_master_is_not_in_the_faction_is_dropped(self):
@@ -524,16 +524,16 @@ class FactionCoreTransferTests(unittest.TestCase):
         game = StubMapScreen(["Master", "Ally", "Puppet", "Enemy", "EnemyAlly"])
         game.set_faction("Pact", "Master", "Ally", "Puppet")
         game.set_faction("Rivals", "Enemy", "EnemyAlly")
-        nations = game.world.nation_data
-        nations["Master"]["puppets"] = ["Puppet"]
-        nations["Puppet"].update(master="Master", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)
+        countries = game.world.nation_data
+        countries["Master"]["puppets"] = ["Puppet"]
+        countries["Puppet"].update(master="Master", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)
 
         target = game.add_province("Enemy", cores=["Enemy", "Ally"])
-        queries.save_faction_pre_war_map("Pact", game.world.map_data, nations)
-        queries.save_faction_pre_war_map("Rivals", game.world.map_data, nations)
-        war_actions.save_own_pre_war_map(game.world.map_data, nations, "Enemy")
+        queries.save_faction_pre_war_map("Pact", game.world.map_data, countries)
+        queries.save_faction_pre_war_map("Rivals", game.world.map_data, countries)
+        war_actions.save_own_pre_war_map(game.world.map_data, countries, "Enemy")
 
-        self.assertEqual(queries.get_faction_core_transfer_target("Puppet", target, nations), "Ally")
+        self.assertEqual(queries.get_faction_core_transfer_target("Puppet", target, countries), "Ally")
 
         game.set_war("Puppet", "Enemy")
         target["_turn_start_owner"] = "Enemy"
@@ -544,27 +544,27 @@ class FactionCoreTransferTests(unittest.TestCase):
     def test_autonomous_puppet_outside_faction_keeps_captured_territory(self):
         game = StubMapScreen(["Master", "Ally", "Puppet", "Enemy"])
         game.set_faction("Pact", "Master", "Ally")
-        nations = game.world.nation_data
-        nations["Master"]["puppets"] = ["Puppet"]
-        nations["Puppet"].update(master="Master", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)
+        countries = game.world.nation_data
+        countries["Master"]["puppets"] = ["Puppet"]
+        countries["Puppet"].update(master="Master", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)
 
         target = game.add_province("Enemy", cores=["Ally"])
-        self.assertEqual(queries.get_faction_core_transfer_target("Puppet", target, nations), "Puppet")
+        self.assertEqual(queries.get_faction_core_transfer_target("Puppet", target, countries), "Puppet")
 
     def test_integrated_puppet_routes_to_master_before_faction_core_transfer(self):
         game = StubMapScreen(["Master", "Ally", "Puppet", "Enemy"])
         game.set_faction("Pact", "Master", "Ally")
-        nations = game.world.nation_data
-        nations["Master"]["puppets"] = ["Puppet"]
-        nations["Puppet"].update(master="Master", puppet_type=c.PUPPET_TYPE_INTEGRATED, spawned_territories=[])
+        countries = game.world.nation_data
+        countries["Master"]["puppets"] = ["Puppet"]
+        countries["Puppet"].update(master="Master", puppet_type=c.PUPPET_TYPE_INTEGRATED, spawned_territories=[])
 
         master_and_ally = game.add_province("Enemy", cores=["Ally", "Master"])
         ally_only = game.add_province("Enemy", cores=["Ally"])
         neither = game.add_province("Enemy", cores=["Enemy"])
 
-        self.assertEqual(queries.get_faction_core_transfer_target("Puppet", master_and_ally, nations), "Master")
-        self.assertEqual(queries.get_faction_core_transfer_target("Puppet", ally_only, nations), "Ally")
-        self.assertEqual(queries.get_faction_core_transfer_target("Puppet", neither, nations), "Master")
+        self.assertEqual(queries.get_faction_core_transfer_target("Puppet", master_and_ally, countries), "Master")
+        self.assertEqual(queries.get_faction_core_transfer_target("Puppet", ally_only, countries), "Ally")
+        self.assertEqual(queries.get_faction_core_transfer_target("Puppet", neither, countries), "Master")
 
     def test_capturer_with_core_keeps_territory_even_when_ally_core_is_first(self):
         game = StubMapScreen(["Capturer", "Ally", "Enemy"])
@@ -592,9 +592,9 @@ class FactionCoreTransferTests(unittest.TestCase):
         first_ally_core = game.add_province("Enemy", cores=["AllyA", "AllyB"])
         later_ally_cores = game.add_province("Enemy", cores=["Enemy", "AllyA", "AllyB"])
 
-        nations = game.world.nation_data
-        self.assertEqual(queries.get_faction_core_transfer_target("Capturer", first_ally_core, nations), "Capturer")
-        self.assertEqual(queries.get_faction_core_transfer_target("Capturer", later_ally_cores, nations), "Capturer")
+        countries = game.world.nation_data
+        self.assertEqual(queries.get_faction_core_transfer_target("Capturer", first_ally_core, countries), "Capturer")
+        self.assertEqual(queries.get_faction_core_transfer_target("Capturer", later_ally_cores, countries), "Capturer")
 
 class ImperialFamilyTests(unittest.TestCase):
     """TOP is the master of MID and SIDE, and MID is the master of LOW. None of them is in a faction."""
@@ -603,37 +603,37 @@ class ImperialFamilyTests(unittest.TestCase):
 
     def setUp(self):
         self.game = StubMapScreen([*self.FAMILY, "OTHER"], human_players=())
-        self.nations = self.game.world.nation_data
+        self.countries = self.game.world.nation_data
         for master, puppet in (("TOP", "MID"), ("TOP", "SIDE"), ("MID", "LOW")):
-            puppet_actions.assign_puppet(self.game.world.map_data, self.nations, master, puppet)
+            puppet_actions.assign_puppet(self.game.world.map_data, self.countries, master, puppet)
 
     def test_every_level_of_a_family_shares_its_view_and_passage(self):
         self.game.world.scenario_settings["fog_of_war"] = True
         for country in self.FAMILY:
-            self.assertEqual(queries.get_imperial_family(country, self.nations), set(self.FAMILY))
+            self.assertEqual(queries.get_imperial_family(country, self.countries), set(self.FAMILY))
             visible = queries.viewer_visible_provinces(self.game.world, country)
             for other in (*self.FAMILY, "OTHER"):
                 with self.subTest(country=country, other=other):
                     related = other in self.FAMILY
                     self.assertEqual(self.game.home_of(other)["id"] in visible, related)
-                    self.assertEqual(queries.can_use_passage(country, other, self.nations), related)
+                    self.assertEqual(queries.can_use_passage(country, other, self.countries), related)
 
     def test_a_cycle_in_old_data_still_ends(self):
-        self.nations["TOP"]["master"] = "LOW"
-        self.nations["LOW"]["puppets"] = ["TOP"]
+        self.countries["TOP"]["master"] = "LOW"
+        self.countries["LOW"]["puppets"] = ["TOP"]
         for country in self.FAMILY:
-            self.assertEqual(queries.get_imperial_family(country, self.nations), set(self.FAMILY))
+            self.assertEqual(queries.get_imperial_family(country, self.countries), set(self.FAMILY))
 
     def declare(self, attacker, target):
-        war_actions.finalize_war(self.game.world.map_data, self.nations, attacker, target)
+        war_actions.finalize_war(self.game.world.map_data, self.countries, attacker, target)
 
     def assert_wars(self, expected):
         """Check the enemies of every country in `expected`, and that each war is on both lists."""
-        self.assertEqual({country: set(queries.get_enemies(country, self.nations)) for country in expected}, expected)
+        self.assertEqual({country: set(queries.get_enemies(country, self.countries)) for country in expected}, expected)
         for country in (*self.FAMILY, "OTHER"):
-            for enemy in queries.get_enemies(country, self.nations):
+            for enemy in queries.get_enemies(country, self.countries):
                 self.assertNotEqual(country, enemy)
-                self.assertTrue(queries.are_at_war(enemy, country, self.nations))
+                self.assertTrue(queries.are_at_war(enemy, country, self.countries))
 
     def test_an_attack_on_any_level_brings_in_the_whole_family(self):
         for in_faction in (False, True):
@@ -652,12 +652,12 @@ class ImperialFamilyTests(unittest.TestCase):
 
     def test_a_rebel_leaves_with_its_own_puppets(self):
         self.declare("MID", "TOP")
-        self.assertEqual((self.nations["MID"]["master"], self.nations["LOW"]["master"]), ("", "MID"))
+        self.assertEqual((self.countries["MID"]["master"], self.countries["LOW"]["master"]), ("", "MID"))
         self.assert_wars({"TOP": {"MID", "LOW"}, "SIDE": {"MID"}, "MID": {"TOP", "SIDE"}, "LOW": {"TOP"}})
 
     def test_the_lowest_puppet_rebels_against_the_whole_family(self):
         self.declare("LOW", "MID")
-        self.assertEqual((self.nations["LOW"]["master"], self.nations["MID"]["master"]), ("", "TOP"))
+        self.assertEqual((self.countries["LOW"]["master"], self.countries["MID"]["master"]), ("", "TOP"))
         self.assert_wars({"LOW": {"TOP", "MID", "SIDE"}, "TOP": {"LOW"}, "MID": {"LOW"}, "SIDE": {"LOW"}})
 
     def test_only_a_master_and_its_own_puppet_can_start_a_war_inside_a_family(self):
@@ -676,12 +676,12 @@ class ImperialFamilyTests(unittest.TestCase):
 
     def test_guarantees_inside_a_family(self):
         for first, second in (("TOP", "LOW"), ("LOW", "TOP"), ("TOP", "MID"), ("LOW", "MID")):
-            self.assertFalse(guarantees.is_eligible(first, second, self.nations)[0])
+            self.assertFalse(guarantees.is_eligible(first, second, self.countries)[0])
         # LOW cannot fight TOP while it is still a puppet of TOP's puppet.
-        self.assertTrue(guarantees.grant("LOW", "SIDE", self.nations)[0])
-        self.assertTrue(guarantees.grant("MID", "SIDE", self.nations)[0])
-        self.assertEqual(guarantees.defensive_guarantors("SIDE", "TOP", self.nations), ["MID"])
-        self.assertEqual(set(guarantees.defensive_guarantors("SIDE", "OTHER", self.nations)), {"LOW", "MID"})
+        self.assertTrue(guarantees.grant("LOW", "SIDE", self.countries)[0])
+        self.assertTrue(guarantees.grant("MID", "SIDE", self.countries)[0])
+        self.assertEqual(guarantees.defensive_guarantors("SIDE", "TOP", self.countries), ["MID"])
+        self.assertEqual(set(guarantees.defensive_guarantors("SIDE", "OTHER", self.countries)), {"LOW", "MID"})
 
 
 class DefeatedPuppetTests(unittest.TestCase):
@@ -689,23 +689,23 @@ class DefeatedPuppetTests(unittest.TestCase):
 
     def setUp(self):
         self.game = StubMapScreen(["MASTER", "PUPPET", "ENEMY"], human_players=())
-        self.nations, self.map_data = self.game.world.nation_data, self.game.world.map_data
-        puppet_actions.assign_puppet(self.map_data, self.nations, "MASTER", "PUPPET")
+        self.countries, self.map_data = self.game.world.nation_data, self.game.world.map_data
+        puppet_actions.assign_puppet(self.map_data, self.countries, "MASTER", "PUPPET")
         self.home = self.game.home_of("PUPPET")
-        war_actions.finalize_war(self.map_data, self.nations, "ENEMY", "MASTER")
+        war_actions.finalize_war(self.map_data, self.countries, "ENEMY", "MASTER")
 
     def test_a_puppet_that_gets_its_land_back_is_a_puppet_again(self):
         own.conquer_province(self.game, self.home, "ENEMY")
-        movement_processor.process_dead_nations(self.game)
-        self.assertEqual(queries.get_enemies("ENEMY", self.nations), ["MASTER"])
+        movement_processor.process_dead_countries(self.game)
+        self.assertEqual(queries.get_enemies("ENEMY", self.countries), ["MASTER"])
 
-        war_actions.finalize_neutral(self.nations, "ENEMY", "MASTER")
+        war_actions.finalize_neutral(self.countries, "ENEMY", "MASTER")
         own.conquer_province(self.game, self.home, "PUPPET")
 
-        self.assertEqual(self.nations["PUPPET"]["master"], "MASTER")
-        self.assertEqual(self.nations["MASTER"]["puppets"], ["PUPPET"])
-        war_actions.finalize_war(self.map_data, self.nations, "ENEMY", "MASTER")
-        self.assertTrue(queries.are_at_war("ENEMY", "PUPPET", self.nations))
+        self.assertEqual(self.countries["PUPPET"]["master"], "MASTER")
+        self.assertEqual(self.countries["MASTER"]["puppets"], ["PUPPET"])
+        war_actions.finalize_war(self.map_data, self.countries, "ENEMY", "MASTER")
+        self.assertTrue(queries.are_at_war("ENEMY", "PUPPET", self.countries))
 
     def _army(self, country, **fields):
         unit = {"unit_id": f"{country}-{fields}", "owner": "PUPPET", "type": "Infantry", "health": 100, **fields}
@@ -713,8 +713,8 @@ class DefeatedPuppetTests(unittest.TestCase):
         return unit
 
     def _release_as_integrated(self):
-        self.nations["PUPPET"].update(puppet_type=c.PUPPET_TYPE_INTEGRATED, is_created_integrated_puppet=True,
-                                      spawned_territories=[self.home["id"]])
+        self.countries["PUPPET"].update(puppet_type=c.PUPPET_TYPE_INTEGRATED, is_created_integrated_puppet=True,
+                                        spawned_territories=[self.home["id"]])
 
     def test_its_units_go_to_its_master(self):
         for created in (False, True):
@@ -729,8 +729,8 @@ class DefeatedPuppetTests(unittest.TestCase):
                 self.assertIn(units[0], self.game.home_of("MASTER")["units"])
 
     def test_its_units_go_to_the_nearest_master_that_still_has_land(self):
-        self.game._add_nation("LOW")
-        puppet_actions.assign_puppet(self.map_data, self.nations, "PUPPET", "LOW")
+        self.game._add_country("LOW")
+        puppet_actions.assign_puppet(self.map_data, self.countries, "PUPPET", "LOW")
         unit = self._army("MASTER")
         unit["owner"] = "LOW"
         own.conquer_province(self.game, self.game.home_of("LOW"), "ENEMY")
@@ -747,103 +747,103 @@ class DefeatedPuppetTests(unittest.TestCase):
         self._release_as_integrated()
         self._defeat()
         self.assertEqual(self.home["cores"], ["PUPPET"])
-        deal_effects.execute(self.game, peace_scope.offered_peace("ENEMY", "MASTER", "CEASEFIRE", None, self.nations))
+        deal_effects.execute(self.game, peace_scope.offered_peace("ENEMY", "MASTER", None, self.countries))
         self.assertEqual(self.home["owner"], "PUPPET")
-        self.assertEqual(self.nations["PUPPET"]["master"], "MASTER")
+        self.assertEqual(self.countries["PUPPET"]["master"], "MASTER")
 
     def test_a_released_country_gets_its_land_back_whoever_was_attacked(self):
         for target in ("MASTER", "RELEASED"):
             with self.subTest(target=target):
                 game = StubMapScreen(["MASTER", "CORE", "ENEMY", "SECOND"], human_players=())
-                nations, tiles = game.world.nation_data, game.world.map_data
+                countries, tiles = game.world.nation_data, game.world.map_data
                 game.add_province("MASTER")
                 land = next(tile for tile in tiles.values() if tile["owner"] == "MASTER" and tile is not game.home_of("MASTER"))
                 land["cores"] = ["CORE"]
-                plan = puppet_actions.plan_puppet_release(tiles, nations, "MASTER", "CORE", c.PUPPET_TYPE_INTEGRATED, True,
+                plan = puppet_actions.plan_puppet_release(tiles, countries, "MASTER", "CORE", c.PUPPET_TYPE_INTEGRATED, True,
                                                           destination={"action": puppet_actions.RELEASE_CREATE, "country": None})
-                released = puppet_actions.apply_puppet_release(tiles, nations, "MASTER", "CORE", game, c.PUPPET_TYPE_INTEGRATED, plan)
+                released = puppet_actions.apply_puppet_release(tiles, countries, "MASTER", "CORE", game, c.PUPPET_TYPE_INTEGRATED, plan)
                 self.assertEqual(land["owner"], released)
-                war_actions.finalize_war(tiles, nations, "ENEMY", "MASTER" if target == "MASTER" else released)
+                war_actions.finalize_war(tiles, countries, "ENEMY", "MASTER" if target == "MASTER" else released)
                 own.conquer_province(game, land, "ENEMY")
-                movement_processor.process_dead_nations(game)
+                movement_processor.process_dead_countries(game)
                 # A later war of the master must not replace the record of this one.
-                war_actions.finalize_war(tiles, nations, "SECOND", "MASTER")
-                deal_effects.execute(game, peace_scope.offered_peace("ENEMY", "MASTER", "CEASEFIRE", None, nations))
+                war_actions.finalize_war(tiles, countries, "SECOND", "MASTER")
+                deal_effects.execute(game, peace_scope.offered_peace("ENEMY", "MASTER", None, countries))
                 self.assertEqual(land["owner"], released)
-                war_actions.finalize_neutral(nations, "SECOND", "MASTER")
-                self.assertFalse(nations.get("WAR_PRE_MAPS"))
+                war_actions.finalize_neutral(countries, "SECOND", "MASTER")
+                self.assertFalse(countries.get("WAR_PRE_MAPS"))
 
     def test_its_border_record_ends_with_the_war_that_took_its_land(self):
         self._defeat()
-        mine, theirs = peace_scope.deal_sides("ENEMY", "MASTER", self.nations)
+        mine, theirs = peace_scope.deal_sides("ENEMY", "MASTER", self.countries)
         deal_effects.execute(self.game, deal.new(deal.KIND_PEACE, mine, theirs, [deal.tiles_clause("PUPPET", "ENEMY", [self.home["id"]])]))
-        self.assertNotIn("PUPPET", self.nations.get("WAR_PRE_MAPS", {}))
+        self.assertNotIn("PUPPET", self.countries.get("WAR_PRE_MAPS", {}))
 
     def test_its_master_still_erases_it_and_gets_its_units(self):
         self._release_as_integrated()
         unit = self._army("MASTER")
         own.conquer_province(self.game, self.home, "MASTER")
-        movement_processor.process_dead_nations(self.game)
-        self.assertNotIn("PUPPET", self.nations)
+        movement_processor.process_dead_countries(self.game)
+        self.assertNotIn("PUPPET", self.countries)
         self.assertEqual(unit["owner"], "MASTER")
 
     def test_a_restored_puppet_joins_the_wars_that_its_master_still_fights(self):
-        self.game._add_nation("SECOND")
-        war_actions.finalize_war(self.map_data, self.nations, "SECOND", "MASTER")
+        self.game._add_country("SECOND")
+        war_actions.finalize_war(self.map_data, self.countries, "SECOND", "MASTER")
         self._defeat()
-        self.assertEqual(self.nations["SECOND"]["at_war_with"], ["MASTER"])
-        deal_effects.execute(self.game, peace_scope.offered_peace("ENEMY", "MASTER", "CEASEFIRE", None, self.nations))
-        self.assertEqual(self.nations["PUPPET"]["at_war_with"], ["SECOND"])
-        self.assertEqual(self.nations["SECOND"]["at_war_with"], ["MASTER", "PUPPET"])
-        self.assertEqual(self.nations["ENEMY"]["at_war_with"], [])
+        self.assertEqual(self.countries["SECOND"]["at_war_with"], ["MASTER"])
+        deal_effects.execute(self.game, peace_scope.offered_peace("ENEMY", "MASTER", None, self.countries))
+        self.assertEqual(self.countries["PUPPET"]["at_war_with"], ["SECOND"])
+        self.assertEqual(self.countries["SECOND"]["at_war_with"], ["MASTER", "PUPPET"])
+        self.assertEqual(self.countries["ENEMY"]["at_war_with"], [])
 
     def test_a_living_puppet_at_peace_does_not_join_when_it_gains_land(self):
-        for country in self.nations:
-            if isinstance(self.nations[country], dict) and "at_war_with" in self.nations[country]:
-                self.nations[country]["at_war_with"] = []
+        for country in self.countries:
+            if isinstance(self.countries[country], dict) and "at_war_with" in self.countries[country]:
+                self.countries[country]["at_war_with"] = []
         self.game.set_war("MASTER", "ENEMY")
         own.conquer_province(self.game, self.game.home_of("MASTER"), "PUPPET")
-        self.assertEqual(self.nations["PUPPET"]["at_war_with"], [])
+        self.assertEqual(self.countries["PUPPET"]["at_war_with"], [])
 
     def _defeat(self):
         own.conquer_province(self.game, self.home, "ENEMY")
         self.home["cores"] = ["PUPPET"]
-        movement_processor.process_dead_nations(self.game)
+        movement_processor.process_dead_countries(self.game)
 
     def test_a_white_peace_returns_its_land(self):
         for proposer, target in (("ENEMY", "MASTER"), ("MASTER", "ENEMY")):
             with self.subTest(proposer=proposer):
                 self.setUp()
                 self._defeat()
-                agreement = peace_scope.prepare_offer(proposer, target, {"action": "CEASEFIRE"}, self.nations)
+                agreement = peace_scope.prepare_offer(proposer, target, {"action": "PEACE_TREATY"}, self.countries)
                 deal_effects.execute(self.game, agreement)
                 self.assertEqual(self.home["owner"], "PUPPET")
-                self.assertEqual(self.nations["PUPPET"]["master"], "MASTER")
-                self.assertFalse(any(queries.get_enemies(country, self.nations) for country in ("MASTER", "PUPPET", "ENEMY")))
+                self.assertEqual(self.countries["PUPPET"]["master"], "MASTER")
+                self.assertFalse(any(queries.get_enemies(country, self.countries) for country in ("MASTER", "PUPPET", "ENEMY")))
 
     def test_a_living_puppet_at_peace_is_not_part_of_the_treaty(self):
         for country in ("MASTER", "ENEMY"):
-            self.nations[country]["at_war_with"] = []
-        self.nations["PUPPET"]["at_war_with"] = []
+            self.countries[country]["at_war_with"] = []
+        self.countries["PUPPET"]["at_war_with"] = []
         self.game.set_war("MASTER", "ENEMY")
-        self.assertEqual(peace_scope.deal_sides("ENEMY", "MASTER", self.nations), (["ENEMY"], ["MASTER"]))
+        self.assertEqual(peace_scope.deal_sides("ENEMY", "MASTER", self.countries), (["ENEMY"], ["MASTER"]))
         self._defeat()
-        self.assertEqual(peace_scope.deal_sides("ENEMY", "MASTER", self.nations), (["ENEMY"], ["MASTER", "PUPPET"]))
+        self.assertEqual(peace_scope.deal_sides("ENEMY", "MASTER", self.countries), (["ENEMY"], ["MASTER", "PUPPET"]))
 
     def test_a_treaty_can_still_take_its_land(self):
         self._defeat()
-        mine, theirs = peace_scope.deal_sides("ENEMY", "MASTER", self.nations)
+        mine, theirs = peace_scope.deal_sides("ENEMY", "MASTER", self.countries)
         agreement = deal.new(deal.KIND_PEACE, mine, theirs, [deal.tiles_clause("PUPPET", "ENEMY", [self.home["id"]])])
-        self.assertTrue(peace_scope.has_current_terms(agreement, "ENEMY", "MASTER", self.nations))
-        self.assertEqual(deal.validate(agreement, self.map_data, self.nations), [])
+        self.assertTrue(peace_scope.has_current_terms(agreement, "ENEMY", "MASTER", self.countries))
+        self.assertEqual(deal.validate(agreement, self.map_data, self.countries), [])
         deal_effects.execute(self.game, agreement)
         self.assertEqual(self.home["owner"], "ENEMY")
-        self.assertEqual(self.nations["ENEMY"]["at_war_with"], [])
+        self.assertEqual(self.countries["ENEMY"]["at_war_with"], [])
 
     def test_its_defeat_does_not_void_an_offer_that_was_sent_before(self):
-        offer = {"action": "CEASEFIRE", "parameters": peace_scope.offered_peace("MASTER", "ENEMY", "CEASEFIRE", None, self.nations)}
+        offer = {"action": "PEACE_TREATY", "parameters": peace_scope.offered_peace("MASTER", "ENEMY", None, self.countries)}
         self._defeat()
-        self.assertTrue(peace_scope.has_current_terms(offer["parameters"], "MASTER", "ENEMY", self.nations))
+        self.assertTrue(peace_scope.has_current_terms(offer["parameters"], "MASTER", "ENEMY", self.countries))
 
     def test_its_lost_land_counts_in_the_war_score(self):
         self._defeat()
@@ -852,50 +852,50 @@ class DefeatedPuppetTests(unittest.TestCase):
         self.assertGreater(reading["parts"]["occupation"], 0)
 
     def test_only_the_wars_of_its_own_master_include_it(self):
-        self.game._add_nation("OTHER")
-        self.game._add_nation("FRIEND")
+        self.game._add_country("OTHER")
+        self.game._add_country("FRIEND")
         self._defeat()
         self.game.set_war("OTHER", "ENEMY")
-        self.assertEqual(peace_scope.deal_sides("ENEMY", "OTHER", self.nations), (["ENEMY"], ["OTHER"]))
+        self.assertEqual(peace_scope.deal_sides("ENEMY", "OTHER", self.countries), (["ENEMY"], ["OTHER"]))
         # A master that is only signing for its side has lost nobody in this war.
         self.game.set_war("FRIEND", "OTHER")
         self.game.set_faction("Pact", "MASTER", "FRIEND")
-        self.assertEqual(peace_scope.deal_sides("OTHER", "MASTER", self.nations), (["OTHER"], ["MASTER", "FRIEND"]))
+        self.assertEqual(peace_scope.deal_sides("OTHER", "MASTER", self.countries), (["OTHER"], ["MASTER", "FRIEND"]))
 
     def test_its_master_can_restore_it_as_another_type(self):
         own.conquer_province(self.game, self.home, "MASTER")
         self.home["cores"] = ["PUPPET"]
-        plan = puppet_actions.plan_puppet_release(self.map_data, self.nations, "MASTER", "PUPPET", c.PUPPET_TYPE_INTEGRATED, True)
+        plan = puppet_actions.plan_puppet_release(self.map_data, self.countries, "MASTER", "PUPPET", c.PUPPET_TYPE_INTEGRATED, True)
         self.assertEqual((plan.action, plan.country), (puppet_actions.RELEASE_RESTORE, "PUPPET"))
 
-        puppet_actions.apply_puppet_release(self.map_data, self.nations, "MASTER", "PUPPET", self.game, c.PUPPET_TYPE_INTEGRATED, plan)
+        puppet_actions.apply_puppet_release(self.map_data, self.countries, "MASTER", "PUPPET", self.game, c.PUPPET_TYPE_INTEGRATED, plan)
 
         self.assertEqual(self.home["owner"], "PUPPET")
-        self.assertEqual(self.nations["PUPPET"]["puppet_type"], c.PUPPET_TYPE_INTEGRATED)
-        self.assertEqual(self.nations["MASTER"]["puppets"], ["PUPPET"])
+        self.assertEqual(self.countries["PUPPET"]["puppet_type"], c.PUPPET_TYPE_INTEGRATED)
+        self.assertEqual(self.countries["MASTER"]["puppets"], ["PUPPET"])
 
 
 class PuppetLinkRepairTests(unittest.TestCase):
     """The load-time pass, for saves that already hold a broken link."""
 
     def test_the_master_lists_its_puppet_again(self):
-        data = {"Master": nation(), "Puppet": nation(master="Master", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)}
+        data = {"Master": country(), "Puppet": country(master="Master", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)}
         for _load in range(2):
             migrations.repair_puppet_links(data)
             self.assertEqual(data["Master"]["puppets"], ["Puppet"])
             self.assertEqual(data["Puppet"]["master"], "Master")
 
     def test_a_link_that_cannot_exist_is_removed(self):
-        for label, data in (("missing master", {"Puppet": nation(master="Gone", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)}),
-                            ("own master", {"Puppet": nation(master="Puppet", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)}),
-                            ("cycle", {"Puppet": nation(master="Low", puppet_type=c.PUPPET_TYPE_AUTONOMOUS, puppets=["Low"]),
-                                       "Low": nation(master="Puppet")})):
+        for label, data in (("missing master", {"Puppet": country(master="Gone", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)}),
+                            ("own master", {"Puppet": country(master="Puppet", puppet_type=c.PUPPET_TYPE_AUTONOMOUS)}),
+                            ("cycle", {"Puppet": country(master="Low", puppet_type=c.PUPPET_TYPE_AUTONOMOUS, puppets=["Low"]),
+                                       "Low": country(master="Puppet")})):
             with self.subTest(label=label):
                 migrations.repair_puppet_links(data)
                 self.assertEqual((data["Puppet"]["master"], data["Puppet"]["puppet_type"]), ("", ""))
 
     def test_a_country_is_not_at_war_with_itself(self):
-        data = {"A": nation(at_war_with=["A", "B"]), "B": nation(at_war_with=["A"])}
+        data = {"A": country(at_war_with=["A", "B"]), "B": country(at_war_with=["A"])}
         migrations.repair_puppet_links(data)
         self.assertEqual((data["A"]["at_war_with"], data["B"]["at_war_with"]), (["B"], ["A"]))
 

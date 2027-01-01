@@ -65,33 +65,33 @@ STATS_EDITOR_ROW_Y = 675
 # TOGGLES
 # ==========================================
 
-# (settings key, default constant, label, tooltip). One entry per on/off
+# (settings key, label, tooltip). One entry per on/off
 # scenario rule: adding a row here gives it a toggle, an info button and a
 # reset entry. rule_rows places every rule row in the two columns.
 TOGGLE_ROWS = [
-    ("casus_belli_required", c.DEFAULT_CASUS_BELLI, "War Goal Required",
+    ("casus_belli_required", "War Goal Required",
      "Requires a war goal before a country can declare war on another."),
-    ("free_repairs", c.DEFAULT_FREE_REPAIRS, "Free Repairs",
+    ("free_repairs", "Free Repairs",
      "When enabled, repairing a damaged unit costs nothing. When disabled, repair "
      "costs materials, manpower, and fuel proportional to missing HP."),
-    ("surprise_attack", c.DEFAULT_SURPRISE_ATTACK, "Surprise Attack",
+    ("surprise_attack", "Surprise Attack",
      "Lets armies attack on the same turn as a war declaration instead of making them wait until the other side receives it, catching the enemy by surprise."),
-    ("disable_factions", c.DEFAULT_DISABLE_FACTIONS, "Disable Factions",
+    ("disable_factions", "Disable Factions",
      "Disables the faction system for every country."),
-    ("allow_guarantees", c.DEFAULT_ALLOW_GUARANTEES, "Allow Guarantees",
+    ("allow_guarantees", "Allow Guarantees",
      "Lets countries guarantee the independence of other countries. When disabled, nobody can "
      "make a new guarantee, but guarantees that the scenario starts with still count."),
-    ("allow_volunteers", c.DEFAULT_ALLOW_VOLUNTEERS, "Allow Volunteers",
+    ("allow_volunteers", "Allow Volunteers",
      "Lets countries send volunteer divisions to fight in another country's war."),
-    ("allow_military_attaches", c.DEFAULT_ALLOW_MILITARY_ATTACHES, "Allow Attachés",
+    ("allow_military_attaches", "Allow Attachés",
      "Lets countries send a military attaché to a country at war, to see what it sees. When disabled, nobody "
      "can send a new attaché, but attachés that the scenario starts with stay."),
-    ("battle_royale", c.DEFAULT_BATTLE_ROYALE, "Battle Royale",
+    ("battle_royale", "Battle Royale",
      "Starts every country at war with every other country from turn one."),
-    ("bounce_tiebreaker", c.DEFAULT_BOUNCE_TIEBREAKER, "Bounce Tiebreaker",
+    ("bounce_tiebreaker", "Bounce Tiebreaker",
      "When equally-matched attackers contest a province, this makes the move bounce "
      "instead of letting chance decide who takes it."),
-    ("disable_cores", c.DEFAULT_DISABLE_CORES, "Disable Cores",
+    ("disable_cores", "Disable Cores",
      "Ignores cores as a game mechanic: every country is treated as fully cored on all its "
      "territory, so there are no non-core penalties and nothing to manually core or remove "
      "(the AI won't try to core or remove cores either). Cores still exist behind the scenes "
@@ -142,8 +142,8 @@ AI_TURNS_TOOLTIP = ("Minimum number of turns from the start of the game the AI "
 AI_CHANCE_TOOLTIP = "Chance each turn that an AI meeting the conditions for war actually declares it."
 
 AI_TOGGLE_ROWS = (
-    ("comically_naive_ai", c.DEFAULT_COMICALLY_NAIVE_AI, "Comically Naive AI", AI_NAIVE_TOOLTIP),
-    ("predictive_ai", c.DEFAULT_PREDICTIVE_AI, "Predictive AI", AI_PREDICTIVE_TOOLTIP),
+    ("comically_naive_ai", "Comically Naive AI", AI_NAIVE_TOOLTIP),
+    ("predictive_ai", "Predictive AI", AI_PREDICTIVE_TOOLTIP),
 )
 
 SLIDER_SETTINGS = {
@@ -155,7 +155,7 @@ SLIDER_SETTINGS = {
 
 
 def _fog_mode(settings):
-    if not queries.get_scenario_flag("fog_of_war", c.DEFAULT_FOG_OF_WAR, settings):
+    if not queries.get_scenario_flag("fog_of_war", settings):
         return FOG_OFF
     name = settings.get("fog_of_war_strength", c.DEFAULT_FOG_OF_WAR_STRENGTH)
     if isinstance(name, str) and name != FOG_OFF and name in dict(FOG_STEPS):
@@ -183,19 +183,18 @@ def saved_scenario_settings_text(settings):
     except (TypeError, ValueError, OverflowError):
         days = c.DEFAULT_DAYS_PER_TURN
     lines = ["Scenario Rules", f"Fog of War: {_fog_mode(settings).title()}"]
-    lines.extend(toggle_text(label, queries.get_scenario_flag(key, default, settings))
-                 for key, default, label, _tooltip in TOGGLE_ROWS)
+    lines.extend(toggle_text(label, queries.get_scenario_flag(key, settings))
+                 for key, label, _tooltip in TOGGLE_ROWS)
     lines.extend([
         f"{DAYS_PER_TURN_LABEL}: {days}",
         f"{TRUCE_LABEL}: {count_label(queries.get_truce_turns(settings), 'turn')}",
         slider_text("damage_at_zero_health"),
         slider_text("defense_at_zero_health"),
-        toggle_text("Force Time-Appropriate Research", queries.get_scenario_flag(
-            "force_time_appropriate_research", c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH, settings)),
-        "", "AI Settings", toggle_text("AI", not queries.get_scenario_flag("ai_disabled", c.DEFAULT_AI_DISABLED, settings)),
+        toggle_text("Force Time-Appropriate Research", queries.get_scenario_flag("force_time_appropriate_research", settings)),
+        "", "AI Settings", toggle_text("AI", not queries.get_scenario_flag("ai_disabled", settings)),
     ])
-    lines.extend(toggle_text(label, queries.get_scenario_flag(key, default, settings))
-                 for key, default, label, _tooltip in AI_TOGGLE_ROWS)
+    lines.extend(toggle_text(label, queries.get_scenario_flag(key, settings))
+                 for key, label, _tooltip in AI_TOGGLE_ROWS)
     lines.extend([slider_text("turns_to_wait_before_war"), slider_text("ai_war_declaration_chance"), "", "Unit / Building Stats"])
     effective = queries.effective_scenario_settings(settings)
     for category, label in unit_stats_editor.UnitStatsEditorScreen.CATEGORIES:
@@ -256,7 +255,7 @@ class Scenario_Settings(Screen):
 
     def default_settings(self):
         """Return starting values for this screen. Keep separate editor settings."""
-        keys = [key for key, _default, _label, _tip in TOGGLE_ROWS] + [
+        keys = [key for key, _label, _tip in TOGGLE_ROWS] + [
             "fog_of_war", "fog_of_war_strength", "days_per_turn",
             "truce_turns", "ai_disabled", "comically_naive_ai", "predictive_ai", "turns_to_wait_before_war",
             "ai_war_declaration_chance", "damage_at_zero_health",
@@ -302,10 +301,10 @@ class Scenario_Settings(Screen):
     def rule_rows(self):
         """Every scenario rule row in order, as (info title, tooltip, control builder at x, y)."""
         rows = [("Fog of War", FOG_TOOLTIP, self.build_fog_slider)]
-        for key, default, label, tooltip in TOGGLE_ROWS:
-            rows.append((label, tooltip, lambda x, y, k=key, d=default, text=label: make_toggle_button(
-                x, y, "scenario_setting_button", text, queries.get_scenario_flag(k, d, self.settings),
-                lambda: self.toggle(k, d), font_preset="button_small")))
+        for key, label, tooltip in TOGGLE_ROWS:
+            rows.append((label, tooltip, lambda x, y, k=key, text=label: make_toggle_button(
+                x, y, "scenario_setting_button", text, queries.get_scenario_flag(k, self.settings),
+                lambda: self.toggle(k), font_preset="button_small")))
         return rows + [
             (DAYS_PER_TURN_LABEL, DAYS_PER_TURN_TOOLTIP, self.build_days_per_turn_button),
             (TRUCE_LABEL, TRUCE_TOOLTIP, self.build_truce_slider),
@@ -342,17 +341,17 @@ class Scenario_Settings(Screen):
         return self.fog_slider
 
     def build_ai_section(self):
-        ai_disabled = queries.get_scenario_flag("ai_disabled", c.DEFAULT_AI_DISABLED, self.settings)
+        ai_disabled = queries.get_scenario_flag("ai_disabled", self.settings)
         elements = [
             self.make_info_button(AI_INFO_X, AI_TOP_Y, "AI", AI_TOGGLE_TOOLTIP),
             make_toggle_button(AI_BTN_X, AI_TOP_Y, "scenario_setting_button", "AI", not ai_disabled,
                                self.toggle_ai_disabled, font_preset="button_small"),
         ]
-        for row, (key, default, label, tooltip) in enumerate(AI_TOGGLE_ROWS, start=1):
+        for row, (key, label, tooltip) in enumerate(AI_TOGGLE_ROWS, start=1):
             y = AI_TOP_Y + row * ROW_H
-            is_on = queries.get_scenario_flag(key, default, self.settings)
+            is_on = queries.get_scenario_flag(key, self.settings)
             button = make_toggle_button(AI_BTN_X, y, "scenario_setting_button", label, is_on,
-                                        lambda k=key, d=default: self.toggle(k, d), font_preset="button_small")
+                                        lambda k=key: self.toggle(k), font_preset="button_small")
             button.apply_state(enabled=not ai_disabled, color=on_off_color(is_on))
             elements.extend((self.make_info_button(AI_INFO_X, y, label, tooltip), button))
 
@@ -420,15 +419,15 @@ class Scenario_Settings(Screen):
             visual_max=c.MAX_TRUCE_TURNS, allowed_max=c.MAX_TRUCE_TURNS)
         return self.truce_slider
 
-    def toggle(self, key, default):
+    def toggle(self, key):
         if self._session_bound:
-            self.settings[key] = not queries.get_scenario_flag(key, default, self.settings)
+            self.settings[key] = not queries.get_scenario_flag(key, self.settings)
         else:
-            queries.toggle_scenario_flag(self.settings, key, default)
+            queries.toggle_scenario_flag(self.settings, key)
         self.refresh_ui()
 
     def toggle_ai_disabled(self):
-        self.toggle("ai_disabled", c.DEFAULT_AI_DISABLED)
+        self.toggle("ai_disabled")
 
     def open_unit_stats_editor(self):
         # Refresh the badge from the shared settings after the modal closes;

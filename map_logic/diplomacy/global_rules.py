@@ -47,7 +47,6 @@ to arms puts the country that answers it at war with each of the caller's enemie
 from dataclasses import dataclass
 
 from data import queries
-import data.constants as c
 from data.state_access import session_for, world_for
 from data.world_nations import WorldNations
 from map_logic.diplomacy import peace_scope, war_calls
@@ -116,9 +115,9 @@ def _call_to_arms_sides(sender, target, nation_data):
     return [target], war_calls.unshared_wars(sender, target, nation_data)
 
 
-def _with_subjects(nation, nation_data):
+def _with_subjects(country, nation_data):
     """A country and every subject that follows it into a faction."""
-    return [nation, *queries.iter_puppet_descendants(nation, nation_data)]
+    return [country, *queries.iter_puppet_descendants(country, nation_data)]
 
 
 def _faction_of(host, nation_data):
@@ -152,7 +151,6 @@ _ACTION_CHECKS = {
     "WAR_DECLARATION": ((DECLARE_WAR, _pair), (DECLARE_ANY_WAR, _pair)),
     "JOIN_WARS": ((DECLARE_WAR, _join_wars_sides), (DECLARE_ANY_WAR, _join_wars_sides)),
     "CALL_TO_ARMS": ((DECLARE_WAR, _call_to_arms_sides), (DECLARE_ANY_WAR, _call_to_arms_sides)),
-    "CEASEFIRE": ((MAKE_PEACE, peace_scope.deal_sides),),
     "PEACE_TREATY": ((MAKE_PEACE, peace_scope.deal_sides),),
     "FACTION_INVITE": ((SHARE_FACTION, _invite_sides), (JOIN_FACTION_WITHOUT, _invite_sides), (MAKE_PEACE, _invite_sides)),
     "JOIN_FACTION_REQ": ((SHARE_FACTION, _join_request_sides), (JOIN_FACTION_WITHOUT, _join_request_sides), (MAKE_PEACE, _join_request_sides)),
@@ -180,8 +178,7 @@ def active_rules(context):
     if not rules:
         return []
     world = world_for(context)
-    if not queries.get_scenario_flag("use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS,
-                                     world.scenario_settings):
+    if not queries.get_scenario_flag("use_scripted_events", world.scenario_settings):
         return []
     return [rule for rule in rules
             if ("until" not in rule or not scenario_options.until_is_over(world, rule["country"], rule["until"]))

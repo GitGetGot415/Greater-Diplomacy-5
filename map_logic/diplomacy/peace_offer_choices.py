@@ -15,7 +15,7 @@ from map_logic.diplomacy.diplomacy_messages import (
 
 
 def _accepts_delivered_peace(nation_data, active_players, ai_results, sender, target, request):
-    if request.get("action") not in peace_scope.PEACE_ACTIONS or request.get("turns", 0) <= 0:
+    if request.get("action") != peace_scope.PEACE_ACTION or request.get("turns", 0) <= 0:
         return False
     reply = get_response(nation_data, target, sender)
     if lifecycle.response_matches_request(reply, request):

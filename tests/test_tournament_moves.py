@@ -32,8 +32,8 @@ class Time:
     total_turns = 4
 
 
-def nation(faction="", leader=False, master="", puppet_type="", name=None,
-           color=None):
+def country(faction="", leader=False, master="", puppet_type="", name=None,
+            color=None):
     return {
         "name": name or "Nation",
         "adjective": "National",
@@ -67,15 +67,15 @@ class Host(MapDouble):
         self.world.time_manager = Time()
         self.session.multiplayer_session_key = "test-session"
         self.world.nation_data = {
-            "Leader": nation("Old Pact", leader=True, name="Leader"),
-            "Member": nation("Old Pact", name="Member"),
-            "Subject": nation(master="Leader", puppet_type=c.PUPPET_TYPE_INTEGRATED,
-                              name="Subject", color=(60, 70, 80)),
-            "Outsider": nation(name="Outsider", color=(90, 100, 110)),
+            "Leader": country("Old Pact", leader=True, name="Leader"),
+            "Member": country("Old Pact", name="Member"),
+            "Subject": country(master="Leader", puppet_type=c.PUPPET_TYPE_INTEGRATED,
+                               name="Subject", color=(60, 70, 80)),
+            "Outsider": country(name="Outsider", color=(90, 100, 110)),
             "FACTION_WAR_MAPS": {"Old Pact": {"1": "Leader", "2": "Member"}},
         }
         self.world.nation_data["Leader"]["puppets"] = ["Subject"]
-        self.nation_colors = {
+        self.country_colors = {
             name: tuple(data["color"])
             for name, data in self.world.nation_data.items() if isinstance(data, dict) and "color" in data
         }
@@ -207,7 +207,7 @@ class TournamentMoveTests(unittest.TestCase):
                 source = {"message_id": "received-id", "sender": "Member", "content": "Original text", "read": False}
                 host.world.nation_data["Leader"]["inbox"] = [source]
                 previous = copy.deepcopy(dm.set_pending(host.world.nation_data, "Leader", "Outsider", "MSG:Previous turn", turns=1))
-                local = map_double(map_data={}, id_to_province={}, nation_colors={}, nation_data=copy.deepcopy(host.world.nation_data))
+                local = map_double(map_data={}, id_to_province={}, country_colors={}, nation_data=copy.deepcopy(host.world.nation_data))
                 dm.queue_forwarded_message(local.world.nation_data, "Leader", "Outsider", "Leader", source)
                 command = next(item for item in collect_map_commands(local, "Leader") if item["type"] == "country_diplomacy")
                 request = dm.get_pending(local.world.nation_data, "Leader", "Outsider")
@@ -236,7 +236,7 @@ class TournamentMoveTests(unittest.TestCase):
                 source = {"message_id": "source-id", "sender": "Member", "content": "Forward this", "read": False}
                 host.world.nation_data["Leader"]["inbox"] = [source]
                 previous = copy.deepcopy(dm.set_pending(host.world.nation_data, "Leader", "Outsider", "MSG:Previous turn", turns=1))
-                local = map_double(map_data={}, id_to_province={}, nation_colors={}, nation_data=copy.deepcopy(host.world.nation_data))
+                local = map_double(map_data={}, id_to_province={}, country_colors={}, nation_data=copy.deepcopy(host.world.nation_data))
                 dm.queue_forwarded_message(local.world.nation_data, "Leader", "Outsider", "Leader", source)
                 dm.save_text_drafts(local.world.nation_data, "Leader", "Outsider", ["Follow-up"])
                 move = self.player_data(host)
@@ -767,11 +767,11 @@ class TournamentMoveTests(unittest.TestCase):
                 host = Host()
                 host.world.map_data = {"land": {"id": 1, "owner": "Leader", "cores": ["Outsider"],
                                                 "terrain": "plains", "units": []}}
-                nations = host.world.nation_data
-                nations["Subject"]["release_source"] = "Outsider"
-                nations["Second Subject"] = dict(nations["Subject"], name="Second Subject")
-                nations["Foreign Subject"] = dict(nations["Subject"], name="Foreign Subject", master="Member")
-                nations["Leader"]["puppets"].append("Second Subject")
+                countries = host.world.nation_data
+                countries["Subject"]["release_source"] = "Outsider"
+                countries["Second Subject"] = dict(countries["Subject"], name="Second Subject")
+                countries["Foreign Subject"] = dict(countries["Subject"], name="Foreign Subject", master="Member")
+                countries["Leader"]["puppets"].append("Second Subject")
                 command = {"type": "puppet_draft", "puppet_order": ["Subject", "Second Subject"],
                            "release_subjects": [{"core_nation": "Outsider", "destination": destination}]}
                 move = self.player_data(host, player_intents=[command])
@@ -780,11 +780,11 @@ class TournamentMoveTests(unittest.TestCase):
                     summary = self.import_moves(host, [path])
                 if allowed:
                     self.assertEqual(summary["loaded"], 1, summary["rejections"])
-                    order, = nations["Leader"]["release_puppet_queue"]
+                    order, = countries["Leader"]["release_puppet_queue"]
                     self.assertEqual(order["destination"], destination)
                 else:
                     self.assertEqual(summary["rejected"], 1)
-                    self.assertNotIn("release_puppet_queue", nations["Leader"])
+                    self.assertNotIn("release_puppet_queue", countries["Leader"])
 
     def other_release_move(self, host, distance=-1, **extra):
         from data import migrations
@@ -961,8 +961,8 @@ class TournamentMoveTests(unittest.TestCase):
                 self.assertEqual(summary["loaded"], int(country_id == "Leader"), summary["rejections"])
                 game = StubMapScreen(["Leader", "Member", "Outsider"],
                                      human_players=["Leader", "Member", "Outsider"])
-                for nation, data in host.world.nation_data.items():
-                    game.world.nation_data.setdefault(nation, {}).update(data)
+                for country, data in host.world.nation_data.items():
+                    game.world.nation_data.setdefault(country, {}).update(data)
                 faction_records.restore(game, host.world.factions)
                 diplomacy_processor._process_pass1_immediate_actions(game)
                 self.assertEqual(bool(game.inbound("Outsider", country_id)), country_id == "Leader")
@@ -1007,7 +1007,7 @@ class TournamentMoveTests(unittest.TestCase):
         self.assertEqual(summary["loaded"], 1, summary["rejections"])
         for key, value in appearance.items():
             self.assertEqual(host.world.nation_data["Subject"][key], value)
-        self.assertEqual(host.nation_colors["Subject"], (1, 2, 3))
+        self.assertEqual(host.country_colors["Subject"], (1, 2, 3))
 
     def test_rejects_wrong_turn_and_duplicate_submissions(self):
         host = Host()

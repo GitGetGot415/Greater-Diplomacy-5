@@ -3,10 +3,10 @@
 Three things this pins down:
 
   * A leader's settlement ends the war for every member of both blocs. It used
-    to end it for exactly two nations, so a faction could be left half at war.
+    to end it for exactly two countries, so a faction could be left half at war.
   * A member bound by terms it did not agree to may refuse, at the price of its
     faction -- and the rest of the treaty still stands.
-  * The reported bug: an AI inside a faction offering a ceasefire to a
+  * The reported bug: an AI inside a faction offering peace to a
     faction-mate in peacetime. The LLM retaliation branch had no war check and
     fell back to targeting whoever had just messaged it, and accepting the
     result wrote a 12-turn truce that quietly opted the pair out of the bloc's
@@ -42,7 +42,7 @@ def two_blocs(human_players=("A",)):
     for ours in ("A", "S"):
         for theirs in ("G", "T"):
             game.set_war(ours, theirs)
-    # One shared frontier between all four. Land only moves to a nation that
+    # One shared frontier between all four. Land only moves to a country that
     # can reach it (map_logic/diplomacy/reach.py), and a bloc of islands could
     # not cede anything to anybody.
     game.border(*[p["id"] for p in game.world.map_data.values()])
@@ -54,7 +54,7 @@ def at_war(game, a, b):
 
 
 def old_enough_to_settle(game):
-    """Ages every running war past MIN_TURNS_FOR_CEASEFIRE.
+    """Ages every running war past MIN_TURNS_FOR_PEACE.
 
     Nobody will discuss terms in the opening turns of a war, and a test that
     drives peace through the real turn pass has to get past that gate before it
@@ -66,7 +66,7 @@ def old_enough_to_settle(game):
     for data in game.world.nation_data.values():
         if not isinstance(data, dict):
             continue
-        data["war_durations"] = {enemy: ai_tuning.MIN_TURNS_FOR_CEASEFIRE
+        data["war_durations"] = {enemy: ai_tuning.MIN_TURNS_FOR_PEACE
                                  for enemy in data.get("at_war_with", [])}
 
 
@@ -309,16 +309,16 @@ class AcceptingBlocRatificationTests(unittest.TestCase):
         self.assertEqual(self.game.owner_of(self.at_stake["id"]), "A")
 
     def test_a_refusing_members_puppet_keeps_its_war_and_occupation(self):
-        self.game._add_nation("P")
+        self.game._add_country("P")
         world = self.game.world
-        nations = world.nation_data
-        puppet_actions.assign_puppet(world.map_data, nations, "T", "P")
+        countries = world.nation_data
+        puppet_actions.assign_puppet(world.map_data, countries, "T", "P")
         occupied = self.game.add_province("P", cores=["A"])
-        mine, theirs = peace_scope.deal_sides("A", "G", nations)
+        mine, theirs = peace_scope.deal_sides("A", "G", countries)
         self.deal = deal.new(deal.KIND_PEACE, mine, theirs, deal.clauses(self.deal))
         self.reach_acceptance()
-        self.assertTrue(ratification.pending_for(nations, "T"))
-        ratification.answer(nations, "T", ratification.REFUSE)
+        self.assertTrue(ratification.pending_for(countries, "T"))
+        ratification.answer(countries, "T", ratification.REFUSE)
         self.game.run_turn()
 
         self.assertFalse(at_war(self.game, "A", "G"))
@@ -546,7 +546,7 @@ class LeaderToMemberPeaceTests(unittest.TestCase):
 
 
 class AlliesAreNotTrucedTests(unittest.TestCase):
-    """No two nations in the same faction should hold a truce against each other.
+    """No two countries in the same faction should hold a truce against each other.
 
     Found by running the 1939 scenario for forty turns and asserting it. Joining
     a faction you were at war with a member of goes through settle_with_faction,
@@ -584,14 +584,14 @@ class AlliesAreNotTrucedTests(unittest.TestCase):
         for _ in range(6):
             game.run_turn()
 
-        for nation, data in game.world.nation_data.items():
+        for country, data in game.world.nation_data.items():
             for other in data.get("truces", {}):
                 self.assertFalse(
-                    queries.are_in_same_faction(nation, other, game.world.nation_data),
-                    f"{nation} holds a truce against its own ally {other}")
+                    queries.are_in_same_faction(country, other, game.world.nation_data),
+                    f"{country} holds a truce against its own ally {other}")
 
 
-class FactionMateCeasefireTests(unittest.TestCase):
+class FactionMatePeaceTests(unittest.TestCase):
     """The reported bug, at the branch that caused it."""
 
     def setUp(self):
@@ -601,12 +601,12 @@ class FactionMateCeasefireTests(unittest.TestCase):
     def retaliate(self, sender, target, default_target="A"):
         """One model reply, as _process_pass2_delayed_actions delivers it.
 
-        `default_target` is the nation whose proposal the sender is answering --
+        `default_target` is the country whose proposal the sender is answering --
         which is what an unresolvable target silently became.
         """
         ai_reply_handling.process_ai_retaliation(
             self.game, sorted(self.game.world.nation_data), self.delayed, sender,
-            {"action": "CEASEFIRE", "action_target": target, "message": ""},
+            {"action": "PEACE_TREATY", "action_target": target, "message": ""},
             default_target=default_target)
 
     def queued(self):
@@ -614,8 +614,8 @@ class FactionMateCeasefireTests(unittest.TestCase):
 
     def test_an_unnamed_target_no_longer_becomes_whoever_just_wrote_to_us(self):
         """The bug exactly: S answers its faction-mate A's call to arms, the
-        model returns CEASEFIRE with no usable target, and get_valid_target
-        hands back `default_target` -- A. That queued a ceasefire offer to an
+        model returns PEACE_TREATY with no usable target, and get_valid_target
+        hands back `default_target` -- A. That queued a peace offer to an
         ally, in peacetime."""
         self.retaliate("S", "NONE", default_target="A")
         self.assertEqual(self.queued(), [])
@@ -624,22 +624,22 @@ class FactionMateCeasefireTests(unittest.TestCase):
         self.retaliate("S", "Freedonia", default_target="A")
         self.assertEqual(self.queued(), [])
 
-    def test_a_ceasefire_naming_a_faction_mate_outright_is_dropped_too(self):
+    def test_a_peace_offer_naming_a_faction_mate_outright_is_dropped_too(self):
         self.retaliate("S", "A")
         self.assertEqual(self.queued(), [])
 
-    def test_a_ceasefire_with_an_actual_enemy_still_goes_out(self):
+    def test_a_peace_offer_with_an_actual_enemy_still_goes_out(self):
         self.retaliate("A", "G")
-        self.assertEqual(self.queued(), [("A", "G", "CEASEFIRE")])
+        self.assertEqual(self.queued(), [("A", "G", "PEACE_TREATY")])
 
-    def test_a_leader_can_offer_a_member_level_ceasefire_to_an_enemy_member(self):
+    def test_a_leader_can_offer_a_member_level_peace_to_an_enemy_member(self):
         self.retaliate("A", "T")
-        self.assertEqual(self.queued(), [("A", "T", "CEASEFIRE")])
+        self.assertEqual(self.queued(), [("A", "T", "PEACE_TREATY")])
 
-    def test_a_follow_up_ceasefire_is_validated_too(self):
+    def test_a_follow_up_peace_offer_is_validated_too(self):
         """_flush_queued_ai_actions injected these with no checks at all."""
         self.game.world.nation_data["S"]["queued_ai_actions"] = [
-            {"target": "A", "action": "CEASEFIRE"}]
+            {"target": "A", "action": "PEACE_TREATY"}]
 
         diplomacy_processor._flush_queued_ai_actions(self.game)
 
@@ -647,11 +647,11 @@ class FactionMateCeasefireTests(unittest.TestCase):
 
     def test_a_legitimate_follow_up_still_lands(self):
         self.game.world.nation_data["A"]["queued_ai_actions"] = [
-            {"target": "G", "action": "CEASEFIRE"}]
+            {"target": "G", "action": "PEACE_TREATY"}]
 
         diplomacy_processor._flush_queued_ai_actions(self.game)
 
-        self.assertEqual(self.game.pending_action("A", "G"), "CEASEFIRE")
+        self.assertEqual(self.game.pending_action("A", "G"), "PEACE_TREATY")
 
     def test_no_faction_mate_ever_ends_up_truced_with_another(self):
         """The consequence that made the bug bite: a truce between allies makes

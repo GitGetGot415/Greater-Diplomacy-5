@@ -38,7 +38,7 @@ class ProceduralMapGeneratorTests(unittest.TestCase):
         map_screen = map_double()
         with patch.object(procedural_map_generator.random, "choice", return_value="plains"):
             procedural_map_generator._process_grid_to_map(
-                map_screen, grid, width=9, height=9, num_provinces=3)
+                map_screen, grid, num_provinces=3)
 
         self.assertTrue(np.array_equal(grid, expected_grid))
         for province_id, (center, terrain) in expected.items():

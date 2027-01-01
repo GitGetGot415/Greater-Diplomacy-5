@@ -12,7 +12,7 @@ def displayed_country(map_screen):
     """Use the selected land owner, or the player's country, for the flag."""
     country = map_screen.session.player_country
     province = map_screen.selected_province
-    if province and province.get("owner", "Unclaimed") not in c.UNPLAYABLE_NATIONS:
+    if province and province.get("owner", "Unclaimed") not in c.UNPLAYABLE_COUNTRIES:
         country = province.get("owner")
     return country
 
@@ -25,7 +25,7 @@ def summary_country(map_screen):
     if map_screen.hide_top_info or country_header_hidden(map_screen):
         return None
     country = displayed_country(map_screen)
-    if country in c.UNPLAYABLE_NATIONS or country not in map_screen.world.nation_data:
+    if country in c.UNPLAYABLE_COUNTRIES or country not in map_screen.world.nation_data:
         return None
     return country
 

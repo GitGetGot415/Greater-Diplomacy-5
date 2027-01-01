@@ -289,7 +289,7 @@ class Economy_Screen(Screen):
         if not self.map_screen: return
 
         # Retrieve all currently owned units and the base unit stat library
-        _, units = queries.get_nation_provinces_and_units(self.map_screen.session.player_country, self.map_screen.world.map_data)
+        _, units = queries.get_country_provinces_and_units(self.map_screen.session.player_country, self.map_screen.world.map_data)
         unit_lib = queries.get_unit_library(self.map_screen)
 
         individual_rows, grouped_rows = expense_table_rows(units, unit_lib, self.map_screen.world.nation_data)

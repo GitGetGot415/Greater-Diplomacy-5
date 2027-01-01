@@ -2,7 +2,7 @@
 
 A faction's leader was whoever created it, permanently. Everything leadership
 carries -- negotiating for the whole bloc at the peace table, kicking members,
-disbanding, renaming -- stayed with that nation however the war went, so a
+disbanding, renaming -- stayed with that country however the war went, so a
 member that outgrew its founder several times over still had to ask permission
 to open talks, and still had its territory put on the table by somebody else.
 
@@ -30,29 +30,29 @@ from data import queries
 from map_logic.diplomacy import faction_records, war_score
 
 
-def power_of(context, nation, world=None):
-    """How heavy this nation is, on the same scale the peace table uses."""
-    return war_score.nation_power(context, nation, world)
+def power_of(context, country, world=None):
+    """How heavy this country is, on the same scale the peace table uses."""
+    return war_score.country_power(context, country, world)
 
 
-def _leader_of(nation, nation_data):
-    faction = queries.get_country_faction(nation, nation_data)
+def _leader_of(country, nation_data):
+    faction = queries.get_country_faction(country, nation_data)
     if not faction:
         return None
     leader = queries.get_faction_leader(faction, nation_data)
-    return leader if leader and leader != nation else None
+    return leader if leader and leader != country else None
 
 
-def eligible(nation, nation_data):
-    """Whether this nation is even in a position to challenge.
+def eligible(country, nation_data):
+    """Whether this country is even in a position to challenge.
 
     In a faction, not running it, and free to decide its own alignment -- a
     puppet follows its master in and out of factions and does not get to lead
     one out from under it.
     """
-    if not _leader_of(nation, nation_data):
+    if not _leader_of(country, nation_data):
         return False
-    return queries.can_choose_own_faction(nation, nation_data)
+    return queries.can_choose_own_faction(country, nation_data)
 
 
 def clears_bar(power, leader_power):
@@ -60,39 +60,39 @@ def clears_bar(power, leader_power):
     return power > 0 and power >= leader_power * c.FACTION_CHALLENGE_MARGIN
 
 
-def turns_held(nation, nation_data):
-    """How many consecutive turns this nation has outweighed its leader."""
-    return int(nation_data.get(nation, {}).get("faction_pressure", 0) or 0)
+def turns_held(country, nation_data):
+    """How many consecutive turns this country has outweighed its leader."""
+    return int(nation_data.get(country, {}).get("faction_pressure", 0) or 0)
 
 
-def can_claim(context, nation):
+def can_claim(context, country):
     """Whether the claim would succeed if it were made this turn."""
     world_state = world_for(context)
-    return (eligible(nation, world_state.nation_data)
-            and turns_held(nation, world_state.nation_data) >= c.FACTION_CHALLENGE_TURNS)
+    return (eligible(country, world_state.nation_data)
+            and turns_held(country, world_state.nation_data) >= c.FACTION_CHALLENGE_TURNS)
 
 
-def strongest_claimants(context, nations, world=None):
+def strongest_claimants(context, countries, world=None):
     """Pick one winner per faction from claims resolving in the same turn.
 
     Only currently qualified members are considered. Power uses the same
-    nation_power measure as the challenge rule. If powers tie exactly, choose
+    country_power measure as the challenge rule. If powers tie exactly, choose
     randomly among the strongest members.
     """
     world_state = world_for(context)
     grouped = {}
-    for nation in set(nations):
-        if not can_claim(context, nation):
+    for country in set(countries):
+        if not can_claim(context, country):
             continue
-        faction = queries.get_country_faction(nation, world_state.nation_data)
+        faction = queries.get_country_faction(country, world_state.nation_data)
         if faction:
-            grouped.setdefault(faction, []).append(nation)
+            grouped.setdefault(faction, []).append(country)
 
     winners = {}
     for faction, members in grouped.items():
-        strongest_power = max(power_of(context, nation, world) for nation in members)
-        strongest = [nation for nation in members
-                     if power_of(context, nation, world) == strongest_power]
+        strongest_power = max(power_of(context, country, world) for country in members)
+        strongest = [country for country in members
+                     if power_of(context, country, world) == strongest_power]
         winners[faction] = random.choice(strongest)
     return winners
 
@@ -100,7 +100,7 @@ def strongest_claimants(context, nations, world=None):
 def member_strengths(context, faction):
     """Every member's strength, share and claim for the faction screen, strongest first.
 
-    Each row holds the nation, its public nation_power parts, its share of the
+    Each row holds the country, its public country_power parts, its share of the
     faction's combined strength, and its claim on the leadership. The claim is
     None when the question does not apply: the leader, a puppet, or a faction
     with no leader. Its `held` count is from the last turn processing, and
@@ -110,17 +110,17 @@ def member_strengths(context, faction):
     """
     nation_data = world_for(context).nation_data
     leader = queries.get_faction_leader(faction, nation_data)
-    powers = war_score.nation_power_breakdowns(context, queries.get_faction_members(faction, nation_data))
+    powers = war_score.country_power_breakdowns(context, queries.get_faction_members(faction, nation_data))
     combined = sum(power["total"] for power in powers.values())
     rows = []
-    for nation, power in powers.items():
+    for country, power in powers.items():
         claim = None
-        if eligible(nation, nation_data):
+        if eligible(country, nation_data):
             leader_power = powers[leader]["total"]
-            claim = {"held": turns_held(nation, nation_data), "needed": c.FACTION_CHALLENGE_TURNS,
+            claim = {"held": turns_held(country, nation_data), "needed": c.FACTION_CHALLENGE_TURNS,
                      "ahead": clears_bar(power["total"], leader_power), "margin": c.FACTION_CHALLENGE_MARGIN,
                      "leader_power": leader_power, "bar": leader_power * c.FACTION_CHALLENGE_MARGIN}
-        rows.append({"nation": nation, "power": power, "claim": claim,
+        rows.append({"nation": country, "power": power, "claim": claim,
                      "share": power["total"] / combined if combined > 0 else 0.0})
     rows.sort(key=lambda row: (-row["power"]["total"],
                                queries.get_country_display_name(row["nation"], nation_data).casefold(), row["nation"]))
@@ -130,41 +130,37 @@ def member_strengths(context, faction):
 def contenders(nation_data, faction):
     """Who is closing on this faction's leadership, strongest claim first.
 
-    [(nation, turns held, turns needed), ...] for every member with a live
+    [(country, turns held, turns needed), ...] for every member with a live
     claim. Reads the counter `tick` already wrote rather than re-weighing
     anybody, because the notification badge asks this every frame and
-    nation_power walks the whole map.
+    country_power walks the whole map.
     """
     out = []
-    for nation in queries.get_faction_members(faction, nation_data):
-        held = turns_held(nation, nation_data)
+    for country in queries.get_faction_members(faction, nation_data):
+        held = turns_held(country, nation_data)
         if held > 0:
-            out.append((nation, held, c.FACTION_CHALLENGE_TURNS))
+            out.append((country, held, c.FACTION_CHALLENGE_TURNS))
     out.sort(key=lambda entry: (-entry[1], entry[0]))
     return out
 
 
-def _holds_land(context, nation):
-    """Whether this nation is still on the map at all."""
-    return any(prov.get("owner") == nation
+def _holds_land(context, country):
+    """Whether this country is still on the map at all."""
+    return any(prov.get("owner") == country
                for prov in world_for(context).map_data.values())
 
 
 def promote(context, faction, world=None):
     """Puts the strongest surviving member at the head of a leaderless faction.
 
-    A faction whose leader was annexed used to keep its roster and lose its
-    head, and nothing ever gave it another one: peace is negotiated with a
-    bloc's leader (peace_scope.negotiation_role), and a bloc with no leader is
-    one nobody can make peace with, ever. saves/PORTUGAL IS GONE WHY UK CANT
-    PEACE is the United Kingdom stuck alone in The Portugal Pact for exactly
-    that reason.
+    Peace is negotiated with a bloc's leader (peace_scope.negotiation_role), so
+    nobody can make peace with a bloc that has no leader.
 
-    Strength is war_score.nation_power, the same scale a challenge is judged on,
-    so the nation that inherits the chair is the one that would have taken it.
+    Strength is war_score.country_power, the same scale a challenge is judged on,
+    so the country that inherits the chair is the one that would have taken it.
     Returns the new leader, or None if the faction had nobody left to lead it --
     in which case the empty faction is cleared away rather than left as a name
-    on a dead nation's roster.
+    on a dead country's roster.
     """
     world_state = world_for(context)
     nation_data = world_state.nation_data
@@ -189,7 +185,7 @@ def promote(context, faction, world=None):
     return heir
 
 
-def repair_leaderless_factions(context, world=None):
+def repair_leaderless_factions(context):
     """Give every surviving faction exactly one leader.
 
     A normal turn calls :func:`tick`, which repairs an orphaned chair before it
@@ -208,7 +204,7 @@ def repair_leaderless_factions(context, world=None):
     repaired = []
     for faction in factions:
         if not queries.get_faction_leader(faction, nation_data):
-            promote(context, faction, world)
+            promote(context, faction)
             repaired.append(faction)
     return repaired
 
@@ -216,7 +212,7 @@ def repair_leaderless_factions(context, world=None):
 def tick(context, world=None):
     """Ages every member's claim on its faction's leadership by one turn.
 
-    Walks factions rather than nations so each leader is weighed once instead of
+    Walks factions rather than countries so each leader is weighed once instead of
     once per member. Runs before any action resolves, so the button a player
     sees, the number the AI decides on and the state the claim executes against
     are the same one.
@@ -226,24 +222,24 @@ def tick(context, world=None):
 
     leaders = {}
     members = {}
-    for nation, data in nation_data.items():
+    for country, data in nation_data.items():
         if not isinstance(data, dict):
             continue
-        faction = queries.get_country_faction(nation, nation_data)
+        faction = queries.get_country_faction(country, nation_data)
         if not faction:
             data.pop("faction_pressure", None)
             data.pop("faction_tenure", None)
             continue
-        # How long this nation has been in the faction it is in now. Ages here
+        # How long this country has been in the faction it is in now. Ages here
         # rather than being stamped at the join because every path into a
         # faction would otherwise have to remember to stamp it -- and there are
         # nine of them, including puppets dragged in behind a master and a
         # crossed invitation that bypasses the treaty layer entirely. Unlike
         # faction_pressure it counts for the leader too.
         data["faction_tenure"] = int(data.get("faction_tenure", 0) or 0) + 1
-        if queries.is_faction_leader(nation, nation_data):
-            leaders[faction] = nation
-        members.setdefault(faction, []).append(nation)
+        if queries.is_faction_leader(country, nation_data):
+            leaders[faction] = country
+        members.setdefault(faction, []).append(country)
 
     for faction, roster in members.items():
         leader = leaders.get(faction)
@@ -259,14 +255,14 @@ def tick(context, world=None):
                 continue
 
         leader_power = power_of(context, leader, world)
-        for nation in roster:
-            data = nation_data[nation]
-            if nation == leader or not queries.can_choose_own_faction(nation, nation_data):
+        for country in roster:
+            data = nation_data[country]
+            if country == leader or not queries.can_choose_own_faction(country, nation_data):
                 data.pop("faction_pressure", None)
                 continue
 
-            if clears_bar(power_of(context, nation, world), leader_power):
-                data["faction_pressure"] = turns_held(nation, nation_data) + 1
+            if clears_bar(power_of(context, country, world), leader_power):
+                data["faction_pressure"] = turns_held(country, nation_data) + 1
             else:
                 data.pop("faction_pressure", None)
 
@@ -277,7 +273,7 @@ def transfer(nation_data, old_leader, new_leader):
     Its name, its roster and its pre-war map are all keyed by the faction rather
     than by whoever leads it, so a handover touches two booleans and the grudge
     it leaves behind. Every member's count goes back to zero: the new leader is
-    a new bar, and a nation that had been closing on the old one has not yet
+    a new bar, and a country that had been closing on the old one has not yet
     outweighed anybody.
     """
     faction = queries.get_country_faction(new_leader, nation_data)

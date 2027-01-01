@@ -46,12 +46,12 @@ class CollectorTests(unittest.TestCase):
 
     def test_a_proposal_already_travelling_is_not_overwritten(self):
         """Replacing it under the recipient would lose a message in transit."""
-        self.pending["B"] = {"action": "CEASEFIRE", "turns": 1}
+        self.pending["B"] = {"action": "PEACE_TREATY", "turns": 1}
         self.assertFalse(self.bag.add(ac.make("WAR_DECLARATION", "B", 1.0, "x")))
         self.assertEqual(self.bag.ranked(), [])
 
     def test_a_slot_queued_this_turn_can_still_be_improved(self):
-        self.pending["B"] = {"action": "CEASEFIRE", "turns": 0}
+        self.pending["B"] = {"action": "PEACE_TREATY", "turns": 0}
         self.assertTrue(self.bag.add(ac.make("WAR_DECLARATION", "B", 1.0, "x")))
 
     def test_ranking_is_best_first_and_limited(self):
@@ -86,7 +86,7 @@ class CollectorTests(unittest.TestCase):
 
 class ResourceOfferTests(unittest.TestCase):
     """The offer builder. Its first version returned None for every pair on the
-    map because it compared each side's *best* surplus, and nearly every nation
+    map because it compared each side's *best* surplus, and nearly every country
     is longest on materials."""
 
     class FakeWorld:
@@ -127,7 +127,7 @@ class ResourceOfferTests(unittest.TestCase):
 
     def test_a_partner_whose_biggest_surplus_is_also_ours_can_still_trade(self):
         """The exact original bug. It picked each side's *best* surplus and bailed
-        when they matched -- and nearly every nation on the map is longest on
+        when they matched -- and nearly every country on the map is longest on
         materials, so the function returned None for every pair in the game.
 
         What matters is what *we* are short of, not what they have most of.
@@ -158,7 +158,7 @@ class ResourceOfferTests(unittest.TestCase):
     # --- the offers stop reading as one copy-pasted message ------------------
     # The ask used to be int(their_surplus * 0.5): computed entirely from the
     # *recipient's* economy, with a flat constant and no variation of any kind.
-    # Every nation on the map therefore asked the same player for the identical
+    # Every country on the map therefore asked the same player for the identical
     # number, and it only moved when the player's own income did.
 
     def test_two_nations_do_not_ask_the_same_player_for_the_same_amount(self):
@@ -347,15 +347,15 @@ class NearbySeaTargetTests(unittest.TestCase):
 
 
 class TradePartnerTests(unittest.TestCase):
-    """Who a nation offers trade to, and how many offers it makes a turn."""
+    """Who a country offers trade to, and how many offers it makes a turn."""
 
     class World(ResourceOfferTests.FakeWorld):
         def __init__(self, econ, nation_data, nearby):
             super().__init__(econ, nation_data)
             self.nearby = nearby
 
-        def war_targets(self, nation):
-            return set(self.nearby.get(nation, ()))
+        def war_targets(self, country):
+            return set(self.nearby.get(country, ()))
 
     def offers(self, fuel_income, nearby):
         """A is long on materials; everyone else on fuel, by `fuel_income`.

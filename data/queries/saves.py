@@ -4,14 +4,14 @@ import copy
 import data.constants as c
 import mod_loader
 import modding
-from data.io import standalone_music
+from data.io import standalone_music, starting_defaults
 from data.state_access import session_for, world_for
 from data.queries.countries import INTERESTING_COUNTRY_RANKS
 from map_logic import politics
 from map_logic.ai.ai_personality import LLM_BEHAVIOR_FIELD
 from map_logic.diplomacy import faction_records, diplomacy_lifecycle, diplomacy_messages, peace_scope, volunteers
 from data.queries.content import get_research_years
-from data.queries.nation_summary import get_shared_country_economy_summaries
+from data.queries.country_summary import get_shared_country_economy_summaries
 from data import queries
 
 
@@ -264,7 +264,7 @@ def compact_nation_data(nation_data, *reference_blocks):
     templates = queries.get_country_data()
     candidates = {
         name for name, country in nation_data.items()
-        if name in templates and name not in c.UNPLAYABLE_NATIONS
+        if name in templates and name not in c.UNPLAYABLE_COUNTRIES
         and _country_uses_only_template_defaults(country, templates[name])
     }
     required = set(nation_data) - candidates
@@ -339,7 +339,7 @@ def saved_ironman_mode(metadata):
     return isinstance(metadata, dict) and metadata.get("ironman_mode") is True
 
 
-def build_save_dict(context, *, include_provinces=True, compact_nations=False, include_local_preferences=False):
+def build_save_dict(context, *, include_provinces=True, compact_countries=False, include_local_preferences=False):
     """Standardize save state; only disk saves opt into country compaction.
 
     Network snapshots keep complete records for projection and authentication;
@@ -355,10 +355,8 @@ def build_save_dict(context, *, include_provinces=True, compact_nations=False, i
     # Keep this setting explicit in every new save. Older base maps omit it,
     # but their effective default is OFF and that default should survive the
     # editor's copy/save path instead of disappearing from meta.json.
-    scenario_settings.setdefault(
-        "force_time_appropriate_research",
-        c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH,
-    )
+    scenario_settings.setdefault("force_time_appropriate_research",
+                                 starting_defaults.get_starting_rule("force_time_appropriate_research"))
 
     save_dict = {
         **build_saved_world_fields(context, include_provinces=include_provinces),
@@ -399,7 +397,7 @@ def build_save_dict(context, *, include_provinces=True, compact_nations=False, i
         # old single-player and tournament files.
         save_dict["realtime_match"] = realtime_metadata
     
-    if compact_nations:
+    if compact_countries:
         compact_save_nation_data(save_dict, world_state.map_data)
     return save_dict
 
@@ -449,20 +447,20 @@ def player_snapshot_projection(context, snapshot, country_id, *, player_supply=N
         identity: {key: copy.deepcopy(record[key])
                    for key in ("name", "leader", "members", "pre_war_borders") if key in record}
         for identity, record in result.get("factions", {}).items()}
-    for cid, country in result.get("nation_data", {}).items():
+    for other_id, country in result.get("nation_data", {}).items():
         if not isinstance(country, dict):
             continue
         country.pop(LLM_BEHAVIOR_FIELD, None)
         country.pop(diplomacy_messages.LLM_REPLY_DIAGNOSTICS_FIELD, None)
-        if cid != country_id:
+        if other_id != country_id:
             peace = country.get("pending_diplomacy", {}).get(country_id, {})
             for field in PRIVATE_COUNTRY_FIELDS:
                 country.pop(field, None)
             if "volunteer_missions" in country:
-                country["volunteer_missions"] = volunteers.public_missions(result["nation_data"], cid)
+                country["volunteer_missions"] = volunteers.public_missions(result["nation_data"], other_id)
             # A recipient needs the delivered offer and its identity to answer it.
             # Keep drafts, escrow, and messages addressed to anybody else private.
-            if isinstance(peace, dict) and peace.get("action") in peace_scope.PEACE_ACTIONS and peace.get("turns", 0) > 0:
+            if isinstance(peace, dict) and peace.get("action") == peace_scope.PEACE_ACTION and peace.get("turns", 0) > 0:
                 country["pending_diplomacy"] = {country_id: {key: peace[key] for key in (
                     "action", "turns", "request_id", "parameters", "message", "delivered_turn") if key in peace}}
     by_key = {p["json_key"]: p for p in world_state.map_data.values()}

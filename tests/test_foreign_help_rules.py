@@ -25,7 +25,7 @@ class ForeignHelpRuleTests(unittest.TestCase):
         self.game = StubMapScreen(["A", "B", "C", "D"], human_players=("A",))
         self.game.set_war("B", "C")
         self.game.border(self.game.home_of("A")["id"], self.game.home_of("B")["id"])
-        self.nations = self.game.world.nation_data
+        self.countries = self.game.world.nation_data
         self.settings = self.game.world.scenario_settings
         self.settings["fog_of_war"] = True  # An attaché needs fog, whatever the default is.
         self.home = self.game.home_of("A")
@@ -46,7 +46,7 @@ class ForeignHelpRuleTests(unittest.TestCase):
                 self.assertEqual(self.allowed(), RULES.keys() - {rule})
                 reason = diplomacy_processor.toggle_diplomacy_action(self.game, "A", target, action)
                 self.assertEqual(reason, availability(self.game, "A", target, action).reason)
-                self.assertNotIn(target, self.nations["A"]["pending_diplomacy"])
+                self.assertNotIn(target, self.countries["A"]["pending_diplomacy"])
                 self.settings[rule] = True
 
     def test_no_division_leaves_the_map_while_volunteers_are_off(self):
@@ -61,25 +61,25 @@ class ForeignHelpRuleTests(unittest.TestCase):
             with self.subTest(allowed=allowed):
                 self.setUp()  # An event fires only once in each game.
                 self.settings.update(use_scripted_events=True, allow_guarantees=allowed)
-                self.nations["A"]["scripted_events"] = [{
+                self.countries["A"]["scripted_events"] = [{
                     "conditions": [{"kind": "always", "chain": "AND"}],
                     "actions": [{"kind": "draft_diplomacy", "request": guarantees.ACTION, "country": "D", "message": ""}],
                     "fire_once": True, "trigger_type": "Both"}]
                 scripted_events.process_scripted_events(self.game)
                 asyncio.run(diplomacy_processor.process_diplomacy_turn(self.game))
-                self.assertEqual(guarantees.guaranteed_targets("A", self.nations), ["D"] if allowed else [])
+                self.assertEqual(guarantees.guaranteed_targets("A", self.countries), ["D"] if allowed else [])
 
     def test_help_that_already_exists_stays_and_can_still_end(self):
-        self.nations["A"].update(guarantees=["D"], military_attaches=["B"])
+        self.countries["A"].update(guarantees=["D"], military_attaches=["B"])
         self.settings.update(dict.fromkeys(RULES, False))
         asyncio.run(diplomacy_processor.process_diplomacy_turn(self.game))
-        self.assertEqual(guarantees.guaranteed_targets("A", self.nations), ["D"])
-        self.assertEqual(military_attaches.hosts_for("A", self.nations), ["B"])
+        self.assertEqual(guarantees.guaranteed_targets("A", self.countries), ["D"])
+        self.assertEqual(military_attaches.hosts_for("A", self.countries), ["B"])
         for target, action in (("D", guarantees.REVOKE_ACTION), ("B", military_attaches.WITHDRAW_ACTION)):
             diplomacy_processor.toggle_diplomacy_action(self.game, "A", target, action)
         asyncio.run(diplomacy_processor.process_diplomacy_turn(self.game))
-        self.assertEqual(guarantees.guaranteed_targets("A", self.nations), [])
-        self.assertEqual(military_attaches.hosts_for("A", self.nations), [])
+        self.assertEqual(guarantees.guaranteed_targets("A", self.countries), [])
+        self.assertEqual(military_attaches.hosts_for("A", self.countries), [])
 
 
 if __name__ == "__main__":

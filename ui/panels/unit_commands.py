@@ -34,7 +34,7 @@ from ui.panels.unit_command_rows import (
 UNIT_NAME_MAX_LENGTH = 50
 
 
-class UnitCommandControls(AircraftCommandControls, UnitCommandRows):
+class UnitCommandControls(map_input.MapViewKeys, AircraftCommandControls, UnitCommandRows):
     """Unit rows, unit commands, and map targeting for a command panel screen.
 
     Combine with ``Screen``: ``class X(UnitCommandControls, Screen)``. The
@@ -183,45 +183,9 @@ class UnitCommandControls(AircraftCommandControls, UnitCommandRows):
         self.battle_screen = None
         self.refresh_ui()
 
-    def handle_orders_key(self):
-        """E. Same as clicking the Units button in the view-mode row; also
-        jumps screens when the Keybinds screen's per-key toggle is on -- see
-        screens.game.map_input.handle_view_mode_keybind."""
-        map_input.handle_view_mode_keybind(self.map_screen, "UNITS", "ORDERS", origin=self)
-
-    def handle_economy_key(self):
-        """R. Same as clicking the Economy button in the view-mode row; also
-        jumps screens when the Keybinds screen's per-key toggle is on -- see
-        screens.game.map_input.handle_view_mode_keybind."""
-        map_input.handle_view_mode_keybind(self.map_screen, "ECONOMY", "ECONOMY", origin=self)
-
-    def handle_terrain_key(self):
-        map_input.handle_map_layer_keybind(self.map_screen, "TERRAIN")
-
-    def handle_political_key(self):
-        map_input.handle_map_layer_keybind(self.map_screen, "POLITICAL")
-
-    def handle_relations_key(self):
-        map_input.handle_map_layer_keybind(self.map_screen, "RELATIONS")
-
-    def handle_cores_key(self):
-        map_input.handle_map_layer_keybind(self.map_screen, "CORES")
-
-    def handle_factions_key(self):
-        map_input.handle_map_layer_keybind(self.map_screen, "FACTIONS")
-
-    def handle_resources_key(self):
-        map_input.handle_view_toggle_keybind(self.map_screen, "RESOURCES", origin=self)
-
-    def handle_blank_key(self):
-        map_input.handle_view_toggle_keybind(self.map_screen, "BLANK", origin=self)
-
-    def handle_toggle_names_key(self):
-        map_input.handle_toggle_names_keybind(self.map_screen)
-
     def _with_keybind_hint(self, action, text):
         """Append the bound key name to a command tooltip when assigned."""
-        key = resolve_keybind(self, action, keybind_io.default_keybind(action))
+        key = resolve_keybind(action, keybind_io.default_keybind(action))
         if key is None:
             return text
         return f"{text} [{pygame.key.name(key).upper()}]"
@@ -371,7 +335,7 @@ class UnitCommandControls(AircraftCommandControls, UnitCommandRows):
     def _command_blocked_silent(self, unit):
         """True if tactical mode forbids acting on this unit.
 
-        A tactical player pilots one specific unit, not their whole nation, so
+        A tactical player pilots one specific unit, not their whole country, so
         other units they own in the same stack must be rejected the same way
         foreign units are -- every order-issuing method needs this check, not
         just the buttons that call it.
@@ -541,8 +505,7 @@ class UnitCommandControls(AircraftCommandControls, UnitCommandRows):
                 lambda idx=index, p=province, key=row_key: self.start_bombard_targeting(idx, p, key),
                 "Bombardment Arrows", sound_kind="bombardment_selected")
 
-        # Rename gets the name field and one Save glyph to itself. This is the
-        # compact counterpart of the old row hiding its other five buttons.
+        # Rename gets the name field and one Save glyph to itself.
         if self.renaming_unit_index == row_key:
             for button in buttons:
                 if button is not btn_rename:
@@ -790,7 +753,7 @@ class UnitCommandControls(AircraftCommandControls, UnitCommandRows):
                 if event.key == pygame.K_RETURN:
                     self.save_unit_name(self.renaming_unit_actual_index,
                                         self.renaming_unit_province)
-                elif event.key == resolve_keybind(self, "BACK", keybind_io.default_keybind("BACK")):
+                elif event.key == resolve_keybind("BACK", keybind_io.default_keybind("BACK")):
                     self.renaming_unit_index = None
                     self.renaming_unit_province = None
                     self.renaming_unit_actual_index = None

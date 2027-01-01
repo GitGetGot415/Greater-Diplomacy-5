@@ -1,7 +1,7 @@
-"""A spectator picks a nation and gets that nation's real tech tree.
+"""A spectator picks a country and gets that country's real tech tree.
 
 The R&D button used to hand a spectator the scenario-authoring checkbox list,
-which says what a nation has finished and nothing about what it is working on.
+which says what a country has finished and nothing about what it is working on.
 The tree itself was unreachable for them because it read player_country, and
 the literal "Spectator" is not a key in nation_data.
 
@@ -53,14 +53,14 @@ class SubjectTests(unittest.TestCase):
             setattr(state_owner(self.map, attr), attr, value)
 
     def others(self, count=1):
-        """Living nations that are not the player, for pointing the screen at."""
+        """Living countries that are not the player, for pointing the screen at."""
         from data import queries
-        living = sorted(queries.get_living_nations(self.map.world.map_data))
+        living = sorted(queries.get_living_countries(self.map.world.map_data))
         return [n for n in living if n != self.map.session.player_country][:count]
 
-    def spectate(self, nation, mode="VIEW"):
+    def spectate(self, country, mode="VIEW"):
         self.map.session.player_country = "Spectator"
-        self.map.viewing_research_country = nation
+        self.map.viewing_research_country = country
         self.map.viewing_research_mode = mode
         self.screen.start_research(self.map)
 
@@ -454,12 +454,7 @@ class SubjectTests(unittest.TestCase):
         self.assertFalse(self.screen.can_edit)
 
 
-class PickerTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class PickerTests(app_harness.MapTestCase):
     def setUp(self):
         for name, value in (("player_country", "Spectator"), ("mode", LOCAL_PLAY),
                             ("tactical_mode", False), ("viewing_research_country", ""),
@@ -478,7 +473,7 @@ class PickerTests(unittest.TestCase):
                 editor_menus.spec_select_research_country(self.map)
                 picker = launch.call_args.args[1]
                 self.assertEqual(picker.items, queries.country_picker_items(
-                    queries.get_living_nations(self.map.world.map_data), self.map.world.nation_data, sort_by_name=True))
+                    queries.get_living_countries(self.map.world.map_data), self.map.world.nation_data, sort_by_name=True))
                 picker.set_mode(mode)
                 picker.select(picker.items[0])
                 self.assertEqual(self.map.viewing_research_country, picker.items[0][1])

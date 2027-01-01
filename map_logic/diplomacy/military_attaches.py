@@ -12,9 +12,9 @@ PENDING_REVOKE_KEY = "pending_military_attache_revocations"
 
 def shared_view(country, nation_data, hosts=()):
     """Countries whose view ``country`` shares: its friendly countries, and those of each attaché host in ``hosts``."""
-    view = queries.get_all_friendly_nations(country, nation_data)
+    view = queries.get_all_friendly_countries(country, nation_data)
     for host in hosts:
-        view.update(queries.get_all_friendly_nations(host, nation_data))
+        view.update(queries.get_all_friendly_countries(host, nation_data))
     return view
 
 
@@ -35,11 +35,8 @@ def is_eligible(sender, host, nation_data):
 
 def hosts_for(sender, nation_data):
     """Active attaché hosts for ``sender``; malformed old state is ignored."""
-    hosts = nation_data.get(sender, {}).get("military_attaches", [])
-    if not isinstance(hosts, list):
-        return []
-    return list(dict.fromkeys(host for host in hosts
-                              if is_eligible(sender, host, nation_data)[0]))
+    return [host for host in queries.country_list_entries(nation_data, sender, "military_attaches")
+            if is_eligible(sender, host, nation_data)[0]]
 
 
 def can_send(sender, host, nation_data, requested=()):
@@ -124,13 +121,13 @@ def send(sender, host, nation_data):
     """Record an accepted attaché request, returning ``(changed, reason)``."""
     legal, reason = can_send(sender, host, nation_data)
     if legal:
-        queries.add_nation_list_entry(nation_data, sender, "military_attaches", host)
+        queries.add_country_list_entry(nation_data, sender, "military_attaches", host)
     return legal, reason
 
 
 def withdraw(sender, host, nation_data):
     """Recall an attaché, returning whether there was one to recall."""
-    return queries.remove_nation_list_entry(nation_data, sender, "military_attaches", host)
+    return queries.remove_country_list_entry(nation_data, sender, "military_attaches", host)
 
 
 def revoke_by_host(host, sender, nation_data):
@@ -186,22 +183,4 @@ def process_scheduled_revocations(nation_data):
 
 def reconcile(nation_data):
     """Immediately withdraw attachés whose host is no longer eligible."""
-    withdrawn = []
-    for sender, data in list(nation_data.items()):
-        if not isinstance(data, dict):
-            continue
-        hosts = data.get("military_attaches", [])
-        if not isinstance(hosts, list):
-            data.pop("military_attaches", None)
-            continue
-        kept = []
-        for host in hosts:
-            if is_eligible(sender, host, nation_data)[0]:
-                kept.append(host)
-            else:
-                withdrawn.append((sender, host))
-        if kept:
-            data["military_attaches"] = list(dict.fromkeys(kept))
-        else:
-            data.pop("military_attaches", None)
-    return withdrawn
+    return queries.drop_ineligible_entries(nation_data, "military_attaches", is_eligible)

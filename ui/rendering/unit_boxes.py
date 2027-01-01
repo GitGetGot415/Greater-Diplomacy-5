@@ -91,7 +91,7 @@ def draw_aircraft_aboard(map_screen, surface, box_rect, planes, province, color,
         surface.blit(box, rect)
         draw_stack_badge(surface, rect, mission_icon(stack_keys[id(plane)]), alpha)
         if alpha == 255:
-            publish_unit_stack_hitbox(map_screen, surface, rect, province, [plane], owner, display_scale)
+            publish_unit_stack_hitbox(map_screen, surface, rect, province, [plane], display_scale)
         # Reverse queries.world_to_screen. A looped map can draw this box one map width away.
         map_x = queries.get_wrapped_x(province["center"][0], rect.centerx / cam.zoom + cam.pos.x,
                                       map_screen.world.map_w, map_screen.world.loop_map)
@@ -129,13 +129,11 @@ def cache_box(key, build):
     return box
 
 
-#: The border + colorized symbol art for one (unit type, nation color,
+#: The border + colorized symbol art for one (unit type, country color,
 #: inverted) combination, before the per-turn unit count is drawn on top.
 #: Unlike UNIT_BOXES this key excludes `count` and `size` -- a stack's count
-#: changes almost every turn on an active front, which used to invalidate the
-#: whole box (colorize the symbol, draw the border, fit it to width) even
-#: though none of that actually depends on how many units are in the stack.
-#: This stays a near-permanent cache instead of being rebuilt every turn.
+#: changes almost every turn on an active front, and the art does not depend on
+#: it. This stays a near-permanent cache instead of being rebuilt every turn.
 _BOX_TEMPLATES = {}
 _BOX_TEMPLATE_CACHE_LIMIT = 500
 
@@ -182,14 +180,14 @@ def _get_box_template(symbol_name, border_color, inverted, owner=None, counted=T
 
 
 def unit_box(symbol_name, border_color, count, inverted, size, owner=None):
-    """One nation's box: its color, the unit it leads with, and how many.
+    """One country's box: its color, the unit it leads with, and how many.
 
     A `count` of None draws a narrower box without a number, for a single unit.
 
     Drawn at UNIT_BOX_WIDTH x UNIT_BOX_HEIGHT and supersampled down to `size`,
     which is what keeps it crisp at any zoom. `inverted` is the tactical-mode
     player's own division, drawn black on white so they can find themselves.
-    `owner` is the stack's nation id, so a style with nation-specific art
+    `owner` is the stack's country id, so a style with country-specific art
     (see symbol_loader.py) draws the right one.
     """
     def build():
@@ -341,7 +339,7 @@ def unit_symbol_name(unit):
     return unit_type
 
 
-def publish_unit_stack_hitbox(map_screen, surface, rect, province, units, owner,
+def publish_unit_stack_hitbox(map_screen, surface, rect, province, units,
                               display_scale):
     """Publish and highlight one rendered unit stack or compact army marker."""
     hover_hitbox = {"rect": pygame.Rect(rect), "province": province,

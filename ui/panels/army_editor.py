@@ -400,7 +400,7 @@ class ArmyEditor(_CanvasScreen):
         """Whether the player still controls this army. A turn can remove it while the editor is open."""
         world, country = self.map_screen.world, self.map_screen.session.player_country
         return self.country_id == country and any(
-            army["id"] == self.army_id for army in queries.get_armies(country, world.nation_data, world.map_data))
+            army["id"] == self.army_id for army in queries.get_armies(country, world.nation_data))
 
     def handle_events(self, events):
         for event in events:

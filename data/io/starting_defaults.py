@@ -58,3 +58,8 @@ def get_starting_default(filename):
 def get_starting_value(section, key):
     """Read one default without copying unrelated settings or reading disk again."""
     return copy.deepcopy(_cached_defaults()[section][key])
+
+
+def get_starting_rule(key):
+    """The starting value of one scenario rule. The new game's own rules are in game_setup."""
+    return get_starting_value("game_setup" if key in _cached_defaults()["game_setup"] else "scenario_settings.json", key)

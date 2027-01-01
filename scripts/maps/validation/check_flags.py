@@ -2,7 +2,6 @@
 # No other file calls it, because the developer runs it by hand.
 
 import os
-import json
 from pathlib import Path
 import sys
 
@@ -12,6 +11,7 @@ if __name__ == "__main__" and str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 import data.constants as c
+from data.packed_libraries import read_library_file
 
 def check_flags():
     """
@@ -29,8 +29,7 @@ def check_flags():
         print(f"Error: File {countries_json} not found.")
         return
 
-    with open(countries_json, "r", encoding="utf-8") as f:
-        countries_data = json.load(f)
+    countries_data = read_library_file("country_data", countries_json)
 
     valid_countries = set(countries_data.keys())
     flag_files = [f for f in os.listdir(flags_dir) if f.lower().endswith(".png")]

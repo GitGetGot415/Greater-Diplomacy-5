@@ -848,7 +848,7 @@ class MapRealtimeDriver(PlayerActions):
             self.session.player_country = original_player
 
     def is_eliminated(self, country_id: str) -> bool:
-        return country_id not in queries.get_politically_active_nations(
+        return country_id not in queries.get_politically_active_countries(
             self.world.map_data, self.world.nation_data)
 
     def snapshot(self) -> dict[str, Any]:

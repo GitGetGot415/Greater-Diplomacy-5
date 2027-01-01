@@ -17,8 +17,7 @@ from ui.dialogs import ask_yes_no
 
 
 #: Label, automation key, run and clear actions, and the clear confirmation.
-#: One list: the drawing pass used to carry its own copy of just the labels,
-#: which is how a row could be renamed in one place and not the other.
+#: One list for the drawing pass and the actions.
 AUTOMATION_OPTIONS = (
     ("Construction", "construction", automate_player_construction, clear_player_construction, "Cancel construction and recruitment? Paid resources are refunded and progress is lost."),
     ("Troop Movement", "movement", automate_player_movement, clear_player_movement, "Clear troop movement routes? Other orders stay queued."),
@@ -43,7 +42,7 @@ class Automation_Screen(Screen):
         self.player = map_screen.session.player_country
         self.panel_rect = pygame.Rect(c.SCREEN_WIDTH//2 - 400, 100, 800, c.SCREEN_HEIGHT - 200)
 
-        self.is_valid_player = self.player in self.map_screen.world.nation_data and self.player not in ["Spectator", "None", "Editor"]
+        self.is_valid_player = self.player in self.map_screen.world.nation_data and self.player not in c.NON_COUNTRY_PLAYERS
 
         # Initialize automation state if not exists
         if self.is_valid_player:

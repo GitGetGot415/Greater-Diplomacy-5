@@ -1,17 +1,14 @@
 """The veto a faction member gets over terms its leader signed for it.
 
 A leader negotiates for the whole bloc and may put a member's own provinces on
-the table. Binding a nation to that without a word would be the worst version of
+the table. Binding a country to that without a word would be the worst version of
 faction peace, so every member with something to lose in the deal gets one
 chance to refuse -- and refusing means leaving the faction and fighting on
 alone, which is a real price rather than a free veto.
 
 Both blocs, not just the one that spoke first. A treaty has two negotiators and
-either of them can be binding a bloc behind it, but the round used to be run
-from the *proposer* alone -- so a bloc whose leader *accepted* somebody else's
-terms had no veto at all. That is saves/oh my god germany italy wtf: the Soviet
-Union proposed, Germany accepted for the Axis, four Finnish provinces changed
-hands, and Finland was never asked. Which side happened to draft the paper is
+either of them can be binding a bloc behind it, so the round includes the bloc
+whose leader *accepted* the terms too. Which side happened to draft the paper is
 not a fact about who it binds.
 
 AI members answer on the spot. Only a human being asked needs a round trip, so
@@ -59,21 +56,19 @@ def _members_with_something_to_lose(context, deal, signatory):
     The second is silence. Peace hands every occupied province the treaty does
     not name back to its pre-war owner (deal_effects.restore_occupied), so a
     member standing on enemy ground the deal says nothing about loses all of it
-    -- and a bare white peace, which names nobody at all, used to make that
-    unanimous and unaskable. France was never put the question about the four
-    Swiss provinces its leader gave back on its behalf. What a treaty does not
-    say is exactly what a member most needs a vote on.
+    -- and a bare white peace names nobody at all. What a treaty does not say is
+    exactly what a member most needs a vote on.
     """
     world_state = world_for(context)
 
     nation_data = world_state.nation_data
     ours = set(deal["sides"][deal_mod.side_of(deal, signatory) or "a"])
 
-    def may_refuse(nation):
-        return (nation in ours and nation != signatory
-                and queries.can_choose_own_faction(nation, nation_data))
+    def may_refuse(country):
+        return (country in ours and country != signatory
+                and queries.can_choose_own_faction(country, nation_data))
 
-    bound = [n for n in deal_mod.affected_nations(deal) if may_refuse(n)]
+    bound = [n for n in deal_mod.affected_countries(deal) if may_refuse(n)]
 
     if not deal_mod.ends_war(deal):
         return bound
@@ -258,7 +253,7 @@ def settle(context, signatory, deal, opponent, refused, escrow=None):
         roster = set(deal["sides"][side])
         for country in (member, *queries.iter_puppet_descendants(member, nation_data)):
             if country in roster:
-                deal = deal_mod.without_nation(deal, country)
+                deal = deal_mod.without_country(deal, country)
         if queries.get_country_faction(member, nation_data):
             finalize_faction_leave(nation_data, member)
         log_global_event(nation_data,

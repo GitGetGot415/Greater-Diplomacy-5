@@ -4,7 +4,7 @@ import pygame
 import data.constants as c
 from ui.background_styles import EDITOR_PANEL_STYLES
 from data import queries
-from ui.navigation.screen import EditorOverlayScreen, NationListOverlayScreen
+from ui.navigation.screen import EditorOverlayScreen, CountryListOverlayScreen
 from ui.widgets.ui_elements import Button, TextField, make_back_button, make_on_off_button
 from ui import dialogs
 from ui.bars import ui_bars
@@ -124,7 +124,7 @@ class Research_Edit_Screen(EditorOverlayScreen):
 
         self.draw_list_scrollbar(surface, p.right - 15, p.y + 60, view_h)
 
-class Research_List_Screen(NationListOverlayScreen):
+class Research_List_Screen(CountryListOverlayScreen):
     PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_EDIT
     PANEL_STYLE = EDITOR_PANEL_STYLES["research_list"]
     PANEL_TITLE = "Map Research Editor"
@@ -139,9 +139,7 @@ class Research_List_Screen(NationListOverlayScreen):
 
     def list_header_elements(self):
         p = self.panel_rect
-        force_time_appropriate_on = queries.get_scenario_flag(
-            "force_time_appropriate_research", c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH,
-            self.map_screen.world.scenario_settings)
+        force_time_appropriate_on = queries.get_scenario_flag("force_time_appropriate_research", self.map_screen.world.scenario_settings)
 
         ftap_btn = Button(p.centerx - 200, p.y + 115, "FTAP", "green", "Force Time-Appropriate Research",
                           self.toggle_force_time_appropriate)
@@ -170,12 +168,12 @@ class Research_List_Screen(NationListOverlayScreen):
         screen = Research_Edit_Screen(self.map_screen, title, base_data, queries.get_tech_tree(self.map_screen), on_save)
         _run_pygame_sub_screen(self.map_screen, screen, on_done=self.refresh_ui)
 
-    def edit_country(self, cid):
-        if not queries.can_edit_starting_research(self.map_screen, cid):
+    def edit_country(self, country_id):
+        if not queries.can_edit_starting_research(self.map_screen, country_id):
             self.map_screen.show_feedback("Country research editing requires the local map editor.")
             return
         screen = Research_Screen()
-        screen.start_research(self.map_screen, editor_country=cid)
+        screen.start_research(self.map_screen, editor_country=country_id)
         _run_pygame_sub_screen(self.map_screen, screen, on_done=self.refresh_ui)
 
     def edit_all(self):
@@ -184,8 +182,8 @@ class Research_List_Screen(NationListOverlayScreen):
         def save(new_data):
             self.map_screen.world.default_research = new_data.copy()
             self.default_research = new_data.copy()
-            for cid in self.active_countries:
-                self.map_screen.world.nation_data[cid].setdefault("research", {}).update(new_data)
+            for country_id in self.active_countries:
+                self.map_screen.world.nation_data[country_id].setdefault("research", {}).update(new_data)
             queries.refresh_unit_stats(self.map_screen.world.map_data, self.map_screen.world.nation_data,
                                        queries.get_unit_library(self.map_screen))
             self.map_screen.show_feedback("Research saved for all countries and set as the map default.")
@@ -204,8 +202,7 @@ class Research_List_Screen(NationListOverlayScreen):
 
     def toggle_force_time_appropriate(self):
         settings = self.map_screen.world.scenario_settings
-        default = c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH
-        currently_on = queries.get_scenario_flag("force_time_appropriate_research", default, settings)
+        currently_on = queries.get_scenario_flag("force_time_appropriate_research", settings)
 
         if currently_on:
             off_msg = (
@@ -219,7 +216,7 @@ class Research_List_Screen(NationListOverlayScreen):
             def on_confirm_off(ok):
                 if not ok:
                     return
-                queries.toggle_scenario_flag(settings, "force_time_appropriate_research", default)
+                queries.toggle_scenario_flag(settings, "force_time_appropriate_research")
                 self.map_screen.show_feedback("Force Time-Appropriate Research: OFF")
                 self.refresh_ui()
 
@@ -239,7 +236,7 @@ class Research_List_Screen(NationListOverlayScreen):
         def on_confirm(ok):
             if not ok:
                 return
-            queries.toggle_scenario_flag(settings, "force_time_appropriate_research", default)
+            queries.toggle_scenario_flag(settings, "force_time_appropriate_research")
             queries.apply_time_appropriate_research_to_map(self.map_screen, current_year)
             self.default_research = self.map_screen.world.default_research.copy()
             self.map_screen.show_feedback(f"Force Time-Appropriate Research: ON ({current_year})")

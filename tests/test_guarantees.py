@@ -16,7 +16,7 @@ from map_logic.ai import ai_opinion
 from tests.stub_map_screen import StubMapScreen
 
 
-def nation(**extra):
+def country(**extra):
     data = {"at_war_with": [], "faction": "",
             "master": "", "puppets": [], "military_access": []}
     data.update(extra)
@@ -27,7 +27,7 @@ class GuaranteeTests(unittest.TestCase):
     def test_ai_war_desire_falls_when_the_target_is_guaranteed(self):
         class World:
             def __init__(self):
-                self.nation_data = {"A": nation(), "B": nation(), "G": nation()}
+                self.nation_data = {"A": country(), "B": country(), "G": country()}
                 self.claim_pressure = defaultdict(int)
                 self.provs_by_owner = {"B": [1]}
 
@@ -71,7 +71,7 @@ class GuaranteeTests(unittest.TestCase):
         self.assertNotIn("B", screen.world.nation_data["A"]["pending_diplomacy"])
 
     def test_only_a_peaceful_non_faction_target_can_be_guaranteed(self):
-        data = {"A": nation(), "B": nation()}
+        data = {"A": country(), "B": country()}
         self.assertTrue(guarantees.grant("A", "B", data)[0])
 
         queries.set_country_faction(data, 'B', 'Bloc')
@@ -80,8 +80,8 @@ class GuaranteeTests(unittest.TestCase):
         self.assertEqual(guarantees.guaranteed_targets("A", data), [])
 
     def test_defensive_declaration_calls_guarantor_before_removal(self):
-        data = {"ATTACKER": nation(), "DEFENDER": nation(),
-                "GUARANTOR": nation(guarantees=["DEFENDER"])}
+        data = {"ATTACKER": country(), "DEFENDER": country(),
+                "GUARANTOR": country(guarantees=["DEFENDER"])}
 
         war_actions.finalize_war({}, data, "ATTACKER", "DEFENDER")
 
@@ -90,8 +90,8 @@ class GuaranteeTests(unittest.TestCase):
         self.assertNotIn("DEFENDER", data["GUARANTOR"].get("guarantees", []))
 
     def test_guarantee_does_not_help_a_country_that_started_the_war(self):
-        data = {"ATTACKER": nation(), "DEFENDER": nation(),
-                "GUARANTOR": nation(guarantees=["ATTACKER"])}
+        data = {"ATTACKER": country(), "DEFENDER": country(),
+                "GUARANTOR": country(guarantees=["ATTACKER"])}
 
         war_actions.finalize_war({}, data, "ATTACKER", "DEFENDER")
 
@@ -99,10 +99,10 @@ class GuaranteeTests(unittest.TestCase):
         self.assertNotIn("DEFENDER", data["GUARANTOR"]["at_war_with"])
 
     def test_guarantee_honours_defence_even_when_a_truce_exists(self):
-        data = {"ATTACKER": nation(truces={"GUARANTOR": 8}),
-                "DEFENDER": nation(),
-                "GUARANTOR": nation(guarantees=["DEFENDER"],
-                                    truces={"ATTACKER": 8})}
+        data = {"ATTACKER": country(truces={"GUARANTOR": 8}),
+                "DEFENDER": country(),
+                "GUARANTOR": country(guarantees=["DEFENDER"],
+                                     truces={"ATTACKER": 8})}
 
         war_actions.finalize_war({}, data, "ATTACKER", "DEFENDER")
 
@@ -110,15 +110,15 @@ class GuaranteeTests(unittest.TestCase):
         self.assertNotIn("ATTACKER", data["GUARANTOR"]["truces"])
 
     def test_joining_a_faction_immediately_ends_guarantees_over_joiner(self):
-        data = {"HOST": nation(faction="Bloc", is_faction_leader=True),
-                "JOINER": nation(), "GUARANTOR": nation(guarantees=["JOINER"])}
+        data = {"HOST": country(faction="Bloc", is_faction_leader=True),
+                "JOINER": country(), "GUARANTOR": country(guarantees=["JOINER"])}
 
         self.assertTrue(faction_actions.finalize_faction_join({}, data, "HOST", "JOINER"))
 
         self.assertEqual(guarantees.guaranteed_targets("GUARANTOR", data), [])
 
     def test_a_master_and_its_puppet_cannot_guarantee_each_other(self):
-        data = {"MASTER": nation(), "PUPPET": nation(), "SIBLING": nation()}
+        data = {"MASTER": country(), "PUPPET": country(), "SIBLING": country()}
         for puppet in ("PUPPET", "SIBLING"):
             puppet_actions.assign_puppet({}, data, "MASTER", puppet)
 
@@ -128,7 +128,7 @@ class GuaranteeTests(unittest.TestCase):
         self.assertTrue(guarantees.grant("SIBLING", "PUPPET", data)[0])
 
     def test_becoming_a_puppet_ends_the_guarantees_with_the_master(self):
-        data = {"MASTER": nation(guarantees=["PUPPET"]), "PUPPET": nation(guarantees=["MASTER"]), "OTHER": nation(guarantees=["PUPPET"])}
+        data = {"MASTER": country(guarantees=["PUPPET"]), "PUPPET": country(guarantees=["MASTER"]), "OTHER": country(guarantees=["PUPPET"])}
 
         puppet_actions.assign_puppet({}, data, "MASTER", "PUPPET")
 

@@ -10,7 +10,7 @@ from map_logic import politics
 from map_logic.diplomacy import global_rules
 from data.queries.geometry import is_water_province
 from data.queries.diplomacy import are_at_war
-from data.queries.factions import friendly_nations_view
+from data.queries.factions import friendly_countries_view
 from data.queries.unit_info import (
     AIR_CONVERT_TURNS,
     AIR_DEFAULT_PRIORITY,
@@ -112,7 +112,7 @@ def supply_drop_target_is_legal(unit, base, target, nation_data, *, context=None
     if target.get("owner") == country:
         return True
     return any(other.get("health", 0) > 0 and unit_display_domain(other, context=context) == "LAND"
-               and country in friendly_nations_view(get_unit_combat_owner(other), nation_data)
+               and country in friendly_countries_view(get_unit_combat_owner(other), nation_data)
                and not are_at_war(country, get_unit_combat_owner(other), nation_data)
                for other in target.get("units", []))
 
@@ -227,7 +227,7 @@ def apply_air_transport_commands(context, country_id, commands):
             raise ValueError("The transport aircraft is no longer at its base.")
         cargo_ids = command.get("cargo_ids")
         if (command.get("type") != "air_transport" or not isinstance(cargo_ids, list)
-                or any(not isinstance(cid, str) or not cid for cid in cargo_ids)
+                or any(not isinstance(cargo_id, str) or not cargo_id for cargo_id in cargo_ids)
                 or len(set(cargo_ids)) != len(cargo_ids) or assigned.intersection(cargo_ids)):
             raise ValueError("Invalid or duplicate cargo assignment.")
         assigned.update(cargo_ids)
@@ -336,7 +336,7 @@ def air_unit_can_launch(context, unit, base):
     if aircraft_carrier_of(unit, base) is not None:
         return True
     return (not is_water_province(base)
-            and not queries.is_nation_in_combat_here(get_unit_combat_owner(unit), base, world_state.nation_data))
+            and not queries.is_country_in_combat_here(get_unit_combat_owner(unit), base, world_state.nation_data))
 
 
 def air_target_is_hostile(unit, target, nation_data, visible_only=False):

@@ -82,11 +82,11 @@ def read_saved_content_summary(directory):
         if country == "Spectator":
             details.append("Player: Spectator")
         elif isinstance(country, str):
-            nations = dict(queries.get_country_data())
-            saved_nations = meta.get("nation_data", {})
-            if isinstance(saved_nations, dict):
-                nations.update({key: value for key, value in saved_nations.items() if value})
-            details.append(f"Player: {get_country_display_name(country, nations)}")
+            countries = dict(queries.get_country_data())
+            saved_countries = meta.get("nation_data", {})
+            if isinstance(saved_countries, dict):
+                countries.update({key: value for key, value in saved_countries.items() if value})
+            details.append(f"Player: {get_country_display_name(country, countries)}")
     if meta.get("version"):
         details.append(f"Game version: {meta['version']}")
     if metadata["author"]:

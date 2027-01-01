@@ -15,6 +15,7 @@ from data.ai_providers import LOCAL_PROVIDERS
 from data.number_utils import to_int
 from data.io import settings_schema, starting_defaults
 from data.mod_changes import change_content
+from data.packed_libraries import read_library_file
 from data import queries
 
 
@@ -37,14 +38,14 @@ _JSON_CACHE = {
 
 
 def scenario_has_scripted_events(nation_data):
-    """Checks if any nation in the scenario has scripted events."""
+    """Checks if any country in the scenario has scripted events."""
     for data in nation_data.values():
         if isinstance(data, dict) and data.get("scripted_events"):
             return True
     return False
 
 
-def get_scenario_flag(flag_name, default=False, scenario_settings=None):
+def get_scenario_flag(flag_name, scenario_settings=None):
     """Safely resolves a boolean scenario setting from a settings dict.
 
     The single reader for every on/off scenario rule. Saves written by older
@@ -53,15 +54,16 @@ def get_scenario_flag(flag_name, default=False, scenario_settings=None):
     why no caller should hand-roll `str(x).lower() == "true"` again.
 
     Pass `scenario_settings` when a screen or map holds its own copy; omitting
-    it falls back to the globally cached scenario_settings.json.
+    it falls back to the globally cached scenario_settings.json. A rule that the
+    settings do not have uses its value in starting_defaults.json.
     """
     if scenario_settings is None:
         scenario_settings = queries.get_scenario_settings()
 
-    if scenario_settings is None:
-        return default
+    if scenario_settings is None or flag_name not in scenario_settings:
+        return starting_defaults.get_starting_rule(flag_name)
 
-    value = scenario_settings.get(flag_name, default)
+    value = scenario_settings[flag_name]
     if isinstance(value, str):
         return value.lower() == "true"
     return bool(value)
@@ -96,13 +98,13 @@ def context_nation_data(context):
     return world_for(context).nation_data
 
 
-def toggle_scenario_flag(scenario_settings, flag_name, default=False, *, persist=True):
+def toggle_scenario_flag(scenario_settings, flag_name, *, persist=True):
     """Flips a scenario flag in-place, optionally saves it, and returns the new value.
 
     Counterpart to get_scenario_flag, so the settings screens never have to
     re-derive the current value themselves before inverting it.
     """
-    new_value = not queries.get_scenario_flag(flag_name, default, scenario_settings)
+    new_value = not queries.get_scenario_flag(flag_name, scenario_settings)
     scenario_settings[flag_name] = new_value
     if persist:
         queries.save_scenario_settings(scenario_settings)
@@ -128,9 +130,7 @@ _SETTING_CATEGORIES = {key: category for category, keys in EDITOR_CATEGORY_SETTI
 
 def uses_map_defaults(settings, category):
     """True when a category uses the map's defaults instead of the player's values."""
-    key = USE_MAP_DEFAULTS_KEYS[category]
-    return get_scenario_flag(key, starting_defaults.get_starting_value("scenario_settings.json", key),
-                             settings or {})
+    return get_scenario_flag(USE_MAP_DEFAULTS_KEYS[category], settings or {})
 
 
 def get_category_setting(settings, key, default, *, map_editor=False):
@@ -243,12 +243,10 @@ def _load_cached_json(cache_key, *, reload=False):
         previous_data = cache_obj["data"]
         file_path = json_file_path(cache_key)
         if reload:
-            with open(file_path, "r", encoding="utf-8") as f:
-                cache_obj["data"] = json.load(f)
+            cache_obj["data"] = read_library_file(cache_key, file_path)
         elif os.path.exists(file_path):
             try:
-                with open(file_path, "r", encoding="utf-8") as f:
-                    cache_obj["data"] = json.load(f)
+                cache_obj["data"] = read_library_file(cache_key, file_path)
             except (OSError, ValueError) as e:
                 print(f"[ERROR] Could not load {file_path}: {e}")
                 cache_obj["data"] = {}
@@ -275,8 +273,7 @@ def _load_cached_json(cache_key, *, reload=False):
 
 def read_shipped_json(cache_key):
     """Read the game's own copy of a library, without mods. The cache does not change."""
-    with open(queries._JSON_CACHE[cache_key]["path"], encoding="utf-8") as f:
-        data = json.load(f)
+    data = read_library_file(cache_key, queries._JSON_CACHE[cache_key]["path"])
     normalize_cached_json_names(cache_key, data)
     return data
 
@@ -359,7 +356,7 @@ def get_keybind_changes_screen(action):
     """Whether the ORDERS/ECONOMY keybind also jumps straight to the screen
     its view mode implies -- the small toggle beside that row on the Keybinds
     screen. Independent of Settings' Classic/Preemptive map-navigation toggle
-    (see screens.game.map_input.navigate_view_mode / handle_view_mode_keybind).
+    (see screens.game.map_input.navigate_view_mode / MapViewKeys).
     Reads saved settings, same as get_keybind, since most screens have no
     controller reference. Missing values use the configured starting default.
     """
@@ -417,7 +414,7 @@ def historical_entry_date(entry):
 
 def apply_historical_leader_timeline(nation_data, year, month, day):
     """Overrides name/adjective/color/flag_data/portrait_data/leader_name/
-    leader_title on every nation that has a saved historical timeline entry
+    leader_title on every country that has a saved historical timeline entry
     at or before (year, month, day).
 
     Called every time a scenario under scenarios/historical loads (including
@@ -610,7 +607,7 @@ def get_time_appropriate_research(start_year, *, context=None):
     # DEFAULT_1910_TECH is a hardcoded starting kit unaware of per-scenario
     # disables -- drop anything that isn't actually in the (possibly pruned)
     # tech tree so a disabled tech's default level doesn't get handed back out
-    # to every randomly generated nation.
+    # to every randomly generated country.
     res = {tech: lvl for tech, lvl in res.items() if tech in struct}
     if start_year != c.DEFAULT_EQUIPMENT_YEAR:
         _lower_levels_without_requirements(res, struct)

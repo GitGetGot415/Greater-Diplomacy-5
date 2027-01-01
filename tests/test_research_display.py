@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from tests import app_harness
 from unittest.mock import patch
 
 from data import research_display
@@ -179,13 +180,7 @@ class StyleCompatibilityTests(unittest.TestCase):
             self.assertEqual(self.symbols.get_research_scale("Example I", "test", "B"), 4)
 
 
-class ResearchInputTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        from tests import app_harness
-        cls.controller, cls.surface = app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class ResearchInputTests(app_harness.MapTestCase):
     def setUp(self):
         from data import constants as c, queries
         from screens.game.research import Research_Screen

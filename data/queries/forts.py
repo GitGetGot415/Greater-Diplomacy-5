@@ -34,28 +34,28 @@ def fort_after_damage(fort):
     return previous if queries.building_line(previous, library) == queries.building_line(fort, library) else None
 
 
-def is_fort_defended_territory(province, nation, nation_data):
-    """Whether ``nation`` would receive a fort's defense on this province.
+def is_fort_defended_territory(province, country, nation_data):
+    """Whether ``country`` would receive a fort's defense on this province.
 
     This does not require a fort or active combat.  It answers the durable
     territory rule shared by fort bonuses, combat presentation, and any future
     defense-side mechanics: a province protects its owner and faction members.
     """
     owner = province.get("owner")
-    return bool(owner and nation and
-                (nation == owner or are_in_same_faction(owner, nation, nation_data)))
+    return bool(owner and country and
+                (country == owner or are_in_same_faction(owner, country, nation_data)))
 
 
-def combat_side_defends_tile(province, side_nations, nation_data):
+def combat_side_defends_tile(province, side_countries, nation_data):
     """Whether a combat side defends this province: it includes the owner or the owner's faction.
 
     When neither side qualifies, as in a fight on a third country's land, both sides are attacking.
     """
-    return any(is_fort_defended_territory(province, nation, nation_data)
-               for nation in side_nations)
+    return any(is_fort_defended_territory(province, country, nation_data)
+               for country in side_countries)
 
 
-def get_combat_location_category(province, perspective_nation, nation_data,
+def get_combat_location_category(province, perspective_country, nation_data,
                                  battle_units=None):
     """Classify a battle from the viewer's aligned side.
 
@@ -64,8 +64,8 @@ def get_combat_location_category(province, perspective_nation, nation_data,
     The battle units are required to tell an aligned viewer which side is
     engaged and whether that side is defending the current land owner.
     """
-    if (not battle_units or perspective_nation is None
-            or perspective_nation in ("Spectator", "Editor")):
+    if (not battle_units or perspective_country is None
+            or perspective_country in c.OBSERVERS):
         return COMBAT_LOCATION_GENERIC
 
     # Local import: avoids a circular import with map_logic.system32.combat_rules.
@@ -76,19 +76,19 @@ def get_combat_location_category(province, perspective_nation, nation_data,
     if not battle.lanes:
         return COMBAT_LOCATION_GENERIC
 
-    friendly_nations = queries.get_all_friendly_nations(
-        perspective_nation, nation_data)
+    friendly_countries = queries.get_all_friendly_countries(
+        perspective_country, nation_data)
 
     def side_matches_viewer(side):
-        return (any(nation in friendly_nations for nation in side.nations)
-                or any(unit.get("owner") in friendly_nations
+        return (any(country in friendly_countries for country in side.countries)
+                or any(unit.get("owner") in friendly_countries
                        for unit in side.front + side.reserve))
 
     for lane in battle.lanes:
         for side in (lane.a, lane.b):
             if side_matches_viewer(side):
                 return (COMBAT_LOCATION_DEFENSE
-                        if combat_side_defends_tile(province, side.nations, nation_data)
+                        if combat_side_defends_tile(province, side.countries, nation_data)
                         else COMBAT_LOCATION_OFFENSE)
 
     return COMBAT_LOCATION_GENERIC
@@ -140,7 +140,7 @@ def damage_fort(province, nation_data, map_data=None, *, context=None):
 def get_fort_defense_bonus(province, unit, nation_data, combat_active=None):
     """Returns the fort defense bonus for a unit defending this province.
 
-    Forts protect the province owner and nations in the owner's faction.  The
+    Forts protect the province owner and countries in the owner's faction.  The
     bonus only exists while the tile is under attack; callers such as
     bombardment can pass ``combat_active=True`` because the attacker is not
     physically present in the province.

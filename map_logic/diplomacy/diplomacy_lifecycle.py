@@ -279,7 +279,7 @@ def reset_editor_setup(context):
                     "diplo_cooldowns", "truces", "draft_lists", "war_durations",
                     "military_access_reasons", "volunteer_missions")
     for country, data in world.nation_data.items():
-        if country in c.UNPLAYABLE_NATIONS or country == "WAR_PRE_MAPS":
+        if country in c.UNPLAYABLE_COUNTRIES or country == "WAR_PRE_MAPS":
             continue
         for request in data.get("pending_diplomacy", {}).values():
             deal_effects.release_escrow(world.nation_data, request.get("escrow"), country)

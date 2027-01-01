@@ -69,10 +69,10 @@ class PerformanceIndexTests(unittest.TestCase):
             "Dunmark": {"at_war_with": [], "claims": []},
         }
         world = ai_world.AIWorld(map_data, nation_data, id_to_province)
-        for nation in nation_data:
+        for country in nation_data:
             expected = {prov["id"] for prov in map_data.values()
-                        if queries.can_land_units_enter(nation, prov, nation_data)}
-            self.assertEqual(world.land_entry_ids(nation), expected, nation)
+                        if queries.can_land_units_enter(country, prov, nation_data)}
+            self.assertEqual(world.land_entry_ids(country), expected, country)
 
     def test_upgrade_target_is_looked_up_once_per_nation_and_type(self):
         world = ai_world.AIWorld(self.map_data, self.nation_data, self.id_to_province)
@@ -104,10 +104,10 @@ class PerformanceIndexTests(unittest.TestCase):
             id_to_province = {province["id"]: province for province in map_data.values()}
 
             def world(access):
-                nations = {"Avaria": {"at_war_with": ["Borland"], "claims": []}, "Borland": {"at_war_with": ["Avaria"], "claims": []},
-                           "Cordia": {"at_war_with": [], "claims": [], "military_access": access},
-                           "Dunmark": {"at_war_with": [], "claims": []}}
-                return ai_world.AIWorld(map_data, nations, id_to_province)
+                countries = {"Avaria": {"at_war_with": ["Borland"], "claims": []}, "Borland": {"at_war_with": ["Avaria"], "claims": []},
+                             "Cordia": {"at_war_with": [], "claims": [], "military_access": access},
+                             "Dunmark": {"at_war_with": [], "claims": []}}
+                return ai_world.AIWorld(map_data, countries, id_to_province)
 
             def distance(snapshot):
                 routes = snapshot._transit_routes("Avaria")

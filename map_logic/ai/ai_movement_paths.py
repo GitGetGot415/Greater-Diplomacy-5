@@ -18,21 +18,21 @@ def is_combat_ship(unit_type, *, context):
     return queries.is_warship(unit_type, context=context)
 
 
-def is_guest(ai_name, unit):
-    """Whether this unit is another country's volunteer in `ai_name`'s army."""
-    return unit.get("volunteer_host") == ai_name
+def is_guest(ai_country, unit):
+    """Whether this unit is another country's volunteer in `ai_country`'s army."""
+    return unit.get("volunteer_host") == ai_country
 
 
-def give_order(context, ai_name, prov, unit, order):
+def give_order(context, ai_country, prov, unit, order):
     """Issue an order that costs nothing through the shared order owner.
 
     A volunteer in its host's plan still takes its orders from its donor.
     """
-    commander = queries.unit_command_country(unit, world_for(context).nation_data) if is_guest(ai_name, unit) else ai_name
+    commander = queries.unit_command_country(unit, world_for(context).nation_data) if is_guest(ai_country, unit) else ai_country
     unit_actions.apply_action(context, commander, prov, unit, order, authority="ai")
 
 
-def order_move(context, ai_name, prov, unit, path):
+def order_move(context, ai_country, prov, unit, path):
     """Issue a MOVE through the shared order owner. False if the rules refuse it.
 
     Every AI move goes through unit_actions, which checks each step with
@@ -41,7 +41,7 @@ def order_move(context, ai_name, prov, unit, path):
     caller tries something else instead of the turn failing.
     """
     try:
-        give_order(context, ai_name, prov, unit, {"type": "MOVE", "path": list(path)})
+        give_order(context, ai_country, prov, unit, {"type": "MOVE", "path": list(path)})
     except ValueError:
         return False
     return True
@@ -57,8 +57,8 @@ def tile_depth(capacity, tile):
 
     Under the lane model a tile's front slots depend on how many ways the fight
     there splits, so this is looked up per tile rather than read off a single
-    constant -- `capacity` holds combat_rules.nation_front_capacity's answer for
-    the nation doing the planning. A tile nobody measured (a quiet border, an
+    constant -- `capacity` holds combat_rules.country_front_capacity's answer for
+    the country doing the planning. A tile nobody measured (a quiet border, an
     empty target) falls back to a typical one-enemy lane, which is the fight
     that would open there if one started.
 
@@ -96,8 +96,8 @@ def tile_pressure(assignments, stacks, tile, capacity=None, factory_bonus=0):
             assignments.get(tile, 0) - factory_bonus)
 
 
-# Bound retained candidate paths per nation. The cache is discarded before
-# another nation plans (and always before units move or diplomacy resolves).
+# Bound retained candidate paths per country. The cache is discarded before
+# another country plans (and always before units move or diplomacy resolves).
 _PATH_SEARCH_CACHE_LIMIT = 128
 
 
@@ -105,7 +105,7 @@ def _legal_steps(context, unit, is_ship, allow_embark, water_ids, neighbor_ids, 
     """The remembered steps by tile, and how to find them: ((neighbor, whether it is water), ...) from one tile.
 
     Units with the same owner and the same kind of movement may take the same
-    steps, so `entry_cache` keeps them for one nation's order pass. Aircraft,
+    steps, so `entry_cache` keeps them for one country's order pass. Aircraft,
     transports, and units that recover from an air drop have their own rules.
     """
     world = world_for(context)
@@ -220,7 +220,7 @@ def bfs_nearest_target(context, unit, start_id, target_ids, allowed_prov_ids, ta
     unit_type = unit.get("type", "")
     is_ship = is_combat_ship(unit_type, context=context)
 
-    # Both caches are scoped to one nation's order pass, where graph, entry
+    # Both caches are scoped to one country's order pass, where graph, entry
     # permissions and waters are fixed. The complete target set matters: it
     # determines both which paths exist and where the depth cutoff starts.
     key = (start_id, frozenset(target_ids), unit_type, queries.get_base_unit_type(unit),
@@ -262,16 +262,16 @@ def bfs_nearest_target(context, unit, start_id, target_ids, allowed_prov_ids, ta
 # ============================================================================ #
 #                   _generate_unit_orders PHASE HELPERS                        #
 # ============================================================================ #
-# One nation's order pass runs a fixed pipeline: figure out who it's fighting
+# One country's order pass runs a fixed pipeline: figure out who it's fighting
 # and where its borders/targets/dangers are, tally how many units are already
 # assigned to each one, then walk its units assigning orders against those
 # tallies. Each phase reads/writes a shared `ctx` dict rather than a long
-# parameter list, since the phases were originally one function's locals and
-# the next phase often needs several of the previous one's results at once.
+# parameter list, since a phase often needs several of the previous one's
+# results at once.
 
 def build_shared_pathing_caches(context):
-    """Water-tile lookup and neighbour index: identical for every nation this
-    pass, so built once rather than per-nation."""
+    """Water-tile lookup and neighbour index: identical for every country this
+    pass, so built once rather than per-country."""
     world = ai_world.for_screen(context)
     # AIWorld builds these structural indexes once for the whole AI phase.
     # Keep returning the same three values so the pathing helpers remain
@@ -288,7 +288,7 @@ def can_replan_unit(context, unit):
             and not (isinstance(order, dict) and order.get("type") in c.MULTI_TURN_ORDER_TYPES))
 
 
-def compute_unsafe_waters(context, ai_name):
+def compute_unsafe_waters(context, ai_country):
     """Pre-calculates areas heavily patrolled by enemies so Convoys and weak
     ships don't suicide into them."""
     world_state = world_for(context)
@@ -298,16 +298,16 @@ def compute_unsafe_waters(context, ai_name):
         # Enemy ships under fog and hidden submarines don't make a water tile
         # read as patrolled -- an AI that routed convoys around them would be
         # reacting to a fleet it has no way of knowing is there.
-        enemy_str = sum(u.get("attack", c.DEFAULT_UNIT_ATK) + u.get("defense", 0) for u in world.visible_units(ai_name, p)
-                        if queries.are_at_war(ai_name, u.get("owner"), world_state.nation_data)
+        enemy_str = sum(u.get("attack", c.DEFAULT_UNIT_ATK) + u.get("defense", 0) for u in world.visible_units(ai_country, p)
+                        if queries.are_at_war(ai_country, u.get("owner"), world_state.nation_data)
                         and queries.is_naval_unit(u.get("type", ""), context=context))
         if enemy_str > 0:
             unsafe_waters[p["id"]] = enemy_str
     # Predictive AI: a fleet whose order is known also patrols every water
     # tile its route enters this turn.
-    for forecast in ai_world.for_screen(context).predicted_order_index(ai_name).values():
+    for forecast in ai_world.for_screen(context).predicted_order_index(ai_country).values():
         ship = forecast.fighting_unit
-        if (forecast.removed or not queries.are_at_war(ai_name, ship.get("owner"), world_state.nation_data)
+        if (forecast.removed or not queries.are_at_war(ai_country, ship.get("owner"), world_state.nation_data)
                 or not queries.is_naval_unit(ship.get("type", ""), context=context)):
             continue
         for tile in forecast.steps:
@@ -318,7 +318,7 @@ def compute_unsafe_waters(context, ai_name):
     return unsafe_waters
 
 
-def threatened_coasts(context, ai_name, prov_ids, enemies):
+def threatened_coasts(context, ai_country, prov_ids, enemies):
     """Map landing sites to their approaches and distance from known threats."""
     world_state = world_for(context)
     world = ai_world.for_screen(context)
@@ -329,7 +329,7 @@ def threatened_coasts(context, ai_name, prov_ids, enemies):
                   if any(world_state.id_to_province[near].get("owner") in enemies
                          for near in world.neighbor_ids.get(tile, ()) if near not in world.water_ids)
                   or any(unit.get("type", "").startswith("Convoy")
-                         for unit in world.visible_hostile_units(ai_name, world_state.id_to_province[tile]))}
+                         for unit in world.visible_hostile_units(ai_country, world_state.id_to_province[tile]))}
     distances = dict(queries.tiles_in_reach(approaches, world.neighbor_ids.get, c.AI_NEARBY_SEA_TILES - 1, world.water_ids.__contains__))
     return {beach: entries for beach in prov_ids
             if (entries := {tile: distances[tile] for tile in world.neighbor_ids.get(beach, ()) if tile in distances})}
@@ -341,11 +341,11 @@ def holds_land(context, unit):
     return not (u_type.startswith("Convoy") or queries.is_naval_unit(u_type, context=context) or queries.is_air_unit(unit, context=context))
 
 
-def strike_depth(context, ai_name, tile):
+def strike_depth(context, ai_country, tile):
     """How many units a new fight on `tile` can use: a front rank and its relief."""
     world_state = world_for(context)
     prov = world_state.id_to_province[tile]
-    capacity = {tile: combat_rules.nation_front_capacity(ai_name, prov, world_state.nation_data)}
+    capacity = {tile: combat_rules.country_front_capacity(ai_country, prov, world_state.nation_data)}
     return int(tile_depth(capacity, tile))
 
 
@@ -360,8 +360,8 @@ def strike_forecast_turns():
     return ai_tuning.AI_RETREAT_FORECAST_TURNS + 1
 
 
-def hostile_positions(context, ai_name, hostile):
-    """[(unit, tile)]: where each hostile this nation knows of stands when this turn's movement ends.
+def hostile_positions(context, ai_country, hostile):
+    """[(unit, tile)]: where each hostile this country knows of stands when this turn's movement ends.
 
     A unit whose order is known ends where the order takes it, as it will
     fight (repaired, upgraded), and is gone if it disbands. Any other visible
@@ -372,12 +372,12 @@ def hostile_positions(context, ai_name, hostile):
     known = {id(forecast.unit) for forecast in hostile}
     positions = [(forecast.fighting_unit, forecast.end) for forecast in hostile if not forecast.removed]
     # Read the enemies once, because this visits every unit on the map.
-    enemies = set(queries.get_enemies(ai_name, world_state.nation_data))
-    visible = world.visible_provinces(ai_name)
+    enemies = set(queries.get_enemies(ai_country, world_state.nation_data))
+    visible = world.visible_provinces(ai_country)
     for units in world.units_by_owner.values() if enemies else ():
         for unit, prov in units:
             if (queries.get_unit_combat_owner(unit) in enemies and id(unit) not in known and unit.get("health", 0) > 0
-                    and queries.is_unit_visible_on_map(unit, ai_name, prov, world_state.nation_data, visible)):
+                    and queries.is_unit_visible_on_map(unit, ai_country, prov, world_state.nation_data, visible)):
                 positions.append((unit, prov["id"]))
     return positions
 
@@ -389,7 +389,7 @@ def tiles_within(context, start, radius, allowed=None):
                                        None if allowed is None else allowed.__contains__))
 
 
-def bombardment_target(context, ai_name, prov, bomb_range):
+def bombardment_target(context, ai_country, prov, bomb_range):
     """The in-range tile whose enemy stack is worth shelling most, or None."""
     world_state = world_for(context)
     best_id, best_value = None, 0.0
@@ -400,8 +400,8 @@ def bombardment_target(context, ai_name, prov, bomb_range):
         target = world_state.id_to_province.get(target_id)
         if not target:
             continue
-        value = sum(queries.calculate_unit_strength(u) for u in world.visible_units(ai_name, target)
-                    if queries.are_at_war(ai_name, u.get("owner"), world_state.nation_data))
+        value = sum(queries.calculate_unit_strength(u) for u in world.visible_units(ai_country, target)
+                    if queries.are_at_war(ai_country, u.get("owner"), world_state.nation_data))
         if value > best_value:
             best_id, best_value = target_id, value
 

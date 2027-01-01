@@ -1,4 +1,4 @@
-"""Taking a faction's leadership off the nation that founded it.
+"""Taking a faction's leadership off the country that founded it.
 
 Leadership was permanent. Whoever created a faction spoke for it at the peace
 table, chose who was kicked out and whether it existed at all, and no amount of
@@ -38,15 +38,15 @@ class Bloc(unittest.TestCase):
         self.weigh("Rival", 1000)
         self.weigh("Loyal", 1000)
 
-    def weigh(self, nation, materials):
-        self.game.set_income(nation, materials=materials, fuel=0, manpower=0)
+    def weigh(self, country, materials):
+        self.game.set_income(country, materials=materials, fuel=0, manpower=0)
 
     def tick(self, times=1):
         for _ in range(times):
             faction_leadership.tick(self.game)
 
-    def held(self, nation):
-        return faction_leadership.turns_held(nation, self.game.world.nation_data)
+    def held(self, country):
+        return faction_leadership.turns_held(country, self.game.world.nation_data)
 
     def leader(self):
         return queries.get_faction_leader("The Pact", self.game.world.nation_data)
@@ -117,8 +117,8 @@ class PressureTests(Bloc):
 
 
 class ClaimTests(Bloc):
-    def qualify(self, nation="Rival", turns=c.FACTION_CHALLENGE_TURNS):
-        self.weigh(nation, 2000)
+    def qualify(self, country="Rival", turns=c.FACTION_CHALLENGE_TURNS):
+        self.weigh(country, 2000)
         self.tick(turns)
 
     def test_one_turn_short_is_short(self):
@@ -167,7 +167,7 @@ class TransferTests(Bloc):
                          ["Leader", "Loyal", "Rival"])
 
     def test_every_member_starts_counting_again(self):
-        """The new leader is a new bar. A nation that had been closing on the old
+        """The new leader is a new bar. A country that had been closing on the old
         one has not outweighed anybody yet."""
         self.assertEqual(self.held("Rival"), 0)
         self.assertEqual(self.held("Loyal"), 0)
@@ -216,7 +216,7 @@ class TurnTests(Bloc):
         self.game.run_turn()
 
         strongest = max(("Rival", "Loyal"),
-                        key=lambda nation: faction_leadership.power_of(self.game, nation))
+                        key=lambda country: faction_leadership.power_of(self.game, country))
         self.assertEqual(self.leader(), strongest)
         self.assertEqual(faction_leadership.turns_held("Rival", self.game.world.nation_data), 0)
 
@@ -279,7 +279,7 @@ class AiClaimTests(Bloc):
         settings = {"ai_personality_overrides": {"Rival": {"ambition": ambition}}}
         self.game.world.nation_data["Rival"].pop("personality", None)
         bag = ai_candidates.Collector("Rival", {})
-        ai_diplomacy._claim_faction_leadership(bag, self.game, "Rival", None, settings)
+        ai_diplomacy._claim_faction_leadership(bag, self.game, "Rival", settings)
         return [candidate.action for candidate in bag.ranked()]
 
     def test_an_ambitious_member_takes_it(self):
@@ -414,7 +414,7 @@ class SuccessionTests(Bloc):
 
         for member in ("Leader", "Rival", "Loyal"):
             self.assertEqual(queries.get_country_faction(member, self.game.world.nation_data), "")
-            self.assertNotIn(member, queries.get_politically_active_nations(
+            self.assertNotIn(member, queries.get_politically_active_countries(
                 self.game.world.map_data, self.game.world.nation_data))
 
 
@@ -424,13 +424,13 @@ class StrengthTests(unittest.TestCase):
         question the leverage bar already answers."""
         game = StubMapScreen(["A"])
         self.assertEqual(faction_leadership.power_of(game, "A"),
-                         war_score.nation_power(game, "A"))
+                         war_score.country_power(game, "A"))
 
     def test_the_member_list_uses_that_scale_and_ranks_by_it(self):
         game = StubMapScreen(["A", "B", "C"])
         game.set_faction("The Pact", "A", "B", "C")
-        for nation, materials in (("A", 2000), ("B", 5000), ("C", 1000)):
-            game.set_income(nation, materials=materials)
+        for country, materials in (("A", 2000), ("B", 5000), ("C", 1000)):
+            game.set_income(country, materials=materials)
         rows = faction_leadership.member_strengths(game, "The Pact")
         self.assertEqual([row["nation"] for row in rows], ["B", "A", "C"])
         for row in rows:
@@ -440,8 +440,8 @@ class StrengthTests(unittest.TestCase):
     def test_a_faction_without_strength_has_no_shares(self):
         game = StubMapScreen(["A", "B"])
         game.set_faction("The Pact", "A", "B")
-        for nation in ("A", "B"):
-            game.set_income(nation, materials=0, fuel=0, manpower=0)
+        for country in ("A", "B"):
+            game.set_income(country, materials=0, fuel=0, manpower=0)
         rows = faction_leadership.member_strengths(game, "The Pact")
         self.assertEqual([row["share"] for row in rows], [0.0, 0.0])
         self.assertFalse(any(row["claim"] and row["claim"]["ahead"] for row in rows))
@@ -454,27 +454,27 @@ class StrengthTests(unittest.TestCase):
         game.country_economy_summaries = {"B": {"resources": [
             {"resource": resource, "income": income}
             for resource, income in (("materials", 4000), ("fuel", 0), ("manpower", 0))]}}
-        local = war_score.nation_power(game, "B")
-        own = war_score.nation_power(game, "A")
+        local = war_score.country_power(game, "B")
+        own = war_score.country_power(game, "A")
         for mode in (TOURNAMENT, REALTIME):
             game.session.mode = mode
-            self.assertAlmostEqual(war_score.nation_power(game, "B"), local * 4)
-            self.assertEqual(war_score.nation_power(game, "A"), own)
+            self.assertAlmostEqual(war_score.country_power(game, "B"), local * 4)
+            self.assertEqual(war_score.country_power(game, "A"), own)
 
     def test_spending_a_stockpile_does_not_change_strength(self):
         """Economic strength is income only. Queuing production spends the
         stockpile at once, and that must not weaken a challenger mid-turn."""
         game = StubMapScreen(["A"])
-        before = war_score.nation_power(game, "A")
+        before = war_score.country_power(game, "A")
         for resource in ("manpower", "materials", "fuel"):
             game.world.nation_data["A"][resource] = 0
-        self.assertEqual(war_score.nation_power(game, "A"), before)
+        self.assertEqual(war_score.country_power(game, "A"), before)
 
     def test_a_bloc_is_the_sum_of_its_members(self):
         game = StubMapScreen(["A", "B"])
         self.assertAlmostEqual(
             war_score._bloc_power(game, ["A", "B"]),
-            war_score.nation_power(game, "A") + war_score.nation_power(game, "B"))
+            war_score.country_power(game, "A") + war_score.country_power(game, "B"))
 
 
 if __name__ == "__main__":

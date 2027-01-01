@@ -151,9 +151,9 @@ def _image_text(path, field):
 
 def _country_groups(world):
     """Return picker rows for the countries that own land, and for every other country."""
-    living = queries.get_living_nations(world.map_data) & world.nation_data.keys()
+    living = queries.get_living_countries(world.map_data) & world.nation_data.keys()
     others = [country for country, data in world.nation_data.items()
-              if country not in living and country not in c.UNPLAYABLE_NATIONS and isinstance(data, dict) and data.get("name")]
+              if country not in living and country not in c.UNPLAYABLE_COUNTRIES and isinstance(data, dict) and data.get("name")]
     return (queries.country_picker_items(sorted(living), world.nation_data),
             queries.country_picker_items(sorted(others), world.nation_data))
 

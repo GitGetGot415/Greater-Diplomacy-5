@@ -11,8 +11,9 @@ import json
 
 import colorsys
 from data import queries
-from data.io.country_io import DEFAULT_NATION_COLOR
+from data.io.country_io import DEFAULT_COUNTRY_COLOR
 from data.io.json_io import load_json_or_empty
+from data.packed_libraries import unpack_countries, write_countries
 PATH = c.COUNTRIES_DATA_PATH
 
 class CountryEditor:
@@ -51,7 +52,7 @@ class CountryEditor:
 
         self.color_btn = tk.Button(editor_frame, text="Pick Color", command=self.pick_color)
         self.color_btn.grid(row=5, column=0, columnspan=2, sticky="we", pady=5)
-        self.current_color = list(DEFAULT_NATION_COLOR)
+        self.current_color = list(DEFAULT_COUNTRY_COLOR)
 
         tk.Button(editor_frame, text="Save/Update Country", bg="#4CAF50", fg="white", 
                   command=self.save_country).grid(row=6, column=0, columnspan=3, sticky="we")
@@ -102,12 +103,9 @@ class CountryEditor:
         """Writes the country table out and drops the game's cached copy.
 
         Both halves have to happen together -- a write without the cache bust
-        leaves the running game reading the old data -- so the three places
-        that saved used to spell out the pair, and the comment about it, each
-        in their own way.
+        leaves the running game reading the old data.
         """
-        with open(PATH, "w") as f:
-            json.dump(self.data, f, indent=c.LIBRARY_JSON_INDENT)
+        write_countries(self.data, self.defaults, PATH)
         queries.clear_json_caches()
 
     def get_default_research_dict(self):
@@ -227,7 +225,9 @@ class CountryEditor:
         self.canvas.yview_scroll(int(-1*(event.delta/120)), "units")
 
     def load_data(self):
-        return load_json_or_empty(PATH)
+        contents = load_json_or_empty(PATH)
+        self.defaults = contents.get("defaults", {"research": {}})
+        return unpack_countries(contents)
 
     def pick_color(self):
         color = colorchooser.askcolor(title="Choose Country Color")
@@ -253,7 +253,7 @@ class CountryEditor:
         self.id_ent.insert(0, int_id)
         self.name_ent.delete(0, tk.END)
         self.name_ent.insert(0, country.get("name", int_id))
-        self.current_color = country.get("color", DEFAULT_NATION_COLOR)
+        self.current_color = country.get("color", DEFAULT_COUNTRY_COLOR)
         hex_color = '#%02x%02x%02x' % tuple(self.current_color)
         self.color_preview.config(bg=hex_color)
         
@@ -286,7 +286,7 @@ class CountryEditor:
             country_row = tk.Frame(self.scrollable_frame, pady=2, padx=5)
             country_row.pack(fill="x", expand=True)
 
-            rgb = self.data[int_id].get("color", DEFAULT_NATION_COLOR)
+            rgb = self.data[int_id].get("color", DEFAULT_COUNTRY_COLOR)
             hex_color = '#%02x%02x%02x' % tuple(rgb)
 
             tk.Label(country_row, bg=hex_color, width=3, relief="ridge").pack(side="left")

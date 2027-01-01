@@ -13,7 +13,8 @@ import os
 import re
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '../..')))
 import data.constants as c
-from data.unit_variants import VARIANTS, variant_stats
+from data.packed_libraries import VEHICLE_FUEL, unpack_units
+from data.unit_variants import FAMILY_SUFFIX, VARIANTS
 
 
 # ===========================================================================
@@ -116,78 +117,58 @@ OPTIONAL_UNIT_STAT_KEYS = ["bombard_attack", "production_group", "air_role",
 
 
 class UnitFamily:
-    def __init__(self, prefix, suffixes, stats, naval_unit=False, research_key=None, recruitment=None, division_suffix="", research_years=None):
+    """One family of data/json/unit_data.json. data/packed_libraries.py makes the full unit records from it."""
+
+    def __init__(self, prefix, suffixes, stats, naval_unit=False, research_key=None, recruitment=None, division_suffix=""):
         self.prefix = prefix
         self.division_suffix = division_suffix
         self.suffixes = suffixes
         self.stats = stats
-        self.research_years = research_years
         self.naval_unit = naval_unit
         key = re.sub(r'[^a-z0-9 ]', '', prefix.lower()).replace(' ', '_')
         self.research_key = research_key or c.UNIT_TECH_KEY_OVERRIDES.get(key, key)
         self.production_group = stats.get("production_group") or (
             "Navy" if naval_unit else "Tanks" if (
                 "Tank" in prefix or "Armored Car" in prefix or prefix in c.TANK_GROUP_EXTRAS) else "Infantry")
-        self.ai_tank = "Tank" in prefix or "Armored" in prefix or prefix == "Cavalry"
         self.ai_force_category = ("INFANTRY" if "Infantry" in prefix or prefix == "Militia" else
-                                  "TANKS" if self.ai_tank else "NAVY" if naval_unit else None)
+                                  "TANKS" if "Tank" in prefix or "Armored" in prefix else "NAVY" if naval_unit else None)
         self.recruitment = recruitment or {
             "industry": "industry" if prefix == "Militia" else "basic_factory",
             "coastal": naval_unit,
         }
 
+    def record(self):
+        return {**self.identity(), "units": self.rows()}
+
+    def identity(self):
+        """The values that every unit of the family shares."""
+        record = {"tech": self.research_key}
+        if self.research_key in c.VEHICLE_INFANTRY_GATES:
+            record["gate"] = c.VEHICLE_INFANTRY_GATES[self.research_key]
+        if self.division_suffix:
+            record["division_suffix"] = self.division_suffix
+        record.update(recruitment=self.recruitment, production_group=self.production_group,
+                      ai_force_category=self.ai_force_category)
+        # Bombardment range doesn't vary by level, so it comes straight from
+        # c.BOMBARDMENT_UNITS (keyed by family prefix) instead of each row.
+        bombard_range = c.BOMBARDMENT_UNITS.get(self.prefix, 0)
+        record["stats"] = {**({"bombard_range": bombard_range} if bombard_range else {}), "naval_unit": self.naval_unit}
+        return record
+
+    def rows(self):
+        """{unit name: its own statistics}, in level order."""
+        fields = UNIT_STAT_KEYS + [field for field in OPTIONAL_UNIT_STAT_KEYS if field in self.stats]
+        return {f"{self.prefix} {suffix}": {field: self.stats[field](i) if callable(self.stats[field]) else self.stats[field]
+                                            for field in fields}
+                for i, suffix in enumerate(self.suffixes)}
+
     def entries(self):
-        out = []
-        for i, suffix in enumerate(self.suffixes):
-            name = f"{self.prefix} {suffix}"
-            entry = {}
-            for key in UNIT_STAT_KEYS:
-                gen = self.stats[key]
-                entry[key] = gen(i) if callable(gen) else gen
-            for key in OPTIONAL_UNIT_STAT_KEYS:
-                if key in self.stats:
-                    gen = self.stats[key]
-                    entry[key] = gen(i) if callable(gen) else gen
-            # Bombardment range doesn't vary by level, so it isn't hand-specified
-            # per family like bombard_attack - it's pulled straight from
-            # c.BOMBARDMENT_UNITS (keyed by family prefix) to keep that dict the
-            # single source of truth instead of duplicating the number here.
-            bombard_range = c.BOMBARDMENT_UNITS.get(self.prefix, 0)
-            if bombard_range > 0:
-                entry["bombard_range"] = bombard_range
-            entry["naval_unit"] = self.naval_unit
-            entry["order"] = {}
-            is_year = suffix.isdigit()
-            tier = int(suffix) if is_year else i + 1
-            research = {"tech": self.research_key, "level": max(1, tier if not is_year else 1)}
-            if self.research_key == "infantry_type" and is_year:
-                research = {"tech": self.research_key, "year": tier}
-            if self.research_years is not None:
-                tier = self.research_years[i]
-                research = {"tech": self.research_key, "year": tier}
-            requirements = [research.copy()]
-            if self.research_key in c.VEHICLE_INFANTRY_GATES:
-                requirements = [{"tech": c.VEHICLE_INFANTRY_GATES[self.research_key], "level": 1},
-                                {"tech": "infantry_type", "minimum_year": tier}]
-            entry["metadata"] = {"family": self.prefix, "tier_order": tier,
-                                 "display_name": self.prefix if len(self.suffixes) == 1 else name,
-                                 "research": research, "requirements": requirements,
-                                 "tier_kind": "year" if is_year else "roman",
-                                 "tier_label": suffix,
-                                 "division_suffix": self.division_suffix or (suffix if len(self.suffixes) > 1 else ""),
-                                 "recruitment": self.recruitment.copy(),
-                                 "settings_family": self.prefix.removesuffix(" Type"),
-                                 "production_group": self.production_group,
-                                 # Cavalry stages do not count toward the older tank quota.
-                                 "ai_tank": self.ai_tank and self.prefix != "Cavalry",
-                                 "ai_force_category": (None if self.prefix == "Cavalry"
-                                                       else self.ai_force_category)}
-            out.append((name, entry))
-        return out
+        """[(unit name, full record)], as the game loads them."""
+        return list(unpack_units({self.prefix: self.record()}).items())
 
 
 # data/unit_variants.py has the rules of the vehicle infantry and the heavy artillery.
-INFANTRY_VARIANTS = [f"{family} Type" for family, variant in VARIANTS.items() if variant.base == "Infantry"]
+INFANTRY_VARIANTS = [f"{family}{FAMILY_SUFFIX}" for family, variant in VARIANTS.items() if variant.base == "Infantry"]
 
 # Preserve the first existing vehicle stage independently of artwork selection.
 INFANTRY_VARIANT_FIRST_YEAR = 1905
@@ -301,48 +282,48 @@ EQUIPMENT_TACTICAL_WEAPONS = {
 
 
 class EquipmentFamily(UnitFamily):
-    """Give equipment stages names while retaining their shared family metadata."""
+    """A family of named equipment stages. Each stage has a year in place of a level."""
 
-    def __init__(self, *args, stage_names, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.stage_names = stage_names
+    def __init__(self, prefix, tech):
+        super().__init__(prefix, (), {}, research_key=tech)
+        self.stages = EQUIPMENT_STAGES[tech]
+        self.weapons = EQUIPMENT_TACTICAL_WEAPONS.get(tech)
+        if self.weapons and len(self.weapons) != len(self.stages):
+            raise ValueError(f"{tech}: define one tactical weapon assignment for each equipment stage.")
+
+    def identity(self):
+        record = super().identity()
+        if self.weapons:
+            record["weapons"] = [
+                {"year": stage[0], "tactical_primary": primary, **({"tactical_support": support} if support else {})}
+                for stage, (primary, support) in zip(self.stages, self.weapons)]
+        return record
+
+    def rows(self):
+        rows = {}
+        for year, name, *values in expanded_equipment_stages(self.research_key):
+            stats = {field: value for field, value in table_values(EQUIPMENT_COLUMNS, values).items() if value is not None}
+            if self.prefix == "Infantry Type":
+                stats = {**stats, "cost_fuel": 0, VEHICLE_FUEL: stats["cost_fuel"]}
+            rows[name] = {"year": year, **stats}
+        return rows
+
+
+class FollowingFamily(UnitFamily):
+    """A family that follows each stage of another family. data/unit_variants.py has the rules."""
+
+    def __init__(self, prefix, base, name_prefix):
+        super().__init__(prefix, (), {})
+        self.base = base
+        self.name_prefix = name_prefix
+
+    def record(self):
+        first_year = {"first_year": INFANTRY_VARIANT_FIRST_YEAR} if self.prefix in INFANTRY_VARIANTS else {}
+        return {"follows": self.base.prefix, "name_prefix": self.name_prefix, **first_year, **self.identity()}
 
     def entries(self):
-        entries = super().entries()
-        prefix = {"Motorized Infantry Type": "Motorized ", "Mechanized Infantry Type": "Mechanized ",
-                  "Infantry Fighting Vehicle Type": "IFV ", "Heavy Artillery": "Heavy "}.get(self.prefix, "")
-        result = []
-        for (_, entry), label in zip(entries, self.stage_names):
-            name = prefix + label
-            entry["metadata"]["display_name"] = name
-            entry["metadata"]["tier_label"] = label
-            entry["metadata"]["tier_kind"] = "stage"
-            track = "infantry_type" if self.prefix in INFANTRY_VARIANTS else self.research_key
-            if track in EQUIPMENT_TACTICAL_WEAPONS:
-                if len(EQUIPMENT_TACTICAL_WEAPONS[track]) != len(EQUIPMENT_STAGES[track]):
-                    raise ValueError(f"{track}: define one tactical weapon assignment for each equipment stage.")
-                stage_index = max(index for index, stage in enumerate(EQUIPMENT_STAGES[track])
-                                  if stage[0] <= entry["metadata"]["tier_order"])
-                primary, support = EQUIPMENT_TACTICAL_WEAPONS[track][stage_index]
-                entry["metadata"]["tactical_primary"] = primary
-                if support is not None and self.prefix in {"Infantry Type", "Militia"}:
-                    entry["metadata"]["tactical_support"] = support
-            result.append((name, entry))
-        return result
-
-
-def equipment_profile(prefix, stage):
-    """Derive variant statistics from their base family profiles."""
-    base = table_values(EQUIPMENT_COLUMNS, stage[2:])
-    if base["bombard_attack"] is None:
-        del base["bombard_attack"]
-    profile = dict(base)
-    variant = VARIANTS.get(prefix.removesuffix(" Type"))
-    if variant:
-        profile.update(variant_stats(variant, base))
-    elif prefix == "Infantry Type":
-        profile["cost_fuel"] = 0
-    return profile
+        units = unpack_units({self.base.prefix: self.base.record(), self.prefix: self.record()})
+        return [(name, unit) for name, unit in units.items() if unit["metadata"]["family"] == self.prefix]
 
 
 def expanded_equipment_stages(tech):
@@ -372,19 +353,20 @@ def expanded_equipment_stages(tech):
     return result
 
 
-def equipment_family(prefix, tech):
-    """Generate one family from base stages and shared variant rules."""
-    stages = [(stage[0], stage[1], equipment_profile(prefix, stage))
-              for stage in expanded_equipment_stages(tech)
-              if prefix not in INFANTRY_VARIANTS or stage[0] >= INFANTRY_VARIANT_FIRST_YEAR]
-    key = prefix.lower().replace(" ", "_")
-    research_key = c.UNIT_TECH_KEY_OVERRIDES.get(key, tech)
-    fields = UNIT_STAT_KEYS + [field for field in OPTIONAL_UNIT_STAT_KEYS if field in stages[0][2]]
-    stats = {field: (lambda i, field=field: stages[i][2][field]) for field in fields}
-    return EquipmentFamily(prefix, [str(year) for year, _, _ in stages], stats,
-                           research_key=research_key,
-                           research_years=[year for year, _, _ in stages],
-                           stage_names=[label for _, label, _ in stages])
+def infantry_families():
+    """Each call reads the current stages, which tests replace."""
+    foot = EquipmentFamily("Infantry Type", "infantry_type")
+    artillery = EquipmentFamily("Artillery", "artillery")
+    return [
+        foot,
+        FollowingFamily("Motorized Infantry Type", foot, "Motorized "),
+        FollowingFamily("Mechanized Infantry Type", foot, "Mechanized "),
+        FollowingFamily("Infantry Fighting Vehicle Type", foot, "IFV "),
+        EquipmentFamily("Cavalry", "cavalry"),
+        EquipmentFamily("Militia", "militia"),
+        artillery,
+        FollowingFamily("Heavy Artillery", artillery, "Heavy "),
+    ]
 
 
 # Each row stores its year, name, base statistics, upgrades, and options.
@@ -489,16 +471,7 @@ def equipment_years(tech):
 
 
 UNIT_SECTIONS = [
-    [
-        equipment_family("Infantry Type", "infantry_type"),
-        equipment_family("Motorized Infantry Type", "infantry_type"),
-        equipment_family("Mechanized Infantry Type", "infantry_type"),
-        equipment_family("Infantry Fighting Vehicle Type", "infantry_type"),
-        equipment_family("Cavalry", "cavalry"),
-        equipment_family("Militia", "militia"),
-        equipment_family("Artillery", "artillery"),
-        equipment_family("Heavy Artillery", "artillery"),
-    ],
+    infantry_families(),
     [unit_family(row) for row in LAND_UNIT_RECIPES],
     [unit_family(row, naval_unit=True) for row in NAVAL_UNIT_RECIPES],
     [unit_family(row, air=True) for row in AIR_UNIT_RECIPES],

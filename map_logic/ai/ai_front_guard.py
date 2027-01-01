@@ -11,9 +11,9 @@ from map_logic.system32 import combat_forecast, combat_rules
 
 
 class FrontGuard:
-    """Which of a nation's units must stay to hold its land against visible enemies.
+    """Which of a country's units must stay to hold its land against visible enemies.
 
-    A front tile is land this nation owns next to enemy land, with no fight on
+    A front tile is land this country owns next to enemy land, with no fight on
     it: tile_is_lost and the battle pull own the tiles that have one. Each
     visible enemy land unit that can reach the front next turn threatens one
     tile, the nearest, so a unit that could go to several is not counted
@@ -24,7 +24,7 @@ class FrontGuard:
     once commit_reserved_orders starts a fight on its tile (`engaged`), it
     threatens nothing. A strong army can therefore still attack with everything.
 
-    A tile the strongest units this nation has could not hold is not worth a
+    A tile the strongest units this country has could not hold is not worth a
     stand (_can_be_held): it keeps no guards and draws none. A tile the units
     really near it could not hold is given up (fall_back), and the land behind
     it becomes the front. Units at sea count for both where their convoy can
@@ -33,16 +33,16 @@ class FrontGuard:
     The planners that weigh their own losses (supply cuts, and the captures and
     encirclements of Predictive AI) may use any unit.
 
-    Enemy units this nation cannot see do not count.
+    Enemy units this country cannot see do not count.
     """
 
-    def __init__(self, context, ai_name, units_info, ctx, land_ids):
+    def __init__(self, context, ai_country, units_info, ctx, land_ids):
         self.context = context
-        self.ai_name = ai_name
+        self.ai_country = ai_country
         self.closed = ctx["active_battles"] | set(ctx["lost_battles"])
         self.tiles = ctx["war_borders"] - self.closed
         self.engaged = set(ctx["active_battles"])
-        self.friendly_nations = ctx["friendly_nations"]
+        self.friendly_countries = ctx["friendly_countries"]
         self.earlier = ctx.get("earlier")
         self.stationed = defaultdict(list)
         self.threats = defaultdict(list)
@@ -69,7 +69,7 @@ class FrontGuard:
     def _free(self, unit, tile):
         """Whether `unit` can leave `tile`: no fight holds it there."""
         world_state = world_for(self.context)
-        return tile not in self.engaged and not queries.is_nation_in_combat_here(
+        return tile not in self.engaged and not queries.is_country_in_combat_here(
             queries.get_unit_combat_owner(unit), world_state.id_to_province[tile], world_state.nation_data)
 
     def _find_threats(self):
@@ -94,7 +94,7 @@ class FrontGuard:
         return [unit for unit, end in self.threats.get(tile, ()) if end not in self.engaged and end not in engaging]
 
     def staying(self, tile):
-        """This nation's units on `tile` with no order that takes them off it, and those that fall back to it."""
+        """This country's units on `tile` with no order that takes them off it, and those that fall back to it."""
         orders = ((unit, unit.get("order") or {}) for unit in self.stationed.get(tile, ()))
         return [unit for unit, order in orders
                 if (order.get("path") or [tile])[-1] == tile and order.get("type") not in ("CONVERT", "DISBAND")]
@@ -111,12 +111,12 @@ class FrontGuard:
             max_turns=ai_movement_paths.strike_forecast_turns())["winner_side"] != 1
 
     def _can_be_held(self, tile, threats):
-        """Whether a full front and relief of this nation's strongest units would hold `tile`, if it is not given up."""
+        """Whether a full front and relief of this country's strongest units would hold `tile`, if it is not given up."""
         if tile in self.given_up:
             return False
         key = tile, tuple(id(unit) for unit in threats)
         if key not in self._holdable:
-            best = self.strongest[:ai_movement_paths.strike_depth(self.context, self.ai_name, tile)]
+            best = self.strongest[:ai_movement_paths.strike_depth(self.context, self.ai_country, tile)]
             self._holdable[key] = self.holds(tile, best, threats)
         return self._holdable[key]
 
@@ -142,14 +142,14 @@ class FrontGuard:
         staying = self.staying(tile)
         if not threats or self.holds(tile, staying, threats) or not self._can_be_held(tile, threats):
             return None
-        return max(len(staying) + 1, min(len(threats), ai_movement_paths.strike_depth(self.context, self.ai_name, tile))), len(staying)
+        return max(len(staying) + 1, min(len(threats), ai_movement_paths.strike_depth(self.context, self.ai_country, tile))), len(staying)
 
     def _forces_near(self):
         """({tile: ours and friends'}, {tile: enemies}): the units that could fight for each tile within AI_RETREAT_NEARBY_TURNS."""
         world = ai_world.for_screen(self.context)
         if self.earlier is not None:
-            self.earlier.wait_for_orders(self.friendly_nations)
-        friends = [(unit, prov["id"]) for side in sorted({self.ai_name, *self.friendly_nations}) for unit, prov in world.units_by_side.get(side, ())
+            self.earlier.wait_for_orders(self.friendly_countries)
+        friends = [(unit, prov["id"]) for side in sorted({self.ai_country, *self.friendly_countries}) for unit, prov in world.units_by_side.get(side, ())
                    if unit.get("health", 0) > 0 and ai_movement_paths.holds_land(self.context, unit) and not (unit.get("order") or {}).get("path")]
         sides = []
         for units in (friends, self._hostiles):
@@ -194,7 +194,7 @@ class FrontGuard:
                 continue
             ours, theirs = (near[tile] for near in self.near)
             best = sorted(ours, key=queries.calculate_unit_strength, reverse=True)
-            if not self.holds(tile, best[:ai_movement_paths.strike_depth(self.context, self.ai_name, tile)], theirs):
+            if not self.holds(tile, best[:ai_movement_paths.strike_depth(self.context, self.ai_country, tile)], theirs):
                 hopeless.add(tile)
         return hopeless
 
@@ -203,7 +203,7 @@ class FrontGuard:
 
         The odds there are as bad, and the line behind is no shorter: it has as
         many tiles as the joined `hopeless` tiles it would replace, or this
-        nation has no land behind them to make a line on.
+        country has no land behind them to make a line on.
         """
         sector = ai_movement_paths.tiles_within(self.context, tile, len(hopeless), hopeless).keys()
         behind = self._behind(sector)
@@ -213,10 +213,10 @@ class FrontGuard:
         return {near for near in ai_world.for_screen(self.context).neighbor_ids.get(tile, ()) if self._odds_against(near) >= odds}
 
     def _behind(self, tiles):
-        """This nation's own land next to `tiles`, without what is given up or fought over."""
+        """This country's own land next to `tiles`, without what is given up or fought over."""
         world = ai_world.for_screen(self.context)
         near = {near for tile in tiles for near in world.neighbor_ids.get(tile, ())} & self._land_ids
-        owned = {prov["id"] for prov in world.provs_by_owner.get(self.ai_name, ())}
+        owned = {prov["id"] for prov in world.provs_by_owner.get(self.ai_country, ())}
         return (near & owned) - tiles - self.closed - self.given_up
 
     def give_up(self, tiles):
@@ -229,14 +229,14 @@ class FrontGuard:
                 self._add_threat(unit, end, tile)
 
 
-def fall_back(context, ai_name, units_info, ctx, reserved):
+def fall_back(context, ai_country, units_info, ctx, reserved):
     """Withdraws together from the front tiles that must fall, before the fight for them starts.
 
     A lost battle is left once it has started (_track_battles_and_convoys), but
     by then most of the stack dies. These tiles are left first
     (FrontGuard.hopeless_tiles), by the same choice of tile to retreat to. A
     tile stays a front tile when nobody on it has a way out, or when it is the
-    last land this nation has: units that hold land defend it, and leave it
+    last land this country has: units that hold land defend it, and leave it
     only to take land next to it.
 
     The land behind becomes the front, so it keeps and draws guards, and
@@ -251,14 +251,14 @@ def fall_back(context, ai_name, units_info, ctx, reserved):
     for unit, prov in units_info:
         if prov["id"] not in hopeless or id(unit) in reserved:
             continue
-        tile = ai_retreat.retreat_tile(context, ai_name, unit, prov, ctx["friendly_nations"], ctx["unsafe_waters"],
+        tile = ai_retreat.retreat_tile(context, ai_country, unit, prov, ctx["friendly_countries"], ctx["unsafe_waters"],
                                        ctx.get("repair_havens", set()), ctx.get("supply"), avoid | front.worse_exits(prov["id"], hopeless))
         if tile is not None:
             moves[prov["id"]].append((unit, prov, tile))
-    front.last_land = {tile for tile in hopeless if ai_retreat.is_last_land(context, ai_name, tile, avoid)}
+    front.last_land = {tile for tile in hopeless if ai_retreat.is_last_land(context, ai_country, tile, avoid)}
     front.give_up({tile for tile in hopeless - front.last_land if moves[tile] or not front.staying(tile)})
     for unit, prov, tile in (move for group in moves.values() for move in group):
-        if ai_movement_paths.order_move(context, ai_name, prov, unit, [tile]):
+        if ai_movement_paths.order_move(context, ai_country, prov, unit, [tile]):
             reserved.add(id(unit))
             front.stationed[tile].append(unit)
             book_reserved_land_order(ctx.get("supply"), ctx, unit, prov, [tile])
@@ -298,7 +298,7 @@ def book_reserved_land_order(supply, ctx, unit, origin, path):
             ctx["target_assignments"][tile] += delta
 
 
-def commit_reserved_orders(context, ai_name, orders, reserved, available, protected, supply, ctx):
+def commit_reserved_orders(context, ai_country, orders, reserved, available, protected, supply, ctx):
     """Issues a group of (unit, origin, path) land orders together, or none.
 
     Refused when a unit is already reserved or appears twice, or when the group
@@ -318,9 +318,9 @@ def commit_reserved_orders(context, ai_name, orders, reserved, available, protec
         return False
     issued = []
     for unit, origin, path in orders:
-        if not ai_movement_paths.order_move(context, ai_name, origin, unit, path):
+        if not ai_movement_paths.order_move(context, ai_country, origin, unit, path):
             for prior, start in issued:
-                ai_movement_paths.order_move(context, ai_name, start, prior, ())
+                ai_movement_paths.order_move(context, ai_country, start, prior, ())
             return False
         issued.append((unit, origin))
     reserved.update(units)
@@ -336,7 +336,7 @@ def commit_reserved_orders(context, ai_name, orders, reserved, available, protec
 
 def _land_cut_cost(context, supply, tile, orders, defenders, counter):
     """Price a reachable occupation with the shared combat forecast and supply rules."""
-    nations = world_for(context).nation_data
+    countries = world_for(context).nation_data
     units = [unit for unit, _, _ in orders]
     health = sum(unit["health"] for unit in units)
     cost = health * ai_tuning.AI_SUPPLY_CUT_COMMITMENT_COST
@@ -351,16 +351,16 @@ def _land_cut_cost(context, supply, tile, orders, defenders, counter):
     survivors = units
     if defenders:
         forecast = combat_forecast.simulate_combat(
-            [units, defenders], nations, province=tile, max_turns=ai_tuning.AI_SUPPLY_CUT_MAX_VOLLEYS)
+            [units, defenders], countries, province=tile, max_turns=ai_tuning.AI_SUPPLY_CUT_MAX_VOLLEYS)
         if forecast["winner_side"] != 0:
             return None
         survivors = forecast["sides"][0]
         cost += health - sum(unit["health"] for unit in survivors)
     if counter is not None:
-        battle = combat_rules.build_battle([survivors, [counter]], nations,
+        battle = combat_rules.build_battle([survivors, [counter]], countries,
                                            terrain=tile.get("terrain"), tiles=(tile, tile))
-        incoming = combat_rules.projected_incoming_damage(battle, nations, defense_bonus_fn=lambda unit:
-                                                           queries.get_fort_defense_bonus(tile, unit, nations, combat_active=True))
+        incoming = combat_rules.projected_incoming_damage(battle, countries, defense_bonus_fn=lambda unit:
+                                                           queries.get_fort_defense_bonus(tile, unit, countries, combat_active=True))
         losses = sum(min(unit["health"], incoming.get(id(unit), 0)) for unit in survivors)
         if losses >= sum(unit["health"] for unit in survivors):
             return None
@@ -368,7 +368,7 @@ def _land_cut_cost(context, supply, tile, orders, defenders, counter):
     return cost
 
 
-def reserve_land_supply_orders(context, ai_name, units_info, supply, ctx, reserved):
+def reserve_land_supply_orders(context, ai_country, units_info, supply, ctx, reserved):
     """Reserve legal forces for a supply cut before ordinary frontier movement."""
     known = supply.known
     if not supply.enemies.intersection(known.land_units) or not supply.network.unit_area:
@@ -378,7 +378,7 @@ def reserve_land_supply_orders(context, ai_name, units_info, supply, ctx, reserv
     hostile_land = {tile for owner in supply.enemies for tile in known.owned_land.get(owner, ())}
     hostile_units = {tile: [u for u in units if queries.get_unit_combat_owner(u) in supply.enemies]
                      for tile, units in known.visible_units.items() if known.occupants[tile] & supply.enemies}
-    claims = {enemy: set(known.nations[enemy].get("claims", ())) for enemy in supply.enemies if enemy in known.nations}
+    claims = {enemy: set(known.countries[enemy].get("claims", ())) for enemy in supply.enemies if enemy in known.countries}
     threatened = {}
     targets = set()
     for tile in ground:
@@ -396,7 +396,7 @@ def reserve_land_supply_orders(context, ai_name, units_info, supply, ctx, reserv
 
     protected = supply.critical | (ctx["peace_borders"] - ctx["war_borders"])
     available = {}
-    for tile, group in known.land_units[ai_name].items():
+    for tile, group in known.land_units[ai_country].items():
         orders = (known.unit_data[key].unit.get("order") or {} for key in group)
         available[tile] = sum(not order.get("path") and order.get("type") not in ("CONVERT", "DISBAND") for order in orders)
     stops = hostile_land | hostile_units.keys()
@@ -420,7 +420,7 @@ def reserve_land_supply_orders(context, ai_name, units_info, supply, ctx, reserv
 
     cuts, holds = supply.land_supply_objectives(
         targets & routes.keys(), {tile: owners for tile, owners in threatened.items() if tile in routes},
-        can_coordinate=sum(len(group) for group in known.land_units[ai_name].values()) >= 2)
+        can_coordinate=sum(len(group) for group in known.land_units[ai_country].values()) >= 2)
     if not cuts and not holds:
         return
     land_enemies = {id(known.unit_data[key].unit) for enemy in supply.enemies
@@ -431,7 +431,7 @@ def reserve_land_supply_orders(context, ai_name, units_info, supply, ctx, reserv
         candidates = candidates[:ai_tuning.AI_SUPPLY_CUT_CANDIDATES_PER_TILE]
         counter = max((unit for near in provinces[tile].get("neighbors", ()) for unit in hostile_units.get(near, ())
                        if id(unit) in land_enemies and queries.unit_movement_speed(unit) > 0
-                       and queries.can_unit_move_step(unit, provinces[near], provinces[tile], known.nations, context=context)),
+                       and queries.can_unit_move_step(unit, provinces[near], provinces[tile], known.countries, context=context)),
                       key=queries.calculate_unit_strength, default=None)
         options[tile] = []
         for size in range(1, len(candidates) + 1):
@@ -442,7 +442,7 @@ def reserve_land_supply_orders(context, ai_name, units_info, supply, ctx, reserv
         options[tile].sort(key=lambda option: option[0])
 
     def commit(orders):
-        return commit_reserved_orders(context, ai_name, orders, reserved, available, protected, supply, ctx)
+        return commit_reserved_orders(context, ai_country, orders, reserved, available, protected, supply, ctx)
 
     followup = set()
     for tile, (value, exposed) in sorted(holds.items(), key=lambda row: (-row[1][0], row[0])):

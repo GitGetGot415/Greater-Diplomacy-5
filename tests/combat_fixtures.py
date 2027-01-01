@@ -45,7 +45,7 @@ class StubBattleMap(MapDouble):
         self.centers_need_update = False
         fill_state_defaults(self)
 
-    def add_nation(self, name, at_war_with=(), faction=""):
+    def add_country(self, name, at_war_with=(), faction=""):
         self.world.nation_data[name] = {"name": name, "at_war_with": list(at_war_with), "claims": []}
         if faction:
             queries.set_country_faction(self.world.nation_data, name, faction)

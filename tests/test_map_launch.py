@@ -188,11 +188,7 @@ class PrepareMapTests(unittest.TestCase):
         self.assertIs(self.app.states["MAP"], game_map)
 
 
-class ScreenHookTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, _ = app_harness.boot()
-
+class ScreenHookTests(app_harness.AppTestCase):
     def test_a_cancelled_map_keeps_the_active_screen(self):
         controller = self.controller
         original = controller.active_state
@@ -508,7 +504,7 @@ class LoadingCountTests(unittest.TestCase):
 
         runtime = SimpleNamespace(libraries={"unit_library": {}, "tech_tree": {}}, disabled_tech_keys=set())
         with ExitStack() as patches:
-            for name in ("_load_map_images", "_load_nation_records", "_load_default_images",
+            for name in ("_load_map_images", "_load_country_records", "_load_default_images",
                          "_load_provinces", "_repair_factions", "_load_procedural_world"):
                 patches.enter_context(mock.patch.object(load_map, name))
             patches.enter_context(mock.patch.object(load_map, "_resolve_load_path", return_value="fixture-map"))

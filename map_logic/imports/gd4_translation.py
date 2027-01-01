@@ -295,7 +295,7 @@ def _make_country_names(records, base_nation_data):
             })
             nation_data[name] = template
         code_to_name[code] = name
-        if name in nation_data and name not in {"Ocean", "Lakes", "Unclaimed"}:
+        if name in nation_data and name not in c.OWNERLESS_OWNERS:
             nation_data[name]["leader_title"] = str(record[23]).strip()
             nation_data[name]["leader_name"] = str(record[24]).strip()
 
@@ -325,7 +325,7 @@ def _apply_diplomacy(nation_data, code_to_name, wars):
     def add_pair(field, first, second):
         if first == second or first not in nation_data or second not in nation_data:
             return
-        if first in {"Ocean", "Lakes", "Unclaimed"} or second in {"Ocean", "Lakes", "Unclaimed"}:
+        if first in c.OWNERLESS_OWNERS or second in c.OWNERLESS_OWNERS:
             return
         for left, right in ((first, second), (second, first)):
             if right not in nation_data[left][field]:
@@ -380,7 +380,7 @@ def build_save_payload(parsed, base_map_dir=None):
         raise GD4TranslationError("the bundled GD5 GD4 base map is unavailable") from error
 
     # The bundled map can reference unused catalog countries with empty
-    # records. Restore their colors/defaults before GD4 assigns those nations
+    # records. Restore their colors/defaults before GD4 assigns those countries
     # land or uses them as templates for custom imported countries.
     queries.merge_country_templates(base_meta["nation_data"])
 

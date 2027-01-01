@@ -229,13 +229,13 @@ class ResearchCountrySelectScreen(ListSelectScreen):
 
     def __init__(self, map_screen):
         self.mode = "VIEW"
-        items = queries.country_picker_items(queries.get_living_nations(map_screen.world.map_data),
+        items = queries.country_picker_items(queries.get_living_countries(map_screen.world.map_data),
                                              map_screen.world.nation_data, sort_by_name=True)
         super().__init__(map_screen, "Select Country's Research", "Select Country to View or Edit Research:",
                          items, self.open_country)
 
     def edit_allowed(self):
-        return bool(self.items and self.map_screen.session.player_country == "Spectator"
+        return bool(self.items and self.map_screen.session.is_spectator
                     and queries.can_edit_country_research(self.map_screen, self.items[0][1]))
 
     def set_mode(self, mode):
@@ -565,7 +565,7 @@ class Research_Screen(Screen):
     def subject(self):
         """Whose research this screen is showing.
 
-        A player sees their own. A spectator picks a nation first, and it
+        A player sees their own. A spectator picks a country first, and it
         arrives on the map screen as `viewing_research_country` -- the same
         hand-off channel `editing_country` already uses for the identity
         editor, rather than a second mechanism doing the same job.
@@ -582,7 +582,7 @@ class Research_Screen(Screen):
     @property
     def editing_research_levels(self):
         return self.editing_starting_research or (
-            self.map_screen.session.player_country == "Spectator" and self.spectator_research_mode == "EDIT")
+            self.map_screen.session.is_spectator and self.spectator_research_mode == "EDIT")
 
     @property
     def subject_data(self):
@@ -600,7 +600,7 @@ class Research_Screen(Screen):
         """
         if self.editing_starting_research:
             return queries.can_edit_starting_research(self.map_screen, self.subject)
-        if self.map_screen.session.player_country == "Spectator":
+        if self.map_screen.session.is_spectator:
             return (self.spectator_research_mode == "EDIT"
                     and queries.can_edit_country_research(self.map_screen, self.subject))
         if self.map_screen.session.tactical_mode:
@@ -726,7 +726,7 @@ class Research_Screen(Screen):
         self.spectator_draft = None
         self.research_edit_original = None
         self.research_edit_country = ""
-        if not editor_country and map_ref.session.player_country == "Spectator" and self.spectator_research_mode == "EDIT":
+        if not editor_country and map_ref.session.is_spectator and self.spectator_research_mode == "EDIT":
             self.research_edit_country = self.subject
             self.research_edit_original = queries.country_research_edit_state(map_ref.world.nation_data[self.subject])
             self.spectator_draft = queries.country_research_edit_state(map_ref.world.nation_data[self.subject])
@@ -760,9 +760,9 @@ class Research_Screen(Screen):
 
     def refresh_ui(self):
         self.elements = []
-        # "is the subject a real nation" rather than "is the player not None":
-        # the literal "Spectator" is not a key in nation_data, which is what
-        # used to make this screen unreachable for them at all.
+        # "is the subject a real country" rather than "is the player not None":
+        # the literal "Spectator" is not a key in nation_data, so a test of the
+        # player would make this screen unreachable for them.
         if not self.map_screen or (not self.picking_node and self.subject not in self.map_screen.world.nation_data):
             return
         player_data = self.subject_data

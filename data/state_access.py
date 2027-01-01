@@ -98,7 +98,7 @@ class BackendState(StateAccess):
         self.feedback = feedback
         self.presentation_enabled = False
         self.history_turn = None
-        self.nation_colors = {}
+        self.country_colors = {}
         self.ai_world = None
         self.load_path = None
         self.random_settings = None

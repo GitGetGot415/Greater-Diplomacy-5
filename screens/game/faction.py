@@ -102,8 +102,8 @@ class Faction_Screen(Screen):
         self.members = faction_leadership.member_strengths(map_ref, self.faction)
         self.refresh_ui()
 
-    def _member(self, nation):
-        return next((row for row in self.members if row["nation"] == nation), None)
+    def _member(self, country):
+        return next((row for row in self.members if row["nation"] == country), None)
 
     def refresh_ui(self):
         self.elements = [make_back_button(self.exit_screen)]
@@ -178,13 +178,13 @@ class Faction_Screen(Screen):
             y = pane.top + index * MEMBER_ROW_HEIGHT + self.scroll.value
             if y + MEMBER_ROW_HEIGHT <= pane.top or y >= pane.bottom:
                 continue
-            nation = row["nation"]
+            country = row["nation"]
             button = Button(pane.left, y, size, "blue",
-                            queries.get_country_display_name(nation, self.map_screen.world.nation_data),
-                            lambda target=nation: self.select_member(target),
+                            queries.get_country_display_name(country, self.map_screen.world.nation_data),
+                            lambda target=country: self.select_member(target),
                             image=self._row_surface(row, size), show_text=False, sound_kind="select_category")
-            button.apply_state(enabled=nation != player, color="blue")
-            button.is_selected = nation == self.selected_member
+            button.apply_state(enabled=country != player, color="blue")
+            button.is_selected = country == self.selected_member
             button.is_scrollable = True
             button.click_guard = guard
             self.elements.append(button)
@@ -195,13 +195,13 @@ class Faction_Screen(Screen):
         """Draw a member's flag, name, status, strength, share and ratio to the player."""
         nation_data = self.map_screen.world.nation_data
         player = self.map_screen.session.player_country
-        nation, power = row["nation"], row["power"]
+        country, power = row["nation"], row["power"]
         surface = pygame.Surface(size, pygame.SRCALPHA)
         middle = size[1] // 2
         normal, small = fonts.get("normal"), fonts.get("small")
 
-        draw_flag_centered(surface, nation, nation_data, ROW_FLAG_X, 0, size[1], ROW_FLAG_SIZE)
-        name = normal.render(fit_text(queries.get_country_display_name(nation, nation_data), normal, ROW_NAME_WIDTH),
+        draw_flag_centered(surface, country, nation_data, ROW_FLAG_X, 0, size[1], ROW_FLAG_SIZE)
+        name = normal.render(fit_text(queries.get_country_display_name(country, nation_data), normal, ROW_NAME_WIDTH),
                              True, c.COLOR_WHITE)
         status = self._member_status(row)
         if status:
@@ -213,7 +213,7 @@ class Faction_Screen(Screen):
 
         bar_x, bar_width, bar_height = ROW_SHARE_BAR
         draw_progress_bar(surface, pygame.Rect(bar_x, middle - bar_height // 2, bar_width, bar_height), row["share"])
-        ratio = "-" if nation == player else _ratio_text(self._member(player)["power"]["total"], power["total"])
+        ratio = "-" if country == player else _ratio_text(self._member(player)["power"]["total"], power["total"])
         for text, right in ((_strength_text(power), ROW_STRENGTH_RIGHT), (f"{row['share']:.0%}", ROW_SHARE_RIGHT),
                             (ratio, size[0] - ROW_RATIO_GAP)):
             rendered = normal.render(text, True, c.COLOR_WHITE)
@@ -224,18 +224,18 @@ class Faction_Screen(Screen):
         """Return the line under a member's name, or an empty string."""
         player = self.map_screen.session.player_country
         nation_data = self.map_screen.world.nation_data
-        nation, claim = row["nation"], row["claim"]
+        country, claim = row["nation"], row["claim"]
         parts = []
-        if nation == player:
+        if country == player:
             parts.append("You")
-        if queries.is_faction_leader(nation, nation_data):
+        if queries.is_faction_leader(country, nation_data):
             parts.append("Leader")
-        master = nation_data.get(nation, {}).get("master", "")
+        master = nation_data.get(country, {}).get("master", "")
         if master:
             parts.append(f"Puppet of {queries.get_country_display_name(master, nation_data)}")
-        if queries.is_government_in_exile(nation, self.map_screen.world.map_data, nation_data):
+        if queries.is_government_in_exile(country, self.map_screen.world.map_data, nation_data):
             parts.append("Government in Exile")
-        if queries.get_diplomatic_status(player, nation, nation_data)[0] == "KICK_FACTION_MEMBER":
+        if queries.get_diplomatic_status(player, country, nation_data)[0] == "KICK_FACTION_MEMBER":
             parts.append("Kick Pending")
         if claim and claim["held"] > 0 and claim["ahead"]:
             # Everyone in the faction sees a claim: a handover changes who negotiates for the bloc.
@@ -245,10 +245,10 @@ class Faction_Screen(Screen):
                          else "Can Claim Now")
         return " | ".join(parts)
 
-    def select_member(self, nation):
-        if self._member(nation) is None or nation in (self.selected_member, self.map_screen.session.player_country):
+    def select_member(self, country):
+        if self._member(country) is None or country in (self.selected_member, self.map_screen.session.player_country):
             return
-        self.selected_member = nation
+        self.selected_member = country
         self.refresh_ui()
 
     def _prepare_comparison(self, is_leader):
@@ -272,10 +272,10 @@ class Faction_Screen(Screen):
         surface.blit(small.render(fit_text(self._member_status(row), small, name_width), True, c.UI_TEXT_MUTED),
                      (name_x, PANEL_PADDING + heading.get_height()))
 
-        def table_row(y, label, values, color, value_color=None):
+        def table_row(y, label, values, color):
             surface.blit(normal.render(label, True, color), (PANEL_PADDING, y))
             for text, right in zip(values, DETAIL_VALUE_RIGHTS):
-                rendered = normal.render(text, True, value_color or color)
+                rendered = normal.render(text, True, color)
                 surface.blit(rendered, rendered.get_rect(topright=(right, y)))
 
         y = DETAIL_TABLE_Y
@@ -365,7 +365,7 @@ class Faction_Screen(Screen):
 
     @staticmethod
     def _strength_rows(mine, theirs):
-        """(your value, label, leader's value, color, rule_below) for each step of nation_power.
+        """(your value, label, leader's value, color, rule_below) for each step of country_power.
 
         A value that a weight or divisor changes shows the value that counts,
         with the operation in its label.

@@ -64,21 +64,21 @@ _AGREEMENT_WORDING = re.compile(
 )
 
 
-def notebook(nation_data, nation):
+def notebook(nation_data, country):
     """What this country has written down for itself, or ""."""
-    text = (nation_data.get(nation) or {}).get(NOTEBOOK)
+    text = (nation_data.get(country) or {}).get(NOTEBOOK)
     return text if isinstance(text, str) else ""
 
 
-def unread_letters(nation_data, nation):
+def unread_letters(nation_data, country):
     """Letters from other AI governments this country has not read, oldest first."""
-    inbox = (nation_data.get(nation) or {}).get("inbox") or []
+    inbox = (nation_data.get(country) or {}).get("inbox") or []
     return [msg for msg in reversed(inbox)
             if isinstance(msg, dict) and msg.get(LETTER) and not msg.get(LETTER_READ)
             and not str(msg.get("sender", "")).startswith(_SENT_PREFIX)]
 
 
-def awaiting_messages(nation_data, nation):
+def awaiting_messages(nation_data, country):
     """(sender, text) for each delivered plain message still awaiting this country's answer.
 
     A delivered MSG: request (turns == 1) is how the response phase finds a
@@ -87,24 +87,24 @@ def awaiting_messages(nation_data, nation):
     """
     found = []
     for sender, data in nation_data.items():
-        if sender == nation or not isinstance(data, dict):
+        if sender == country or not isinstance(data, dict):
             continue
-        request = (data.get("pending_diplomacy") or {}).get(nation)
+        request = (data.get("pending_diplomacy") or {}).get(country)
         if (isinstance(request, dict) and request.get("turns", 0) == 1
                 and str(request.get("action", "")).startswith("MSG:")):
             found.append((sender, request["action"][len("MSG:"):]))
     return found
 
 
-def waiting_mail(nation_data, nation):
+def waiting_mail(nation_data, country):
     """Everything this country's sitting must read: unread letters, then awaited messages.
 
     An awaited message is shown as its inbox copy when one matches, so the
     sitting sees its date and the earlier-letters list does not repeat it.
     """
-    mail = unread_letters(nation_data, nation)
-    inbox = (nation_data.get(nation) or {}).get("inbox") or []
-    for sender, text in awaiting_messages(nation_data, nation):
+    mail = unread_letters(nation_data, country)
+    inbox = (nation_data.get(country) or {}).get("inbox") or []
+    for sender, text in awaiting_messages(nation_data, country):
         copy = next((msg for msg in inbox if isinstance(msg, dict)
                      and msg.get("sender") == sender and msg.get("content") == text), None)
         mail.append(copy or {"sender": sender, "content": text, "date": "", "message_id": None})
@@ -136,7 +136,7 @@ def send_queued_letters(context):
             if not action_definitions.availability(context, sender, receiver, agreement.action, phase="send").allowed:
                 continue
             world = world or ai_world.for_screen(context)
-            if agreement.action in peace_scope.PEACE_ACTIONS:
+            if agreement.action == peace_scope.PEACE_ACTION:
                 terms = agreement.payload["parameters"]
                 if not peace_scope.has_current_terms(terms, sender, receiver, state.nation_data):
                     continue
@@ -172,7 +172,7 @@ def _is_correspondence(msg):
     return isinstance(msg, dict) and msg.get("type") == "TEXT"
 
 
-def correspondents(nation_data, nation, alive, limit=None):
+def correspondents(nation_data, country, alive, limit=None):
     """Countries this one has exchanged letters with, most recent first.
 
     Read from the inbox, which keeps a sent copy of everything, so a country
@@ -180,11 +180,11 @@ def correspondents(nation_data, nation, alive, limit=None):
     counts too.
     """
     found = []
-    for msg in (nation_data.get(nation) or {}).get("inbox") or []:
+    for msg in (nation_data.get(country) or {}).get("inbox") or []:
         if not _is_correspondence(msg):
             continue
         other = _counterpart(msg)
-        if other == nation or other not in alive or other in found:
+        if other == country or other not in alive or other in found:
             continue
         found.append(other)
         if limit is not None and len(found) >= limit:
@@ -192,10 +192,10 @@ def correspondents(nation_data, nation, alive, limit=None):
     return found
 
 
-def _thread(nation_data, nation, other, skip_ids):
+def _thread(nation_data, country, other, skip_ids):
     """Earlier letters between the two, oldest first, as (speaker, message)."""
     shown = []
-    for msg in reversed((nation_data.get(nation) or {}).get("inbox") or []):
+    for msg in reversed((nation_data.get(country) or {}).get("inbox") or []):
         if not _is_correspondence(msg) or msg.get("message_id") in skip_ids:
             continue
         sender = str(msg.get("sender", ""))
@@ -209,15 +209,15 @@ def _thread(nation_data, nation, other, skip_ids):
     return shown
 
 
-def _earlier_letters(nation_data, nation, mail, alive):
+def _earlier_letters(nation_data, country, mail, alive):
     """[(other, thread)] for the EARLIER LETTERS section: mail senders, then correspondents."""
     skip_ids = {msg.get("message_id") for msg in mail}
     others = []
-    for name in [msg.get("sender") for msg in mail] + correspondents(nation_data, nation, alive):
+    for name in [msg.get("sender") for msg in mail] + correspondents(nation_data, country, alive):
         if name not in others:
             others.append(name)
     return [(other, thread) for other in others
-            if (thread := _thread(nation_data, nation, other, skip_ids))]
+            if (thread := _thread(nation_data, country, other, skip_ids))]
 
 
 #: Around each letter in a prompt.
@@ -237,7 +237,7 @@ _LETTER_TASK = (
     "coordinate a war, warn, flatter, threaten, or turn someone down. A member "
     "of your own faction is already your ally.\n"
     "The only agreements governments can make are the ones your government can formally "
-    "propose: factions, trades, military access, calls to arms, joining wars, ceasefires, "
+    "propose: factions, trades, military access, calls to arms, joining wars, "
     "and peace treaties. There are no other treaties. A faction is a mutual defense "
     "alliance: its members are already bound to defend each other.\n"
     "You can discuss how to work with your existing allies in your own words.\n"
@@ -255,7 +255,7 @@ _LETTER_TASK = (
 _LETTER_VOICE = ai_prompts.VOICE_RULE
 _LETTER_REPLY = (
     ai_prompts.CONDUCT_RULE +
-    "For talks about forming or joining a faction, a ceasefire, or a peace treaty, "
+    "For talks about forming or joining a faction, or a peace treaty, "
     "put the ID of an option from AGREEMENTS YOU CAN DISCUSS in the agreements list, and "
     "write that letter in messages under the same ID. It goes to the country its option names, "
     "and is about that agreement and nothing else. The game adds the option's terms below your "
@@ -267,7 +267,7 @@ _LETTER_REPLY = (
 SYSTEM_PROMPT = _LETTER_INTRO + _DEFAULT_LETTER_STYLE + _LETTER_TASK + _LETTER_VOICE + _LETTER_REPLY
 
 
-def build_prompt(world_state, nation, unread, readers, alive, current_date, world=None, *, agreements=()):
+def build_prompt(world_state, country, unread, readers, alive, current_date, world=None, *, agreements=()):
     """(system, user) for one country's sitting.
 
     The world context comes first and is the same for every country this turn,
@@ -275,16 +275,16 @@ def build_prompt(world_state, nation, unread, readers, alive, current_date, worl
     AIWorld, for the country's neighbors.
     """
     nation_data = world_state.nation_data
-    lines = [ai_evaluation.get_world_context(nation_data, alive, nation,
+    lines = [ai_evaluation.get_world_context(nation_data, alive, country,
                                              current_date=current_date, world=world)]
     lines.append(f"Your temperament: "
-                 f"{ai_personality.describe(nation_data, nation, world_state.scenario_settings)}.")
+                 f"{ai_personality.describe(nation_data, country, world_state.scenario_settings)}.")
 
     lines.append("\n--- YOUR PRIVATE NOTEBOOK ---")
-    lines.append(notebook(nation_data, nation) or "(empty: you have written nothing yet)")
+    lines.append(notebook(nation_data, country) or "(empty: you have written nothing yet)")
 
     def label(other):
-        return ai_evaluation.labelled(nation_data, nation, other)
+        return ai_evaluation.labelled(nation_data, country, other)
 
     lines.append("\n--- LETTERS WAITING FOR YOU ---")
     if unread:
@@ -295,7 +295,7 @@ def build_prompt(world_state, nation, unread, readers, alive, current_date, worl
         lines.append("None.")
 
     earlier = []
-    for other, thread in _earlier_letters(nation_data, nation, unread, alive):
+    for other, thread in _earlier_letters(nation_data, country, unread, alive):
         earlier.append(f"With {label(other)}:")
         earlier.extend(f"  {speaker} ({msg.get('date', '')}): {ai_prompts.quoted_text(msg.get('content', ''), QUOTE_MARK)}"
                        for speaker, msg in thread)
@@ -304,7 +304,7 @@ def build_prompt(world_state, nation, unread, readers, alive, current_date, worl
         lines.extend(earlier)
 
     lines.append("\n--- WHO READS LETTERS ---")
-    lines.append(", ".join(label(r) for r in readers if r != nation) or "Nobody.")
+    lines.append(", ".join(label(r) for r in readers if r != country) or "Nobody.")
     lines.append("\n--- AGREEMENTS YOU CAN DISCUSS ---")
     for option in agreements:
         terms = " ".join(deal.describe(option.payload.get("parameters"), nation_data=nation_data))
@@ -315,7 +315,7 @@ def build_prompt(world_state, nation, unread, readers, alive, current_date, worl
     # Not "Sit down and write.", which read as an order to write something.
     lines.append("\nWrite only the letters worth sending; an empty list of letters is fine.")
     system = SYSTEM_PROMPT
-    if ai_personality.llm_behavior(nation_data, nation):
+    if ai_personality.llm_behavior(nation_data, country):
         system = _LETTER_INTRO + _LETTER_TASK + ai_prompts.voice_rule(True) + _LETTER_REPLY
     return ai_prompts.quoted_text_rule() + system, "\n".join(lines)
 
@@ -366,7 +366,7 @@ def _resolve(name, candidates, nation_data):
     return None
 
 
-def parse_reply(reply, nation, readers, authors, nation_data, *, agreements=()):
+def parse_reply(reply, country, readers, authors, nation_data, *, agreements=()):
     """(letters, opinions, notebook) from one sitting's reply.
 
     letters contains (recipient, text or AgreementLetter) pairs. opinions maps authors of letters this
@@ -385,7 +385,7 @@ def parse_reply(reply, nation, readers, authors, nation_data, *, agreements=()):
     if not isinstance(reply, dict):
         return [], {}, None
 
-    recipients = [r for r in readers if r != nation]
+    recipients = [r for r in readers if r != country]
     letters = []
     raw_letters = reply.get("letters")
     for raw in raw_letters if isinstance(raw_letters, list) else ():
@@ -422,9 +422,9 @@ def parse_reply(reply, nation, readers, authors, nation_data, *, agreements=()):
 def first_sitting(nation_data, writers):
     """Give every writer a sitting, with waiting correspondence first."""
 
-    def waited(nation):
-        stamp = (nation_data.get(nation) or {}).get(LAST_SAT)
-        return (0 if stamp is None else 1, stamp or 0, nation)
+    def waited(country):
+        stamp = (nation_data.get(country) or {}).get(LAST_SAT)
+        return (0 if stamp is None else 1, stamp or 0, country)
 
     waiting = [n for n in writers if waiting_mail(nation_data, n)]
     others = [n for n in writers if n not in waiting]
@@ -439,8 +439,8 @@ def apply_reply(context, job, reply, readers, turn):
     """
     nation_data = world_for(context).nation_data
     session_state = session_for(context)
-    nation = job["nation"]
-    record = nation_data.setdefault(nation, {})
+    country = job["nation"]
+    record = nation_data.setdefault(country, {})
     # Stamped whether or not the reply was usable, like the director's
     # llm_last_turn: a provider that keeps failing must not keep one country
     # at the front of the queue.
@@ -448,7 +448,7 @@ def apply_reply(context, job, reply, readers, turn):
     if not isinstance(reply, dict) or reply.get("error"):
         return
 
-    letters, opinions, written = parse_reply(reply, nation, readers,
+    letters, opinions, written = parse_reply(reply, country, readers,
                                              job["authors"], nation_data,
                                              agreements=job["agreements"])
 
@@ -459,14 +459,14 @@ def apply_reply(context, job, reply, readers, turn):
     recipients = {recipient for recipient, _ in letters}
     for sender in job["answers"]:
         if sender in recipients:
-            session_state.letter_answers.append([sender, nation])
+            session_state.letter_answers.append([sender, country])
 
     for author, amount in opinions.items():
-        queries.add_opinion_change(nation, author, amount, nation_data)
+        queries.add_opinion_change(country, author, amount, nation_data)
     if written is not None:
         record[NOTEBOOK] = written
     for to, text in letters:
-        session_state.queued_letters.append((nation, to, text))
+        session_state.queued_letters.append((country, to, text))
 
 
 async def process_letters(context):
@@ -491,8 +491,8 @@ async def process_letters(context):
 
     world = ai_world.for_screen(context)
     nation_data = world_state.nation_data
-    alive = set(queries.get_living_nations(world_state.map_data))
-    writers = sorted(n for n in queries.get_active_ai_nations(context)
+    alive = set(queries.get_living_countries(world_state.map_data))
+    writers = sorted(n for n in queries.get_active_ai_countries(context)
                      if n in alive and ai_evaluation.llm_enabled_for(n, world) is True)
     if not writers:
         return
@@ -505,16 +505,16 @@ async def process_letters(context):
 
     # Built here, on the turn's own thread, before any request goes out.
     jobs = []
-    for nation in first_sitting(nation_data, writers):
-        mail = waiting_mail(nation_data, nation)
-        recipients = [r for r in readers if r != nation]
-        agreements = ai_diplomacy.letter_agreements(context, nation, recipients, world)
-        system, user = build_prompt(world_state, nation, mail, readers, alive, current_date,
+    for country in first_sitting(nation_data, writers):
+        mail = waiting_mail(nation_data, country)
+        recipients = [r for r in readers if r != country]
+        agreements = ai_diplomacy.letter_agreements(context, country, recipients, world)
+        system, user = build_prompt(world_state, country, mail, readers, alive, current_date,
                                     world=world, agreements=agreements)
         authors = {msg.get("sender") for msg in mail}
-        jobs.append({"nation": nation, "system": system, "user": user,
+        jobs.append({"nation": country, "system": system, "user": user,
                      "letter_ids": {msg.get("message_id") for msg in mail} - {None},
-                     "answers": [sender for sender, _ in awaiting_messages(nation_data, nation)],
+                     "answers": [sender for sender, _ in awaiting_messages(nation_data, country)],
                      "authors": authors,
                      "agreements": agreements,
                      "schema": reply_schema(recipients, sorted(authors), agreements)})

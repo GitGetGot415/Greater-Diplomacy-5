@@ -253,7 +253,7 @@ class BattleSimulation(LandBehavior, NavalBehavior):
 
     @staticmethod
     def _heading_controls(fighter, throttle, heading):
-        turning = rules.wrap_angle(heading - fighter.angle)
+        turning = naval.wrap_angle(heading - fighter.angle)
         # Turn toward the heading before driving hard along it.
         throttle *= max(0.0, math.cos(turning))
         _seconds, degrees, seconds = rules.MOBILITY[fighter.shape]
@@ -278,11 +278,11 @@ class BattleSimulation(LandBehavior, NavalBehavior):
         step = math.radians(rules.AIM[fighter.shape][1]) * dt
         cone = rules.firing_cone(fighter.shape)
         if cone is None:
-            fighter.aim = (fighter.aim + max(-step, min(step, rules.wrap_angle(desired - fighter.aim)))) % math.tau
+            fighter.aim = (fighter.aim + max(-step, min(step, naval.wrap_angle(desired - fighter.aim)))) % math.tau
             return
         half = cone / 2
-        current = max(-half, min(half, rules.wrap_angle(fighter.aim - fighter.angle)))
-        goal = max(-half, min(half, rules.wrap_angle(desired - fighter.angle)))
+        current = max(-half, min(half, naval.wrap_angle(fighter.aim - fighter.angle)))
+        goal = max(-half, min(half, naval.wrap_angle(desired - fighter.angle)))
         fighter.aim = (fighter.angle + rules.step_toward(current, goal, step)) % math.tau
 
     def _attack(self, source, target):

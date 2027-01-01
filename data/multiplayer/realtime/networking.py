@@ -500,10 +500,9 @@ def _natpmp_request(gateway: str, request: bytes, timeout: float) -> bytes:
         return response
 
 
-def try_natpmp_port_mapping(local_address: str, port: int, gateway: str | None = None,
-                            timeout: float = 1.5) -> PortMappingResult:
+def try_natpmp_port_mapping(port: int, timeout: float = 1.5) -> PortMappingResult:
     """Ask a NAT-PMP gateway for a two-hour TCP mapping."""
-    gateway = gateway or default_gateway()
+    gateway = default_gateway()
     if not gateway:
         return PortMappingResult("NAT-PMP", "Could not determine the local network gateway.")
     try:
@@ -534,7 +533,7 @@ def automatic_tcp_port_mapping(local_address: str, port: int, timeout: float = 1
     # Do not leave a permanent UPnP entry behind merely because the router
     # could not provide the public address needed to make a usable invite.
     upnp.release()
-    natpmp = try_natpmp_port_mapping(local_address, port, timeout=timeout)
+    natpmp = try_natpmp_port_mapping(port, timeout=timeout)
     if natpmp.succeeded:
         return natpmp
     return PortMappingResult("none", f"Automatic router mapping was unavailable. {upnp.message} {natpmp.message}",

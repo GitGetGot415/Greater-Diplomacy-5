@@ -33,6 +33,38 @@ class PlayerActionError(ValueError):
     province_id = None
 
 
+def _is_plain_text(value: Any) -> bool:
+    """Whether value is text without control characters. New lines and tabs are allowed."""
+    return isinstance(value, str) and not any(ord(character) < 32 and character not in "\n\t" for character in value)
+
+
+def _diplomacy_text(value: Any, label: str) -> str:
+    if not _is_plain_text(value) or len(value) > 4000:
+        raise PlayerActionError(f"Invalid diplomacy {label}.")
+    return value
+
+
+def _copy_diplomacy_terms(info: dict[str, Any], entry: dict[str, Any]) -> None:
+    """Check the terms of a proposal or a response, and copy them into entry."""
+    if "parameters" not in info:
+        return
+    try:
+        encoded = json.dumps(info["parameters"], separators=(",", ":"), allow_nan=False)
+    except (TypeError, ValueError) as exc:
+        raise PlayerActionError("Invalid diplomacy terms.") from exc
+    if len(encoded) > 50_000:
+        raise PlayerActionError("Diplomacy terms are too large.")
+    clauses = deal_mod.clauses(info["parameters"])
+    if not isinstance(clauses, list) or not all(isinstance(clause, dict) for clause in clauses):
+        raise PlayerActionError("Invalid diplomacy terms.")
+    for clause in clauses:
+        if clause.get("type") == deal_mod.RESOURCES:
+            problem = deal_mod.amount_problem(clause.get("amount"))
+            if problem:
+                raise PlayerActionError(problem)
+    entry["parameters"] = copy.deepcopy(info["parameters"])
+
+
 class PlayerActions:
     """Own domain validation and application for complete player drafts."""
     _AUTOMATION_KEYS = {"construction", "movement", "research"}
@@ -397,7 +429,7 @@ class PlayerActions:
                 continue
             province = self._province(province_id)
             owner = province.get("owner")
-            if owner == country_id or owner in c.UNPLAYABLE_NATIONS:
+            if owner == country_id or owner in c.UNPLAYABLE_COUNTRIES:
                 raise PlayerActionError("Claims must target a foreign playable province.")
             if province_id in claims:
                 raise PlayerActionError("That province is already claimed.")
@@ -450,7 +482,7 @@ class PlayerActions:
 
     def _apply_appearance(self, country_id, appearance):
         queries.apply_country_appearance(self.world.nation_data, country_id, appearance)
-        self.context.nation_colors[country_id] = tuple(self.world.nation_data[country_id]["color"])
+        self.context.country_colors[country_id] = tuple(self.world.nation_data[country_id]["color"])
 
     def _validate_country_appearance(self, country_id: str, command: dict[str, Any]) -> dict[str, Any]:
         """Allow identity changes without allowing a client to alter gameplay data."""
@@ -728,116 +760,101 @@ class PlayerActions:
             raise PlayerActionError("Invalid diplomacy draft.")
         if any(len(value) > 100 for value in (pending, responses, draft_lists)):
             raise PlayerActionError("Too many diplomatic actions in one turn.")
-        allowed_actions = set(UNILATERAL_ACTIONS) | set(BILATERAL_ACTIONS)
 
-        def target_ok(target: Any, action=None) -> str:
-            if (not isinstance(target, str) or (target == country_id and action not in c.SELF_TARGETED_ACTIONS) or
-                    target not in self.world.nation_data):
-                raise PlayerActionError("Invalid diplomacy target.")
-            return target
+        canonical_pending = {target: self._validate_proposal(country_id, target, info)
+                             for target, info in pending.items()}
+        canonical_responses = {target: self._validate_response(country_id, target, info)
+                               for target, info in responses.items()}
+        self._check_proposals_together(country_id, canonical_pending, canonical_responses)
+        canonical_lists = {}
+        for target, messages in draft_lists.items():
+            self._check_diplomacy_target(country_id, target)
+            if not isinstance(messages, list) or any(not _is_plain_text(message) for message in messages):
+                raise PlayerActionError("Invalid diplomatic message draft.")
+            canonical_lists[target] = list(messages)
+        return {"pending": canonical_pending,
+                "responses": canonical_responses, "draft_lists": canonical_lists}
 
-        def text(value: Any, label: str, limit: int = 4000) -> str:
-            if (not isinstance(value, str) or len(value) > limit or
-                    any(ord(character) < 32 and character not in "\n\t" for character in value)):
-                raise PlayerActionError(f"Invalid diplomacy {label}.")
-            return value
+    def _check_diplomacy_target(self, country_id: str, target: Any, action=None) -> None:
+        if (not isinstance(target, str) or (target == country_id and action not in c.SELF_TARGETED_ACTIONS) or
+                target not in self.world.nation_data):
+            raise PlayerActionError("Invalid diplomacy target.")
 
-        def copy_terms(info: dict[str, Any], entry: dict[str, Any]) -> None:
-            if "parameters" not in info:
-                return
+    def _validate_proposal(self, country_id: str, target: Any, info: Any) -> dict[str, Any]:
+        if not isinstance(info, dict):
+            raise PlayerActionError("Invalid diplomatic action.")
+        action = info.get("action")
+        self._check_diplomacy_target(country_id, target, action)
+        if not isinstance(action, str) or len(action) > 4500:
+            raise PlayerActionError("Invalid diplomatic action.")
+        if action.startswith("MSG:"):
+            _diplomacy_text(action[4:], "message")
+        elif action not in UNILATERAL_ACTIONS and action not in BILATERAL_ACTIONS:
+            raise PlayerActionError("Unknown diplomatic action.")
+        leadership_error = queries.faction_request_leadership_error(
+            country_id, target, action, self.world.nation_data)
+        if leadership_error:
+            raise PlayerActionError(leadership_error)
+        timer = info.get("timer", 0)
+        if not isinstance(timer, int) or isinstance(timer, bool) or not -1 <= timer <= 1000:
+            raise PlayerActionError("Invalid diplomacy timer.")
+        entry = {"action": action, "turns": 0,
+                 "timer": timer,
+                 "message": _diplomacy_text(info.get("message", ""), "message")}
+        _copy_diplomacy_terms(info, entry)
+        if action in puppet_actions.PUPPET_ORDER_ACTIONS:
+            if self.session.tactical_mode or timer != 0:
+                raise PlayerActionError("Invalid puppet declaration.")
             try:
-                encoded = json.dumps(info["parameters"], separators=(",", ":"), allow_nan=False)
-            except (TypeError, ValueError) as exc:
-                raise PlayerActionError("Invalid diplomacy terms.") from exc
-            if len(encoded) > 50_000:
-                raise PlayerActionError("Diplomacy terms are too large.")
-            clauses = deal_mod.clauses(info["parameters"])
-            if not isinstance(clauses, list) or not all(isinstance(clause, dict) for clause in clauses):
-                raise PlayerActionError("Invalid diplomacy terms.")
-            for clause in clauses:
-                if clause.get("type") == deal_mod.RESOURCES:
-                    problem = deal_mod.amount_problem(clause.get("amount"))
-                    if problem:
-                        raise PlayerActionError(problem)
-            entry["parameters"] = copy.deepcopy(info["parameters"])
-
-        canonical_pending = {}
-        for target, info in pending.items():
-            if not isinstance(info, dict):
-                raise PlayerActionError("Invalid diplomatic action.")
-            action = info.get("action")
-            target_ok(target, action)
-            if not isinstance(action, str) or len(action) > 4500:
-                raise PlayerActionError("Invalid diplomatic action.")
-            if action.startswith("MSG:"):
-                text(action[4:], "message")
-            elif action not in allowed_actions:
-                raise PlayerActionError("Unknown diplomatic action.")
-            leadership_error = queries.faction_request_leadership_error(
-                country_id, target, action, self.world.nation_data)
-            if leadership_error:
-                raise PlayerActionError(leadership_error)
-            timer = info.get("timer", 0)
-            if not isinstance(timer, int) or isinstance(timer, bool) or not -1 <= timer <= 1000:
-                raise PlayerActionError("Invalid diplomacy timer.")
-            entry = {"action": action, "turns": 0,
-                     "timer": timer,
-                     "message": text(info.get("message", ""), "message")}
-            copy_terms(info, entry)
-            if action in puppet_actions.PUPPET_ORDER_ACTIONS:
-                if self.session.tactical_mode or timer != 0:
-                    raise PlayerActionError("Invalid puppet declaration.")
-                try:
-                    puppet_actions.puppet_order_targets(
-                        self.context, country_id, target, action, entry.get("parameters"))
-                except ValueError as error:
-                    raise PlayerActionError(str(error)) from error
-            if action == diplomacy_messages.FORWARD_ACTION:
-                try:
-                    entry.update(diplomacy_messages.canonical_forward_fields(self.world.nation_data, country_id, info))
-                except ValueError as error:
-                    raise PlayerActionError(str(error)) from error
-                original = diplomacy_messages.get_pending(self.world.nation_data, country_id, target)
-                if original.get("turns", 0) > 0 and original.get("action", "").startswith("MSG:"):
-                    if info.get("request_id") != original["request_id"]:
-                        raise PlayerActionError("That forward refers to an expired message. Reload the current turn.")
-                    entry["request_id"] = original["request_id"]
-            canonical_pending[target] = entry
-
-        canonical_responses = {}
-        for target, info in responses.items():
-            target_ok(target)
-            if not isinstance(info, dict):
-                raise PlayerActionError("Invalid diplomatic response.")
-            verdict, action = info.get("verdict"), info.get("action")
-            if verdict not in ("ACCEPT", "REJECT") or action not in BILATERAL_ACTIONS:
-                raise PlayerActionError("Invalid diplomatic response.")
-            entry = {"verdict": verdict, "action": action,
-                     "message": text(info.get("message", ""), "response message")}
-            copy_terms(info, entry)
-            try:
-                entry.update(lifecycle.canonical_response_reference(
-                    self.world.nation_data, country_id, target, info))
+                puppet_actions.puppet_order_targets(
+                    self.context, country_id, target, action, entry.get("parameters"))
             except ValueError as error:
                 raise PlayerActionError(str(error)) from error
-            if verdict == diplomacy_messages.RESPONSE_ACCEPT:
-                reason = restrictions.faction_request_block_reason(action, target, country_id, self.world.nation_data)
-                if reason:
-                    raise PlayerActionError(reason)
-            canonical_responses[target] = entry
+        if action == diplomacy_messages.FORWARD_ACTION:
+            try:
+                entry.update(diplomacy_messages.canonical_forward_fields(self.world.nation_data, country_id, info))
+            except ValueError as error:
+                raise PlayerActionError(str(error)) from error
+            original = diplomacy_messages.get_pending(self.world.nation_data, country_id, target)
+            if original.get("turns", 0) > 0 and original.get("action", "").startswith("MSG:"):
+                if info.get("request_id") != original["request_id"]:
+                    raise PlayerActionError("That forward refers to an expired message. Reload the current turn.")
+                entry["request_id"] = original["request_id"]
+        return entry
 
+    def _validate_response(self, country_id: str, target: Any, info: Any) -> dict[str, Any]:
+        self._check_diplomacy_target(country_id, target)
+        if not isinstance(info, dict):
+            raise PlayerActionError("Invalid diplomatic response.")
+        verdict, action = info.get("verdict"), info.get("action")
+        if verdict not in ("ACCEPT", "REJECT") or action not in BILATERAL_ACTIONS:
+            raise PlayerActionError("Invalid diplomatic response.")
+        entry = {"verdict": verdict, "action": action,
+                 "message": _diplomacy_text(info.get("message", ""), "response message")}
+        _copy_diplomacy_terms(info, entry)
+        try:
+            entry.update(lifecycle.canonical_response_reference(
+                self.world.nation_data, country_id, target, info))
+        except ValueError as error:
+            raise PlayerActionError(str(error)) from error
+        if verdict == diplomacy_messages.RESPONSE_ACCEPT:
+            reason = restrictions.faction_request_block_reason(action, target, country_id, self.world.nation_data)
+            if reason:
+                raise PlayerActionError(reason)
+        return entry
+
+    def _check_proposals_together(self, country_id, canonical_pending, canonical_responses) -> None:
+        """Check each proposal against the other proposals and responses of the draft."""
         # A counteroffer relies on the decline in this same draft, even when a
         # previous synchronization had a different answer or no answer yet.
         for target, entry in canonical_pending.items():
             available = availability(self.context, country_id, target, entry["action"], responses=canonical_responses)
             if not available.allowed:
                 raise PlayerActionError(available.reason)
-            if entry["action"] in peace_scope.PEACE_ACTIONS:
+            if entry["action"] == peace_scope.PEACE_ACTION:
                 agreement = peace_scope.prepare_offer(country_id, target, entry, self.world.nation_data)
                 if agreement is None:
                     raise PlayerActionError("Invalid parties or terms for this peace offer.")
-                if entry["action"] == "CEASEFIRE":
-                    entry["action"] = peace_scope.action_for(agreement)
                 entry["parameters"] = agreement
 
         # apply_draft keeps travelling offers over a new draft to the same target.
@@ -852,18 +869,6 @@ class PlayerActions:
                                                    self.world.nation_data)
             if problems:
                 raise PlayerActionError(problems[0])
-
-        canonical_lists = {}
-        for target, messages in draft_lists.items():
-            target_ok(target)
-            if (not isinstance(messages, list) or
-                    any(not isinstance(message, str) or
-                        any(ord(character) < 32 and character not in "\n\t" for character in message)
-                        for message in messages)):
-                raise PlayerActionError("Invalid diplomatic message draft.")
-            canonical_lists[target] = list(messages)
-        return {"pending": canonical_pending,
-                "responses": canonical_responses, "draft_lists": canonical_lists}
 
     def _province(self, province_id: Any):
         try:

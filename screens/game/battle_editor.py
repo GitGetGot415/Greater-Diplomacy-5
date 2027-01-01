@@ -142,7 +142,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
                 if self.view.is_mine(side) else [])
         commanded = {id(unit) for unit in mine}
         rest = [unit for unit in self.province.get('units', [])
-                if queries.get_unit_combat_owner(unit) in side.nations
+                if queries.get_unit_combat_owner(unit) in side.countries
                 and id(unit) not in seated and id(unit) not in commanded]
         return mine + rest
 
@@ -278,7 +278,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
         held = [unit for unit in near_reserve if unit.get('combat_stance') == 'RESERVE']
         seated = self.seated()
         enemies = [unit for unit in self.province.get('units', [])
-                   if queries.get_unit_combat_owner(unit) in far.nations and id(unit) not in seated]
+                   if queries.get_unit_combat_owner(unit) in far.countries and id(unit) not in seated]
         enemies = queries.filter_visible_units(
             enemies, self.player, self.province, self.map_screen.world.nation_data)
         enemy_reserves = [unit for unit in enemies if unit.get('combat_stance') != 'RESERVE']
@@ -482,7 +482,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
     def side_role(self, side):
         """A caption for a side in a battle the player is not fighting in."""
         defends = queries.combat_side_defends_tile(
-            self.province, side.nations, self.map_screen.world.nation_data)
+            self.province, side.countries, self.map_screen.world.nation_data)
         return "DEFENDER" if defends else "ATTACKER"
 
     def _paint_cards(self, pane):
@@ -614,11 +614,11 @@ class BattleEditorScreen(ScrollPanes, Screen):
                 return False
             changes = [(unit, None, hold)]
         elif pane == PANE_FRONT:
-            nation = queries.get_unit_combat_owner(unit)
-            if nation not in near.nations:
+            country = queries.get_unit_combat_owner(unit)
+            if country not in near.countries:
                 return False
-            target = next((enemy for enemy in far.nations if queries.are_at_war(
-                nation, enemy, self.map_screen.world.nation_data)), None)
+            target = next((enemy for enemy in far.countries if queries.are_at_war(
+                country, enemy, self.map_screen.world.nation_data)), None)
             if target is None:
                 return False
             slots = self.front_slots[lane.index]
@@ -630,7 +630,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
                 if slot_index is None:
                     slot_index = next((index for index in reversed(range(len(slots)))
                                        if self.view.can_command(slots[index])
-                                       and queries.get_unit_combat_owner(slots[index]) == nation), None)
+                                       and queries.get_unit_combat_owner(slots[index]) == country), None)
             if type(slot_index) is not int or not 0 <= slot_index < len(slots):
                 return False
             replacement = slots[slot_index]
@@ -640,7 +640,7 @@ class BattleEditorScreen(ScrollPanes, Screen):
             if replacement is not None:
                 if (not any(current is replacement for current in near.front)
                         or not self.view.can_command(replacement)
-                        or queries.get_unit_combat_owner(replacement) != nation):
+                        or queries.get_unit_combat_owner(replacement) != country):
                     return False
                 changes.append((replacement, None, False))
         else:

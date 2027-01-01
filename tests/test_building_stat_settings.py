@@ -171,7 +171,7 @@ class BuildingStatPersistenceTests(unittest.TestCase):
         # A save in progress keeps the settings it was created with.
         settings = self.load_settings(player, meta, new_game=False)
         self.assertEqual(settings, meta["scenario_settings"] | {
-            "force_time_appropriate_research": c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH})
+            "force_time_appropriate_research": queries.get_scenario_flag("force_time_appropriate_research", {})})
 
     def test_lobby_rules_keep_the_loaded_map_defaults(self):
         game = world()
@@ -185,11 +185,7 @@ class BuildingStatPersistenceTests(unittest.TestCase):
         self.assertEqual(driver.snapshot()["scenario_settings"]["map_defaults"], MAP_DEFAULTS)
 
 
-class BuildingStatEditorTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-
+class BuildingStatEditorTests(app_harness.AppTestCase):
     def setUp(self):
         directory = self.enterContext(tempfile.TemporaryDirectory())
         path = Path(directory, "buildings.json")

@@ -1,4 +1,4 @@
-"""Editing a nation's temperament, and having it stick.
+"""Editing a country's temperament, and having it stick.
 
 ai_personality_overrides had a reader, two tests and no writer of any kind, so
 the only way to set a personality was to hand-edit a scenario JSON. That matters

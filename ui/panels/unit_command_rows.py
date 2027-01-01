@@ -206,7 +206,7 @@ class UnitCommandRows:
                          c.COLOR_GOLD_HIGHLIGHT if selected else (62, 66, 74),
                          row_rect, 1)
 
-        row_owner_color = self.map_screen.nation_colors.get(
+        row_owner_color = self.map_screen.country_colors.get(
             queries.get_unit_combat_owner(unit), owner_color)
         strip_color = row_owner_color if selected else tuple(max(35, channel // 2)
                                                               for channel in row_owner_color)
@@ -314,7 +314,7 @@ class UnitCommandRows:
     def _cache_row_icon(self, row_key, unit):
         """Build one roster row's unit icon in its combat owner's color."""
         combat_owner = queries.get_unit_combat_owner(unit)
-        row_owner_color = self.map_screen.nation_colors.get(combat_owner, country_io.DEFAULT_NATION_COLOR)
+        row_owner_color = self.map_screen.country_colors.get(combat_owner, country_io.DEFAULT_COUNTRY_COLOR)
         icon = symbol_loader.get_symbol(
             unit.get("type", ""), zoom=UNIT_ICON_ZOOM, color=row_owner_color, country=combat_owner)
         self.unit_row_icons[row_key] = self.fit_icon(

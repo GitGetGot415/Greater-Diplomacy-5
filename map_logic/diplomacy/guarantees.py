@@ -31,17 +31,14 @@ def is_eligible(guarantor, target, nation_data):
 
 def guaranteed_targets(guarantor, nation_data):
     """The countries currently promised protection by ``guarantor``."""
-    guarantees = nation_data.get(guarantor, {}).get("guarantees", [])
-    if not isinstance(guarantees, list):
-        return []
-    return list(dict.fromkeys(target for target in guarantees
-                              if target in nation_data and target != guarantor))
+    return [target for target in queries.country_list_entries(nation_data, guarantor, "guarantees")
+            if target in nation_data and target != guarantor]
 
 
 def guarantors_of(target, nation_data):
     """Countries with an active promise to defend ``target``."""
-    return [nation for nation in nation_data
-            if target in guaranteed_targets(nation, nation_data)]
+    return [country for country in nation_data
+            if target in guaranteed_targets(country, nation_data)]
 
 
 def grant(guarantor, target, nation_data):
@@ -50,14 +47,14 @@ def grant(guarantor, target, nation_data):
     if not eligible:
         return False, reason
 
-    if not queries.add_nation_list_entry(nation_data, guarantor, "guarantees", target):
+    if not queries.add_country_list_entry(nation_data, guarantor, "guarantees", target):
         return False, "You already guarantee that country."
     return True, ""
 
 
 def revoke(guarantor, target, nation_data):
     """Remove one promise, returning whether anything changed."""
-    return queries.remove_nation_list_entry(nation_data, guarantor, "guarantees", target)
+    return queries.remove_country_list_entry(nation_data, guarantor, "guarantees", target)
 
 
 def reconcile(nation_data):
@@ -66,26 +63,7 @@ def reconcile(nation_data):
     ``finalize_war`` calls defensive_guarantors before this runs, so a protected
     defender is still called in before the new war invalidates its guarantee.
     """
-    removed = []
-    for guarantor, data in list(nation_data.items()):
-        if not isinstance(data, dict):
-            continue
-        promises = data.get("guarantees", [])
-        if not isinstance(promises, list):
-            data["guarantees"] = []
-            continue
-        kept = []
-        for target in promises:
-            eligible, _reason = is_eligible(guarantor, target, nation_data)
-            if eligible:
-                kept.append(target)
-            else:
-                removed.append((guarantor, target))
-        if kept:
-            data["guarantees"] = kept
-        else:
-            data.pop("guarantees", None)
-    return removed
+    return queries.drop_ineligible_entries(nation_data, "guarantees", is_eligible)
 
 
 def defensive_guarantors(defender, attacker, nation_data):

@@ -1,16 +1,9 @@
 """The shared chrome for a modal tool window: dimmed freeze-frame, bordered
 panel, centred title.
 
-Seven screens repeated the same four-line __init__ and the same four-step draw,
-each with slightly different values -- overlay alpha 190 or 210, panel fill
-(35,35,45) or (40,40,40), title offset +12, +14 or +20. Those are now one look,
-taken from the palette in data/constants.py, with the numbers still overridable
-per screen for anything that genuinely needs to differ.
-
-The class was previously buried in screens/editors/scripted_events_editor.py as _ModalScreen,
-which meant every other screen would have had to import a private name out of an
-unrelated 1200-line editor to reuse it. That module keeps a _ModalScreen subclass
-that sets its own panel style.
+One look for all of them, taken from the palette in data/constants.py, with the
+numbers still overridable per screen for anything that genuinely needs to
+differ.
 
 Import-graph note: ui.dialogs builds its dialogs on ModalScreen, so this module
 loads ui.dialogs and its pickers inside the method that needs them.
@@ -81,18 +74,14 @@ class ModalScreen(ScrollPanes, Screen):
         return self._sized(Button(x, y, preset, color, text, callback,
                                   font_preset="button_small", sound_kind=sound_kind), width)
 
-    def combo(self, x, y, width, value, options, title, on_pick, color="light_blue", *, display_value=None,
-              is_enabled=None):
-        """A combobox: shows the current value, opens the shared modal list picker.
-
-        `is_enabled` lists an option as disabled when it returns False, as the list picker does.
-        """
+    def combo(self, x, y, width, value, options, title, on_pick, color="light_blue", *, display_value=None):
+        """A combobox: shows the current value, opens the shared modal list picker."""
         visible = value if display_value is None else display_value
         label = text_utils.truncate_chars(str(visible) if str(visible) else "-", max(4, (width - 14) // 9))
         return self.button(x, y, width, color, label,
-                           lambda: self._choose(title, options, on_pick, is_enabled))
+                           lambda: self._choose(title, options, on_pick))
 
-    def _choose(self, title, options, on_pick, is_enabled=None):
+    def _choose(self, title, options, on_pick):
         # The dialogs package builds its dialogs on this class, so it loads after this module.
         from ui import dialogs
         # Local import: avoids a circular import with ui.dialogs.pickers.
@@ -102,8 +91,7 @@ class ModalScreen(ScrollPanes, Screen):
         if not options:
             dialogs.show_warning("Nothing to Select", f"There are no {title.lower()} to select.")
             return
-        pickers.open_listbox_selector(self.map_screen, title, f"Select {title}:", options, on_pick,
-                                      is_enabled=is_enabled)
+        pickers.open_listbox_selector(self.map_screen, title, f"Select {title}:", options, on_pick)
         self.refresh_ui()
 
     def toggle(self, x, y, width, checked, text, callback):

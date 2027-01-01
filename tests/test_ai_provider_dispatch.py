@@ -102,12 +102,12 @@ class DispatchTests(NoNetworkTestCase):
         self.assertIsNone(asyncio.run(ai_handler._run_provider("CLAUDE", "s", "u", None, "canned", raw=True)))
 
     def test_a_reply_carries_the_action_fields_through(self):
-        self.stub_calls({"message": "we refuse", "action": "CEASEFIRE",
+        self.stub_calls({"message": "we refuse", "action": "PEACE_TREATY",
                          "action_target": "Borland", "opinion_change": "-7"})
         reply = asyncio.run(ai_handler._run_provider("CLAUDE", "s", "u", None, "canned", accepted=False))
         self.assertEqual(reply["accepted"], False)
         self.assertEqual(reply["message"], "we refuse")
-        self.assertEqual(reply["action"], "CEASEFIRE")
+        self.assertEqual(reply["action"], "PEACE_TREATY")
         self.assertEqual(reply["action_target"], "Borland")
         self.assertEqual(reply["opinion_change"], -7, "coerced to int on every branch")
 
@@ -285,21 +285,21 @@ class ProviderErrorTests(NoNetworkTestCase):
 class ReplyWordsTests(NoNetworkTestCase):
     """Proposal and message replies drop words no leader writes, and keep the decision."""
 
-    NATIONS = {"Avaria": {"manpower": 1, "materials": 1, "inbox": []}, "Borland": {}}
+    COUNTRIES = {"Avaria": {"manpower": 1, "materials": 1, "inbox": []}, "Borland": {}}
 
     def canned(self):
         return "Canned line."
 
     def reply(self, result, accepted=None):
         return ai_evaluation._model_reply(result, "CLAUDE", self.canned, "Avaria",
-                                          self.NATIONS, accepted)
+                                          self.COUNTRIES, accepted)
 
     def test_bracketed_words_and_the_decision_are_kept(self):
         answer = self.reply({"message": "We accept your [insert resource].",
-                             "action": "CEASEFIRE", "opinion_change": 5}, accepted=False)
+                             "action": "PEACE_TREATY", "opinion_change": 5}, accepted=False)
         self.assertEqual((answer["message"], answer["llm"]), ("We accept your [insert resource].", True))
         self.assertEqual((answer["action"], answer["opinion_change"], answer["accepted"]),
-                         ("CEASEFIRE", 5, False))
+                         ("PEACE_TREATY", 5, False))
 
     def test_third_person_words_are_kept(self):
         self.assertEqual(self.reply({"message": "Avaria accepts your offer."})["message"],
@@ -332,7 +332,7 @@ class ReplyWordsTests(NoNetworkTestCase):
             return {"message": "We refuse.", "accepted": verdict.accepted}
         self._patch(ai_evaluation, "canned_verdict_reply", canned)
         answer = asyncio.run(ai_evaluation.evaluate_diplomatic_proposal(
-            dict(self.NATIONS), {}, ["Avaria", "Borland"], "Avaria", "Borland", "TRADE",
+            dict(self.COUNTRIES), {}, ["Avaria", "Borland"], "Avaria", "Borland", "TRADE",
             human_players=[], turn_id=None))
         self.assertEqual((answer["message"], answer["accepted"]), ("We refuse.", False))
         self.assertFalse(seen["verdict"].accepted)
@@ -342,7 +342,7 @@ class ReplyWordsTests(NoNetworkTestCase):
         self._patch(ai_handler, "_run_provider",
                     mock.AsyncMock(return_value={"message": "Dear {country}, hello.", "opinion_change": 3}))
         answer = asyncio.run(ai_evaluation.process_custom_message(
-            dict(self.NATIONS), ["Avaria", "Borland"], "Avaria", "Borland", "Hello.",
+            dict(self.COUNTRIES), ["Avaria", "Borland"], "Avaria", "Borland", "Hello.",
             human_players=["Borland"], turn_id=None))
         self.assertEqual(answer["message"], "Dear {country}, hello.")
         self.assertTrue(answer["llm"])
@@ -574,8 +574,8 @@ class ClaudeTests(NoNetworkTestCase):
         return result, session.post.call_args.kwargs["json"]
 
     def test_the_shared_world_is_cached_separately(self):
-        """Claude caches only up to a marked block, so the part every nation
-        shares has to end exactly where the per-nation part begins."""
+        """Claude caches only up to a marked block, so the part every country
+        shares has to end exactly where the per-country part begins."""
         prompt = self.world_prompt()
         blocks = ai_handler._claude_content(prompt)
         self.assertEqual(blocks[0]["cache_control"], {"type": "ephemeral"})

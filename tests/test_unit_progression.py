@@ -8,9 +8,25 @@ from unittest.mock import patch
 
 from data import constants as c, migrations, queries
 from data.generators import generate_data, recipes
-from data.unit_variants import Variant
+from data.unit_variants import VARIANTS, Variant, variant_stats
 from map_logic.ai import ai_tech_eval, ai_unit_eval
 from tests.stub_map_screen import sample_map_screen
+
+
+def equipment_family(prefix):
+    return next(family for family in recipes.infantry_families() if family.prefix == prefix)
+
+
+def equipment_profile(prefix, stage):
+    """The statistics that a family must have at one stage of the recipes."""
+    profile = {field: value for field, value in recipes.table_values(recipes.EQUIPMENT_COLUMNS, stage[2:]).items()
+               if value is not None}
+    variant = VARIANTS.get(prefix.removesuffix(" Type"))
+    if variant:
+        profile.update(variant_stats(variant, profile))
+    elif prefix == "Infantry Type":
+        profile["cost_fuel"] = 0
+    return profile
 
 
 class UnitProgressionTests(unittest.TestCase):
@@ -158,7 +174,7 @@ class UnitProgressionTests(unittest.TestCase):
                   (1810, "Fixture Second Stage", 90, 31, 8, 1, 23, 19, 0, 4, None)]
         with (patch.dict(recipes.EQUIPMENT_STAGES, {"infantry_type": stages}),
               patch.dict(recipes.EQUIPMENT_TACTICAL_WEAPONS, {"infantry_type": [("rifle", None)] * len(stages)})):
-            entries = recipes.equipment_family("Infantry Type", "infantry_type").entries()
+            entries = equipment_family("Infantry Type").entries()
         for stage, profile, (name, entry) in zip(stages, (first, second), entries):
             year, label = stage[:2]
             with self.subTest(stage=label):
@@ -180,12 +196,12 @@ class UnitProgressionTests(unittest.TestCase):
         original = list(stages)
         with (patch.dict(recipes.EQUIPMENT_STAGES, {"infantry_type": stages}),
               patch.dict(recipes.EQUIPMENT_TACTICAL_WEAPONS, {"infantry_type": [("rifle", None)] * len(stages)})):
-            foot = recipes.equipment_family("Infantry Type", "infantry_type").entries()[0][1]
+            foot = equipment_family("Infantry Type").entries()[0][1]
             self.assertEqual(foot["cost_fuel"], 0)
             self.assertEqual(queries.get_unit_upkeep(foot)["fuel"], 0)
             for family, (materials, attack, defense) in expected.items():
                 with self.subTest(family=family):
-                    entries = recipes.equipment_family(family, "infantry_type").entries()
+                    entries = equipment_family(family).entries()
                     self.assertEqual(len(entries), 1)
                     entry = entries[0][1]
                     self.assertEqual((entry["cost_materials"], entry["attack"], entry["defense"]),
@@ -203,7 +219,7 @@ class UnitProgressionTests(unittest.TestCase):
                 continue
             columns = dict(zip(recipes.EQUIPMENT_COLUMNS, stage[2:], strict=True))
             for family in recipes.INFANTRY_VARIANTS:
-                expected = recipes.equipment_profile(family, stage)
+                expected = equipment_profile(family, stage)
                 name = queries.get_unit_for_family_tier(self.library, family, year)
                 with self.subTest(unit=name):
                     self.assertIsNotNone(name)
@@ -218,8 +234,8 @@ class UnitProgressionTests(unittest.TestCase):
     def test_vehicle_multiplier_rounds_float_artifacts_and_keeps_fractions(self):
         stage = (1905, "Fixture Infantry", 100, 131, 0, 1, 41, 50, 6, 2, None)
         rule = Variant("Infantry", {"cost_materials": ("cost_materials", 0.3, 0), "attack": ("attack", 1.5, 0), "defense": ("attack", 0.2, 0)})
-        with patch.dict(recipes.VARIANTS, {"Fixture Vehicle": rule}):
-            profile = recipes.equipment_profile("Fixture Vehicle", stage)
+        with patch.dict(VARIANTS, {"Fixture Vehicle": rule}):
+            profile = equipment_profile("Fixture Vehicle", stage)
         self.assertEqual(profile["defense"], 26.2)
         self.assertEqual(profile["cost_materials"], 12.3)
         self.assertEqual(profile["attack"], 196.5)
@@ -231,9 +247,9 @@ class UnitProgressionTests(unittest.TestCase):
                    (1, 1, {}))]
         with (patch.dict(recipes.EQUIPMENT_STAGES, {"infantry_type": stages}),
               patch.dict(recipes.EQUIPMENT_TACTICAL_WEAPONS, {"infantry_type": [("rifle", None)] * len(stages)})):
-            entries = recipes.equipment_family("Infantry Type", "infantry_type").entries()
+            entries = equipment_family("Infantry Type").entries()
             research = recipes.extend_infantry_research("infantry_type", {})
-            vehicles = recipes.equipment_family("Motorized Infantry Type", "infantry_type").entries()
+            vehicles = equipment_family("Motorized Infantry Type").entries()
         self.assertEqual([name for name, _ in entries],
                          ["Fixture Infantry I", "Fixture Infantry II", "Fixture Infantry III", "Next Infantry I"])
         self.assertEqual(research["years"], [1905, 1907, 1909, 1912])
@@ -271,12 +287,12 @@ class UnitProgressionTests(unittest.TestCase):
                 self.assertEqual(research["level_names"],
                                  {str(i): name for i, name in enumerate(expected_names, 1)})
                 for prefix in prefixes:
-                    entries = recipes.equipment_family(prefix, tech).entries()
+                    entries = equipment_family(prefix).entries()
                     self.assertEqual([name for name, _ in entries],
                                      [("Heavy " if prefix == "Heavy Artillery" else "") + name
                                       for name in expected_names])
                     for row, (_, entry) in zip(expanded, entries):
-                        profile = recipes.equipment_profile(prefix, row)
+                        profile = equipment_profile(prefix, row)
                         for field, value in profile.items():
                             self.assertEqual(entry[field], value)
                         self.assertEqual(entry["metadata"]["research"], {"tech": tech, "year": row[0]})
@@ -309,7 +325,7 @@ class UnitProgressionTests(unittest.TestCase):
                         unit_name = ("Heavy " if prefix == "Heavy Artillery" else "") + label
                         with self.subTest(unit=unit_name):
                             entry = self.library[unit_name]
-                            expected = recipes.equipment_profile(prefix, (upgrade_year, label, *profile))
+                            expected = equipment_profile(prefix, (upgrade_year, label, *profile))
                             for field, value in expected.items():
                                 self.assertEqual(entry[field], value)
                             self.assertEqual(entry["metadata"]["research"], {"tech": tech, "year": upgrade_year})
@@ -370,7 +386,7 @@ class UnitProgressionTests(unittest.TestCase):
                 "production_time": 4}
         stages = [(1800, "Fixture Artillery", 123, 13, 4, 3, 41, 19, 7, 4, 17)]
         with patch.dict(recipes.EQUIPMENT_STAGES, {"artillery": stages}):
-            name, heavy = recipes.equipment_family("Heavy Artillery", "artillery").entries()[0]
+            name, heavy = equipment_family("Heavy Artillery").entries()[0]
         self.assertEqual(name, "Heavy Fixture Artillery")
         self.assertEqual((heavy["attack"], heavy["bombard_attack"], heavy["cost_materials"], heavy["production_time"]),
                          (26, 34, 82, 7))

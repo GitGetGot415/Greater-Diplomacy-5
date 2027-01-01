@@ -48,7 +48,7 @@ class Screen(MapDouble):
         fill_state_defaults(self)
 
 
-def nation(**over):
+def country(**over):
     base = {"inbox": [], "pending_diplomacy": {}, "diplo_responses": {},
             "at_war_with": [], "faction": "", "master": "", "puppets": []}
     base.update(over)
@@ -61,8 +61,8 @@ class PopupLifetimeTests(unittest.TestCase):
         self.msg = {"sender": "Avaria", "content": "We propose a trade.",
                     "type": "DIPLOMACY", "read": False, "date": "1 January 1939"}
         self.nation_data = {
-            "Player": nation(inbox=[self.msg]),
-            "Avaria": nation(pending_diplomacy={
+            "Player": country(inbox=[self.msg]),
+            "Avaria": country(pending_diplomacy={
                 "Player": {"action": "TRADE", "turns": 1,
                            "parameters": trade_terms("Avaria", "Borland", give_materials=500, take_fuel=100)}}),
         }
@@ -184,7 +184,7 @@ class TacticalModeTests(unittest.TestCase):
     def setUp(self):
         self.msg = {"sender": "Avaria", "content": "We propose a trade.",
                     "type": "DIPLOMACY", "read": False, "date": "1 January 1939"}
-        self.screen = Screen({"Player": nation(inbox=[self.msg]), "Avaria": nation()})
+        self.screen = Screen({"Player": country(inbox=[self.msg]), "Avaria": country()})
         self.screen.session.tactical_mode = True
 
     def test_no_alert_is_raised(self):
@@ -227,7 +227,7 @@ class ArchivedTradeTermsTests(unittest.TestCase):
     PARAMS = trade_terms("Avaria", "Borland", give_materials=4200, take_fuel=1100)
 
     def setUp(self):
-        self.nation_data = {"Avaria": nation(), "Borland": nation()}
+        self.nation_data = {"Avaria": country(), "Borland": country()}
         self.screen = Screen(self.nation_data)
 
     def send(self):
@@ -258,7 +258,7 @@ class ArchivedTradeTermsTests(unittest.TestCase):
         self.assertIn("1100 Fuel to you", ours[1])
 
     def test_a_message_carrying_no_terms_is_unchanged(self):
-        dm.send_treaty_message(self.screen, "Avaria", "Borland", "CEASEFIRE")
+        dm.send_treaty_message(self.screen, "Avaria", "Borland", "PEACE_TREATY")
         self.assertNotIn("parameters", self.nation_data["Borland"]["inbox"][0])
 
     def test_an_ordinary_message_still_sends(self):
@@ -364,11 +364,11 @@ class ConversationInteractionTests(unittest.TestCase):
             player_country="P", tactical_mode=tactical, show_feedback=mock.Mock(), feedback_text="",
             map_data={1: {"owner": "P"}, 2: {"owner": "A"}, 3: {"owner": "B"}},
             nation_data={
-                "P": nation(name="Player", is_playable=True, inbox=[
+                "P": country(name="Player", is_playable=True, inbox=[
                     {"sender": "A", "content": "Latest message", "read": False, "type": "TEXT", "date": "Today"},
                     {"sender": "B", "content": "Other conversation", "read": False, "type": "TEXT", "date": "Yesterday"}]),
-                "A": nation(name="First country", is_playable=True),
-                "B": nation(name="Second country", is_playable=True)}))
+                "A": country(name="First country", is_playable=True),
+                "B": country(name="Second country", is_playable=True)}))
         return screen
 
     def test_conversation_row_selects_its_country_and_marks_only_that_thread_read(self):
@@ -482,9 +482,9 @@ class ConversationInteractionTests(unittest.TestCase):
 
         screen = self.make_screen()
         for index in range(200):
-            country = f"C{index:03}"
-            screen.map_screen.world.nation_data[country] = nation(name=f"Country {index:03}", is_playable=True)
-            screen.map_screen.world.map_data[100 + index] = {"owner": country}
+            country_id = f"C{index:03}"
+            screen.map_screen.world.nation_data[country_id] = country(name=f"Country {index:03}", is_playable=True)
+            screen.map_screen.world.map_data[100 + index] = {"owner": country_id}
         add_button = next(element for element in screen.elements if element.sound_kind == "new_contact")
         point = add_button.rect.center
         with mock.patch.object(pygame.mouse, "get_pos", return_value=point), \
@@ -858,7 +858,7 @@ class ConversationInteractionTests(unittest.TestCase):
     def test_forward_picker_disambiguates_duplicate_names_and_queues_the_selected_id(self):
         screen = self.make_screen()
         world = screen.map_screen.world
-        world.nation_data["C"] = nation(name="Second country", is_playable=True)
+        world.nation_data["C"] = country(name="Second country", is_playable=True)
         world.map_data[4] = {"owner": "C"}
         original = world.nation_data["P"]["inbox"][0]
         with mock.patch("screens.game.messages.pickers.open_listbox_selector") as picker:

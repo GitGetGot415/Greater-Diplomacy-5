@@ -34,7 +34,7 @@ class DefenseAreaScreen(MapOverlayScreen):
 
     def _army(self):
         return next((army for army in queries.get_armies(
-            self.player, self.map_screen.world.nation_data, self.map_screen.world.map_data)
+            self.player, self.map_screen.world.nation_data)
                      if army.get("id") == self.army_id), None)
 
     def refresh_ui(self):

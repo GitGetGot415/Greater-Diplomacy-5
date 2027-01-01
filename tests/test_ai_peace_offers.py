@@ -41,11 +41,11 @@ class Overrun:
         self.kept = self.game.add_province("AV", cores=["AV"])
         self.game.border(self.game.home_of("AV")["id"], self.game.home_of("FOE")["id"],
                          *(p["id"] for p in self.taken), self.kept["id"])
-        for nation in ("AV", "FOE"):
-            war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, nation)
+        for country in ("AV", "FOE"):
+            war_actions.save_own_pre_war_map(self.game.world.map_data, self.game.world.nation_data, country)
         self.game.set_war("AV", "FOE")
         for a, b in (("AV", "FOE"), ("FOE", "AV")):
-            self.game.world.nation_data[a]["war_durations"] = {b: ai_tuning.MIN_TURNS_FOR_CEASEFIRE}
+            self.game.world.nation_data[a]["war_durations"] = {b: ai_tuning.MIN_TURNS_FOR_PEACE}
         for prov in self.taken:
             prov["owner"] = "FOE"
         self.world = ai_world.AIWorld(self.game.world.map_data, self.game.world.nation_data,
@@ -60,18 +60,18 @@ class Overrun:
         return {str(p["id"]) for p in provs}
 
     def judge(self, accepts):
-        """A stand-in peace_verdict: `accepts(nation, terms)` decides."""
-        def verdict(_world, nation, _proposer, terms, _settings=None):
-            self.asked.append(nation)
-            return ai_opinion.Peace(accepts(nation, terms), 0.0, "", "")
+        """A stand-in peace_verdict: `accepts(country, terms)` decides."""
+        def verdict(_world, country, _proposer, terms, _settings=None):
+            self.asked.append(country)
+            return ai_opinion.Peace(accepts(country, terms), 0.0, "", "")
         return patch.object(ai_opinion, "peace_verdict", side_effect=verdict)
 
-    def offers(self, section, nation, enemy, *, appetite, leverage):
-        bag = ai_candidates.Collector(nation, {})
+    def offers(self, section, country, enemy, *, appetite, leverage):
+        bag = ai_candidates.Collector(country, {})
         with patch.object(ai_opinion, "peace_appetite", return_value=appetite), \
                 patch.object(ai_diplomacy.war_score, "for_treaty",
                              return_value={"mine": leverage, "theirs": 1.0 - leverage}):
-            section(bag, self.game, nation, [enemy], [nation, enemy], self.world)
+            section(bag, self.game, country, [enemy], [country, enemy], self.world)
         return [candidate for candidate in bag.ranked() if candidate.action == "PEACE_TREATY"]
 
     def losing_offers(self, appetite=1.0):
@@ -130,23 +130,23 @@ class OwnJudgementTests(Overrun, unittest.TestCase):
         self.game.world.nation_data["FOE"]["claims"] = [prov["id"] for prov in self.taken]
 
     def test_a_loser_sends_the_terms_it_would_sign(self):
-        with self.judge(lambda nation, terms: True):
+        with self.judge(lambda country, terms: True):
             offers = self.losing_offers()
         self.assertEqual(len(offers), 1)
         self.assertEqual(self.moved(offers[0].payload["parameters"]), self.ids(self.taken))
         self.assertEqual(set(self.asked), {"AV"})
 
     def test_a_loser_sends_nothing_it_would_refuse_itself(self):
-        with self.judge(lambda nation, terms: False):
+        with self.judge(lambda country, terms: False):
             self.assertEqual(self.losing_offers(), [])
 
     def test_a_loser_below_the_threshold_sends_nothing(self):
-        with self.judge(lambda nation, terms: True):
+        with self.judge(lambda country, terms: True):
             self.assertEqual(self.losing_offers(appetite=ai_tuning.AI_PEACE_OFFER_THRESHOLD - 0.01), [])
 
     def test_a_winner_offers_to_keep_what_it_holds(self):
         self.claim_the_land()
-        with self.judge(lambda nation, terms: True):
+        with self.judge(lambda country, terms: True):
             offers = self.winning_offers()
         self.assertEqual(len(offers), 1)
         self.assertEqual(self.moved(offers[0].payload["parameters"]), self.ids(self.taken))
@@ -154,13 +154,13 @@ class OwnJudgementTests(Overrun, unittest.TestCase):
 
     def test_a_winner_that_would_rather_fight_on_offers_nothing(self):
         self.claim_the_land()
-        with self.judge(lambda nation, terms: False):
+        with self.judge(lambda country, terms: False):
             self.assertEqual(self.winning_offers(), [])
 
     def test_a_loser_concedes_its_single_occupied_province(self):
         for province in self.taken[1:]:
             province["owner"] = "AV"
-        with self.judge(lambda nation, terms: True):
+        with self.judge(lambda country, terms: True):
             offers = self.losing_offers(appetite=ai_tuning.AI_PEACE_OFFER_THRESHOLD)
         self.assertEqual(len(offers), 1)
         self.assertEqual(self.moved(offers[0].payload["parameters"]), self.ids(self.taken[:1]))
@@ -170,7 +170,7 @@ class OwnJudgementTests(Overrun, unittest.TestCase):
         self.game.session.player_country = "FOE"
         for province in self.taken[1:]:
             province["owner"] = "AV"
-        with self.judge(lambda nation, terms: True):
+        with self.judge(lambda country, terms: True):
             offers = self.losing_offers(appetite=ai_tuning.AI_PEACE_OFFER_THRESHOLD)
         pending = self.game.world.nation_data["AV"].setdefault("pending_diplomacy", {})
         ai_diplomacy._execute_candidates(self.game, "AV", pending, offers)
@@ -185,7 +185,7 @@ class OwnJudgementTests(Overrun, unittest.TestCase):
         self.assertNotIn("FOE", self.game.world.nation_data["AV"]["at_war_with"])
 
     def test_a_winner_with_little_leverage_offers_nothing(self):
-        with self.judge(lambda nation, terms: True):
+        with self.judge(lambda country, terms: True):
             self.assertEqual(self.winning_offers(leverage=0.4), [])
 
 
@@ -197,7 +197,7 @@ class PuppetDemandTests(Overrun, unittest.TestCase):
         self.data = self.game.world.nation_data
 
     def demands(self):
-        with self.judge(lambda nation, terms: False):
+        with self.judge(lambda country, terms: False):
             return [candidate.payload["parameters"] for candidate in self.winning_offers()]
 
     def test_a_nearly_beaten_country_is_asked_to_become_a_puppet(self):
@@ -217,12 +217,12 @@ class PuppetDemandTests(Overrun, unittest.TestCase):
         self.assertEqual(self.demands(), [])
 
     def test_no_demand_from_or_to_a_puppet(self):
-        for nation in ("AV", "FOE"):
-            with self.subTest(puppet=nation), patch.dict(self.data[nation], {"master": "Other"}):
+        for country in ("AV", "FOE"):
+            with self.subTest(puppet=country), patch.dict(self.data[country], {"master": "Other"}):
                 self.assertIsNone(ai_diplomacy._puppet_terms(self.game, "FOE", "AV"))
 
     def test_no_demand_in_a_young_war(self):
-        self.data["FOE"]["war_durations"]["AV"] = ai_tuning.MIN_TURNS_FOR_CEASEFIRE - 1
+        self.data["FOE"]["war_durations"]["AV"] = ai_tuning.MIN_TURNS_FOR_PEACE - 1
         self.assertEqual(self.demands(), [])
 
     def test_no_demand_after_a_refusal(self):
@@ -237,12 +237,12 @@ class PuppetDemandAllyTests(unittest.TestCase):
         self.game = StubMapScreen(["A", "B", "C", "D"], human_players=[])
         self.data = self.game.world.nation_data
         self.taken = [self.game.add_province("B", cores=["B"]) for _ in range(6)]
-        for nation in ("A", "B", "C", "D"):
-            war_actions.save_own_pre_war_map(self.game.world.map_data, self.data, nation)
+        for country in ("A", "B", "C", "D"):
+            war_actions.save_own_pre_war_map(self.game.world.map_data, self.data, country)
         self.game.set_faction("Ours", "A", "D")
         for ally in ("A", "D"):
             self.game.set_war(ally, "B")
-            self.data[ally]["war_durations"] = {"B": ai_tuning.MIN_TURNS_FOR_CEASEFIRE}
+            self.data[ally]["war_durations"] = {"B": ai_tuning.MIN_TURNS_FOR_PEACE}
         for prov in self.taken:
             prov["owner"] = "A"
 
@@ -263,7 +263,7 @@ class DeliveredOfferTests(Overrun, unittest.TestCase):
 
     def sued(self):
         bag = ai_candidates.Collector("AV", {}, context=self.game)
-        with self.judge(lambda nation, terms: True), \
+        with self.judge(lambda country, terms: True), \
                 patch.object(ai_opinion, "peace_appetite", return_value=1.0):
             ai_diplomacy._offer_peace_when_losing(bag, self.game, "AV", ["FOE"],
                                                   ["AV", "FOE"], self.world)
@@ -283,13 +283,13 @@ class DeliveredOfferTests(Overrun, unittest.TestCase):
 
 
 class OccupationAppetiteTests(unittest.TestCase):
-    """Losing homeland pushes a nation toward peace, not only its army."""
+    """Losing homeland pushes a country toward peace, not only its army."""
 
     def test_an_occupied_homeland_raises_the_wish_for_peace(self):
         game = StubMapScreen(["AV", "FOE"], human_players=())
         provs = [game.add_province("AV", cores=["AV"]) for _ in range(3)]
-        for nation in ("AV", "FOE"):
-            war_actions.save_own_pre_war_map(game.world.map_data, game.world.nation_data, nation)
+        for country in ("AV", "FOE"):
+            war_actions.save_own_pre_war_map(game.world.map_data, game.world.nation_data, country)
         game.set_war("AV", "FOE")
 
         def appetite():
@@ -314,8 +314,8 @@ class TreatyFrontAppetiteTests(unittest.TestCase):
         b["units"] = [{"owner": "B", "attack": 100, "health": 100}]
         game.home_of("Delegate")["units"] = [{"owner": "Delegate", "attack": 5000, "health": 100}]
         world = ai_world.build(game)
-        ordinary = deal.ceasefire_deal("A", "B")
-        delegated = deal.ceasefire_deal("A", "Delegate", side_b=["Delegate", "B"])
+        ordinary = deal.white_peace_deal("A", "B")
+        delegated = deal.white_peace_deal("A", "Delegate", side_b=["Delegate", "B"])
         front = world.treaty_front_strength("A", ["A"], ["Delegate", "B"])
         self.assertGreater(front[0], front[1])
         self.assertGreater(front[1], 0)
@@ -330,7 +330,7 @@ class TreatyFrontAppetiteTests(unittest.TestCase):
         game.home_of("A")["units"] = [{"owner": "A", "attack": 200, "health": 100}]
         game.home_of("B")["units"] = [{"owner": "B", "attack": 50, "health": 100}]
         world = ai_world.build(game)
-        agreement = deal.ceasefire_deal("A", "B")
+        agreement = deal.white_peace_deal("A", "B")
         self.assertEqual(world.treaty_front_strength("A", ["A"], ["B"]), (0.0, 0.0))
         appetite = ai_opinion.peace_appetite(world, "A", "B", agreement=agreement)
         with patch.object(world, "treaty_front_strength", return_value=(300, 75)):

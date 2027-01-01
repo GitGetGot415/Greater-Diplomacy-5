@@ -37,9 +37,8 @@ from map_logic.ai import ai_activity, ai_handler
 
 
 #: What a batch actually managed. `abandoned` is how many jobs never got an
-#: answer because the budget ran out or Force Skip was pressed -- which used to
-#: be invisible, so a turn that served one nation of twelve looked exactly like
-#: a turn that served all twelve and simply had little to say.
+#: answer because the budget ran out or Force Skip was pressed -- so the caller
+#: can tell the player.
 BatchOutcome = namedtuple("BatchOutcome", "total served abandoned reason")
 
 
@@ -63,7 +62,7 @@ def make_progress_counter(context, phase, label=None):
     return count
 
 
-def begin_turn(context):
+def begin_turn():
     """Clear the previous turn's model request display."""
     ai_activity.clear()
 
@@ -75,7 +74,7 @@ def report_unserved(context, outcome, what, fallback="used their staff's plan"):
 
     A batch that ran out of budget looked identical to a batch with nothing to
     say: the loading bar counted up to whatever it reached, and then the turn
-    carried on. On one thread against a local model that can be one nation of
+    carried on. On one thread against a local model that can be one country of
     twelve, which reads as the game having quietly given up -- and it names the
     settings that decide how many are reachable, since none of them is guessable
     from the outside.
@@ -161,7 +160,7 @@ async def run_llm_batch(jobs, call, on_result, on_fallback, **options):
 
     Returns a BatchOutcome saying how many jobs actually got an answer. The
     caller is expected to tell the player when that is fewer than it asked for:
-    running out of budget used to look exactly like having nothing to say.
+    otherwise, running out of budget looks exactly like having nothing to say.
     """
     batch = start_llm_batch(jobs, call, on_result, on_fallback, **options)
     try:
@@ -389,11 +388,9 @@ def _hang_up():
     """Ends the requests a batch has just stopped waiting for.
 
     future.cancel() only refuses to *start* a job; the one already blocked
-    reading a reply is untouched by it, and by shutdown(wait=False) too. So the
-    request a batch abandoned went on streaming into the next phase, spending
-    17 to 19 seconds of a budget that had been handed to somebody else, and its
-    answer was discarded on arrival because the batch that asked for it had
-    already recorded a fallback.
+    reading a reply is untouched by it, and by shutdown(wait=False) too. Without
+    this, an abandoned request goes on streaming into the next phase and spends
+    its budget.
 
     Imported here rather than at module scope on purpose: this file is a leaf
     (see the module docstring) and ai_handler is not, so the import has to
@@ -411,10 +408,8 @@ async def _settle_inline(job, call, on_result):
     try:
         result = await call(job)
     except Exception as exc:
-        # The threaded path used to record the exception text as the AI's
-        # actual reply, which put "THREAD ERROR: ..." in front of the player as
-        # a diplomatic message. Both paths use the canned answer now and log
-        # the error where it belongs.
+        # Use the canned answer and log the error. The player must not see the
+        # exception text as a diplomatic message.
         print(f"[ERROR] LLM task failed: {exc}")
         return False
     on_result(job, result)

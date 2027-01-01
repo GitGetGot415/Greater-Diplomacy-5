@@ -268,7 +268,7 @@ RANDOM_UNIT_AGE_LIMIT = 5
 
 
 # Placeholder countries for the normal-game forecast; real country IDs never use these names.
-FORECAST_NATIONS = ("Custom Battle Friendly Army", "Custom Battle Enemy Army")
+FORECAST_COUNTRIES = ("Custom Battle Friendly Army", "Custom Battle Enemy Army")
 
 
 # Library families that get their own silhouette; TACTICAL_BODIES owns their sizes.
@@ -482,11 +482,6 @@ def division_attack(unit, library, terrain=None):
     multiplier = combat_rules.effective_damage_multiplier(
         subunit, health_floor=TACTICAL_DAMAGE_AT_ZERO_HEALTH, province={"terrain": terrain})
     return unit["attack"] * multiplier * count / SUBUNIT_COUNTS[shape]
-
-
-def wrap_angle(angle):
-    """The same angle between -pi and pi."""
-    return (angle + math.pi) % math.tau - math.pi
 
 
 def step_toward(value, goal, step):

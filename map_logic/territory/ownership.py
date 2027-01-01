@@ -17,36 +17,36 @@ def apply_editor_territory_brush(context, province, remove=False, *, before_chan
 
     mode = context.editor_mode
     if (not session_state.is_editor or not queries.editor_brush_supports_fill(mode)
-            or not province or province.get("owner") in c.WATER_NATIONS):
+            or not province or province.get("owner") in c.WATER_COUNTRIES):
         return set()
     # Collect the full region before changing its owner or cores.
     targets = (queries.get_editor_paint_region(province, world_state.id_to_province, mode)
                if context.editor_selection_tool == "PAINT" else [province])
-    nation = context.brush_nation
+    country = context.brush_country
     layers = set()
     fill = context.editor_selection_tool == "PAINT"
     for index, target in enumerate(targets):
         if mode == "NATION":
-            if not remove and target.get("owner") != nation:
+            if not remove and target.get("owner") != country:
                 if before_change and not layers:
                     before_change()
                 # A fill has one previous owner. Check its remaining land once.
-                conquer_province(context, target, nation,
+                conquer_province(context, target, country,
                                  refresh_visuals=not fill,
                                  check_landless=not fill or index == len(targets) - 1)
                 layers.update(("political", "relations", "factions", "faction_territories"))
         else:
             cores = target.get("cores", [])
             if remove:
-                if nation not in cores:
+                if country not in cores:
                     continue
                 change = remove_core
-            elif nation in c.UNOWNED_LAND_OWNERS:
+            elif country in c.UNOWNED_LAND_OWNERS:
                 if not cores:
                     continue
                 change = None
             else:
-                if nation in cores:
+                if country in cores:
                     continue
                 change = add_core
             if before_change and not layers:
@@ -54,7 +54,7 @@ def apply_editor_territory_brush(context, province, remove=False, *, before_chan
             if change is None:
                 clear_cores(context, target, refresh_visuals=not fill)
             else:
-                change(context, target, nation, refresh_visuals=not fill)
+                change(context, target, country, refresh_visuals=not fill)
             context.centers_need_update = True
             layers.add("cores")
     return layers
@@ -62,10 +62,10 @@ def apply_editor_territory_brush(context, province, remove=False, *, before_chan
 
 def conquest_owner(context, province, new_owner):
     """Apply the integrated-subject rule to an incoming conquest owner."""
-    nations = world_for(context).nation_data
-    if session_for(context).is_editor or new_owner not in nations:
+    countries = world_for(context).nation_data
+    if session_for(context).is_editor or new_owner not in countries:
         return new_owner
-    return queries.resolve_integrated_puppet_owner(province, new_owner, nations)
+    return queries.resolve_integrated_puppet_owner(province, new_owner, countries)
 
 
 def conquer_province(context, province, new_owner, *, refresh_visuals=True, check_landless=True,
@@ -82,7 +82,7 @@ def conquer_province(context, province, new_owner, *, refresh_visuals=True, chec
 
         # --- NEW: If you ever lose a territory, you immediately get a claim on it ---
         old_owner = province.get("owner", "Unclaimed")
-        if (apply_capture_rules and old_owner not in c.UNPLAYABLE_NATIONS
+        if (apply_capture_rules and old_owner not in c.UNPLAYABLE_COUNTRIES
                 and old_owner != new_owner and not session_state.is_editor):
             add_claim(context, province, old_owner)
 
@@ -96,8 +96,8 @@ def conquer_province(context, province, new_owner, *, refresh_visuals=True, chec
         # 2. Visual Update
         if (refresh_visuals and context.presentation_enabled
                 and not session_state.viewing_ai_moves and not session_state.ai_is_thinking):
-            nations_dict = country_io.get_nation_colors()
-            new_color = list(nations_dict.get(new_owner, (255, 255, 255))) # Fallback to white if unclaimed
+            countries_dict = country_io.get_country_colors()
+            new_color = list(countries_dict.get(new_owner, (255, 255, 255))) # Fallback to white if unclaimed
             
             new_color = map_utils.avoid_chroma(new_color)
             
@@ -125,12 +125,12 @@ def conquer_province(context, province, new_owner, *, refresh_visuals=True, chec
             from map_logic.diplomacy.puppet_actions import join_master_wars
             join_master_wars(world_state.nation_data, new_owner)
 
-        # --- A nation that just lost its last province leaves the world stage ---
+        # --- A country that just lost its last province leaves the world stage ---
         if check_landless and old_owner != new_owner and old_owner in world_state.nation_data:
             landless = not any(p.get("owner") == old_owner
                                for p in world_state.map_data.values())
             if landless:
-                retire_landless_nation(context, old_owner, new_owner=new_owner)
+                retire_landless_country(context, old_owner, new_owner=new_owner)
 
 
 def transfer_units(context, successors):
@@ -170,8 +170,8 @@ def retire_exhausted_factions(context):
     """Retire every member of a faction that no longer has any territory.
 
     The faction action clears shared membership and border history; routing the
-    former members back through ``retire_landless_nation`` then applies the
-    ordinary per-nation cleanup consistently, whether collapse happened after
+    former members back through ``retire_landless_country`` then applies the
+    ordinary per-country cleanup consistently, whether collapse happened after
     a capture or was discovered while loading a save.
     """
     world_state = world_for(context)
@@ -183,26 +183,23 @@ def retire_exhausted_factions(context):
     for _faction, members in dissolved:
         for member in members:
             if member in world_state.nation_data:
-                retire_landless_nation(context, member)
+                retire_landless_country(context, member)
     return dissolved
 
 
-def retire_landless_nation(context, nation, *, force=False, new_owner=None):
-    """Retires a landless nation unless its faction sustains it in exile.
+def retire_landless_country(context, country, *, force=False, new_owner=None):
+    """Retires a landless country unless its faction sustains it in exile.
 
     force=True permits annexation to end a faction-backed exile. `new_owner` is
     the country that took the last province.
 
-    Two jobs used to be one, behind a gate that only opened for a puppet the
-    player had created or a rebellion put down mid-war. Everything else -- an
-    ordinary conquest, or annexing a puppet the scenario shipped with -- left a
-    landless nation sitting on its faction's roster forever: saves/Tannu Tuva
-    Gone but not forgotten had three of them, only one of which was a puppet.
+    These are two jobs: cleaning up after a landless country, and erasing its
+    cores and its record.
 
     A faction member is the exception: it remains as a government in exile.
     Faction membership is the canonical backing for that status, so it retains
     its wars, diplomacy, pre-war border record, and units until it regains
-    territory.  Only the harder half -- erasing cores and the nation itself --
+    territory.  Only the harder half -- erasing cores and the country itself --
     stays behind the original gate for non-faction countries. That is the
     distinction the two kinds of integrated puppet are meant to have: one the
     scenario authored keeps its cores when you annex it, one you created and
@@ -210,7 +207,7 @@ def retire_landless_nation(context, nation, *, force=False, new_owner=None):
     master has land, so that a peace can restore it.
     """
     world_state = world_for(context)
-    data = world_state.nation_data.get(nation)
+    data = world_state.nation_data.get(country)
     if data is None:
         return
 
@@ -225,23 +222,23 @@ def retire_landless_nation(context, nation, *, force=False, new_owner=None):
         # unless every member is already landless. In that case there is no
         # possible restorer, so retire the whole exhausted roster now instead
         # of allowing a dead bloc to remain at war indefinitely.
-        if queries.get_country_faction(nation, world_state.nation_data) and not force:
+        if queries.get_country_faction(country, world_state.nation_data) and not force:
             retire_exhausted_factions(context)
-            # Either the roster was exhausted and this nation has already been
+            # Either the roster was exhausted and this country has already been
             # retired by the helper, or another member still owns land and it
             # remains a valid government in exile.
             return
 
-        # Nobody is still allied with, at war with, or in a bloc with a nation
+        # Nobody is still allied with, at war with, or in a bloc with a country
         # that no longer holds any ground.
         # Treaty execution can itself capture the last province of a country.
         from map_logic.diplomacy import peace_scope, treaty_effects, war_actions
         # Local import: avoids a circular import with map_logic.diplomacy.faction_actions.
         from map_logic.diplomacy.faction_actions import leave_faction
-        fac = queries.get_country_faction(nation, world_state.nation_data)
-        was_leader = queries.is_faction_leader(nation, world_state.nation_data)
+        fac = queries.get_country_faction(country, world_state.nation_data)
+        was_leader = queries.is_faction_leader(country, world_state.nation_data)
         if fac:
-            leave_faction(world_state.nation_data, nation)
+            leave_faction(world_state.nation_data, country)
             # A bloc is negotiated with through whoever runs it, so a faction
             # that loses its leader to a conquest and is given no replacement is
             # a faction nobody can ever make peace with -- see
@@ -259,38 +256,38 @@ def retire_landless_nation(context, nation, *, force=False, new_owner=None):
         data["pending_diplomacy"] = {}
         data["diplo_responses"] = {}
         for opponent in list(data.get("peace_choices", {})):
-            treaty_effects.close_peace_choice(world_state.nation_data, nation, opponent)
-            treaty_effects.close_peace_choice(world_state.nation_data, opponent, nation)
+            treaty_effects.close_peace_choice(world_state.nation_data, country, opponent)
+            treaty_effects.close_peace_choice(world_state.nation_data, opponent, country)
 
         # The link to its master stays on both sides, so a puppet that gets its
         # land back is a puppet again. Annexation ends the link itself.
         for n_id, n_data in list(world_state.nation_data.items()):
-            if not isinstance(n_data, dict) or n_id == nation:
+            if not isinstance(n_data, dict) or n_id == country:
                 continue
-            war_actions.sever_military_access(world_state.nation_data, nation, n_id)
-            if nation in n_data.get("at_war_with", []):
-                n_data["at_war_with"].remove(nation)
-            peace_offer = n_data.get("pending_diplomacy", {}).get(nation)
-            if isinstance(peace_offer, dict) and peace_offer.get("action") in peace_scope.PEACE_ACTIONS:
-                treaty_effects.withdraw_peace_offer(world_state.nation_data, n_id, nation, peace_offer)
+            war_actions.sever_military_access(world_state.nation_data, country, n_id)
+            if country in n_data.get("at_war_with", []):
+                n_data["at_war_with"].remove(country)
+            peace_offer = n_data.get("pending_diplomacy", {}).get(country)
+            if isinstance(peace_offer, dict) and peace_offer.get("action") == peace_scope.PEACE_ACTION:
+                treaty_effects.withdraw_peace_offer(world_state.nation_data, n_id, country, peace_offer)
             for dict_key in ["pending_diplomacy", "diplo_responses", "diplo_cooldowns",
                              "truces", "draft_lists"]:
-                if nation in n_data.get(dict_key, {}):
-                    del n_data[dict_key][nation]
+                if country in n_data.get(dict_key, {}):
+                    del n_data[dict_key][country]
 
         borders = faction_records.pre_war_map(world_state.nation_data, fac)
         if borders is not None:
-            borders.pop(nation, None)
+            borders.pop(country, None)
 
     # --- Only for a puppet the player created, or a rebellion put down while
-    # the war was still running: erase the cores and the nation with them. ---
+    # the war was still running: erase the cores and the country with them. ---
     should_delete = bool(data.get("is_created_integrated_puppet", False))
     master = data.get("master")
     if (should_delete and not force and not session_for(context).is_editor
-            and master in queries.get_politically_active_nations(world_state.map_data, world_state.nation_data)):
+            and master in queries.get_politically_active_countries(world_state.map_data, world_state.nation_data)):
         if new_owner == master:
-            # process_dead_nations cannot find the master of a deleted country.
-            transfer_units(context, {nation: master})
+            # process_dead_countries cannot find the master of a deleted country.
+            transfer_units(context, {country: master})
         else:
             should_delete = False
     if data.get("is_rebellion", False) and data.get("at_war_with", []):
@@ -299,39 +296,39 @@ def retire_landless_nation(context, nation, *, force=False, new_owner=None):
         return
 
     for p in world_state.map_data.values():
-        if nation in p.get("cores", []):
-            p["cores"].remove(nation)
+        if country in p.get("cores", []):
+            p["cores"].remove(country)
             refresh_core_tint(context, p, p["cores"])
 
     for n_id, n_data in list(world_state.nation_data.items()):
         if not isinstance(n_data, dict):
             continue
-        if nation in n_data.get("puppets", []):
-            n_data["puppets"].remove(nation)
-        if n_data.get("master") == nation:
+        if country in n_data.get("puppets", []):
+            n_data["puppets"].remove(country)
+        if n_data.get("master") == country:
             n_data["master"] = ""
             n_data["puppet_type"] = ""
         for dict_key in ["relations", "wargoals"]:
-            if nation in n_data.get(dict_key, {}):
-                del n_data[dict_key][nation]
+            if country in n_data.get(dict_key, {}):
+                del n_data[dict_key][country]
         # Remove messages sent by the dead entity to avoid ghost notifications
         if "inbox" in n_data:
             n_data["inbox"] = [msg for msg in n_data["inbox"]
-                               if msg.get("sender") != nation]
+                               if msg.get("sender") != country]
 
-    del world_state.nation_data[nation]
+    del world_state.nation_data[country]
 
 def get_mixed_core_color(cores):
     """Helper function to average the colors of all cores on a tile."""
-    nations_dict = country_io.get_nation_colors() 
+    countries_dict = country_io.get_country_colors() 
     if not cores:
         return (255, 255, 255)
     if len(cores) == 1:
-        return map_utils.avoid_chroma(nations_dict.get(cores[0], (255, 255, 255)))
+        return map_utils.avoid_chroma(countries_dict.get(cores[0], (255, 255, 255)))
         
     r = g = b = valid = 0
     for core in cores:
-        col = nations_dict.get(core)
+        col = countries_dict.get(core)
         if col:
             r += col[0]; g += col[1]; b += col[2]
             valid += 1
@@ -342,7 +339,7 @@ def get_mixed_core_color(cores):
 def refresh_core_tint(context, province, cores=None):
     """Repaints one tile on the cores overlay after its core list changed.
 
-    Four callers -- add, remove, clear, and wiping a dead nation's cores -- each
+    Four callers -- add, remove, clear, and wiping a dead country's cores -- each
     carried this same three-line ritual, including the "don't repaint while the
     AI is moving" guard that keeps the overlay from flickering mid-turn.
     Pass cores=None to paint the blank tile the eraser leaves behind.
@@ -359,23 +356,23 @@ def refresh_core_tint(context, province, cores=None):
         context.active_map = context.cores_map
 
 
-def add_core(context, province, nation, *, refresh_visuals=True, primary=True):
-    if province and nation:
+def add_core(context, province, country, *, refresh_visuals=True, primary=True):
+    if province and country:
         cores = province.setdefault("cores", [])
-        if nation not in cores:
+        if country not in cores:
             if primary:
-                cores.insert(0, nation)
+                cores.insert(0, country)
             else:
-                cores.append(nation)
+                cores.append(country)
         
         if refresh_visuals:
             refresh_core_tint(context, province, cores)
 
-def remove_core(context, province, nation, *, refresh_visuals=True):
-    if province and nation:
+def remove_core(context, province, country, *, refresh_visuals=True):
+    if province and country:
         cores = province.setdefault("cores", [])
-        if nation in cores:
-            cores.remove(nation)
+        if country in cores:
+            cores.remove(country)
         
         if refresh_visuals:
             refresh_core_tint(context, province, cores)
@@ -388,11 +385,11 @@ def clear_cores(context, province, *, refresh_visuals=True):
         if refresh_visuals:
             refresh_core_tint(context, province)
 
-def add_claim(context, province, nation):
+def add_claim(context, province, country):
     world_state = world_for(context)
-    if province and nation:
+    if province and country:
         prov_id = province["id"]
-        claims = world_state.nation_data.setdefault(nation, {}).setdefault("claims", [])
+        claims = world_state.nation_data.setdefault(country, {}).setdefault("claims", [])
         if prov_id not in claims:
             claims.append(prov_id)
         # Force a label text realignment
@@ -402,7 +399,7 @@ def add_claim(context, province, nation):
 def queue_scenario_claim(world, country_id, province_id):
     """Start a claim from a scenario effect and return a reason when it is skipped."""
     province = world.id_to_province.get(province_id)
-    if not province or queries.is_water_province(province) or province.get("owner") in c.UNPLAYABLE_NATIONS:
+    if not province or queries.is_water_province(province) or province.get("owner") in c.UNPLAYABLE_COUNTRIES:
         return "Province is unavailable."
     if province.get("owner") == country_id:
         return "Province is already owned by this country."
@@ -416,11 +413,11 @@ def queue_scenario_claim(world, country_id, province_id):
     return ""
 
 
-def remove_claim(context, province, nation):
+def remove_claim(context, province, country):
     world_state = world_for(context)
-    if province and nation:
+    if province and country:
         prov_id = province["id"]
-        claims = world_state.nation_data.get(nation, {}).get("claims", [])
+        claims = world_state.nation_data.get(country, {}).get("claims", [])
         if prov_id in claims:
             claims.remove(prov_id)
         context.centers_need_update = True

@@ -18,12 +18,12 @@ COLOR_REL_MAX_NEG = (150, 0, 0)     # Very dark red at -200
 _AFFINITY_PER_AXIS = 10
 
 
-def _count_disputed_provinces(nation_a, nation_b, nation_data, id_to_province):
+def _count_disputed_provinces(country_a, country_b, nation_data, id_to_province):
     claims = {
-        nation_a: set(nation_data.get(nation_a, {}).get("claims", [])),
-        nation_b: set(nation_data.get(nation_b, {}).get("claims", [])),
+        country_a: set(nation_data.get(country_a, {}).get("claims", [])),
+        country_b: set(nation_data.get(country_b, {}).get("claims", [])),
     }
-    other = {nation_a: nation_b, nation_b: nation_a}
+    other = {country_a: country_b, country_b: country_a}
     count = 0
     for province in id_to_province.values():
         claimant = other.get(province.get("owner"))
@@ -32,33 +32,33 @@ def _count_disputed_provinces(nation_a, nation_b, nation_data, id_to_province):
     return count
 
 
-def get_relation_score(nation_a, nation_b, nation_data, id_to_province=None, *, claim_count=None):
+def get_relation_score(country_a, country_b, nation_data, id_to_province=None, *, claim_count=None):
     """Calculate a directional opinion, optionally using a preindexed claim count."""
-    if nation_a == nation_b:
+    if country_a == country_b:
         return 0
     if id_to_province:
-        claim_count = _count_disputed_provinces(nation_a, nation_b, nation_data, id_to_province)
-    return _relation_score(nation_a, nation_b, nation_data, claim_count)
+        claim_count = _count_disputed_provinces(country_a, country_b, nation_data, id_to_province)
+    return _relation_score(country_a, country_b, nation_data, claim_count)
 
 
-def get_mutual_relation_breakdowns(nation_a, nation_b, nation_data, id_to_province):
+def get_mutual_relation_breakdowns(country_a, country_b, nation_data, id_to_province):
     """Return the factors for A's opinion of B, then B's opinion of A."""
-    if nation_a == nation_b:
+    if country_a == country_b:
         return (), ()
-    claim_count = _count_disputed_provinces(nation_a, nation_b, nation_data, id_to_province)
-    return (tuple(_relation_factors(nation_a, nation_b, nation_data, claim_count)),
-            tuple(_relation_factors(nation_b, nation_a, nation_data, claim_count)))
+    claim_count = _count_disputed_provinces(country_a, country_b, nation_data, id_to_province)
+    return (tuple(_relation_factors(country_a, country_b, nation_data, claim_count)),
+            tuple(_relation_factors(country_b, country_a, nation_data, claim_count)))
 
 
-def get_relation_scores_from(viewpoint, nations, nation_data, id_to_province=None):
+def get_relation_scores_from(viewpoint, countries, nation_data, id_to_province=None):
     """One country's opinions of several others, counting disputes in one map scan."""
-    claim_counts = dict.fromkeys(nations, 0)
+    claim_counts = dict.fromkeys(countries, 0)
     if id_to_province:
         viewpoint_claims = set(nation_data.get(viewpoint, {}).get("claims", []))
         claimed_by = collections.defaultdict(set)
-        for nation in claim_counts:
-            for province_id in nation_data.get(nation, {}).get("claims", []):
-                claimed_by[province_id].add(nation)
+        for country in claim_counts:
+            for province_id in nation_data.get(country, {}).get("claims", []):
+                claimed_by[province_id].add(country)
 
         for prov in id_to_province.values():
             owner = prov.get("owner")
@@ -70,64 +70,61 @@ def get_relation_scores_from(viewpoint, nations, nation_data, id_to_province=Non
                 if viewpoint in prov.get("cores", []) or prov["id"] in viewpoint_claims:
                     claim_counts[owner] += 1
 
-    return {nation: 0 if nation == viewpoint else _relation_score(viewpoint, nation, nation_data, count)
-            for nation, count in claim_counts.items()}
+    return {country: 0 if country == viewpoint else _relation_score(viewpoint, country, nation_data, count)
+            for country, count in claim_counts.items()}
 
 
-def _relation_score(nation_a, nation_b, nation_data, claim_count):
-    return sum(value for _, value, _ in _relation_factors(nation_a, nation_b, nation_data, claim_count))
+def _relation_score(country_a, country_b, nation_data, claim_count):
+    return sum(value for _, value, _ in _relation_factors(country_a, country_b, nation_data, claim_count))
 
 
-def _relation_factors(nation_a, nation_b, nation_data, claim_count):
+def _relation_factors(country_a, country_b, nation_data, claim_count):
     """Yield each rule's name, contribution, and any details for display."""
-    if are_at_war(nation_a, nation_b, nation_data):
+    if are_at_war(country_a, country_b, nation_data):
         yield "war", c.REL_MOD_AT_WAR, None
-    elif are_in_same_faction(nation_a, nation_b, nation_data):
+    elif are_in_same_faction(country_a, country_b, nation_data):
         yield "faction", c.REL_MOD_IN_FACTION, None
 
-    enemies_a = set(get_enemies(nation_a, nation_data))
-    enemies_b = set(get_enemies(nation_b, nation_data))
+    enemies_a = set(get_enemies(country_a, nation_data))
+    enemies_b = set(get_enemies(country_b, nation_data))
     if enemies_a & enemies_b:
         yield "shared_enemy", c.REL_MOD_COMMON_ENEMY, None
 
     for axis, factor in ((politics.POLITICAL, "political_affinity"), (politics.ECONOMIC, "economic_affinity")):
-        distance = abs(politics.axis_value(nation_data, nation_a, axis) - politics.axis_value(nation_data, nation_b, axis))
+        distance = abs(politics.axis_value(nation_data, country_a, axis) - politics.axis_value(nation_data, country_b, axis))
         affinity = _AFFINITY_PER_AXIS - distance
         if affinity:
             yield factor, affinity, None
 
     # How everyone sees B: liberty earns goodwill and authority costs it. Only
     # B's own position counts, so this half of an opinion is one-way.
-    reputation = round(politics.axis_effect(nation_data, nation_b, "reputation"))
+    reputation = round(politics.axis_effect(nation_data, country_b, "reputation"))
     if reputation:
         yield "political_reputation", reputation, None
 
-    master_a = nation_data.get(nation_a, {}).get("master", "")
-    master_b = nation_data.get(nation_b, {}).get("master", "")
-    if master_b == nation_a:
+    master_a = nation_data.get(country_a, {}).get("master", "")
+    master_b = nation_data.get(country_b, {}).get("master", "")
+    if master_b == country_a:
         yield "overlord", c.REL_MOD_MASTER_OF, None
-    elif master_a == nation_b:
+    elif master_a == country_b:
         yield "subject", c.REL_MOD_PUPPET_OF, None
 
     if claim_count:
         penalty = min(abs(c.REL_MOD_MAX_CLAIM_PENALTY), claim_count * abs(c.REL_MOD_PER_CLAIM))
         yield "claims", -penalty, claim_count
 
-    temp_mods = nation_data.get(nation_a, {}).get("temp_modifiers", {}).get(nation_b, {})
+    temp_mods = nation_data.get(country_a, {}).get("temp_modifiers", {}).get(country_b, {})
     for name, entry in temp_mods.items():
         yield "temporary", modifier_value(entry), (name, entry)
 
 
-# A relation modifier is stored either as a bare int -- every modifier written
-# before this existed, and every one in an old save -- or as a dict carrying how
+# A relation modifier is stored either as a bare int or as a dict carrying how
 # fast it fades and how long it lasts:
 #
 #     -40                                              decays 1/turn, as always
 #     {"value": -40, "decay": 0, "turns": 60, ...}     durable: 60 turns, no fade
 #
-# Nothing migrates in place. An int keeps behaving exactly as it always has, for
-# as long as it exists, and a mixed dict is fine. Grudges that actually last are
-# what make a betrayal cost something later.
+# The modifiers of one country can have both forms.
 def modifier_value(entry):
     """The score contribution of a modifier, in either storage form."""
     if isinstance(entry, dict):
@@ -161,15 +158,14 @@ def modifier_turns(entry):
     return None
 
 
-def add_temporary_modifier(nation_a, nation_b, mod_name, value, nation_data,
+def add_temporary_modifier(country_a, country_b, mod_name, value, nation_data,
                            decay=1, turns=None, reason=""):
     """Adds or updates a temporary relation modifier. General opinions stack.
 
-    decay/turns/reason are keyword arguments with the old behaviour as their
-    defaults, so every existing call site is unchanged.
+    By default, a modifier fades by 1 each turn.
     """
-    if nation_a not in nation_data: return
-    mods = nation_data.setdefault(nation_a, {}).setdefault("temp_modifiers", {}).setdefault(nation_b, {})
+    if country_a not in nation_data: return
+    mods = nation_data.setdefault(country_a, {}).setdefault("temp_modifiers", {}).setdefault(country_b, {})
 
     if mod_name == "general":
         value = modifier_value(mods.get("general", 0)) + value
@@ -224,11 +220,11 @@ def get_relation_color(score):
 
 
 def build_national_border_graph(map_data, id_to_province):
-    """Builds the world adjacency graph is_nation_reachable walks.
+    """Builds the world adjacency graph is_country_reachable walks.
 
-    Nodes are nation names, plus one "WATER_<id>" node per sea tile. Derived
+    Nodes are country names, plus one "WATER_<id>" node per sea tile. Derived
     purely from tile ownership and terrain, so a caller asking about several
-    nations in a row should build this once and pass it to every call rather
+    countries in a row should build this once and pass it to every call rather
     than paying for a full map sweep each time.
     """
     borders = {}
@@ -262,20 +258,20 @@ def build_national_border_graph(map_data, id_to_province):
     return borders
 
 
-def is_nation_reachable(nation_a, target_nation, map_data, id_to_province, nation_data, borders=None):
-    """Determines if a nation can physically reach another via land borders (including passable nations) or connected water."""
-    friendly_a = queries.get_all_friendly_nations(nation_a, nation_data)
-    at_war_a = set(get_enemies(nation_a, nation_data))
+def is_country_reachable(country_a, target_country, map_data, id_to_province, nation_data, borders=None):
+    """Determines if a country can physically reach another via land borders (including passable countries) or connected water."""
+    friendly_a = queries.get_all_friendly_countries(country_a, nation_data)
+    at_war_a = set(get_enemies(country_a, nation_data))
 
-    friendly_b = queries.get_all_friendly_nations(target_nation, nation_data)
-    at_war_b = set(get_enemies(target_nation, nation_data))
+    friendly_b = queries.get_all_friendly_countries(target_country, nation_data)
+    at_war_b = set(get_enemies(target_country, nation_data))
 
-    target_faction = queries.get_country_faction(target_nation, nation_data)
-    enemy_nations = {target_nation}
+    target_faction = queries.get_country_faction(target_country, nation_data)
+    enemy_countries = {target_country}
     if target_faction:
-        enemy_nations.update(get_faction_members(target_faction, nation_data))
+        enemy_countries.update(get_faction_members(target_faction, nation_data))
 
-    passable_nations = set(friendly_a) | at_war_a | set(friendly_b) | at_war_b | enemy_nations
+    passable_countries = set(friendly_a) | at_war_a | set(friendly_b) | at_war_b | enemy_countries
 
     if borders is None:
         borders = build_national_border_graph(map_data, id_to_province)
@@ -286,15 +282,15 @@ def is_nation_reachable(nation_a, target_nation, map_data, id_to_province, natio
     while queue:
         curr = queue.popleft()
 
-        if curr in enemy_nations:
+        if curr in enemy_countries:
             return True
 
         for neighbor in borders.get(curr, ()):
             if neighbor not in visited:
                 is_water_node = str(neighbor).startswith("WATER_")
-                if neighbor in enemy_nations:
+                if neighbor in enemy_countries:
                     return True
-                if is_water_node or neighbor in passable_nations:
+                if is_water_node or neighbor in passable_countries:
                     visited.add(neighbor)
                     queue.append(neighbor)
 
@@ -322,21 +318,21 @@ def set_ai_diplo_cooldown(sender, target, action, nation_data, duration=None):
     target_cooldowns[action] = duration
 
 
-def get_valid_claim_targets(nation, target_nation, map_data):
-    """Returns a list of province dicts owned by target_nation that can be claimed."""
+def get_valid_claim_targets(target_country, map_data):
+    """Returns a list of province dicts owned by target_country that can be claimed."""
     targets = []
     for prov in map_data.values():
-        if prov.get("owner") == target_nation:
+        if prov.get("owner") == target_country:
             targets.append(prov)
     return targets
 
 
-def has_wargoal(nation, target_nation, nation_data, map_data=None):
-    """Returns True if the nation has active claims on the target, or a justified wargoal."""
+def has_wargoal(country, target_country, nation_data, map_data=None):
+    """Returns True if the country has active claims on the target, or a justified wargoal."""
     if map_data:
-        claims = nation_data.get(nation, {}).get("claims", [])
+        claims = nation_data.get(country, {}).get("claims", [])
         for prov in map_data.values():
             # If target owns the tile, and the attacker either claimed it or has a core on it
-            if prov.get("owner") == target_nation and (prov["id"] in claims or nation in prov.get("cores", [])):
+            if prov.get("owner") == target_country and (prov["id"] in claims or country in prov.get("cores", [])):
                 return True
-    return target_nation in nation_data.get(nation, {}).get("wargoals", {})
+    return target_country in nation_data.get(country, {}).get("wargoals", {})

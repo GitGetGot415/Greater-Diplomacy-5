@@ -133,7 +133,7 @@ class _UnitIndex:
 
     def __init__(self, context):
         world = world_for(context)
-        self.nations = world.nation_data
+        self.countries = world.nation_data
         self.provinces = list(world.map_data.values())
         self.units = []
         self.transports = {}
@@ -145,7 +145,7 @@ class _UnitIndex:
             for unit in queries.units_with_air_cargo(province.get("units", ())):
                 country = queries.unit_planning_country(context, unit)
                 if country not in fighting:
-                    fighting[country] = queries.is_nation_in_combat_here(country, province, self.nations)
+                    fighting[country] = queries.is_country_in_combat_here(country, province, self.countries)
                 if fighting[country] or "combat_stance" in unit:
                     self.rotating[unit.get("unit_id")] = country, len(self.units)
                 self.commanded.setdefault(country, []).append(len(self.units))
@@ -158,7 +158,7 @@ class _UnitIndex:
     def plan(self, country, *, cargo_changed):
         """What `country`'s plan changed: unit fields, its resources, and any moved air cargo."""
         transports = self.transports.get(country, ()) if cargo_changed else ()
-        record = self.nations[country]
+        record = self.countries[country]
         return {
             "units": [(number, _unit_fields(self.units[number])) for number in self.commanded.get(country, ())],
             "resources": {resource: record[resource] for resource in c.ECON_RESOURCE_KEYS if resource in record},
@@ -171,7 +171,7 @@ class _UnitIndex:
         """Make this copy of the state match a plan from another copy."""
         for number, fields in plan["units"]:
             _set_unit_fields(self.units[number], fields)
-        self.nations[country].update(plan["resources"])
+        self.countries[country].update(plan["resources"])
         for place, numbers in plan["rosters"].items():
             self.provinces[place]["units"][:] = [self.units[number] for number in numbers]
         for number, cargo in plan["cargo"].items():
@@ -337,12 +337,12 @@ class _OrderState:
 
     def plan(self, country):
         index = self.index
-        roster = self.order_pass.nation_units[country]
+        roster = self.order_pass.country_units[country]
         starting = list(roster)
         units = [(unit, dict(unit)) for number in index.commanded.get(country, ()) for unit in (index.units[number],)]
         rosters = [(province["units"], list(province["units"])) for _, place in index.transports.get(country, ())
                    for province in (index.provinces[place],)]
-        resources = {resource: index.nations[country][resource] for resource in c.ECON_RESOURCE_KEYS if resource in index.nations[country]}
+        resources = {resource: index.countries[country][resource] for resource in c.ECON_RESOURCE_KEYS if resource in index.countries[country]}
         while True:
             self.earlier.start(country)
             try:
@@ -355,7 +355,7 @@ class _OrderState:
                 for units_here, saved in rosters:
                     units_here[:] = saved
                 roster[:] = starting
-                index.nations[country].update(resources)
+                index.countries[country].update(resources)
                 self.earlier.apply_cargo()
                 self.order_pass.refresh_supply(self.context)
         # Units that a transport released joined the roster during the plan.
@@ -586,12 +586,12 @@ def _run_countries(channels, work_kind, payload, countries, on_progress):
     return plans
 
 
-def apply_plans(context, plans, nation_units):
-    """Give the game's units the finished orders and add released cargo to `nation_units`. Returns every contested tile."""
+def apply_plans(context, plans, country_units):
+    """Give the game's units the finished orders and add released cargo to `country_units`. Returns every contested tile."""
     index = _UnitIndex(context)
     contested = set()
     for country, plan, released, tiles in plans:
         index.apply(country, plan)
-        nation_units[country].extend((index.units[number], index.provinces[place]) for number, place in released)
+        country_units[country].extend((index.units[number], index.provinces[place]) for number, place in released)
         contested |= tiles
     return contested

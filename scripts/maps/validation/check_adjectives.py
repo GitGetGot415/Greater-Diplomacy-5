@@ -2,7 +2,10 @@
 # No other file calls it, because the developer runs it by hand.
 
 import os
-import json
+import sys
+
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..')))
+from data.packed_libraries import read_library_file
 
 def check_adjectives():
     """
@@ -16,8 +19,7 @@ def check_adjectives():
         print(f"Error: File {countries_json} not found.")
         return
 
-    with open(countries_json, "r", encoding="utf-8") as f:
-        countries_data = json.load(f)
+    countries_data = read_library_file("country_data", countries_json)
 
     missing_adjectives = []
     

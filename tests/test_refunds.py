@@ -18,7 +18,7 @@ from map_logic.ai import automation_logic
 from tests.stub_map_screen import MapDouble
 
 
-def nation(materials=0, manpower=0, fuel=0):
+def country(materials=0, manpower=0, fuel=0):
     return {"materials": materials, "manpower": manpower, "fuel": fuel}
 
 
@@ -37,12 +37,12 @@ def unit_order(unit_type="Infantry", materials=20, manpower=50, fuel=0):
 
 class RefundQueueItemTests(unittest.TestCase):
     def test_uses_the_stored_refund(self):
-        data = nation()
+        data = country()
         queries.refund_queue_item(data, building_order())
         self.assertEqual(data, {"materials": 100, "manpower": 10, "fuel": 5})
 
     def test_refund_is_added_to_existing_stock(self):
-        data = nation(materials=7, manpower=3, fuel=1)
+        data = country(materials=7, manpower=3, fuel=1)
         queries.refund_queue_item(data, unit_order(materials=20, manpower=50, fuel=0))
         self.assertEqual(data, {"materials": 27, "manpower": 53, "fuel": 1})
 
@@ -53,13 +53,13 @@ class RefundQueueItemTests(unittest.TestCase):
         unit_type = next(iter(lib))
         stats = lib[unit_type]
 
-        data = nation()
+        data = country()
         queries.refund_queue_item(data, {"unit_type": unit_type, "turns_remaining": 1})
         self.assertEqual(data["materials"], stats.get("cost_materials", 0))
         self.assertEqual(data["manpower"], stats.get("cost_manpower", 0))
 
     def test_unrecognised_entry_refunds_nothing_rather_than_raising(self):
-        data = nation(materials=5)
+        data = country(materials=5)
         queries.refund_queue_item(data, {"turns_remaining": 1})
         self.assertEqual(data["materials"], 5)
 
@@ -70,7 +70,7 @@ class StubMap(MapDouble):
     def __init__(self, provinces, player="A"):
         self.session.player_country = player
         self.world.map_data = {str(i): p for i, p in enumerate(provinces)}
-        self.world.nation_data = {player: nation()}
+        self.world.nation_data = {player: country()}
 
 
 class ClearPlayerConstructionTests(unittest.TestCase):

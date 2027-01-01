@@ -7,7 +7,7 @@ from ui.background_styles import EDITOR_PANEL_STYLES
 from data import queries
 from data.platform import IS_WEB
 from ui.navigation import screen_runner
-from ui.navigation.screen import EditorFormScreen, EditorOverlayScreen, NationListOverlayScreen
+from ui.navigation.screen import EditorFormScreen, EditorOverlayScreen, CountryListOverlayScreen
 from ui.rendering.font_manager import fonts
 from ui.widgets import text_utils
 from ui.widgets.ui_elements import Button, TextField, make_back_button
@@ -257,9 +257,7 @@ class Editor_Date_Screen(EditorFormScreen):
         queries.save_scenario_settings(self.map_screen.world.scenario_settings)
 
         feedback = "Date & Turn Rate set!"
-        if queries.get_scenario_flag("force_time_appropriate_research",
-                                     c.DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH,
-                                     self.map_screen.world.scenario_settings):
+        if queries.get_scenario_flag("force_time_appropriate_research", self.map_screen.world.scenario_settings):
             queries.apply_time_appropriate_research_to_map(self.map_screen, y)
             feedback = f"Date & Turn Rate set! Research re-aligned to {y}."
 
@@ -310,7 +308,7 @@ class Starting_Economy_Edit_Screen(EditorFormScreen):
         return queries.get_country_display_name(self.country_id, self.map_screen.world.nation_data) + " Economy"
 
 
-class Starting_Economy_List_Screen(NationListOverlayScreen):
+class Starting_Economy_List_Screen(CountryListOverlayScreen):
     PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_CONFIRM
     PANEL_STYLE = EDITOR_PANEL_STYLES["starting_economy_list"]
     PANEL_TITLE = "Starting Economy Editor"
@@ -328,16 +326,16 @@ class Starting_Economy_List_Screen(NationListOverlayScreen):
         country_name = self.country_label(country_id)
         label = f"[MODIFIED] {country_name}" if is_modified else country_name
         return Button(x, y, "list_row", "blue", label,
-                      lambda cid=country_id: self.edit(cid))
+                      lambda chosen=country_id: self.edit(chosen))
 
     def reset_all(self):
         def on_confirm(ok):
             if not ok:
                 return
-            for cid in self.active_countries:
-                if cid in self.map_screen.world.nation_data:
+            for country_id in self.active_countries:
+                if country_id in self.map_screen.world.nation_data:
                     for res in c.ECON_RESOURCE_KEYS:
-                        self.map_screen.world.nation_data[cid][res] = 0
+                        self.map_screen.world.nation_data[country_id][res] = 0
             self.map_screen.show_feedback("Starting economy reset for all countries.")
             self.done = True
 

@@ -8,11 +8,7 @@ from data import queries
 from tests import app_harness
 
 
-class FogOfWarSliderTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-
+class FogOfWarSliderTests(app_harness.AppTestCase):
     def setUp(self):
         from screens.setup.scenario_settings import FOG_STEPS, Scenario_Settings
         self.steps = dict(FOG_STEPS)
@@ -48,14 +44,10 @@ class FogOfWarSliderTests(unittest.TestCase):
         self.slide("off")
         self.screen.reset_defaults()
         self.assertEqual((self.screen.settings["fog_of_war"], self.screen.settings["fog_of_war_strength"]),
-                         (c.DEFAULT_FOG_OF_WAR, c.DEFAULT_FOG_OF_WAR_STRENGTH))
+                         (queries.get_scenario_flag("fog_of_war", {}), c.DEFAULT_FOG_OF_WAR_STRENGTH))
 
 
-class RuleToggleTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-
+class RuleToggleTests(app_harness.AppTestCase):
     def setUp(self):
         from screens.setup.scenario_settings import RESET_ROW_Y, TOGGLE_ROWS, Scenario_Settings
         self.rows, self.footer_top = TOGGLE_ROWS, RESET_ROW_Y
@@ -64,7 +56,8 @@ class RuleToggleTests(unittest.TestCase):
         self.screen = Scenario_Settings()
 
     def test_every_rule_toggles_from_its_default_and_resets(self):
-        for key, default, label, _tooltip in self.rows:
+        for key, label, _tooltip in self.rows:
+            default = queries.get_scenario_flag(key, {})
             with self.subTest(rule=key):
                 self.assertEqual(self.screen.settings[key], default)
                 next(element for element in self.screen.elements
@@ -81,11 +74,7 @@ class RuleToggleTests(unittest.TestCase):
         self.assertLess(self.screen.rules_panel_rect.bottom, self.footer_top)
 
 
-class AiSectionTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-
+class AiSectionTests(app_harness.AppTestCase):
     def setUp(self):
         from screens.setup.scenario_settings import Scenario_Settings
         self.enterContext(mock.patch.object(queries, "get_scenario_settings", return_value=None))
@@ -101,13 +90,14 @@ class AiSectionTests(unittest.TestCase):
                 self.screen.turns_slider, self.screen.chance_slider)
 
     def test_predictive_ai_toggles_saves_and_resets(self):
-        for enabled in (c.DEFAULT_PREDICTIVE_AI, not c.DEFAULT_PREDICTIVE_AI):
+        default = queries.get_scenario_flag("predictive_ai", {})
+        for enabled in (default, not default):
             self.assertEqual(self.screen.settings["predictive_ai"], enabled)
             self.assertEqual(self.button("Predictive AI").text, f"Predictive AI: {'ON' if enabled else 'OFF'}")
-            if enabled == c.DEFAULT_PREDICTIVE_AI:
+            if enabled == default:
                 self.button("Predictive AI").callback()
         self.screen.reset_defaults()
-        self.assertEqual(self.screen.settings["predictive_ai"], c.DEFAULT_PREDICTIVE_AI)
+        self.assertEqual(self.screen.settings["predictive_ai"], default)
 
     def test_turning_the_ai_off_disables_the_other_ai_rules_until_it_is_back_on(self):
         self.screen.settings["ai_disabled"] = False

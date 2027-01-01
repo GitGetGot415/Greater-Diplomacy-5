@@ -14,9 +14,7 @@ from.
 
 YOU DO NOT NORMALLY NEED TO RUN THIS. `libdragoman.so` is committed to the
 repository, so a fresh clone can build for the web with plain `pygbag main.py`
-and get a working Translate screen. It was not always so: the file used to be
-fetched and gitignored, which meant anybody who cloned the repository and built
-by hand got a browser build whose translation silently could not work.
+and get a working Translate screen.
 
 Run it when the pinned version in requirements.txt changes -- Dependabot raises
 that pin on its own -- to bring the committed binary back in step:

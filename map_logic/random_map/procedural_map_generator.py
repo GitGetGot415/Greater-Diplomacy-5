@@ -47,7 +47,7 @@ def _generate_grid(context, width, height, num_provinces):
             x_start, x_end = int(c_idx * cell_w), int((c_idx + 1) * cell_w)
             grid[y_start:y_end, x_start:x_end] = idx
             
-    _process_grid_to_map(context, grid, width, height, actual_num)
+    _process_grid_to_map(context, grid, actual_num)
 
 def _generate_voronoi(context, width, height, num_provinces):
     """Option B: Pure NumPy Voronoi mapping via point distancing"""
@@ -64,7 +64,7 @@ def _generate_voronoi(context, width, height, num_provinces):
         min_dist[mask] = dist[mask]
         grid[mask] = i + 1
         
-    _process_grid_to_map(context, grid, width, height, num_provinces)
+    _process_grid_to_map(context, grid, num_provinces)
 
 def _generate_tectonic(context, width, height, num_provinces):
     """Option C: Tectonic plates using cellular automata (organic iterative dilation)"""
@@ -91,7 +91,7 @@ def _generate_tectonic(context, width, height, num_provinces):
             
         empty_mask = grid == 0
         
-    _process_grid_to_map(context, grid, width, height, num_provinces)
+    _process_grid_to_map(context, grid, num_provinces)
 
 def _summarize_grid_provinces(grid, num_provinces):
     """Collect province pixel counts, centers, and edge contact in one grid pass."""
@@ -116,7 +116,7 @@ def _summarize_grid_provinces(grid, num_provinces):
     touches_edge = np.bincount(edge_ids, minlength=min_size) > 0
     return pixel_counts[:min_size], centers, touches_edge[:min_size]
 
-def _process_grid_to_map(context, grid, width, height, num_provinces):
+def _process_grid_to_map(context, grid, num_provinces):
     """Takes a generated ID map and securely converts it to Pygame surfarrays & game dictionaries."""
     world_state = world_for(context)
     colors = {}

@@ -9,6 +9,7 @@ import re
 import data.constants as c
 from data.migrations import settings
 from data.migrations.research import LEGACY_INFANTRY_RESEARCH_YEARS
+from data.unit_variants import FAMILY_SUFFIX
 
 
 def normalize_air_category(value):
@@ -60,9 +61,8 @@ def legacy_unit_metadata(name, stats):
     return {"family": family, "tier_order": tier, "research": research,
             "tier_kind": "year" if year else "roman" if roman else "single",
             "tier_label": name[len(family):].strip(), "division_suffix": suffix,
-            "settings_family": family.removesuffix(" Type"),
+            "settings_family": family.removesuffix(FAMILY_SUFFIX),
             "production_group": legacy_unit_group(family, stats),
-            "ai_tank": "Tank" in name or "Armored" in name or name == "Cavalry",
             "ai_force_category": legacy_ai_force_category(name, family, stats),
             "requirements": requirements,
             "recruitment": {"industry": "industry" if family == "Militia" else "basic_factory",

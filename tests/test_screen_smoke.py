@@ -16,14 +16,7 @@ import pygame
 from tests import app_harness
 
 
-class ScreenSmokeTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-        # Loads a real scenario and performs every map-layered screen's handoff,
-        # so Production/Orders/Economy/Messages are reachable here too.
-        cls.map = app_harness.boot_map()
-
+class ScreenSmokeTests(app_harness.MapTestCase):
     def setUp(self):
         self.surface.fill((0, 0, 0))
 

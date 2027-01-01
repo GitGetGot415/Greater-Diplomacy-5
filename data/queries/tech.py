@@ -17,7 +17,7 @@ from data import queries
 
 
 def apply_time_appropriate_research_to_map(context, year):
-    """Overwrites the map default and every living nation's research with the
+    """Overwrites the map default and every living country's research with the
     time-appropriate levels for `year`.
 
     Shared by the research editor's manual toggle and the date editor's
@@ -27,8 +27,8 @@ def apply_time_appropriate_research_to_map(context, year):
     world_state = world_for(context)
     time_app_res = get_time_appropriate_research(year, context=context)
     world_state.default_research = time_app_res.copy()
-    for cid in queries.get_living_nations(world_state.map_data):
-        world_state.nation_data[cid]["research"] = time_app_res.copy()
+    for country_id in queries.get_living_countries(world_state.map_data):
+        world_state.nation_data[country_id]["research"] = time_app_res.copy()
     queries.refresh_unit_stats(world_state.map_data, world_state.nation_data, queries.get_unit_library(context))
     return time_app_res
 
@@ -210,14 +210,11 @@ def get_best_preferred_unit(player_research, unit_library, preference_list, *, c
 def _best_unit_for_role(player_research, unit_library, role, preference_list, *, context=None):
     """Highest-scoring unlocked unit filling a role, by stats rather than by name.
 
-    These two used to walk a hand-written list in constants.py backwards, so the
-    last entry won: Main Battle Tanks and Destroyers the moment either was
-    researched, whatever they cost, and Heavy Tanks, Artillery, Submarines and
-    Carriers never. They keep their signatures because the random map generator
-    seeds starting armies with them and mods may call them, but the answer now
-    comes from map_logic.ai.ai_unit_eval like every other unit decision.
+    The answer comes from map_logic.ai.ai_unit_eval like every other unit
+    decision. The random map generator seeds starting armies with these two
+    functions, and mods may call them.
 
-    The old preference list survives as the fallback for a caller with no
+    The preference list in constants.py is the fallback for a caller with no
     research at all, where there is nothing to score.
     """
     # Local import: avoids a circular import with map_logic.ai.ai_unit_eval.
@@ -235,7 +232,7 @@ def _best_unit_for_role(player_research, unit_library, role, preference_list, *,
 
 
 def get_best_offensive_unit(player_research, unit_library, *, context=None):
-    """Finds the best offensive unit the nation has unlocked."""
+    """Finds the best offensive unit the country has unlocked."""
     # Local import: avoids a circular import with map_logic.ai.ai_unit_eval.
     from map_logic.ai import ai_unit_eval
     return _best_unit_for_role(player_research, unit_library,
@@ -243,7 +240,7 @@ def get_best_offensive_unit(player_research, unit_library, *, context=None):
 
 
 def get_best_naval_unit(player_research, unit_library, *, context=None):
-    """Finds the best naval unit the nation has unlocked."""
+    """Finds the best naval unit the country has unlocked."""
     # Local import: avoids a circular import with map_logic.ai.ai_unit_eval.
     from map_logic.ai import ai_unit_eval
     return _best_unit_for_role(player_research, unit_library,
@@ -461,14 +458,14 @@ def can_edit_country_research(context, country_id):
     world_state = world_for(context)
     session_state = session_for(context)
     return bool((session_state.is_editor
-                 or (session_state.player_country == "Spectator"
+                 or (session_state.is_spectator
                      and c.SPECTATOR_CAN_EDIT_RESEARCH))
                 and not session_state.tactical_mode
                 and not session_state.is_tournament
                 and not session_state.is_realtime
                 and isinstance(country_id, str)
                 and country_id in world_state.nation_data
-                and country_id in queries.get_living_nations(world_state.map_data))
+                and country_id in queries.get_living_countries(world_state.map_data))
 
 
 def toggle_starting_research(context, country_id, tech_key, level):
@@ -551,7 +548,7 @@ def confirm_country_research_edit(context, country_id, original, draft):
     """Save a permitted spectator draft only if the live research is unchanged."""
     world_state = world_for(context)
     session_state = session_for(context)
-    if (session_state.player_country != "Spectator"
+    if (not session_state.is_spectator
             or session_state.is_editor
             or not can_edit_country_research(context, country_id)):
         raise ValueError("Research editing requires a permitted local spectator.")
@@ -730,11 +727,11 @@ def get_normal_research_progress(nation_data, country_id, tech_tree, days_per_tu
     return progress
 
 
-def has_free_research_slots(nation, nation_data):
-    """Returns True if the nation is researching fewer than c.RESEARCH_SLOTS techs."""
+def has_free_research_slots(country, nation_data):
+    """Returns True if the country is researching fewer than c.RESEARCH_SLOTS techs."""
     # Prevent the research notification from popping up for the Spectator or Ocean
-    if nation in c.UNPLAYABLE_NATIONS:
+    if country in c.UNPLAYABLE_COUNTRIES:
         return False
 
-    queue = nation_data.get(nation, {}).get("research_queue", [])
+    queue = nation_data.get(country, {}).get("research_queue", [])
     return len(queue) < c.RESEARCH_SLOTS

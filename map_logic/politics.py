@@ -7,7 +7,7 @@ systems that own each number read it through ``axis_effect``. Map authors can
 set a country's starting coordinates. National policies have their own
 activation and cancellation durations.
 
-Damage means every point of damage a nation's units deal, attacking or
+Damage means every point of damage a country's units deal, attacking or
 defending, plus bombardment. A lane fight is a simultaneous exchange with no
 designated attacker, so "your armies deal more damage" can only sensibly be a
 property of the army rather than of who moved first.
@@ -31,7 +31,7 @@ MILITARY = "military"
 #: Position and drift live on nation_data[name]. Flat and defaulted, never
 #: written at country-creation time: build_save_dict dumps nation_data verbatim
 #: and snapshot_history copies scalars by value, so persistence costs nothing,
-#: and reading through the accessors below covers every nation the base-template
+#: and reading through the accessors below covers every country the base-template
 #: merge in load_map never sees -- rebellions, splinter states, generated maps.
 VALUE_KEY = "political_value"
 DRIFT_KEY = "political_drift"
@@ -161,55 +161,55 @@ def clamp(value):
         return c.POLITICS_START
 
 
-def _read_value(nation_data, nation, key):
-    return clamp(nation_data.get(nation, {}).get(key, c.POLITICS_START))
+def _read_value(nation_data, country, key):
+    return clamp(nation_data.get(country, {}).get(key, c.POLITICS_START))
 
 
-def axis_value(nation_data, nation, axis):
-    """Where this nation sits on one axis, POLITICS_MIN..POLITICS_MAX. Centre by default."""
-    return _read_value(nation_data or {}, nation, AXES_BY_ID[axis]["value_key"])
+def axis_value(nation_data, country, axis):
+    """Where this country sits on one axis, POLITICS_MIN..POLITICS_MAX. Centre by default."""
+    return _read_value(nation_data or {}, country, AXES_BY_ID[axis]["value_key"])
 
 
-def value(nation_data, nation):
-    """Where this nation sits on the political axis."""
-    return axis_value(nation_data, nation, POLITICAL)
+def value(nation_data, country):
+    """Where this country sits on the political axis."""
+    return axis_value(nation_data, country, POLITICAL)
 
 
-def economic_value(nation_data, nation):
+def economic_value(nation_data, country):
     """Where the economy sits, from planned to market. Mixed by default."""
-    return axis_value(nation_data, nation, ECONOMIC)
+    return axis_value(nation_data, country, ECONOMIC)
 
 
-def _read_drift(nation_data, nation, key):
+def _read_drift(nation_data, country, key):
     try:
-        raw = int(nation_data.get(nation, {}).get(key, 0) or 0)
+        raw = int(nation_data.get(country, {}).get(key, 0) or 0)
     except (TypeError, ValueError, OverflowError):
         return 0
     return max(-1, min(1, raw))
 
 
-def axis_drift(nation_data, nation, axis):
+def axis_drift(nation_data, country, axis):
     """Which way one axis is heading: -1 toward POLITICS_MIN, 0 holding, +1 toward POLITICS_MAX.
 
     A direction persists until the player or AI changes it or the axis reaches
     an end.
     """
-    return _read_drift(nation_data or {}, nation, AXES_BY_ID[axis]["drift_key"])
+    return _read_drift(nation_data or {}, country, AXES_BY_ID[axis]["drift_key"])
 
 
-def drift(nation_data, nation):
+def drift(nation_data, country):
     """Which way the political axis is heading: -1 libertarian, 0 holding, +1 authoritarian."""
-    return axis_drift(nation_data, nation, POLITICAL)
+    return axis_drift(nation_data, country, POLITICAL)
 
 
-def set_axis_value(nation_data, nation, axis, new_value):
-    """Pins a nation's position on one axis outright. The map editor's starting value."""
-    nation_data.setdefault(nation, {})[AXES_BY_ID[axis]["value_key"]] = clamp(new_value)
+def set_axis_value(nation_data, country, axis, new_value):
+    """Pins a country's position on one axis outright. The map editor's starting value."""
+    nation_data.setdefault(country, {})[AXES_BY_ID[axis]["value_key"]] = clamp(new_value)
 
 
-def set_axis_drift(nation_data, nation, axis, direction):
+def set_axis_drift(nation_data, country, axis, direction):
     """Points one axis toward an end, or stops it."""
-    nation_data.setdefault(nation, {})[AXES_BY_ID[axis]["drift_key"]] = max(-1, min(1, int(direction)))
+    nation_data.setdefault(country, {})[AXES_BY_ID[axis]["drift_key"]] = max(-1, min(1, int(direction)))
 
 
 def advance(position, direction):
@@ -242,9 +242,9 @@ def policies_for_group(group):
     return policies
 
 
-def policy_states(nation_data, nation):
+def policy_states(nation_data, country):
     """The country's valid policy states, keyed by policy id."""
-    states = nation_data.get(nation, {}).get(POLICY_KEY, {}) if nation_data else {}
+    states = nation_data.get(country, {}).get(POLICY_KEY, {}) if nation_data else {}
     if not isinstance(states, dict):
         return {}
     return {
@@ -254,21 +254,21 @@ def policy_states(nation_data, nation):
     }
 
 
-def policy_state(nation_data, nation, policy_id=None):
+def policy_state(nation_data, country, policy_id=None):
     """One policy's saved state, or the sole state for legacy-style callers."""
-    states = policy_states(nation_data, nation)
+    states = policy_states(nation_data, country)
     if policy_id is not None:
         return states.get(policy_id)
     return next(iter(states.values()), None) if len(states) == 1 else None
 
 
-def requirements_met(nation_data, nation, policy_id, *, political_value=None):
-    """Whether a policy meets its requirement at the current or projected position."""
+def requirements_met(nation_data, country, policy_id):
+    """Whether a policy meets its requirement at the country's current position."""
     definition = policy(policy_id)
     if definition is None:
         return False
     for axis, comparison, bound in _policy_requirements(definition):
-        position = political_value if axis == POLITICAL and political_value is not None else axis_value(nation_data, nation, axis)
+        position = axis_value(nation_data, country, axis)
         meets_bound = position < bound if comparison == "<" else position > bound
         if not meets_bound:
             return False
@@ -289,7 +289,7 @@ def requirement_text(policy_id, *, compact=False):
     return f"{prefix} {comparison} {bound:+d}"
 
 
-def activate_or_cancel_policy(nation_data, nation, policy_id):
+def activate_or_cancel_policy(nation_data, country, policy_id):
     """Starts a policy, requests its cancellation, or undoes that request.
 
     Cancelling records the prior state so clicking the same card before the
@@ -299,11 +299,11 @@ def activate_or_cancel_policy(nation_data, nation, policy_id):
     definition = policy(policy_id)
     if definition is None:
         return False
-    stats = nation_data.setdefault(nation, {})
+    stats = nation_data.setdefault(country, {})
     states = stats.get(POLICY_KEY)
     if not isinstance(states, dict):
         states = stats[POLICY_KEY] = {}
-    current = policy_state(nation_data, nation, policy_id)
+    current = policy_state(nation_data, country, policy_id)
 
     if current:
         # The activation has not consumed a processed turn yet, so cancelling
@@ -329,7 +329,7 @@ def activate_or_cancel_policy(nation_data, nation, policy_id):
             }
         return True
 
-    if not requirements_met(nation_data, nation, policy_id):
+    if not requirements_met(nation_data, country, policy_id):
         return False
     states[policy_id] = {
         "status": POLICY_ACTIVATING,
@@ -338,17 +338,17 @@ def activate_or_cancel_policy(nation_data, nation, policy_id):
     return True
 
 
-def policy_draft_projection(nation_data, nation):
+def policy_draft_projection(nation_data, country):
     """The client-safe policy choices for a multiplayer turn draft.
 
     Timers are authoritative turn state, so a draft names only each policy's
     desired lifecycle status.  The host restores countdowns from its own map.
     """
     return {policy_id: {"status": state["status"]}
-            for policy_id, state in policy_states(nation_data, nation).items()}
+            for policy_id, state in policy_states(nation_data, country).items()}
 
 
-def canonicalize_policy_draft(nation_data, nation, requested):
+def canonicalize_policy_draft(nation_data, country, requested):
     """Validate a multiplayer policy draft against authoritative state.
 
     The client may start a currently eligible policy, ask to cancel one, or
@@ -366,7 +366,7 @@ def canonicalize_policy_draft(nation_data, nation, requested):
         if state["status"] not in (POLICY_ACTIVATING, POLICY_ACTIVE, POLICY_CANCELLING):
             raise ValueError("Invalid policy draft.")
 
-    existing = policy_states(nation_data, nation)
+    existing = policy_states(nation_data, country)
     canonical = {}
     for definition in POLICIES:
         policy_id = definition["id"]
@@ -376,7 +376,7 @@ def canonicalize_policy_draft(nation_data, nation, requested):
         if current is None:
             if desired is None:
                 continue
-            if desired != POLICY_ACTIVATING or not requirements_met(nation_data, nation, policy_id):
+            if desired != POLICY_ACTIVATING or not requirements_met(nation_data, country, policy_id):
                 raise ValueError("Invalid policy transition.")
             canonical[policy_id] = {"status": POLICY_ACTIVATING,
                                     "turns_remaining": c.POLICY_ACTIVATION_TURNS}
@@ -406,23 +406,23 @@ def canonicalize_policy_draft(nation_data, nation, requested):
     return canonical
 
 
-def active_policies(nation_data, nation):
+def active_policies(nation_data, country):
     """Fully activated, still-eligible policy definitions for one country."""
     return tuple(
-        policy(policy_id) for policy_id, state in policy_states(nation_data, nation).items()
-        if state["status"] == POLICY_ACTIVE and requirements_met(nation_data, nation, policy_id)
+        policy(policy_id) for policy_id, state in policy_states(nation_data, country).items()
+        if state["status"] == POLICY_ACTIVE and requirements_met(nation_data, country, policy_id)
     )
 
 
-def reconcile_policy(nation_data, nation):
+def reconcile_policy(nation_data, country):
     """Immediately remove every policy whose requirement was lost."""
-    stats = nation_data.get(nation, {})
+    stats = nation_data.get(country, {})
     states = stats.get(POLICY_KEY, {})
     if not isinstance(states, dict):
         return False
     removed = False
-    for policy_id in tuple(policy_states(nation_data, nation)):
-        if not requirements_met(nation_data, nation, policy_id):
+    for policy_id in tuple(policy_states(nation_data, country)):
+        if not requirements_met(nation_data, country, policy_id):
             states.pop(policy_id, None)
             removed = True
     if not states:
@@ -430,22 +430,22 @@ def reconcile_policy(nation_data, nation):
     return removed
 
 
-def effect_multiplier(nation_data, nation, effect):
+def effect_multiplier(nation_data, country, effect):
     """Multiplier contributed by the country's fully activated policy."""
     result = 1.0
-    for current in active_policies(nation_data, nation):
+    for current in active_policies(nation_data, country):
         result *= current.get("effects", {}).get(effect, 1.0)
     return result
 
 
-def effect_bonus(nation_data, nation, effect):
+def effect_bonus(nation_data, country, effect):
     """Additive bonus from the country's active policies."""
-    return sum(current["effects"].get(effect, 0) for current in active_policies(nation_data, nation))
+    return sum(current["effects"].get(effect, 0) for current in active_policies(nation_data, country))
 
 
-def unit_stat_policies(nation_data, nation):
+def unit_stat_policies(nation_data, country):
     """Active policies that affect a unit record's maximum health, speed, or defense."""
-    return {current["id"] for current in active_policies(nation_data, nation)
+    return {current["id"] for current in active_policies(nation_data, country)
             if UNIT_STAT_POLICY_EFFECTS.intersection(current["effects"])}
 
 
@@ -467,53 +467,51 @@ def effect_at(effect, position):
     return low * (1.0 - fraction) + high * fraction
 
 
-def axis_effect(nation_data, nation, effect):
-    """One axis effect at this nation's current position."""
-    return effect_at(effect, axis_value(nation_data, nation, EFFECT_AXES[effect]))
+def axis_effect(nation_data, country, effect):
+    """One axis effect at this country's current position."""
+    return effect_at(effect, axis_value(nation_data, country, EFFECT_AXES[effect]))
 
 
-def axis_policy_multiplier(nation_data, nation, effect):
+def axis_policy_multiplier(nation_data, country, effect):
     """Combine an axis multiplier with the country's active policies."""
-    return axis_effect(nation_data, nation, effect) * effect_multiplier(nation_data, nation, effect)
+    return axis_effect(nation_data, country, effect) * effect_multiplier(nation_data, country, effect)
 
 
-def territory_damage_multiplier(nation_data, nation, province):
-    """Strategy's damage modifier for this nation's units fighting on one tile.
+def territory_damage_multiplier(nation_data, country, province):
+    """Strategy's damage modifier for this country's units fighting on one tile.
 
     A country retaking an occupied core keeps its core modifier. When the
-    scenario disables cores, only tiles the nation owns count as core.
+    scenario disables cores, only tiles the country owns count as core.
     """
-    disable_cores = c.DISABLE_CORES
-    if isinstance(nation_data, WorldNations):
-        disable_cores = runtime_rules.flag(nation_data, "disable_cores", c.DEFAULT_DISABLE_CORES)
-    if disable_cores:
-        is_core = province.get("owner") == nation
+    if (runtime_rules.flag(nation_data, "disable_cores") if isinstance(nation_data, WorldNations)
+            else c.DISABLE_CORES):
+        is_core = province.get("owner") == country
     else:
-        is_core = nation in province.get("cores", ())
-    return axis_effect(nation_data, nation, "core_territory_damage" if is_core else "non_core_territory_damage")
+        is_core = country in province.get("cores", ())
+    return axis_effect(nation_data, country, "core_territory_damage" if is_core else "non_core_territory_damage")
 
 
-def factory_output_multiplier(nation_data, nation):
-    return axis_effect(nation_data, nation, "factory_output")
+def factory_output_multiplier(nation_data, country):
+    return axis_effect(nation_data, country, "factory_output")
 
 
-def damage_multiplier(nation_data, nation):
-    """What this nation's units multiply their damage by: Quality, then policy."""
-    return axis_policy_multiplier(nation_data, nation, "damage")
+def damage_multiplier(nation_data, country):
+    """What this country's units multiply their damage by: Quality, then policy."""
+    return axis_policy_multiplier(nation_data, country, "damage")
 
 
-def research_multiplier(nation_data, nation):
+def research_multiplier(nation_data, country):
     """Normal research multiplier, including policy.
 
     Fully authoritarian countries pause normal research. Funded research points
     bypass this multiplier.
     """
-    return axis_policy_multiplier(nation_data, nation, "research")
+    return axis_policy_multiplier(nation_data, country, "research")
 
 
-def resource_multiplier(nation_data, nation, resource):
-    """What this nation's policies multiply one resource's produced income by."""
-    return effect_multiplier(nation_data, nation, resource)
+def resource_multiplier(nation_data, country, resource):
+    """What this country's policies multiply one resource's produced income by."""
+    return effect_multiplier(nation_data, country, resource)
 
 
 #: Every axis shares the same five score ranges: each band's upper bound and
@@ -576,7 +574,7 @@ def tick(context):
     world_state = world_for(context)
     unit_stats_changed = set()
     for name, stats in world_state.nation_data.items():
-        if name in c.UNPLAYABLE_NATIONS:
+        if name in c.UNPLAYABLE_COUNTRIES:
             continue
 
         for axis in AXES:
@@ -593,7 +591,7 @@ def tick(context):
     # Do this after all four axes drift, before combat/economy/research resolve.
     # Losing eligibility removes the effects before any phase can use them.
     for name, stats in world_state.nation_data.items():
-        if name == "GLOBAL_EVENTS" or name in c.UNPLAYABLE_NATIONS or POLICY_KEY not in stats:
+        if name == "GLOBAL_EVENTS" or name in c.UNPLAYABLE_COUNTRIES or POLICY_KEY not in stats:
             continue
         # Include active policies that just lost eligibility and submitted cancellations.
         previous = {policy_id for policy_id, state in policy_states(world_state.nation_data, name).items()

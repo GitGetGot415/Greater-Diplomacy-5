@@ -54,7 +54,7 @@ from map_logic.diplomacy.action_definitions import (
 from map_logic.diplomacy import deal as deal_mod, deal_effects
 
 
-def toggle_diplomacy_action(context, player_name, target_name, action_type, custom_msg="", timer=0, parameters=None):
+def toggle_diplomacy_action(context, player_name, target_name, action_type, custom_msg="", parameters=None):
     """Queues (or cancels) an OUTGOING proposal aimed at target_name.
 
     Answers to their proposals are a separate channel entirely -- see
@@ -76,13 +76,13 @@ def toggle_diplomacy_action(context, player_name, target_name, action_type, cust
         lifecycle.remove_request(pending, target_name)
         return f"Undo {action_display_name(action_type)}"
 
-    reason = draft_diplomacy_action(context, player_name, target_name, action_type, custom_msg, timer, parameters)
+    reason = draft_diplomacy_action(context, player_name, target_name, action_type, custom_msg, parameters=parameters)
     return reason or "Message drafted. Will send at end of turn."
 
 
-def draft_diplomacy_action(context, player_name, target_name, action_type, custom_msg="", timer=0, parameters=None):
+def draft_diplomacy_action(context, player_name, target_name, action_type, custom_msg="", parameters=None):
     """Queue an outgoing action. Return a reason if the draft cannot be created."""
-    return _submit_diplomacy_action(context, player_name, target_name, action_type, custom_msg, timer, parameters)
+    return _submit_diplomacy_action(context, player_name, target_name, action_type, custom_msg, parameters)
 
 
 def send_diplomacy_action(context, sender, target, action, custom_msg="", *, allow_member_disband=False):
@@ -91,7 +91,7 @@ def send_diplomacy_action(context, sender, target, action, custom_msg="", *, all
                                     allow_member_disband=allow_member_disband)
 
 
-def _submit_diplomacy_action(context, player_name, target_name, action_type, custom_msg, timer=0, parameters=None,
+def _submit_diplomacy_action(context, player_name, target_name, action_type, custom_msg, parameters=None,
                             *, send_now=False, allow_member_disband=False):
     nation_data = world_for(context).nation_data
     pending = nation_data[player_name].get("pending_diplomacy", {})
@@ -144,10 +144,10 @@ def _submit_diplomacy_action(context, player_name, target_name, action_type, cus
     request = {"action": action_type, "message": custom_msg}
     if parameters:
         request["parameters"] = parameters
-    if (send_now and action_type in peace_scope.PEACE_ACTIONS
+    if (send_now and action_type == peace_scope.PEACE_ACTION
             and not proposal_sending.prepare_peace_request(nation_data, player_name, target_name, request)):
         return ai_prompts.AI_FALLBACK_RESPONSES["PEACE_TERMS_CHANGED"]
-    entry = lifecycle.put_request(nation_data, player_name, target_name, request.pop("action"), timer=timer, **request)
+    entry = lifecycle.put_request(nation_data, player_name, target_name, request.pop("action"), **request)
     if send_now:
         # Focuses complete after the diplomacy passes. The next pass may
         # process replies to this delivery, but must never send it again.
@@ -175,10 +175,10 @@ def toggle_diplomatic_response(nation_data, player_name, sender_name, verdict, a
         # Undoing a rejection puts their offer back in play. Nothing to refund
         # here -- a trade's escrow belongs to the sender and was never touched.
         clear_response(nation_data, player_name, sender_name)
-        if verdict != RESPONSE_ACCEPT and action in peace_scope.PEACE_ACTIONS:
+        if verdict != RESPONSE_ACCEPT and action == peace_scope.PEACE_ACTION:
             draft = get_pending(nation_data, player_name, sender_name)
             incoming = get_pending(nation_data, sender_name, player_name)
-            if (draft.get("action") in peace_scope.PEACE_ACTIONS and draft.get("turns", 0) == 0
+            if (draft.get("action") == peace_scope.PEACE_ACTION and draft.get("turns", 0) == 0
                     and lifecycle.response_matches_request(existing, incoming)):
                 treaty_effects.withdraw_peace_offer(nation_data, player_name, sender_name, draft)
         return f"Undo {verb} {action_label}"
@@ -211,7 +211,7 @@ def _follow_up_is_legal(context, sender, target, action_type):
 
 
 def _flush_queued_ai_actions(context):
-    """Turns each nation's queued_ai_actions (from a follow-up action or a
+    """Turns each country's queued_ai_actions (from a follow-up action or a
     multi-turn AI plan) into a fresh pending_diplomacy entry for this turn."""
     world_state = world_for(context)
     for country_name, data in world_state.nation_data.items():
@@ -248,7 +248,7 @@ def _process_queued_responses(context):
 
     Runs ahead of Pass 1 so a deal we accepted is settled before our own fresh
     offers go out this turn. Each side's answer resolves on its own -- two
-    nations answering each other never share a slot, so nothing is clobbered
+    countries answering each other never share a slot, so nothing is clobbered
     and one-way agreements (military access) stay one-way.
     """
     world_state = world_for(context)
@@ -286,7 +286,7 @@ def _resolve_queued_response(context, country_name, sender, resp):
     if _close_obsolete_request(context, sender, country_name, their_request):
         return None
     params = (peace_scope.recorded_offer(sender, country_name, their_request, world_state.nation_data)
-              if orig_action in peace_scope.PEACE_ACTIONS else their_request.get("parameters", resp.get("parameters")))
+              if orig_action == peace_scope.PEACE_ACTION else their_request.get("parameters", resp.get("parameters")))
 
     outcome = None
     if verdict == RESPONSE_ACCEPT:
@@ -328,7 +328,7 @@ def _resolve_queued_response(context, country_name, sender, resp):
         lifecycle.remove_request(their_pending, country_name, request_id=their_entry.get("request_id"))
 
     # A treaty can eliminate its proposer (for example, by ceding its
-    # final province).  The landless-nation cleanup then removes that
+    # final province).  The landless-country cleanup then removes that
     # proposer from every response map, including this one, before the
     # response pass reaches its ordinary cleanup.
     lifecycle.remove_response(responses, sender)
@@ -337,10 +337,10 @@ def _resolve_queued_response(context, country_name, sender, resp):
 
 def _leadership_contest_winners(context):
     # Leadership claims that execute in this pass are a single contest. Choose
-    # winners before iterating nations so dictionary order cannot hand the
+    # winners before iterating countries so dictionary order cannot hand the
     # faction to a weaker claimant first.
     leadership_claimants = []
-    for nation, data in world_for(context).nation_data.items():
+    for country, data in world_for(context).nation_data.items():
         if not isinstance(data, dict):
             continue
         for info in data.get("pending_diplomacy", {}).values():
@@ -349,7 +349,7 @@ def _leadership_contest_winners(context):
             timer = info.get("timer", 0)
             if (0 < timer <= 1
                     or (timer <= 0 and info.get("turns", 0) == 0)):
-                leadership_claimants.append(nation)
+                leadership_claimants.append(country)
                 break
     return faction_leadership.strongest_claimants(
         context, leadership_claimants, context.ai_world)
@@ -396,7 +396,7 @@ def _process_pass1_immediate_actions(context):
                     turns = 0 # Force execution this turn
 
             if turns == 0:
-                if action in peace_scope.PEACE_ACTIONS:
+                if action == peace_scope.PEACE_ACTION:
                     if not proposal_sending.prepare_peace_request(world_state.nation_data, country_name, target, info):
                         treaty_effects.withdraw_peace_offer(world_state.nation_data, country_name, target, info)
                         continue
@@ -404,7 +404,7 @@ def _process_pass1_immediate_actions(context):
                 available = availability(context, country_name, target, action, phase="send",
                                          scripted=info.get("scripted", False))
                 if not available.allowed:
-                    if action in peace_scope.PEACE_ACTIONS:
+                    if action == peace_scope.PEACE_ACTION:
                         treaty_effects.withdraw_peace_offer(world_state.nation_data, country_name, target, info)
                     else:
                         actions_to_clear.append(target)
@@ -461,11 +461,11 @@ def _process_pass1_immediate_actions(context):
     return sent_followups
 
 
-def _react_to_reply(context, active_nations_list, delayed_responses, replier, sender, reply_dict):
+def _react_to_reply(context, active_countries_list, delayed_responses, replier, sender, reply_dict):
     """Apply the opinion change and reactive move in one AI reply."""
     queries.add_opinion_change(replier, sender, reply_dict.get("opinion_change", 0),
                                world_for(context).nation_data)
-    ai_reply_handling.process_ai_retaliation(context, active_nations_list, delayed_responses, replier, reply_dict, default_target=sender)
+    ai_reply_handling.process_ai_retaliation(context, active_countries_list, delayed_responses, replier, reply_dict, default_target=sender)
 
 
 def _close_obsolete_request(context, sender, target, request):
@@ -511,7 +511,7 @@ def _auto_decline(context, sender, target, action, info):
     proposal_sending.decline_cooldown(context, sender, target, action)
 
 
-def _resolve_unilateral_replies(context, ai_results, active_nations_list, delayed_responses, sender, target, action, info):
+def _resolve_unilateral_replies(context, ai_results, active_countries_list, delayed_responses, sender, target, action, info):
     session_state = session_for(context)
     if action in ("DISBAND_FACTION", "LEAVE_FACTION"):
         fallback = ai_prompts.AI_FALLBACK_RESPONSES[LITE_RESPONSE_KEYS[action]]
@@ -519,7 +519,7 @@ def _resolve_unilateral_replies(context, ai_results, active_nations_list, delaye
             if member != sender and member not in session_state.active_players:
                 reply_dict = ai_results.get((sender, member, action), {})
                 msg_text = reply_dict.get("message", fallback)
-                _react_to_reply(context, active_nations_list, delayed_responses, member, sender, reply_dict)
+                _react_to_reply(context, active_countries_list, delayed_responses, member, sender, reply_dict)
                 send_message(context, member, sender, msg_text, "DIPLOMACY",
                              extra={"action": action, "reaction": True},
                              llm=bool(reply_dict.get("llm")), llm_diagnostic=reply_dict.get("llm_diagnostic", ""))
@@ -527,16 +527,16 @@ def _resolve_unilateral_replies(context, ai_results, active_nations_list, delaye
     elif target != sender and target not in session_state.active_players:
         reply_dict = ai_results.get((sender, target, action), {})
         message = reply_dict.get("message", ai_prompts.AI_FALLBACK_RESPONSES["GENERIC_MESSAGE"])
-        _react_to_reply(context, active_nations_list, delayed_responses, target, sender, reply_dict)
+        _react_to_reply(context, active_countries_list, delayed_responses, target, sender, reply_dict)
         send_message(context, target, sender, message, "DIPLOMACY",
                      extra={"action": action, "reaction": True},
                      llm=bool(reply_dict.get("llm")), llm_diagnostic=reply_dict.get("llm_diagnostic", ""))
 
 
-def _resolve_ai_message_reply(context, ai_results, active_nations_list, delayed_responses, sender, target):
+def _resolve_ai_message_reply(context, ai_results, active_countries_list, delayed_responses, sender, target):
     reply_dict = ai_results.get((sender, target, "CUSTOM_MSG"), {})
     message = reply_dict.get("message", "Message received.")
-    _react_to_reply(context, active_nations_list, delayed_responses, target, sender, reply_dict)
+    _react_to_reply(context, active_countries_list, delayed_responses, target, sender, reply_dict)
     msg_type = "TEXT" if reply_dict.get("action", "NONE") == "NONE" else "DIPLOMACY"
     send_message(context, target, sender, message, msg_type,
                  llm=bool(reply_dict.get("llm")), llm_diagnostic=reply_dict.get("llm_diagnostic", ""))
@@ -557,13 +557,13 @@ def _resolve_human_answer(context, sender, target, action, info):
     return True
 
 
-def _resolve_ai_answer(context, ai_results, active_nations_list, delayed_responses, sender, target, action, info):
+def _resolve_ai_answer(context, ai_results, active_countries_list, delayed_responses, sender, target, action, info):
     reply_dict = ai_results.get((sender, target, action), {})
     accepted = reply_dict.get("accepted", False)
     message = reply_dict.get("message", ai_prompts.AI_FALLBACK_RESPONSES["TIMEOUT"])
     wrote_it = bool(reply_dict.get("llm"))
 
-    _react_to_reply(context, active_nations_list, delayed_responses, target, sender, reply_dict)
+    _react_to_reply(context, active_countries_list, delayed_responses, target, sender, reply_dict)
 
     outcome = None
     if accepted:
@@ -574,7 +574,7 @@ def _resolve_ai_answer(context, ai_results, active_nations_list, delayed_respons
         outcome = treaty_effects.apply_treaty_effect(
             context, action, sender, target,
             peace_scope.recorded_offer(sender, target, info, context.world.nation_data)
-            if action in peace_scope.PEACE_ACTIONS else info.get("parameters"),
+            if action == peace_scope.PEACE_ACTION else info.get("parameters"),
             escrow=info.pop("escrow", None), proposer_scripted=info.get("scripted", False))
         if outcome.blocked:
             message = outcome.blocked
@@ -588,27 +588,27 @@ def _resolve_ai_answer(context, ai_results, active_nations_list, delayed_respons
     return outcome
 
 
-def _resolve_awaited_action(context, ai_results, active_nations_list, delayed_responses, sender, target, action, info):
+def _resolve_awaited_action(context, ai_results, active_countries_list, delayed_responses, sender, target, action, info):
     """Settle an action in its answer turn. Return whether its request is finished."""
     is_human_target = target in session_for(context).active_players
     if action in UNILATERAL_ACTIONS:
-        _resolve_unilateral_replies(context, ai_results, active_nations_list, delayed_responses,
+        _resolve_unilateral_replies(context, ai_results, active_countries_list, delayed_responses,
                                     sender, target, action, info)
         return True
     if action.startswith("MSG:"):
         # The target's letter sitting may already have answered it this turn.
         if not is_human_target and not ai_letters.answered_by_letter(context, sender, target):
-            _resolve_ai_message_reply(context, ai_results, active_nations_list, delayed_responses, sender, target)
+            _resolve_ai_message_reply(context, ai_results, active_countries_list, delayed_responses, sender, target)
         return True
     if action in BILATERAL_ACTIONS:
         if is_human_target:
             return _resolve_human_answer(context, sender, target, action, info)
-        _resolve_ai_answer(context, ai_results, active_nations_list, delayed_responses, sender, target, action, info)
+        _resolve_ai_answer(context, ai_results, active_countries_list, delayed_responses, sender, target, action, info)
         return True
     return False
 
 
-def _process_pass2_delayed_actions(context, ai_results, active_nations_list, delayed_responses, sent_followups=None):
+def _process_pass2_delayed_actions(context, ai_results, active_countries_list, delayed_responses, sent_followups=None):
     """PASS 2: resolves everything that had to wait a turn for an answer
     (turns >= 1) -- LLM-evaluated proposals/messages, and human replies picked
     up via Pass 0.5. Anything that outlives its response window auto-declines."""
@@ -631,7 +631,7 @@ def _process_pass2_delayed_actions(context, ai_results, active_nations_list, del
                 continue
 
             if turns == 1:
-                if _resolve_awaited_action(context, ai_results, active_nations_list, delayed_responses,
+                if _resolve_awaited_action(context, ai_results, active_countries_list, delayed_responses,
                                            country_name, target, action, info):
                     actions_to_clear.append(target)
 
@@ -690,21 +690,21 @@ async def _process_diplomacy_turn(context):
     faction_leadership.tick(context, context.ai_world)
     _flush_queued_ai_actions(context)
 
-    # --- 0. FIND ALIVE NATIONS ---
-    active_nations = queries.get_politically_active_nations(
+    # --- 0. FIND ALIVE COUNTRIES ---
+    active_countries = queries.get_politically_active_countries(
         world_state.map_data, world_state.nation_data)
-    active_nations_list = sorted(list(active_nations))
+    active_countries_list = sorted(list(active_countries))
 
     # --- 1. SIMULTANEOUS ACTION CLASH RESOLUTION ---
     order_clashes.resolve_simultaneous_clashes(context)
     _close_obsolete_requests(context)
 
     # --- 2. GATHER AI TASKS ---
-    reactions = ai_reply_handling.take_due_reactions(context, active_nations)
+    reactions = ai_reply_handling.take_due_reactions(context, active_countries)
     ai_tasks = ai_reply_handling.gather_ai_tasks(context) + reactions
 
     # --- 3. EXECUTE AI THREADS ---
-    ai_results = await ai_reply_handling.execute_ai_tasks(context, ai_tasks, active_nations_list)
+    ai_results = await ai_reply_handling.execute_ai_tasks(context, ai_tasks, active_countries_list)
 
     # --- 4. STANDARD RESOLUTION (APPLY AI RESULTS) ---
     delayed_responses = [] # Store AI actions here to queue them for the next turn
@@ -721,9 +721,9 @@ async def _process_diplomacy_turn(context):
     treaty_effects.expire_obsolete_peace(world_state.nation_data)
     sent_followups = _process_pass1_immediate_actions(context)
     for task in reactions:
-        _resolve_unilateral_replies(context, ai_results, active_nations_list, delayed_responses,
+        _resolve_unilateral_replies(context, ai_results, active_countries_list, delayed_responses,
                                     task["sender"], task["target"], task["action"], {})
-    _process_pass2_delayed_actions(context, ai_results, active_nations_list, delayed_responses, sent_followups)
+    _process_pass2_delayed_actions(context, ai_results, active_countries_list, delayed_responses, sent_followups)
     # Pass 2 has settled the messages the letter sitting answered.
     session_for(context).letter_answers = []
     _apply_delayed_responses(context, delayed_responses)

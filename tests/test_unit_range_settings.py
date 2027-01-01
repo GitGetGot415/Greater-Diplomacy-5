@@ -164,11 +164,7 @@ class UnitRangeRulesTests(unittest.TestCase):
         self.assertLess(enemy["health"], health)
 
 
-class UnitRangeEditorTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-
+class UnitRangeEditorTests(app_harness.AppTestCase):
     def setUp(self):
         self.defaults = queries.get_unit_range_defaults(range_library())
         self.enterContext(mock.patch.object(queries, "get_unit_range_defaults", return_value=self.defaults))
@@ -280,11 +276,7 @@ class UnitRangeEditorTests(unittest.TestCase):
         self.assertEqual(button.notification_text, "!")
 
 
-class UnitRangePersistenceTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-
+class UnitRangePersistenceTests(app_harness.AppTestCase):
     def setUp(self):
         self.directory = self.enterContext(tempfile.TemporaryDirectory())
         self.library_path = Path(self.directory, "units.json")

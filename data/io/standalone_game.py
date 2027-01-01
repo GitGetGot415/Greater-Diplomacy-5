@@ -119,9 +119,9 @@ def _scenario_flags(scenario_dir):
     """
     save_meta, map_data, _history = load_map.read_save_files(scenario_dir)
     nation_data = (save_meta or {}).get("nation_data", {})
-    countries = queries.get_politically_active_nations(map_data, nation_data)
+    countries = queries.get_politically_active_countries(map_data, nation_data)
     countries.update(core for province in map_data.values() for core in province.get("cores", []))
-    countries.update(c.UNPLAYABLE_NATIONS)
+    countries.update(c.UNPLAYABLE_COUNTRIES)
     flag_directory = distribution_asset_path(c.FLAGS_DIR)
     flags = {f"{flag_directory}/{country}.png" for country in countries}
     flags.add(distribution_asset_path(c.DEFAULT_FLAG_PATH))

@@ -61,21 +61,21 @@ class PuppetPassageTests(unittest.TestCase):
                 for revoked in (False, True):
                     with self.subTest(puppet_type=puppet_type, revoked=revoked):
                         screen = StubBattleMap(terrain="plains")
-                        screen.add_nation("Master")
-                        screen.add_nation("Subject")
-                        screen.add_nation("Grantor")["military_access"] = ["Master"]
-                        nations = screen.world.nation_data
+                        screen.add_country("Master")
+                        screen.add_country("Subject")
+                        screen.add_country("Grantor")["military_access"] = ["Master"]
+                        countries = screen.world.nation_data
                         unit = make_unit("Subject", [])
                         unit["type"] = "Fixture Infantry I"
                         origin = screen.add_province(1, "Subject", units=[unit], neighbors=[2])
                         destination = screen.add_province(2, "Grantor", neighbors=[1])
-                        puppet_actions.assign_puppet(screen.world.map_data, nations, "Master", "Subject", puppet_type)
+                        puppet_actions.assign_puppet(screen.world.map_data, countries, "Master", "Subject", puppet_type)
                         if puppet_type == c.PUPPET_TYPE_INTEGRATED:
                             unit["puppet_commander"] = "Master"
                         [(_, _, planned)] = queries.plan_unit_move_orders(screen, [(unit, origin)], destination)
                         unit["order"] = planned
                         if revoked:
-                            war_actions.revoke_military_access(nations, "Grantor", "Master")
+                            war_actions.revoke_military_access(countries, "Grantor", "Master")
 
                         movement_processor.process_movement(screen)
 
@@ -88,8 +88,8 @@ class MidTurnSwapTests(unittest.TestCase):
     def test_a_turn_start_head_on_swap_bounces_both_sides(self):
         """Hostile armies trade one volley but remain on their own tiles."""
         screen = StubBattleMap(terrain="Plains")
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
 
         unit_a = make_unit("A", ["p2"])
         unit_b = make_unit("B", ["p1"])
@@ -106,8 +106,8 @@ class MidTurnSwapTests(unittest.TestCase):
 
     def test_a_multi_speed_unit_fights_a_mid_turn_swap(self):
         screen = StubBattleMap(terrain="Plains")
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
 
         unit_a = make_unit("A", ["p2", "p3"], speed=2)
         unit_b = make_unit("B", ["p3", "p2"], speed=2)
@@ -143,8 +143,8 @@ class TacticalSwapTests(unittest.TestCase):
 
     def screen(self):
         screen = StubBattleMap(terrain="plains")
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
         screen.session.tactical_mode = True
         return screen
 
@@ -233,7 +233,7 @@ class TacticalSwapTests(unittest.TestCase):
 
     def test_neutral_crossing_bystander_is_not_held_for_the_tactical_fight(self):
         screen = self.screen()
-        screen.add_nation("C")
+        screen.add_country("C")
         screen.world.nation_data["A"]["military_access"] = ["C"]
         player = self.mover("A", ["p2"])
         opponent = self.mover("B", ["p1"])
@@ -291,8 +291,8 @@ class TacticalSwapTests(unittest.TestCase):
         for mid_turn in (False, True):
             with self.subTest(mid_turn=mid_turn):
                 screen = self.screen()
-                screen.add_nation("C", at_war_with=["D"])
-                screen.add_nation("D", at_war_with=["C"])
+                screen.add_country("C", at_war_with=["D"])
+                screen.add_country("D", at_war_with=["C"])
                 player = self.mover("A", ["p2"], attack=0, defense=0)
                 opponent = self.mover("B", ["p1"], attack=0, defense=0)
                 third = self.mover("C", ["p2"], attack=100, defense=0)
@@ -374,7 +374,7 @@ class TacticalSwapTests(unittest.TestCase):
                         screen = self.screen()
                         screen.session.tactical_mode = mode == "tactical"
                         screen.session.mode = TOURNAMENT if mode == "tournament" else REALTIME if mode == "realtime" else LOCAL_PLAY
-                        screen.add_nation("C", at_war_with=["B"])
+                        screen.add_country("C", at_war_with=["B"])
                         screen.world.nation_data["B"]["at_war_with"].append("C")
                         player = self.mover("A", ["p1", "p2", "p4"] if later_step else ["p2", "p4"], speed=3 if later_step else 2, attack=0, defense=0)
                         attacker = self.mover("B", ["p3", "p1"] if later_step else ["p1"], speed=2, health=1, attack=0, defense=0)
@@ -411,7 +411,7 @@ class TacticalSwapTests(unittest.TestCase):
                     screen = self.screen()
                     screen.session.tactical_mode = mode == "tactical"
                     screen.session.mode = TOURNAMENT if mode == "tournament" else REALTIME if mode == "realtime" else LOCAL_PLAY
-                    screen.add_nation("C", at_war_with=["B"])
+                    screen.add_country("C", at_war_with=["B"])
                     screen.world.nation_data["B"]["at_war_with"].append("C")
                     player = self.mover("A", ["p2", "p4"], speed=2, attack=0, defense=0)
                     attacker = self.mover("B", ["p1"], attack=0, defense=0)
@@ -477,7 +477,7 @@ class TacticalSwapTests(unittest.TestCase):
                     if reverse_order:
                         screen.world.map_data = dict(reversed(list(screen.world.map_data.items())))
                     can_enter = movement_processor.queries.can_land_units_enter
-                    with patch("data.queries.can_land_units_enter", side_effect=lambda owner, province, nations: False if owner == "B" and province["id"] == "p1" else can_enter(owner, province, nations)):
+                    with patch("data.queries.can_land_units_enter", side_effect=lambda owner, province, countries: False if owner == "B" and province["id"] == "p1" else can_enter(owner, province, countries)):
                         combat_processor.process_pinning(screen)
                         combat_processor.process_meeting_engagements(screen)
                         movement_processor.process_movement(screen)
@@ -491,7 +491,7 @@ class TacticalSwapTests(unittest.TestCase):
         for reverse_order in (False, True):
             with self.subTest(reverse_order=reverse_order):
                 screen = self.screen()
-                screen.add_nation("C", at_war_with=["B"])
+                screen.add_country("C", at_war_with=["B"])
                 screen.world.nation_data["B"]["at_war_with"].append("C")
                 player = self.mover("A", ["p2"], attack=0, defense=0)
                 head_on = self.mover("B", ["p1"], attack=0, defense=0)
@@ -761,7 +761,7 @@ class TacticalSwapTests(unittest.TestCase):
             "Fixture Plane I": {"naval_unit": False, "air_role": "fighter", "bombard_range": 0},
         })
         screen = self.screen()
-        screen.add_nation("C")
+        screen.add_country("C")
         player = self.mover("A", [])
         opponent = self.mover("B", [])
         ship = self.mover("A", [])
@@ -782,8 +782,8 @@ class TacticalSwapTests(unittest.TestCase):
 class FinishedMoverVisibilityTests(unittest.TestCase):
     def test_a_finished_mover_still_blocks_a_later_arrival(self):
         screen = StubBattleMap(terrain="Plains")
-        screen.add_nation("A", at_war_with=["B"])
-        screen.add_nation("B", at_war_with=["A"])
+        screen.add_country("A", at_war_with=["B"])
+        screen.add_country("B", at_war_with=["A"])
 
         # C has 1 speed and finishes moving on step 1 (index 0).
         unit_c = make_unit("A", ["c2"], speed=1)

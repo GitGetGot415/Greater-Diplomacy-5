@@ -105,10 +105,10 @@ def _noise():
     from map_logic.ai import ai_construction
     original = ai_construction._compute_economy_ratios
 
-    def with_new_tile_order(context, ai_name, data, my_provs, *args):
+    def with_new_tile_order(context, ai_country, data, my_provs, *args):
         # Its own generator keeps the game's random numbers the same for the other countries.
-        random.Random(f"{context.world.time_manager.total_turns} {ai_name}").shuffle(my_provs)
-        return original(context, ai_name, data, my_provs, *args)
+        random.Random(f"{context.world.time_manager.total_turns} {ai_country}").shuffle(my_provs)
+        return original(context, ai_country, data, my_provs, *args)
     return [(ai_construction, "_compute_economy_ratios", with_new_tile_order)]
 
 
@@ -157,7 +157,7 @@ def _planning_functions():
     from map_logic.ai import ai_construction, ai_movement, ai_politics, ai_research
     return ((ai_movement, "plan_country_orders", 1),
             (ai_construction, "plan_country_economy", 1),
-            (ai_research, "_rank_for_nation", 1),
+            (ai_research, "_rank_for_country", 1),
             (ai_politics, "decide", 1))
 
 

@@ -139,7 +139,7 @@ def get_infantry_family_year(family_key, player_research, tech_tree):
     motorized_infantry, mechanized_infantry, and infantry_fighting_vehicle aren't
     leveled techs of their own (see c.VEHICLE_INFANTRY_GATES) - owning the
     one-time "trucks"/"armored_personnel_carriers"/"infantry_fighting_vehicle"
-    unlock lets a nation build that unit family up to whatever year its
+    unlock lets a country build that unit family up to whatever year its
     infantry_type research has reached, rather than requiring a separate
     multi-decade research track for each.
     """
@@ -510,9 +510,7 @@ def roman_to_int(s):
     """Converts a roman numeral string to an integer.
 
     Reads its symbol table from constants, so it understands exactly the
-    numerals _gen_roman can produce. It used to carry its own {I, V, X} and
-    score everything else as zero, which disagreed with both the generator and
-    with get_base_item_name's [IVXLCDM]+ regex above.
+    numerals _gen_roman can produce.
     """
     if not s: return 0
     rom_val = c.ROMAN_LETTER_VALUES

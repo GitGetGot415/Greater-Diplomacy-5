@@ -115,14 +115,14 @@ _SHARE = Number(0, 1)
 #: {name in the code: GameFunction}. Each one works out an answer from its values and changes nothing.
 FUNCTIONS = {function.target.rpartition(".")[2]: function for function in (
     GameFunction("data.queries.economy.get_building_cost", ("building", "country"),
-                 lambda b_name, nation, map_data, bldg_lib, nation_data, *, context=None, research=None, factory_count=None: (b_name, nation), _RESOURCE_COSTS),
+                 lambda b_name, country, map_data, bldg_lib, nation_data, *, context=None, research=None, factory_count=None: (b_name, country), _RESOURCE_COSTS),
     GameFunction("data.queries.economy.get_building_output", ("building",),
                  lambda building_name, research, building_library=None, *, context=None, multipliers=None, modifiers=None, factory_multiplier=1.0: (building_name,),
                  _RESOURCE_AMOUNTS),
     GameFunction("data.queries.economy.get_unit_upkeep", ("unit", "country"),
                  lambda stats, nation_data=None, owner=None, *, unit=None: (_model(stats), owner), _RESOURCE_AMOUNTS, _MODEL),
     GameFunction("data.queries.economy.get_core_cost", ("country",),
-                 lambda nation, map_data, scenario_settings, nation_data: (nation,), {**_RESOURCE_COSTS, "turns": ("time", Number(1, 1000, whole=True))}),
+                 lambda country, map_data, scenario_settings, nation_data: (country,), {**_RESOURCE_COSTS, "turns": ("time", Number(1, 1000, whole=True))}),
     GameFunction("data.queries.tech.get_base_research_points", ("country",), lambda nation_data, country_id, days_per_turn: (country_id,), _AMOUNT),
     GameFunction("map_logic.system32.combat_rules.terrain_damage_multiplier", ("unit", "terrain"),
                  lambda unit, province: (_unit(unit), province.get("terrain")), Number(0, 100), tuple(_UNIT)),
@@ -132,9 +132,9 @@ FUNCTIONS = {function.target.rpartition(".")[2]: function for function in (
     GameFunction("data.queries.forts.get_fort_defense_bonus", ("unit", "terrain"),
                  lambda province, unit, nation_data, combat_active=None: (_unit(unit), province.get("terrain")), _AMOUNT, tuple(_UNIT)),
     GameFunction("data.queries.supply.unit_movement_speed", ("unit",), lambda unit, *, supply=None: (_unit(unit),), Number(0, 100, whole=True), tuple(_UNIT)),
-    GameFunction("map_logic.ai.ai_opinion.war_desire", ("country", "target"), lambda world, nation, target, scenario_settings=None: (nation, target), _SHARE),
+    GameFunction("map_logic.ai.ai_opinion.war_desire", ("country", "target"), lambda world, country, target, scenario_settings=None: (country, target), _SHARE),
     GameFunction("map_logic.ai.ai_opinion.peace_appetite", ("country", "enemy"),
-                 lambda world, nation, enemy, scenario_settings=None, *, agreement=None, scores=None: (nation, enemy), _SHARE),
+                 lambda world, country, enemy, scenario_settings=None, *, agreement=None, scores=None: (country, enemy), _SHARE),
 )}
 
 

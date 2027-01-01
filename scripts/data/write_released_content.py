@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 
 from data import migrations, queries
+from data.packed_libraries import unpack_units
 
 OUTPUT = ROOT / "data" / "migrations" / "released_content.py"
 UNIT_DATA = "data/json/unit_data.json"
@@ -156,7 +157,7 @@ def main():
     units, buildings, unit_families, building_families = set(), set(), set(), set()
     equipment = {}
     for commit in releases.values():
-        for name, stats in read_json(commit, UNIT_DATA).items():
+        for name, stats in unpack_units(read_json(commit, UNIT_DATA)).items():
             units.add(name)
             unit_families.add(unit_family(name, stats))
             description = equipment_description(name, stats)

@@ -120,6 +120,142 @@ def prepare_unit_roster(map_screen, province):
     return units
 
 
+class _UnitRoster:
+    """Draws a province's unit list from top to bottom. y is the top of the next line."""
+
+    def __init__(self, map_screen, surface, province, x, y, width):
+        self.map_screen = map_screen
+        self.surface = surface
+        self.font = map_screen.small_font
+        self.text_x = x + 10
+        self.right_edge = x + width
+        self.y = y
+        # Who is actually fighting whom, read off the same rule the turn
+        # resolves by. A country can stand in the middle of a battle on military
+        # access without being in it, and listing it as a side -- with its top
+        # units highlighted as the ones dealing damage -- was simply untrue.
+        self.is_combat, self.battle, self.rows = map_screen._unit_roster_cache[province["id"]]
+
+    def add_line(self, text, color, height, indent=0):
+        self.surface.blit(self.font.render(text, True, color), (self.text_x + indent, self.y))
+        self.y += height
+
+    def _draw_highlight(self, x, color):
+        """Highlight one detail line. Return the width of the highlight."""
+        left = x - DETAIL_HIGHLIGHT_PADDING
+        width = self.right_edge - DETAIL_HIGHLIGHT_RIGHT_INSET - left
+        ui_bars.draw_translucent_panel(self.surface, pygame.Rect(left, self.y, width, self.font.get_height()), color)
+        return width
+
+    def _draw_details(self, row, x):
+        """Draw the supply, fuel, and cargo lines of one unit."""
+        height = self.font.get_height()
+        icon_size = max(1, height - 2)
+        if supply := row.get("supply"):
+            label, entries = supply
+            self._draw_highlight(x, SUPPLY_HIGHLIGHT_COLOR)
+            draw_icon_row(self.surface, self.font, label, entries, x, self.y, c.UI_TEXT_BRIGHT, icon_size=icon_size)
+            self.y += height
+        if fuel := row.get("fuel"):
+            percent, speed_change = fuel
+            self._draw_highlight(x, FUEL_HIGHLIGHT_COLOR)
+            end_x = draw_icon_row(self.surface, self.font, "Fuel: ", ((RESOURCE_ICONS["fuel"], percent),),
+                                  x, self.y, c.UI_TEXT_BRIGHT, icon_size=icon_size)
+            if speed_change < 0:
+                draw_icon_row(self.surface, self.font, f"{speed_change:+g} ", ((ICON_SPEED, ""),),
+                              end_x, self.y, c.UI_TEXT_BRIGHT, icon_size=icon_size)
+            self.y += height
+        for kind, name, health in row.get("carried", ()):
+            width = self._draw_highlight(x, CARGO_HIGHLIGHT_COLOR)
+            name_width = width - 2 * DETAIL_HIGHLIGHT_PADDING - self.font.size(f" {health}")[0]
+            label = fit_text(f"{kind}: {name}", self.font, name_width)
+            self.surface.blit(self.font.render(f"{label} {health}", True, c.UI_TEXT_BRIGHT), (x, self.y))
+            self.y += height
+
+    def draw_unit(self, unit, in_front=False):
+        """Draw one unit's name, health, and stats. A highlight shows a unit of the front rank.
+
+        A garrison row shows the owner's flag. A battle lists units below their country instead.
+        """
+        row = self.rows[id(unit)]
+        profile = row["profile"]
+        bombard = row["bombard"]
+        x = self.text_x + (10 if self.is_combat else 5)
+        detail_x = x + 10
+        if in_front:
+            detail_lines = sum(key in row for key in ("supply", "fuel")) + len(row.get("carried", ()))
+            height = 20 + (18 if bombard is not None else 0) + self.font.get_height() * detail_lines
+            left = self.text_x + 5
+            ui_bars.draw_translucent_panel(self.surface, pygame.Rect(left, self.y - 1, self.right_edge - left - 10, height),
+                                           (*c.COLOR_SUCCESS_GREEN, 55))
+
+        # Dimmed for anything that is in a battle but not in its front rank.
+        name_color = c.UI_TEXT_LIGHT if in_front or not self.is_combat else c.UI_TEXT_MUTED
+        name = self.font.render(f"- {queries.get_condensed_unit_name(profile.get('type', 'Unit'))}", True, name_color)
+        self.surface.blit(name, (x, self.y))
+        x += name.get_width() + 4
+        health = self.font.render(queries.format_health_percent(profile), True, c.UI_TEXT_MUTED)
+        self.surface.blit(health, (x, self.y))
+        x += health.get_width() + (6 if self.is_combat else 4)
+        if not self.is_combat:
+            x = flag_icons.draw_flag_centered(self.surface, unit.get("owner", "Unknown"), self.map_screen.world.nation_data,
+                                              x, self.y, name.get_height())
+        draw_combat_stats(self.surface, self.font, "", row["attack"], row["defense"],
+                          int(profile.get("health", 0)), row["speed"], x, self.y, c.UI_TEXT_LIGHT, labeled=False,
+                          defense_bonus=row["fort"] if self.is_combat else 0)
+        self.y += 20
+        self._draw_details(row, detail_x)
+        if bombard is not None:
+            draw_bombardment_stats(self.surface, self.font, *bombard, detail_x, self.y, c.UI_TEXT_LIGHT,
+                                   base_text="", labeled=False)
+            self.y += 18
+
+    def draw_side(self, country, units, front_ids=(), reserve_count=0):
+        """Draw the units of one country in one lane. front_ids are the units that fire.
+
+        The units are handed in rather than filtered out of the tile, because a
+        country holding a slot in two lanes appears twice and must not list its
+        whole army under each of them.
+        """
+        nation_data = self.map_screen.world.nation_data
+        name_x = flag_icons.draw_flag_centered(self.surface, country, nation_data, self.text_x, self.y, self.font.get_height())
+        color = self.map_screen.country_colors.get(country, country_io.DEFAULT_COUNTRY_COLOR)
+        title = self.font.render(f"{queries.get_country_display_name(country, nation_data)}:", True, color)
+        self.surface.blit(title, (name_x, self.y))
+        # The split is the thing worth reading at a glance: a country with
+        # forty units and six in the front rank is not fielding forty.
+        if front_ids or reserve_count:
+            tally = self.font.render(f"{len(front_ids)} front / {reserve_count} reserve", True, c.UI_TEXT_MUTED)
+            self.surface.blit(tally, (self.right_edge - 10 - tally.get_width(), self.y))
+        self.y += 22
+        for unit in units:
+            self.draw_unit(unit, id(unit) in front_ids)
+        self.y += 10
+
+    def draw_battle(self, units):
+        """Draw the battle by lane, because damage never crosses between lanes.
+
+        Inside a lane the rows are per country, since a side is a coalition and
+        each member has its own share of the width.
+        """
+        for lane in self.battle.lanes:
+            self.add_line(f"LANE {lane.index + 1}  -  {len(lane.a.front)} v {len(lane.b.front)}"
+                          f"  of {lane.slots}", c.UI_TEXT_MUTED, 20)
+            for side in (lane.a, lane.b):
+                for member in side.members:
+                    self.draw_side(member.country, [*member.front, *member.reserve],
+                                   {id(unit) for unit in member.front}, len(member.reserve))
+
+        # Everyone else is here by military access, by a war that is not
+        # being fought on this tile, or because the enemy they came for
+        # could not spare a unit for them. They are worth showing -- they
+        # are in the way, and they may join -- but they are not in a lane.
+        if self.battle.bystanders:
+            self.add_line("--- PRESENT, NOT ENGAGED ---", c.UI_TEXT_MUTED, 22)
+            for country in self.battle.bystanders:
+                self.draw_side(country, [unit for unit in units if unit.get("owner") == country])
+
+
 def draw_unit_roster(map_screen, surface, province, units, is_visible, x, y, width):
     """Draws the ACTIVE GARRISON / COMBAT ZONE unit list for `province`, top-left
     anchored at (x, y) and wrapped to `width`. `units` should already be fog-of-war
@@ -129,227 +265,23 @@ def draw_unit_roster(map_screen, surface, province, units, is_visible, x, y, wid
     prepare_unit_roster must run at the selection/state boundary. Returns the
     y-coordinate immediately below the last row drawn.
     """
-    text_x = x + 10
-    right_edge = x + width
-    current_y = y
-
-    # Who is actually fighting whom, read off the same rule the turn
-    # resolves by. A nation can stand in the middle of a battle on military
-    # access without being in it, and listing it as a side -- with its top
-    # units highlighted as the ones dealing damage -- was simply untrue.
-    is_combat, battle, rows = map_screen._unit_roster_cache[province["id"]]
-
-    def draw_detail_lines(row, row_x, y):
-        font = map_screen.small_font
-        height = font.get_height()
-        icon_size = max(1, height - 2)
-        end_y = y
-        highlight_x = row_x - DETAIL_HIGHLIGHT_PADDING
-        highlight_width = right_edge - DETAIL_HIGHLIGHT_RIGHT_INSET - highlight_x
-        supply = row.get("supply")
-        if supply:
-            label, entries = supply
-            ui_bars.draw_translucent_panel(surface, pygame.Rect(highlight_x, end_y, highlight_width, height), SUPPLY_HIGHLIGHT_COLOR)
-            draw_icon_row(surface, font, label, entries, row_x, end_y, c.UI_TEXT_BRIGHT, icon_size=icon_size)
-            end_y += height
-        fuel = row.get("fuel")
-        if fuel:
-            percent, speed_change = fuel
-            ui_bars.draw_translucent_panel(surface, pygame.Rect(highlight_x, end_y, highlight_width, height), FUEL_HIGHLIGHT_COLOR)
-            end_x = draw_icon_row(surface, font, "Fuel: ", ((RESOURCE_ICONS["fuel"], percent),),
-                                  row_x, end_y, c.UI_TEXT_BRIGHT, icon_size=icon_size)
-            if speed_change < 0:
-                draw_icon_row(surface, font, f"{speed_change:+g} ", ((ICON_SPEED, ""),),
-                              end_x, end_y, c.UI_TEXT_BRIGHT, icon_size=icon_size)
-            end_y += height
-        for kind, name, health in row.get("carried", ()):
-            ui_bars.draw_translucent_panel(surface, pygame.Rect(highlight_x, end_y, highlight_width, height), CARGO_HIGHLIGHT_COLOR)
-            name_width = highlight_width - 2 * DETAIL_HIGHLIGHT_PADDING - font.size(f" {health}")[0]
-            label = fit_text(f"{kind}: {name}", font, name_width)
-            surface.blit(font.render(f"{label} {health}", True, c.UI_TEXT_BRIGHT), (row_x, end_y))
-            end_y += height
-        return end_y - y
-
-    # --- Active Garrison / Combat Zone ---
-    # While a fight is active, the Combat Zone display (grouped by side) fully
-    # replaces the Active Garrison list rather than both showing side by side.
-    if is_combat:
-        header = map_screen.font.render("--- COMBAT ZONE ---", True, (255, 50, 50))
-    else:
-        header = map_screen.font.render("--- ACTIVE GARRISON ---", True, c.COLOR_WHITE)
-    surface.blit(header, (text_x, current_y))
-    current_y += 25
-
+    roster = _UnitRoster(map_screen, surface, province, x, y, width)
+    title, color = (("--- COMBAT ZONE ---", (255, 50, 50)) if roster.is_combat
+                    else ("--- ACTIVE GARRISON ---", c.COLOR_WHITE))
+    surface.blit(map_screen.font.render(title, True, color), (roster.text_x, y))
+    roster.y += 25
+    partial = map_screen.partial_visible_provinces
     if not is_visible:
-        if map_screen.partial_visible_provinces is not None and province["id"] in map_screen.partial_visible_provinces and units:
-            txt = map_screen.small_font.render("- ? (Unknown Units)", True, c.UI_TEXT_MUTED)
-            surface.blit(txt, (text_x + 5, current_y))
-            current_y += 25
-        else:
-            txt = map_screen.small_font.render("(Hidden by Fog of War)", True, c.UI_TEXT_MUTED)
-            surface.blit(txt, (text_x + 5, current_y))
-            current_y += 25
+        is_known = units and partial is not None and province["id"] in partial
+        roster.add_line("- ? (Unknown Units)" if is_known else "(Hidden by Fog of War)", c.UI_TEXT_MUTED, 25, indent=5)
     elif not units:
-        txt = map_screen.small_font.render("(Empty)", True, c.UI_TEXT_MUTED)
-        surface.blit(txt, (text_x + 5, current_y))
-        current_y += 25
-    elif is_combat:
-        def draw_side(side_id, side_units, front_ids=None, reserve_count=0):
-            """One nation's rows in one lane. `front_ids` are the fighters.
-
-            The rows are handed in rather than filtered out of the tile,
-            because a nation holding a slot in two lanes appears twice and
-            must not list its whole army under each of them.
-            """
-            nonlocal current_y
-
-            side_display = queries.get_country_display_name(side_id, map_screen.world.nation_data)
-            side_color = map_screen.nation_colors.get(side_id, country_io.DEFAULT_NATION_COLOR)
-
-            # Flag next to the side/category name -- individual unit rows below stay as-is
-            name_x = flag_icons.draw_flag_centered(
-                surface, side_id, map_screen.world.nation_data, text_x, current_y,
-                map_screen.small_font.get_height())
-
-            title = map_screen.small_font.render(f"{side_display}:", True, side_color)
-            surface.blit(title, (name_x, current_y))
-
-            # The split is the thing worth reading at a glance: a nation with
-            # forty units and six in the front rank is not fielding forty.
-            if front_ids or reserve_count:
-                tally = map_screen.small_font.render(
-                    f"{len(front_ids)} front / {reserve_count} reserve", True, c.UI_TEXT_MUTED)
-                surface.blit(tally, (right_edge - 10 - tally.get_width(), current_y))
-            current_y += 22
-
-            # Highlighted rows are the front rank -- the units that will
-            # actually trade fire -- read straight off the resolver's answer
-            # rather than restated here. A side not in this fight fires
-            # nothing, so nothing of theirs is highlighted however good it is.
-            engaged_ids = front_ids or set()
-            for u in side_units:
-                row = rows[id(u)]
-                profile = row["profile"]
-                u_name = queries.get_condensed_unit_name(profile.get("type", "Unit"))
-                has_bombard = row["bombard"] is not None
-                detail_lines = sum(key in row for key in ("supply", "fuel")) + len(row.get("carried", ()))
-                row_height = 20 + (18 if has_bombard else 0) + map_screen.small_font.get_height() * detail_lines
-
-                in_front = id(u) in engaged_ids
-                if in_front:
-                    highlight_w = right_edge - (text_x + 5) - 10
-                    ui_bars.draw_translucent_panel(surface, pygame.Rect(text_x + 5, current_y - 1, highlight_w, row_height),
-                                                   (*c.COLOR_SUCCESS_GREEN, 55))
-
-                row_x = text_x + 10
-
-                # Unit name, dimmed for anything not in the front rank
-                name_color = c.UI_TEXT_LIGHT if in_front else c.UI_TEXT_MUTED
-                name_surf = map_screen.small_font.render(f"- {u_name}", True, name_color)
-                surface.blit(name_surf, (row_x, current_y))
-                row_x += name_surf.get_width() + 4
-
-                hp_surf = map_screen.small_font.render(
-                    queries.format_health_percent(profile), True, c.UI_TEXT_MUTED)
-                surface.blit(hp_surf, (row_x, current_y))
-                row_x += hp_surf.get_width() + 6
-
-                # Condensed, icon-based combat stats, matching the garrison list
-                draw_combat_stats(
-                    surface, map_screen.small_font, "",
-                    row["attack"], row["defense"],
-                    int(profile.get("health", 0)), row["speed"],
-                    row_x, current_y, c.UI_TEXT_LIGHT, labeled=False,
-                    defense_bonus=row["fort"]
-                )
-
-                current_y += 20
-                current_y += draw_detail_lines(row, text_x + 20, current_y)
-
-                # Bombardment stats on their own indented line, only for units that can bombard
-                if has_bombard:
-                    draw_bombardment_stats(
-                        surface, map_screen.small_font,
-                        *row["bombard"],
-                        text_x + 20, current_y, c.UI_TEXT_LIGHT, base_text="", labeled=False
-                    )
-                    current_y += 18
-
-            current_y += 10
-
-        # Grouped by lane, because that is the unit of the fight: damage
-        # never crosses between them, so listing every nation in one column
-        # would show a battle that is not happening. Inside a lane the rows
-        # are per nation, since a side is a coalition and each member has
-        # its own share of the width.
-        for lane in battle.lanes:
-            heading = map_screen.small_font.render(
-                f"LANE {lane.index + 1}  -  {len(lane.a.front)} v {len(lane.b.front)}"
-                f"  of {lane.slots}", True, c.UI_TEXT_MUTED)
-            surface.blit(heading, (text_x, current_y))
-            current_y += 20
-
-            for lane_side in (lane.a, lane.b):
-                for member in lane_side.members:
-                    draw_side(member.nation,
-                              list(member.front) + list(member.reserve),
-                              front_ids={id(u) for u in member.front},
-                              reserve_count=len(member.reserve))
-
-        # Everyone else is here by military access, by a war that is not
-        # being fought on this tile, or because the enemy they came for
-        # could not spare a unit for them. They are worth showing -- they
-        # are in the way, and they may join -- but they are not in a lane.
-        if battle.bystanders:
-            header = map_screen.small_font.render("--- PRESENT, NOT ENGAGED ---", True, c.UI_TEXT_MUTED)
-            surface.blit(header, (text_x, current_y))
-            current_y += 22
-            for side_id in battle.bystanders:
-                draw_side(side_id, [u for u in units if u.get("owner") == side_id])
+        roster.add_line("(Empty)", c.UI_TEXT_MUTED, 25, indent=5)
+    elif roster.is_combat:
+        roster.draw_battle(units)
     else:
-        for u in units:
-            row = rows[id(u)]
-            profile = row["profile"]
-            u_name = queries.get_condensed_unit_name(profile.get("type", "Unit"))
-            u_owner_id = u.get("owner", "Unknown")
-
-            row_x = text_x + 5
-
-            # Unit name
-            name_surf = map_screen.small_font.render(f"- {u_name}", True, c.UI_TEXT_LIGHT)
-            surface.blit(name_surf, (row_x, current_y))
-            row_x += name_surf.get_width() + 4
-
-            hp_surf = map_screen.small_font.render(
-                queries.format_health_percent(profile), True, c.UI_TEXT_MUTED)
-            surface.blit(hp_surf, (row_x, current_y))
-            row_x += hp_surf.get_width() + 4
-
-            # Owner flag instead of a country name string
-            row_x = flag_icons.draw_flag_centered(
-                surface, u_owner_id, map_screen.world.nation_data, row_x, current_y,
-                name_surf.get_height())
-
-            # Condensed, icon-based combat stats, matching the production tab's style
-            draw_combat_stats(
-                surface, map_screen.small_font, "",
-                row["attack"], row["defense"], int(profile.get("health", 0)), row["speed"],
-                row_x, current_y, c.UI_TEXT_LIGHT, labeled=False
-            )
-
-            current_y += 20
-            current_y += draw_detail_lines(row, text_x + 15, current_y)
-
-            # Bombardment stats on their own indented line, only for units that can bombard
-            if row["bombard"] is not None:
-                draw_bombardment_stats(
-                    surface, map_screen.small_font,
-                    *row["bombard"],
-                    text_x + 15, current_y, c.UI_TEXT_LIGHT, base_text="", labeled=False
-                )
-                current_y += 18
-
-    return current_y
+        for unit in units:
+            roster.draw_unit(unit)
+    return roster.y
 
 
 @lru_cache(maxsize=32)
@@ -363,7 +295,7 @@ def _terrain_picture(terrain):
 
 def _prepare_owner_portrait(map_screen, owner_id):
     portrait = _Blits()
-    if owner_id in c.UNPLAYABLE_NATIONS:
+    if owner_id in c.UNPLAYABLE_COUNTRIES:
         return portrait
 
     owner = map_screen.world.nation_data.get(owner_id, {})

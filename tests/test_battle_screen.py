@@ -26,7 +26,7 @@ from tests.stub_map_screen import state_owner
 from data.session_state import LOCAL_PLAY, REALTIME
 
 
-class BattleScreenTestCase(unittest.TestCase):
+class BattleScreenTestCase(app_harness.MapTestCase):
     """A real province, with a three-lane fight forced onto it.
 
     A and B are allies, so they share one side. X and Y are at war with the pair
@@ -34,11 +34,6 @@ class BattleScreenTestCase(unittest.TestCase):
     is what gives the player two lanes to choose between and the tile a third
     they are only watching.
     """
-
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-        cls.map = app_harness.boot_map()
 
     def setUp(self):
         game_map = self.map
@@ -105,8 +100,8 @@ class BattleScreenTestCase(unittest.TestCase):
         """The player's own half of the first side it fights on."""
         for lane in battle.lanes:
             for side in (lane.a, lane.b):
-                if self.a in side.nations:
-                    return next(m for m in side.members if m.nation == self.a)
+                if self.a in side.countries:
+                    return next(m for m in side.members if m.country == self.a)
         return None
 
 
@@ -557,7 +552,7 @@ class BattleEditorTests(BattleScreenTestCase):
         screen = self.editor()
         _rect, front = self.own_row(screen, battle_screen.PANE_FRONT)
         _lane, _near, far = screen.current()
-        front["lane_target"] = far.nations[0]
+        front["lane_target"] = far.countries[0]
         self.assertTrue(screen.drop_unit(front, battle_editor.PANE_RESERVE))
         self.assertNotIn("lane_target", front)
         self.assertNotIn("combat_stance", front)
@@ -568,7 +563,7 @@ class BattleEditorTests(BattleScreenTestCase):
         lane, _near, far = screen.current()
         _rect, unit = self.own_row(screen, battle_screen.PANE_FRONT)
         index = next(index for index, current in enumerate(screen.front_slots[lane.index]) if current is unit)
-        unit['lane_target'] = far.nations[0]
+        unit['lane_target'] = far.countries[0]
         roster = [id(current) for current in self.province['units']]
 
         self.assertTrue(screen.drop_unit(unit, battle_editor.PANE_HELD))
@@ -586,7 +581,7 @@ class BattleEditorTests(BattleScreenTestCase):
         self.assertTrue(screen.drop_unit(unit, battle_editor.PANE_HELD))
         self.assertTrue(screen.drop_unit(unit, battle_screen.PANE_FRONT, slot_index=index))
         self.assertNotIn('combat_stance', unit)
-        self.assertEqual(unit.get('lane_target'), far.nations[0])
+        self.assertEqual(unit.get('lane_target'), far.countries[0])
         self.assertIs(screen.front_slots[lane.index][index], unit)
         self.assertFalse(any(current is unit for current in screen.current()[1].reserve))
         self.assertEqual([id(current) for current in self.province['units']], roster)
@@ -640,7 +635,7 @@ class BattleEditorTests(BattleScreenTestCase):
                 screen, defender = self.three_way_editor_with_lone_defender()
                 required = [lane for lane in screen.view.battle.lanes
                             if any(unit is defender for unit in screen.view.near_far(lane)[0].front)]
-                chosen = next(lane for lane in required if enemy in screen.view.near_far(lane)[1].nations)
+                chosen = next(lane for lane in required if enemy in screen.view.near_far(lane)[1].countries)
                 screen._select(chosen.index)
                 self.assertTrue(screen.drop_unit(defender, battle_editor.PANE_RESERVE))
                 others = {index: [id(unit) if unit is not None else None for unit in slots]
@@ -1045,7 +1040,7 @@ class BattleEditorTests(BattleScreenTestCase):
         screen = self.editor()
         _lane, _near, far = screen.current()
         enemies = [unit for unit in self.province['units']
-                   if unit['owner'] in far.nations and id(unit) not in screen.seated()]
+                   if unit['owner'] in far.countries and id(unit) not in screen.seated()]
         available, held, hidden = enemies[:3]
         held['combat_stance'] = hidden['combat_stance'] = 'RESERVE'
         with mock.patch.object(queries, 'filter_visible_units',
@@ -1142,7 +1137,7 @@ class SideReserveTests(BattleScreenTestCase):
 
         owners = {u["owner"] for u in screen.view.side_bench(self.our_side(screen))}
 
-        self.assertFalse(owners & set(far.nations))
+        self.assertFalse(owners & set(far.countries))
 
     def test_a_unit_already_fighting_is_not_in_reserve(self):
         screen = self.screen()
@@ -1169,8 +1164,8 @@ class SideReserveTests(BattleScreenTestCase):
         # Small explicit fronts leave enough reserves to exercise scrolling,
         # independent of terrain width and front-rank tuning.
         self.province["units"].extend(
-            queries.create_unit_dict("Infantry", nation, queries.get_unit_library())
-            for nation in (self.x, self.y) for _ in range(12))
+            queries.create_unit_dict("Infantry", country, queries.get_unit_library())
+            for country in (self.x, self.y) for _ in range(12))
         with mock.patch.object(combat_rules, "lane_slots", return_value=2):
             screen = self.screen()
             screen._select(max(range(len(screen.view.battle.lanes)), key=lambda index:
@@ -1240,7 +1235,7 @@ class ObserverTests(BattleScreenTestCase):
 
         self.assertIsNotNone(near)
         self.assertIsNotNone(far)
-        self.assertEqual({near.nations, far.nations}, {lane.a.nations, lane.b.nations})
+        self.assertEqual({near.countries, far.countries}, {lane.a.countries, lane.b.countries})
         self.assertFalse(screen.view.is_mine(near))
         self.assertFalse(screen.view.is_mine(far))
 
@@ -1299,7 +1294,7 @@ class ObserverTests(BattleScreenTestCase):
         editor = battle_editor.BattleEditorScreen(self.screen())
         for lane in editor.view.battle.lanes:
             for side in (lane.a, lane.b):
-                expected = "DEFENDER" if self.x in side.nations else "ATTACKER"
+                expected = "DEFENDER" if self.x in side.countries else "ATTACKER"
                 self.assertEqual(editor.side_role(side), expected)
 
     def test_there_is_nothing_to_clear(self):
@@ -1442,9 +1437,9 @@ class OrdersScreenRegressionTests(BattleScreenTestCase):
         screen.start_with_province(self.province, self.map)
         return screen
 
-    def preserve_materials(self, nation):
-        before = nation.get("materials", 0)
-        self.addCleanup(nation.__setitem__, "materials", before)
+    def preserve_materials(self, country):
+        before = country.get("materials", 0)
+        self.addCleanup(country.__setitem__, "materials", before)
         return before
 
     def test_leaving_orders_clears_the_map_unit_selection(self):
@@ -1474,8 +1469,8 @@ class OrdersScreenRegressionTests(BattleScreenTestCase):
         }
         foreign_order = {"type": "MOVE", "path": [self.province["id"]]}
         foreign["order"] = foreign_order
-        nation = self.map.world.nation_data[self.a]
-        materials_before = self.preserve_materials(nation)
+        country = self.map.world.nation_data[self.a]
+        materials_before = self.preserve_materials(country)
 
         screen = self.orders_screen()
         screen.bombarding_unit_index = self.province["units"].index(mine)
@@ -1483,7 +1478,7 @@ class OrdersScreenRegressionTests(BattleScreenTestCase):
 
         self.assertNotIn("order", mine)
         self.assertIs(foreign["order"], foreign_order)
-        self.assertEqual(nation["materials"], materials_before + 17)
+        self.assertEqual(country["materials"], materials_before + 17)
         self.assertIsNone(screen.bombarding_unit_index)
 
     def test_clear_orders_key_is_ignored_while_renaming(self):
@@ -1496,15 +1491,15 @@ class OrdersScreenRegressionTests(BattleScreenTestCase):
                        "cost_fuel": 0},
         }
         unit["order"] = order
-        nation = self.map.world.nation_data[self.a]
-        materials_before = self.preserve_materials(nation)
+        country = self.map.world.nation_data[self.a]
+        materials_before = self.preserve_materials(country)
         screen = self.orders_screen()
         screen.start_renaming(index)
 
         screen.handle_clear_orders_key()
 
         self.assertIs(unit["order"], order)
-        self.assertEqual(nation["materials"], materials_before)
+        self.assertEqual(country["materials"], materials_before)
         self.assertEqual(screen.renaming_unit_index, index)
 
     def test_a_unit_name_can_be_edited_with_the_mouse_and_the_keys(self):
@@ -1530,9 +1525,9 @@ class OrdersScreenRegressionTests(BattleScreenTestCase):
         self.assertIsNone(screen.renaming_unit_index)
 
     def test_clear_orders_key_is_ignored_on_a_read_only_roster(self):
-        outsider = next(nation for nation in self.map.world.nation_data
-                        if queries.is_playable(nation, self.map.world.nation_data)
-                        and nation not in (self.a, self.b, self.x, self.y))
+        outsider = next(country for country in self.map.world.nation_data
+                        if queries.is_playable(country, self.map.world.nation_data)
+                        and country not in (self.a, self.b, self.x, self.y))
         unit = self.province["units"][0]
         order = {"type": "MOVE", "path": [self.province["id"]]}
         unit["order"] = order
@@ -1552,8 +1547,8 @@ class OrdersScreenRegressionTests(BattleScreenTestCase):
                        "cost_fuel": 0},
         }
         unit["order"] = order
-        nation = self.map.world.nation_data[self.a]
-        materials_before = self.preserve_materials(nation)
+        country = self.map.world.nation_data[self.a]
+        materials_before = self.preserve_materials(country)
         self.map.session.tactical_mode = True
         self.map.session.player_unit = unit
         self.addCleanup(setattr, self.map.session, "tactical_mode", False)
@@ -1563,7 +1558,7 @@ class OrdersScreenRegressionTests(BattleScreenTestCase):
         screen.handle_clear_orders_key()
 
         self.assertIs(unit["order"], order)
-        self.assertEqual(nation["materials"], materials_before)
+        self.assertEqual(country["materials"], materials_before)
 
     def test_orders_roster_keeps_per_unit_actions_for_a_selected_group(self):
         # The test harness starts in selection mode, which deliberately blocks
@@ -1828,8 +1823,8 @@ class TacticalOrdersScreenTests(BattleScreenTestCase):
                    if p is not self.province and not queries.is_water_province(p))
         far_peer = queries.create_unit_dict("Infantry", self.a, queries.get_unit_library(self.map))
         self.enterContext(mock.patch.dict(far, units=[far_peer]))
-        nation = self.map.world.nation_data[self.a]
-        self.enterContext(mock.patch.dict(nation, armies=list(nation.get("armies", []))))
+        country = self.map.world.nation_data[self.a]
+        self.enterContext(mock.patch.dict(country, armies=list(country.get("armies", []))))
         queries.ensure_unit_ids(self.map.world.map_data)
         queries.create_army(self.a, [self.player_unit["unit_id"], far_peer["unit_id"]],
                             self.map.world.nation_data, self.map.world.map_data)

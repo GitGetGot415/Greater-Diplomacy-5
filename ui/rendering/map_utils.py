@@ -4,11 +4,11 @@ import data.constants as c
 from ui.rendering import refresh_map
 
 def avoid_chroma(color):
-    """Nudges a nation color off the chroma key used as the map's colorkey.
+    """Nudges a country color off the chroma key used as the map's colorkey.
 
-    A nation painted in exactly COLOR_CHROMA_PINK would be punched out as
+    A country painted in exactly COLOR_CHROMA_PINK would be punched out as
     transparent when the political map is blitted, so shift it by one bit of
-    red. Called wherever a nation color reaches a surface -- conquest,
+    red. Called wherever a country color reaches a surface -- conquest,
     core painting and the blended multi-core average all need the same guard.
     """
     if tuple(color) == c.COLOR_CHROMA_PINK:
@@ -16,7 +16,7 @@ def avoid_chroma(color):
         return (r - 1, g, b)
     return color
 
-def update_single_province_surface(political_surf, map_view, province_color_id, new_nation_color):
+def update_single_province_surface(political_surf, map_view, province_color_id, new_country_color):
     """
     Paints exactly the pixels that show one province, in one flat color.
     Guarantees other tiles remain untouched.
@@ -30,7 +30,7 @@ def update_single_province_surface(political_surf, map_view, province_color_id, 
         return  # No pixel shows this color.
     xs, ys = shown
     surface_pixels = pygame.surfarray.pixels3d(political_surf)
-    surface_pixels[xs, ys] = tuple(new_nation_color)[:3]
+    surface_pixels[xs, ys] = tuple(new_country_color)[:3]
     del surface_pixels  # Unlocks the surface.
 
 def create_glow_surface(id_map, province_color_id):

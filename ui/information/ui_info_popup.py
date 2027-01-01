@@ -82,7 +82,7 @@ def prepare_relation_indicators(map_screen):
     owner = province.get("owner") if province else None
     nation_data = map_screen.world.nation_data
     if (owner == player or owner not in nation_data or player not in nation_data
-            or owner in c.UNPLAYABLE_NATIONS or player in c.UNPLAYABLE_NATIONS
+            or owner in c.UNPLAYABLE_COUNTRIES or player in c.UNPLAYABLE_COUNTRIES
             or map_screen.session.selection_mode):
         map_screen._relation_indicator_cache = None
         return
@@ -185,7 +185,7 @@ def draw_unit_info(map_screen, surface):
     owner = map_screen.selected_province.get("owner", "Unclaimed")
 
     # --- Diplomatic Info (Faction & Wars) ---
-    if owner not in c.UNPLAYABLE_NATIONS:
+    if owner not in c.UNPLAYABLE_COUNTRIES:
         # Diplomatic Box (Replaced Faction Box)
         pygame.draw.rect(surface, (40, 30, 40), dip_rect)
         pygame.draw.rect(surface, (150, 100, 250), dip_rect, 2)
@@ -238,7 +238,7 @@ def draw_unit_info(map_screen, surface):
             y_offset = _draw_country_list(map_screen, surface, y_offset, "Puppets:", c.COLOR_GOLD_HIGHLIGHT,
                                           nation_data.get(owner, {}).get("puppets", []))
 
-            # Keep war info so players know who this nation is fighting
+            # Keep war info so players know who this country is fighting
             y_offset = _draw_country_list(map_screen, surface, y_offset, "At War With:", (255, 100, 100),
                                           queries.get_enemies(owner, nation_data))
 

@@ -225,7 +225,7 @@ def process_pinning(context):
             continue
 
         tile_owner = dest_prov.get("owner", "Unclaimed")
-        if tile_owner in c.UNPLAYABLE_NATIONS: continue
+        if tile_owner in c.UNPLAYABLE_COUNTRIES: continue
 
         friendly_defenders = [u for u in defenders if not queries.are_at_war(
             tile_owner, queries.get_unit_combat_owner(u), world_state.nation_data)]
@@ -240,7 +240,7 @@ def process_pinning(context):
 
         # "Not at war with the tile's owner" is not the same as "in this fight".
         # A third country sitting here on military access is at war with neither
-        # side, and used to both add its attack to the defence and eat the
+        # side, so it must not add its attack to the defence or take the
         # charge's damage. Keep only the defenders these attackers are actually
         # fighting.
         friendly_defenders = [
@@ -272,7 +272,7 @@ def process_pinning(context):
         shots_at_defenders = []
         for lane in probe.lanes:
             for firing, receiving in ((lane.a, lane.b), (lane.b, lane.a)):
-                # Per firing nation, not per side: exactly what exchange() does,
+                # Per firing country, not per side: exactly what exchange() does,
                 # so the probe and the fight it predicts cannot disagree about
                 # who a coalition member is actually shooting at.
                 for member in firing.members:
@@ -360,10 +360,10 @@ def resolve_meeting_engagement(prov1, prov2, units1, units2, nation_data):
     result leaves the winners free to keep advancing this turn.
 
     The two sides are gathered by direction of travel, not by flag, so either
-    of them can hold several nations at once and not all of them are in the
+    of them can hold several countries at once and not all of them are in the
     fight. Who duels whom is combat_rules.build_battle's answer, the same one
     the tile fight uses, with the clash's two directions of travel as its two
-    sides -- so a lane always crosses the divide, and a nation crossing
+    sides -- so a lane always crosses the divide, and a country crossing
     alongside a belligerent without a war of its own is neither shot at nor
     stopped.
 
@@ -420,12 +420,9 @@ def resolve_meeting_volley(prov1, prov2, units1, units2, nation_data):
 
     # Unpack Convoys Caught in Land Engagements -- only those in the fight, and
     # only the ones actually standing on land. Each side is still in its own
-    # province here, so that is the tile that decides it. The old test asked
-    # whether *either* end of the swap was land, which unpacked a convoy at sea
-    # whenever the enemy came from the shore: that is how three loaded divisions
-    # became land units floating in the middle of province 620 in
-    # saves/HOW DO YOU LAUNCH ARTILLERY FROM THE OCEAN, from where one of them
-    # went on to shell Spain. process_combat has always read it this way.
+    # province here, so that is the tile that decides it. A test of *either* end
+    # of the swap would unpack a convoy at sea whenever the enemy comes from the
+    # shore. process_combat reads it the same way.
     for side_units, side_prov in ((units1, prov1), (units2, prov2)):
         if queries.is_water_province(side_prov):
             continue
@@ -475,7 +472,7 @@ def process_combat(context):
     divisor is the front, not the stack -- and became a queue of replacements
     for the units in front of them. Bombardment is what reaches them.
 
-    A nation on the tile with nobody to fight -- passing through on military
+    A country on the tile with nobody to fight -- passing through on military
     access, or at war with somebody who is not standing here -- takes no part.
     Not just no damage: its convoys stay loaded, its orders survive, and its
     ships are not scuttled by other people's war.
@@ -500,7 +497,7 @@ def process_combat(context):
             province["units"] = [unit for unit in units if unit.get("health", 0) > 0]
             units = province["units"]
             for unit in units:
-                if queries.is_nation_in_combat_here(
+                if queries.is_country_in_combat_here(
                         queries.get_unit_combat_owner(unit), province, world_state.nation_data):
                     if is_land and unit.get("type", "").startswith("Convoy"):
                         queries.revert_transport(unit, context=context)
@@ -530,13 +527,13 @@ def process_combat(context):
 
         # Wipe queues and destroy misplaced naval units ONLY if combat is still ongoing
         if battle.lanes:
-            # Pinned by its OWN enemies, not by anyone else's. The tile-wide test
-            # that used to sit here froze a bystander in place because two other
-            # countries were shooting at each other around it. Read after the
-            # dead are cleared, so a side that wiped its enemy out is free again.
+            # Pinned by its OWN enemies, not by anyone else's. A tile-wide test
+            # would freeze a bystander in place because two other countries fight
+            # around it. Read after the dead are cleared, so a side that wiped
+            # its enemy out is free again.
             still_fighting = {
                 owner for owner in fighters
-                if queries.is_nation_in_combat_here(owner, province, world_state.nation_data)
+                if queries.is_country_in_combat_here(owner, province, world_state.nation_data)
             }
 
             for u in surviving_units:
@@ -584,12 +581,10 @@ def check_for_post_combat_captures(context):
         # You can't steal land from someone you are at peace with! A tile that
         # changed hands THIS TURN is judged against both the owner it started
         # the turn with and the owner it has now, so neither claim is lost to
-        # order-of-execution in movement processing. Reading only the turn-start
-        # owner -- which is what this used to do -- threw away the second half:
-        # in saves/GERMAN TANK IN YUGOSLAVIA BUT NOT TAKEN, Yugoslavia retook
-        # province 818 from Italy during movement, so the German tank that then
-        # killed the garrison was judged against Italy, an ally, and could not
-        # take a tile it had just cleared of every defender.
+        # order-of-execution in movement processing. For example, Yugoslavia
+        # retakes a province from Italy during movement. A German tank that then
+        # kills the garrison must be able to take the tile, although Germany is
+        # not at war with Italy.
         claim_owners = {current_owner, turn_start_owner}
         valid_capturer_units = [
             u for u in units
@@ -602,17 +597,17 @@ def check_for_post_combat_captures(context):
             continue # No one here is legally allowed to capture the tile
 
         # Use the same health/attack/speed ranking that combat bubbles use.
-        top_nations = queries.rank_combat_nations_by_health(valid_capturer_units)
+        top_countries = queries.rank_combat_countries_by_health(valid_capturer_units)
 
         capturer = None
 
         # If one clear winner, they take it
-        if len(top_nations) == 1:
-            capturer = top_nations[0]
+        if len(top_countries) == 1:
+            capturer = top_countries[0]
         # If there's a tie, run through the tiebreaker cascade
-        elif len(top_nations) > 1:
+        elif len(top_countries) > 1:
             # Tiebreaker 3: Let fate decide, or bounce.
-            if queries.get_scenario_flag("bounce_tiebreaker", c.DEFAULT_BOUNCE_TIEBREAKER, world_state.scenario_settings):
+            if queries.get_scenario_flag("bounce_tiebreaker", world_state.scenario_settings):
                 capturer = None
 
                 # Bounce all valid capturer units back to where they came from
@@ -629,7 +624,7 @@ def check_for_post_combat_captures(context):
                                 prev_prov.setdefault("units", []).append(u)
                             unit_actions.clear_move_path(u)
             else:
-                capturer = random.choice(top_nations)
+                capturer = random.choice(top_countries)
 
         # Finalize Capture Logic
         if capturer:

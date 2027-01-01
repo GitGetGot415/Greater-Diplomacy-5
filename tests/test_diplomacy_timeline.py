@@ -99,7 +99,7 @@ class BilateralDeliveryTests(unittest.TestCase):
             game.set_faction("Pact", "A")
         elif action == "JOIN_FACTION_REQ":
             game.set_faction("Pact", "B")
-        elif action in ("CEASEFIRE", "PEACE_TREATY"):
+        elif action == "PEACE_TREATY":
             game.set_war("A", "B")
         elif action in ("SEND_MILITARY_ATTACHE", "SEND_VOLUNTEERS"):
             game.set_war("B", "C")
@@ -362,7 +362,7 @@ class PeaceCounterofferTests(unittest.TestCase):
         self.assertTrue(choice)
         peace_scope.choose_offer(game.world.nation_data, "A", "B", choice["round_id"], "A")
         with patch.object(peace_offer_choices.ai_opinion, "peace_verdict",
-                          side_effect=lambda _world, _nation, proposer, *_: SimpleNamespace(accepted=True, slack=int(proposer == "A"))):
+                          side_effect=lambda _world, _country, proposer, *_: SimpleNamespace(accepted=True, slack=int(proposer == "A"))):
             game.run_turn()
         self.assertEqual(game.world.nation_data["B"]["restrictions"]["demilitarized"], 6)
         self.assertFalse(peace_scope.pending_choice(game.world.nation_data, "A", "B"))
@@ -441,17 +441,17 @@ class SameOutcomeMergeTests(unittest.TestCase):
         game.set_faction("Pact", "B")
         game.set_war("A", "C")
         game.set_war("B", "C")
-        nations = game.world.nation_data
-        nations["A"]["truces"] = {"B": 4}
+        countries = game.world.nation_data
+        countries["A"]["truces"] = {"B": 4}
         game.propose("A", "B", "JOIN_FACTION_REQ")
         game.propose("B", "A", "FACTION_INVITE")
         game.run_turn()
-        self.assertFalse(queries.get_country_faction("A", nations))
+        self.assertFalse(queries.get_country_faction("A", countries))
         self.assertEqual(game.pending_action("A", "B"), "JOIN_FACTION_REQ")
         game.answer("B", "A", ACCEPT, "JOIN_FACTION_REQ")
-        self.assertEqual(diplomacy_messages.get_response_status(nations, "B", "A"), (ACCEPT, "JOIN_FACTION_REQ"))
+        self.assertEqual(diplomacy_messages.get_response_status(countries, "B", "A"), (ACCEPT, "JOIN_FACTION_REQ"))
         game.run_turn()
-        self.assertFalse(queries.get_country_faction("A", nations))
+        self.assertFalse(queries.get_country_faction("A", countries))
 
     def test_call_to_arms_and_join_wars_merge(self):
         game = StubMapScreen(["A", "B", "C", "D"], human_players=["A", "B"])
@@ -554,7 +554,7 @@ class ProactiveAITests(unittest.TestCase):
     def run_proactive(game):
         """The full proactive sequence.
 
-        It is two passes now: the first works out each nation's legal options
+        It is two passes now: the first works out each country's legal options
         and scores them, the second lets the leader choose from that menu and
         queues the result. With the model off the second is pure bookkeeping,
         but nothing is queued until it runs, so a caller that only invokes the
@@ -597,8 +597,8 @@ class ProactiveAITests(unittest.TestCase):
         game = StubMapScreen(["A", "B", "C", "X"], human_players=["B", "C", "X"])
         game.set_faction("B Pact", "B")
         game.set_faction("C Pact", "C")
-        for nation in ("A", "B", "C"):
-            game.set_war(nation, "X")
+        for country in ("A", "B", "C"):
+            game.set_war(country, "X")
         game.world.nation_data["A"]["truces"] = {"B": 2}
         self.run_proactive(game)
         self.assertNotEqual(game.pending_action("A", "B"), "JOIN_FACTION_REQ")
@@ -641,7 +641,7 @@ class UnreadBadgeTests(unittest.TestCase):
         """Badges are drawn mid-turn, while nation_data is still being added to.
 
         Multi-turn processing yields to the event loop between phases, so a draw
-        can land while the engine is inserting keys (faction war maps, nations
+        can land while the engine is inserting keys (faction war maps, countries
         released by a peace deal). Reading a live iterator crashed there.
         """
         from data import queries
@@ -727,9 +727,9 @@ class OneSidedActionReactionTests(unittest.TestCase):
         with patch.object(StubTimeManager, "get_date_string", return_value=date):
             game = self.declare_war()
             game.run_turn()
-        nations = game.world.nation_data
-        self.assertEqual(ai_evaluation.war_origin(nations, "A", "B", date)[0], "you")
-        self.assertEqual(ai_evaluation.war_origin(nations, "B", "A", date)[0], "they")
+        countries = game.world.nation_data
+        self.assertEqual(ai_evaluation.war_origin(countries, "A", "B", date)[0], "you")
+        self.assertEqual(ai_evaluation.war_origin(countries, "B", "A", date)[0], "they")
 
     def test_an_offer_does_not_erase_an_expelled_members_reaction(self):
         game = StubMapScreen(["A", "B", "C"], human_players=["A"])

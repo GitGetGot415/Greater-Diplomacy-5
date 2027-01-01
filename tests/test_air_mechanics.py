@@ -5,6 +5,7 @@ import math
 import os
 import tempfile
 import unittest
+from tests import app_harness
 from copy import deepcopy
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
@@ -12,6 +13,7 @@ from unittest.mock import AsyncMock, Mock, patch
 import pygame
 from data import migrations, queries
 import data.constants as c
+from data.packed_libraries import unpack_units
 from data.multiplayer.tournament import files as tournament_files
 from data.multiplayer.realtime.session import (
     MapRealtimeDriver,
@@ -1253,7 +1255,7 @@ class AirIntegrationTests(unittest.TestCase):
 
     def test_regeneration_preserves_air_stats_and_research_contract(self):
         from data.generators.generate_data import build_unit_data_text, build_research_template_text
-        regenerated_units = json.loads(build_unit_data_text())
+        regenerated_units = unpack_units(json.loads(build_unit_data_text()))
         regenerated_tree = json.loads(build_research_template_text())
         for name, stats in self.content_library.items():
             if stats.get("air_role"):
@@ -1438,8 +1440,8 @@ class AirGroundTransportTests(unittest.TestCase):
 
     def test_ground_combat_spares_neutrals_and_air_convoys_at_sea(self):
         self.game.world.nation_data["C"]["at_war_with"] = []
-        for nation in ("A", "B"):
-            self.game.world.nation_data[nation]["at_war_with"].remove("C")
+        for country in ("A", "B"):
+            self.game.world.nation_data[country]["at_war_with"].remove("C")
         aircraft = wing(self.base)
         neutral = wing(self.base, owner="C")
         tank = wing(self.base, "WW1 Tank I", "B")
@@ -1893,8 +1895,8 @@ class GroupAirMissionSelectionTests(unittest.TestCase):
             with patch.object(queries, "air_unit_can_launch", wraps=queries.air_unit_can_launch) as launch:
                 self.assertEqual(self.screen._batch_command_candidates("MISSION"), expected)
             self.assertEqual(launch.call_count, 2)
-            with patch.object(queries, "is_nation_in_combat_here",
-                              wraps=queries.is_nation_in_combat_here) as combat, \
+            with patch.object(queries, "is_country_in_combat_here",
+                              wraps=queries.is_country_in_combat_here) as combat, \
                     patch.object(queries, "has_industry", return_value=True):
                 self.assertEqual(self.screen._batch_command_candidates("REPAIR"), expected)
             self.assertEqual(combat.call_count, 2)
@@ -2062,12 +2064,7 @@ class GroupAirMissionSelectionTests(unittest.TestCase):
 
 
 @fast_tournament_crypto()
-class AirAppSmokeTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        from tests import app_harness
-        cls.controller, cls.surface = app_harness.boot()
-
+class AirAppSmokeTests(app_harness.AppTestCase):
     def setUp(self):
         install_air_fixture(self)
 

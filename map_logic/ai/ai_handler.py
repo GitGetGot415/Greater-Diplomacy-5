@@ -71,10 +71,10 @@ FORCE_SKIP = False
 CURRENT_TURN_ID = 0
 ACTIVE_OLLAMA_CONNECTIONS = []
 
-# A turn fans a whole batch of requests at one provider, and each one used to
-# open its own TLS connection from scratch. The Session is rebuilt only when
-# the settings change, and it is shared across the batch's worker threads --
-# requests.Session is thread-safe, and the lock only guards the swap.
+# A turn fans a whole batch of requests at one provider, so they share one
+# Session and its TLS connections. The Session is rebuilt only when the settings
+# change, and it is shared across the batch's worker threads -- requests.Session
+# is thread-safe, and the lock only guards the swap.
 _CLIENT_LOCK = threading.Lock()
 _SESSION = None
 _CLAUDE_MODEL_LIMITS = {}
@@ -167,19 +167,18 @@ def abort_active_requests():
 
     Cancelling a future does nothing to a worker already blocked reading a
     reply, and shutdown(wait=False) returns while it carries on: a batch that
-    gave up on its deadline used to leave its last request streaming into the
-    *next* phase's budget, which cost 17 to 19 seconds of every phase after the
-    first and threw the answer away when it arrived.
+    gives up on its deadline would leave its last request streaming into the
+    *next* phase's budget.
 
     Deliberately without the unload below. The one thing that makes a local
     model affordable here is that it keeps the world context it has already
     read (see ai_prompts.build_world_context), and flushing VRAM to save a few
     seconds would make every following call pay to read it again.
 
-    Hosted providers are closed too: an abandoned request to one used to run
-    for up to two minutes, and was billed, after its answer had been discarded.
-    That also closes their idle connections, so the next request opens a new one.
-    On web, each request still out is cancelled, which aborts it in the browser.
+    Hosted providers are closed too, because an abandoned request to one can run
+    for minutes and is billed. That also closes their idle connections, so the
+    next request opens a new one. On web, each request still out is cancelled,
+    which aborts it in the browser.
     """
     _ABORT_COUNT[0] += 1
     for request in list(_BROWSER_REQUESTS):
@@ -406,7 +405,7 @@ def _combined_prompt(system_prompt, user_prompt):
     """The one prompt every provider receives: the world first, instructions last.
 
     Every caller in the game builds its user half as "<the world> <this
-    nation's situation> <the task>", and the world is around ninety percent of
+    country's situation> <the task>", and the world is around ninety percent of
     it and identical for every request in a turn -- but the system half differs
     by phase, and often by request, so putting it in front made a letter
     prompt, a director prompt and a proposal reply share their first eight
@@ -470,7 +469,7 @@ async def call_openai_compatible(url, api_key, model, system_prompt, user_prompt
 def _claude_content(prompt):
     """The prompt as content blocks, with a cache breakpoint after the shared world.
 
-    Claude caches only up to a marked block, so the part that every nation
+    Claude caches only up to a marked block, so the part that every country
     shares this turn is its own block. A prompt without the world context is
     sent as plain text. A shared part below the model's minimum cache size is
     simply not cached.
@@ -653,10 +652,8 @@ async def _run_provider(mode, system_prompt, user_prompt, turn_id, canned, accep
     `schema` is the JSON schema of the reply that the prompt asks for (see
     _dispatch).
 
-    A None result means the request was abandoned, so every provider now falls
-    back to the canned line. The Ollama branch used to put its own
-    "OLLAMA ERROR: No response" in front of the player instead, which meant
-    pressing Force Skip produced an error message dressed as a diplomatic cable.
+    A None result means the request was abandoned, so every provider falls back
+    to the canned line.
     """
 
     result = await _call_provider(mode, system_prompt, user_prompt, turn_id, schema)

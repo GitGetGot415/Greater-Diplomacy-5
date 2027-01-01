@@ -125,17 +125,14 @@ def _import_project_modules():
     #
     # mod_loader.BASE_DIR is already the answer -- it is the game folder for
     # every build shape, worked out once with the packaging caveats spelled out
-    # in its docstring. This used to restate the same frozen/PyInstaller/py2app
-    # branch with a py2app arm written a different way (dirname(__file__)),
-    # which happens to land in the same place only because py2app leaves this
-    # script loose in Contents/Resources rather than zipping it.
+    # in its docstring.
     os.chdir(mod_loader.BASE_DIR)
 
     import platform
     import pygame
 
-    # The macOS Tkinter/NSApplication claim that used to happen here is gone: no
-    # screen the game opens is a Tk window any more, so pygame owns the app outright.
+    # No screen that the game opens is a Tk window, so pygame owns the macOS
+    # application outright.
 
     # Tell Python 3.8+ to trust the current folder for DLLs
     if os.name == 'nt':
@@ -219,6 +216,58 @@ def _import_project_modules():
     pygame.display.set_caption(standalone_game.title() if standalone_game.IS_STANDALONE else "Greater Diplomacy 5")
 
 
+# The pictures of the icon buttons: the symbol and its size.
+UI_ICON_SYMBOLS = {
+    # Map controls fit these native-size sources to their button bounds.
+    "naval": ("Naval", 2),
+    "land": ("Land", 2),
+    "air": ("Air", 2),
+    "all": ("All", 2),
+    "unit": ("Infantry", 2),
+    "industry": ("Factory", 2),
+    "lightbulb": ("Lightbulb", 2),
+    "industrial_robot": ("Industrial Robot", 1.5),
+    "computer_numerical_control": ("Computer Numerical Control", 2),
+    "no_mission": ("No Mission", 2),
+    "strike": ("Strike Selected", 2),
+    "blank": ("Nothing", 1),
+    "terrain": ("Mountains", 1.5),
+    "political": ("Flag", 1.5),
+    "relations": ("Heart", 2),
+    "research": ("Research", 2.5),
+    "mail": ("Mail", 2),
+    "save": ("Save", 2),
+    "core": ("Star", 2),
+    "resource": ("Iron", 2),
+    "faction": ("Faction", 2),
+    "puppet": ("Pawn", 2),
+    "music": ("Music", 1),
+    "settings": ("Gear", 1.0),
+    "tophat": ("Tophat", 1.0),
+    "names": ("Text", 0.5),
+    "paint": ("Paint", 1.5),
+    "brush": ("Brush", 1.5),
+    "eraser": ("Eraser", 1.5),
+    "colors": ("Colors", 2),
+    "red_line": ("Red Line", 1.5),
+    "color_picker": ("Color Picker", 1.5),
+    "export": ("Export", 1.5),
+    "import": ("Import", 1.5),
+    "circle": ("Circle", 1.5),
+    "triangle": ("Triangle", 1.5),
+    "line": ("Line", 1.5),
+    "paper": ("Paper", 3),
+    "battle": ("Attack", 2),
+    "economy(the_economy_of_a_country_to_be_unusually_specific)": ("Money", 0.5),
+    "load_game": ("Load Game", 1),
+    "new_game": ("New Game", 1),
+    "map_editor": ("Map Editor", 1),
+    "credits": ("Credits", 1),
+    "clock": ("Clock", 1.6),
+    "mods": ("Hammer", 1.5),
+}
+
+
 class Controller:
     soloud = None
     # The playback object for the current track: see ui/music_playback.py.
@@ -240,6 +289,65 @@ class Controller:
         self.clock = pygame.time.Clock()
         self.fps_font = pygame.font.Font(None, 24)
 
+        self._start_audio()
+
+        # Initialize fonts
+        font_path = c.FONT_PATH_DEFAULT
+        fonts.init_fonts(font_path)
+
+        self.screen = ui_bars.set_display_mode((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
+
+        # Load symbols
+        try:
+            icon = mod_assets.load_image(f"{c.ASSETS_ROOT_DIR}/icon/icon.png")
+            pygame.display.set_icon(icon)
+        except FileNotFoundError:
+            print("[WARN] Icon not found")
+
+        symbol_loader.load_symbols()
+
+        ui_elements.UI_ICONS = {name: symbol_loader.get_symbol(symbol, size)
+                                for name, (symbol, size) in UI_ICON_SYMBOLS.items()}
+        ui_elements.UI_ICONS["stack"] = mod_assets.load_image(f"{c.ASSETS_DIR}/Stack.png").convert_alpha()
+
+        # Define Hardcoded Defaults
+        default_keys = default_keybinds()
+
+        # Load settings (Safely handle old saves that might not have pitch/speed)
+        loaded_data = keybind_io.load_settings_result(default_keys)
+        self.keybinds = loaded_data.keybinds
+        settings = loaded_data.values
+        settings_schema.apply_to_controller(self, settings)
+        c.apply_runtime_settings(settings)
+        self.touch_input = TouchInput()
+
+        # Apply volume to global sounds on boot
+        sound_effects.global_sfx_volume = self.sfx_volume
+        sound_effects.global_sfx_pitch = self.sfx_pitch
+
+        self._reset_music_state()
+        self.load_music_data()
+        # Browsers block audio until it starts from within a genuine user gesture
+        # (per pygbag's own guidance: "remove startup sounds and/or wait for a
+        # mouse click"). Playing immediately at boot means the browser silently
+        # ignores it and the AudioContext never resumes. Deferred to the first
+        # real input event in run() on web. Desktop playback waits for its first frame.
+        self._web_audio_unlocked = False
+
+        # Say where this game is, for anything that wants to translate a map
+        # into it. Best effort and never fatal -- see map_logic/imports/odtl.py.
+        try:
+            from map_logic.imports import odtl
+            odtl.write_locator()
+        except Exception:
+            # The locator is optional and must never stop the game from starting.
+            pass
+
+        self._create_states()
+        self.active_state = self.states["MENU"]
+
+    def _start_audio(self):
+        """Start SoLoud if the setting and this computer allow it, or else the pygame mixer."""
         # --- OS COMPATIBILITY CHECK ---
         system = platform.system()
         arch = platform.machine().lower()
@@ -291,87 +399,7 @@ class Controller:
             pygame.mixer.init()
             sound_effects.load_pygame_ui_sounds()
 
-        # Initialize fonts
-        font_path = c.FONT_PATH_DEFAULT
-        fonts.init_fonts(font_path)
-
-        self.screen = ui_bars.set_display_mode((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
-
-        # 0. Load symbols
-        try:
-            icon = mod_assets.load_image(f"{c.ASSETS_ROOT_DIR}/icon/icon.png")
-            pygame.display.set_icon(icon)
-        except FileNotFoundError:
-            print("[WARN] Icon not found")
-
-        symbol_loader.load_symbols()
-
-        ui_elements.UI_ICONS = {
-            # Map controls fit these native-size sources to their button bounds.
-            "naval": symbol_loader.get_symbol("Naval", 2),
-            "land": symbol_loader.get_symbol("Land", 2),
-            "air": symbol_loader.get_symbol("Air", 2),
-            "all": symbol_loader.get_symbol("All", 2),
-            "unit": symbol_loader.get_symbol("Infantry", 2),
-            "industry": symbol_loader.get_symbol("Factory", 2),
-            "lightbulb": symbol_loader.get_symbol("Lightbulb", 2),
-            "industrial_robot": symbol_loader.get_symbol("Industrial Robot", 1.5),
-            "computer_numerical_control": symbol_loader.get_symbol("Computer Numerical Control", 2),
-            "no_mission": symbol_loader.get_symbol("No Mission", 2),
-            "strike": symbol_loader.get_symbol("Strike Selected", 2),
-            "blank": symbol_loader.get_symbol("Nothing", 1),
-            "terrain": symbol_loader.get_symbol("Mountains", 1.5),
-            "political": symbol_loader.get_symbol("Flag", 1.5),
-            "relations": symbol_loader.get_symbol("Heart", 2),
-            "research": symbol_loader.get_symbol("Research", 2.5),
-            "mail": symbol_loader.get_symbol("Mail", 2),
-            "save": symbol_loader.get_symbol("Save", 2),
-            "core": symbol_loader.get_symbol("Star", 2),
-            "resource": symbol_loader.get_symbol("Iron", 2),
-            "faction": symbol_loader.get_symbol("Faction", 2),
-            "puppet": symbol_loader.get_symbol("Pawn", 2),
-            "music": symbol_loader.get_symbol("Music", 1),
-            "settings": symbol_loader.get_symbol("Gear", 1.0),
-            "tophat": symbol_loader.get_symbol("Tophat", 1.0),
-            "names": symbol_loader.get_symbol("Text", 0.5),
-            "paint": symbol_loader.get_symbol("Paint", 1.5),
-            "brush": symbol_loader.get_symbol("Brush", 1.5),
-            "stack": mod_assets.load_image(f"{c.ASSETS_DIR}/Stack.png").convert_alpha(),
-            "eraser": symbol_loader.get_symbol("Eraser", 1.5),
-            "colors": symbol_loader.get_symbol("Colors", 2),
-            "red_line": symbol_loader.get_symbol("Red Line", 1.5),
-            "color_picker": symbol_loader.get_symbol("Color Picker", 1.5),
-            "export": symbol_loader.get_symbol("Export", 1.5),
-            "import": symbol_loader.get_symbol("Import", 1.5),
-            "circle": symbol_loader.get_symbol("Circle", 1.5),
-            "triangle": symbol_loader.get_symbol("Triangle", 1.5),
-            "line": symbol_loader.get_symbol("Line", 1.5),
-            "paper": symbol_loader.get_symbol("Paper", 3),
-            "battle": symbol_loader.get_symbol("Attack", 2),
-            "economy(the_economy_of_a_country_to_be_unusually_specific)": symbol_loader.get_symbol("Money", 0.5),
-            "load_game": symbol_loader.get_symbol("Load Game", 1),
-            "new_game": symbol_loader.get_symbol("New Game", 1),
-            "map_editor": symbol_loader.get_symbol("Map Editor", 1),
-            "credits": symbol_loader.get_symbol("Credits", 1),
-            "clock": symbol_loader.get_symbol("Clock", 1.6),
-            "mods": symbol_loader.get_symbol("Hammer", 1.5),
-        }
-
-        # 1. Define Hardcoded Defaults
-        default_keys = default_keybinds()
-
-        # 2. Load settings (Safely handle old saves that might not have pitch/speed)
-        loaded_data = keybind_io.load_settings_result(default_keys)
-        self.keybinds = loaded_data.keybinds
-        settings = loaded_data.values
-        settings_schema.apply_to_controller(self, settings)
-        c.apply_runtime_settings(settings)
-        self.touch_input = TouchInput()
-
-        # 3. Apply volume to global sounds on boot
-        sound_effects.global_sfx_volume = self.sfx_volume
-        sound_effects.global_sfx_pitch = self.sfx_pitch
-
+    def _reset_music_state(self):
         self.all_albums = {}
         self.active_albums = []
         self.playlist = []
@@ -387,23 +415,8 @@ class Controller:
         # Screens can lower music for a moment, such as actual tactical combat. Never saved.
         self.music_volume_scale = 1.0
 
-        self.load_music_data()
-        # Browsers block audio until it starts from within a genuine user gesture
-        # (per pygbag's own guidance: "remove startup sounds and/or wait for a
-        # mouse click"). Playing immediately at boot means the browser silently
-        # ignores it and the AudioContext never resumes. Deferred to the first
-        # real input event in run() on web. Desktop playback waits for its first frame.
-        self._web_audio_unlocked = False
-
-        # Say where this game is, for anything that wants to translate a map
-        # into it. Best effort and never fatal -- see map_logic/imports/odtl.py.
-        try:
-            from map_logic.imports import odtl
-            odtl.write_locator()
-        except Exception:
-            # The locator is optional and must never stop the game from starting.
-            pass
-
+    def _create_states(self):
+        """Build every screen once. The MAP screen stays None until a scenario opens."""
         self.states = {
             "MENU": Menu(),
             "NEW_GAME": New_Game(),
@@ -464,7 +477,6 @@ class Controller:
                 "CUSTOM_BATTLE": CustomBattleScreen(),
                 "TACTICAL_RETREAT": Tactical_Retreat_Screen(),
             })
-        self.active_state = self.states["MENU"]
 
     def release_map(self):
         """Free the previous map before another map loads.
@@ -924,9 +936,8 @@ class Controller:
 
             # Re-check: handle_events above may have just pushed or popped a modal
             # (e.g. a button click opened a confirm dialog). Whatever is on top now
-            # is what gets updated/drawn this frame, matching how the old blocking
-            # dialogs took over instantly, within the same call, with no extra frame
-            # of the screen underneath rendering first.
+            # is what gets updated/drawn this frame, so the screen underneath never
+            # gets an extra frame first.
             top_modal = modal_stack.active()
 
             # Same idea for an ordinary state switch: a button clicked just above

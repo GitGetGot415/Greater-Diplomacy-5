@@ -65,7 +65,7 @@ def _set_armies(game_map, count):
     emblems = queries.army_symbol_choices()
     for index in range(count):
         # The packed preview intentionally includes synthetic members after
-        # the playable nation's real units run out. It is display-only data,
+        # the playable country's real units run out. It is display-only data,
         # never serialized or submitted to a game.
         member = unit_ids[index] if index < len(unit_ids) else f"preview-unit-{index}"
         armies.append({"id": f"preview-army-{index}", "name": f"Army {index + 1}",
@@ -130,7 +130,7 @@ def main():
     # Pick the country with the largest starting force so every preview mode
     # has real stack art and a selected army to display.
     playable_country = max(
-        queries.get_living_nations(game_map.world.map_data),
+        queries.get_living_countries(game_map.world.map_data),
         key=lambda country: sum(1 for province in game_map.world.map_data.values()
                                 for unit in province.get("units", [])
                                 if unit.get("owner") == country))

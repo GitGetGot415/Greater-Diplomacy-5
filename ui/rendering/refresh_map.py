@@ -8,12 +8,7 @@ from ui.rendering import province_pixels
 FOG_OF_WAR_ALPHA = 160 # How dark unseen provinces get (0-255)
 
 # Lakes and seas render the same color as oceans on political maps
-VISUAL_WATER_MAPPING = {
-    "ocean": "Ocean", 
-    "coastal_sea": "Ocean", 
-    "inland_sea": "Ocean", 
-    "lakes": "Ocean"
-}
+VISUAL_WATER_MAPPING = dict.fromkeys(c.WATER_TERRAINS, "Ocean")
 
 # Brightness applied to each shading band, indexed by the level ids assigned in
 # shading_levels: 0 unshaded, then edge_1, edge_3, edge_4, interior.
@@ -23,9 +18,6 @@ _SHADE_FACTORS = (1.0, 0.7, 0.8, 0.6, 0.4)
 # gather instead of a masked read-multiply-write per band. Built with the same
 # float expression the per-band version used, so the output is bit-identical.
 _SHADE_LUT = np.stack([(np.arange(256) * f).astype(np.uint8) for f in _SHADE_FACTORS])
-
-# Owners whose tiles never get shading.
-UNSHADED_OWNERS = ("Ocean", "Lakes", "Unclaimed")
 
 # The four one-pixel neighbors, as np.roll arguments. np.roll wraps at the map
 # edge, and the shading has always wrapped with it.
@@ -446,7 +438,7 @@ def _build_map_surface(map_screen, get_owner_and_color, inputs=None):
             slot_color[slot] = color
 
     # Process Shading
-    water_ids = [owner_to_int.get(owner, -1) for owner in UNSHADED_OWNERS]
+    water_ids = [owner_to_int.get(owner, -1) for owner in c.OWNERLESS_OWNERS]
     owner_is_land = np.ones(len(owner_to_int) + 1, dtype=bool)
     owner_is_land[0] = False
     owner_is_land[[owner_id for owner_id in water_ids if owner_id > 0]] = False
@@ -510,7 +502,7 @@ def _political_data(map_screen):
     """The owner and color of a province on the political map."""
     def get_data(data):
         owner = data.get("owner", "Unclaimed")
-        return owner, map_screen.nation_colors.get(owner, UNOWNED_COLOR)
+        return owner, map_screen.country_colors.get(owner, UNOWNED_COLOR)
     return get_data
 
 
@@ -520,7 +512,7 @@ def refresh_political_map(map_screen):
 
 
 def political_map_surface(map_view):
-    """Draw a political map for any view with world.map_data, nation_colors, and id_map."""
+    """Draw a political map for any view with world.map_data, country_colors, and id_map."""
     return _build_map_surface(map_view, _political_data(map_view))
 
 #: The viewpoint country's own land on the relations map.
@@ -532,7 +524,7 @@ def _hovered_relations_viewpoint(map_screen):
     if (map_screen.map_mode == "RELATIONS" and not map_screen.session.selection_mode
             and not map_screen.session.viewing_ai_moves and province and not queries.is_water_province(province)):
         owner = province.get("owner")
-        if owner in map_screen.world.nation_data and owner not in c.UNPLAYABLE_NATIONS and owner not in c.UNOWNED_LAND_OWNERS:
+        if owner in map_screen.world.nation_data and owner not in c.UNPLAYABLE_COUNTRIES and owner not in c.UNOWNED_LAND_OWNERS:
             return owner
     return map_screen.session.player_country
 
@@ -575,15 +567,15 @@ def refresh_cores_map(map_screen):
         cores = data.get("cores", [])
         if not cores:
             owner = "Unclaimed"
-            color = map_screen.nation_colors.get(owner, UNOWNED_COLOR)
+            color = map_screen.country_colors.get(owner, UNOWNED_COLOR)
         elif len(cores) == 1:
             owner = cores[0]
-            color = map_screen.nation_colors.get(owner, UNOWNED_COLOR)
+            color = map_screen.country_colors.get(owner, UNOWNED_COLOR)
         else:
             owner = ",".join(sorted(cores)) 
             r = g = b = valid = 0
             for core_name in cores:
-                c_color = map_screen.nation_colors.get(core_name)
+                c_color = map_screen.country_colors.get(core_name)
                 if c_color:
                     r += c_color[0]; g += c_color[1]; b += c_color[2]; valid += 1
             color = (r // valid, g // valid, b // valid) if valid > 0 else UNOWNED_COLOR
@@ -591,7 +583,7 @@ def refresh_cores_map(map_screen):
 
     _refresh_mode(map_screen, "Cores", "cores_map", "CORES", get_data)
 
-def faction_view_colors(nation_data, nation_colors):
+def faction_view_colors(nation_data, country_colors):
     """Return a function that gives the color of an owner on the factions map."""
     faction_colors = {}
     
@@ -612,8 +604,8 @@ def faction_view_colors(nation_data, nation_colors):
             # when unchanged pixels let the whole surface be reused.
             if fac not in faction_colors:
                 leader = queries.get_faction_leader(fac, nation_data)
-                faction_colors[fac] = (nation_colors[leader]
-                                      if leader and leader in nation_colors
+                faction_colors[fac] = (country_colors[leader]
+                                      if leader and leader in country_colors
                                       else get_faction_color(fac))
             color = faction_colors[fac]
         return color
@@ -623,7 +615,7 @@ def faction_view_colors(nation_data, nation_colors):
 
 def refresh_factions_map(map_screen):
     """Rebuilds the factions map surface instantly using a NumPy LUT."""
-    get_color = faction_view_colors(map_screen.world.nation_data, map_screen.nation_colors)
+    get_color = faction_view_colors(map_screen.world.nation_data, map_screen.country_colors)
 
     def get_data(data):
         owner = data.get("owner", "Unclaimed")
@@ -644,7 +636,7 @@ def refresh_faction_territories_map(map_screen):
         if is_at_war:
             if str(data["id"]) in pre_war_map:
                 owner = pre_war_map[str(data["id"])]
-                color = map_screen.nation_colors.get(owner, UNOWNED_COLOR) if owner in members else BYSTANDER_COLOR
+                color = map_screen.country_colors.get(owner, UNOWNED_COLOR) if owner in members else BYSTANDER_COLOR
             else:
                 if curr_owner in members:
                     possible_cores = [c for c in data.get("cores", []) if c not in members]
@@ -655,7 +647,7 @@ def refresh_faction_territories_map(map_screen):
         else:
             owner = curr_owner
             if owner in members:
-                color = map_screen.nation_colors.get(owner, UNOWNED_COLOR)
+                color = map_screen.country_colors.get(owner, UNOWNED_COLOR)
             else:
                 color = UNOWNED_COLOR if owner in c.UNOWNED_LAND_OWNERS else (100, 100, 100)
 
@@ -674,23 +666,18 @@ def build_deal_preview_map(map_screen, parties, transfers, baseline=None):
     Returns a surface; unlike its neighbours it is not cached on the map screen,
     because it belongs to one open screen and one particular set of terms.
 
-    The projected map used to be blobs -- an ellipse drawn over the ordinary
-    political map for each province that changed hands. On a world map that is a
-    scattering of dots among two hundred countries painted exactly as they always
-    are, which tells you where a treaty bites but nothing about who it is
-    between. This is the Faction Territories treatment instead: the parties in
-    their own colors, everyone else flattened to grey, and the provinces the
-    treaty moves already painted in the color of whoever is about to own them.
+    This is the Faction Territories treatment: the parties in their own colors,
+    everyone else flattened to grey, and the provinces the treaty moves already
+    painted in the color of whoever is about to own them.
 
     `transfers` is deal.tile_transfers -- the same dict deal_effects acts on --
     and `baseline` is deal.baseline_owners, the map underneath it if the treaty
     named no land at all. Together they are exactly what execution does, so the
-    picture and the outcome cannot disagree. Drawn over the *live* map instead,
-    a peace with no demands looked like the front line rather than like the
-    pre-war borders it actually restores, which is the one thing a player needs
-    to see before deciding what to demand.
+    picture and the outcome cannot disagree. Over the *live* map, a peace with
+    no demands would look like the front line rather than like the pre-war
+    borders that it restores.
     """
-    colors = {party: map_screen.nation_colors.get(party, UNOWNED_COLOR) for party in parties}
+    colors = {party: map_screen.country_colors.get(party, UNOWNED_COLOR) for party in parties}
     return build_ownership_preview_map(map_screen, colors, transfers, baseline)
 
 

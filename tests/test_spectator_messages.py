@@ -14,12 +14,14 @@ accident that happens to hold.
 
 import asyncio
 import unittest
+from tests import app_harness
 from unittest import mock
 
 import data.constants as c
 from data import queries
 from map_logic.ai import ai_tuning
 from map_logic.diplomacy import deal, diplomacy_messages as dm
+from tests.ai_fixtures import PatchTestCase
 from tests.diplomacy_fixtures import trade_terms
 from tests.stub_map_screen import StubMapScreen
 from tests.test_ai_responses import lines_for
@@ -29,7 +31,7 @@ from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, UNILATERAL
 class CategoryTests(unittest.TestCase):
     def test_each_action_reads_as_its_own_kind_of_act(self):
         for action, expected in (("WAR_DECLARATION", "WAR"),
-                                 ("CEASEFIRE", "PEACE"),
+                                 ("PEACE_TREATY", "PEACE"),
                                  ("TRADE", "TRADE"),
                                  ("FACTION_INVITE", "FACTION"),
                                  ("REQ_MILITARY_ACCESS", "ACCESS"),
@@ -86,7 +88,7 @@ class CategoryTests(unittest.TestCase):
 
     def test_a_faction_changing_hands_is_not_filed_as_ordinary_faction_news(self):
         """Every other row in the FACTION group is somebody joining or leaving.
-        This one is the bloc itself changing hands over the head of the nation
+        This one is the bloc itself changing hands over the head of the country
         that founded it, which is not the same news at all."""
         self.assertNotEqual(
             dm.message_category({"action": "CLAIM_FACTION_LEADERSHIP"}), "FACTION")
@@ -99,8 +101,8 @@ class SendTests(unittest.TestCase):
     def setUp(self):
         self.game = StubMapScreen(["A", "B"], human_players=[])
 
-    def inbox(self, nation):
-        return self.game.world.nation_data[nation].get("inbox", [])
+    def inbox(self, country):
+        return self.game.world.nation_data[country].get("inbox", [])
 
     def test_a_treaty_message_records_the_action_on_both_copies(self):
         dm.send_treaty_message(self.game, "A", "B", "TRADE", "Let us deal.",
@@ -187,7 +189,7 @@ class TextFollowupTests(unittest.TestCase):
         game = StubMapScreen(["A", "B"], human_players=["A"])
         evaluated = []
 
-        def answers(_context, tasks, _active_nations):
+        def answers(_context, tasks, _active_countries):
             replies = {}
             for task in tasks:
                 self.assertEqual(task["action"], "CUSTOM_MSG")
@@ -414,7 +416,7 @@ class TradeWordingTests(unittest.TestCase):
         self.assertIn("400 Materials", lines[0])
 
 
-class EndToEndMarkingTests(unittest.TestCase):
+class EndToEndMarkingTests(PatchTestCase):
     """The flag has to survive the whole path, not just send_message.
 
     It is set where the text is authored and then rides in `pending_diplomacy`
@@ -424,23 +426,13 @@ class EndToEndMarkingTests(unittest.TestCase):
     indistinguishable from the table's.
     """
 
-    def patch(self, module, name, value):
-        original = getattr(module, name)
-        setattr(module, name, value)
-        self.addCleanup(lambda: setattr(module, name, original))
-
-    def set_mode(self, mode, immersion="LITE"):
-        from map_logic.ai import ai_settings
-        self.patch(ai_settings, "get_ai_mode", lambda m=mode: m)
-        self.patch(ai_settings, "get_ai_immersion_level", lambda i=immersion: i)
-
     def run_turn(self):
         from map_logic.ai import ai_diplomacy
         from map_logic.diplomacy import diplomacy_processor
         game = StubMapScreen(["A", "B", "C"], human_players=[])
         game.set_war("A", "B")
-        for nation, enemy in (("A", "B"), ("B", "A")):
-            game.world.nation_data[nation]["war_durations"] = {enemy: ai_tuning.MIN_TURNS_FOR_CEASEFIRE}
+        for country, enemy in (("A", "B"), ("B", "A")):
+            game.world.nation_data[country]["war_durations"] = {enemy: ai_tuning.MIN_TURNS_FOR_PEACE}
         game.session.force_skip_llm = False
         ai_diplomacy.process_basic_proactive_ai(game)
         asyncio.run(ai_diplomacy.finish_proactive_llm_tasks(game, ai_diplomacy.start_proactive_llm_tasks(game)))
@@ -574,7 +566,7 @@ class WarDeclarationTests(unittest.TestCase):
         self.assertEqual(dm.message_category(msg), "WAR")
 
     def test_the_words_suit_who_is_being_declared_on(self):
-        """A nation that knows it is outmatched declares war differently from
+        """A country that knows it is outmatched declares war differently from
         one that knows it is not -- which is what the fallback table is for and
         what this action never reached."""
         from map_logic.ai import ai_diplomacy
@@ -597,14 +589,8 @@ class WarDeclarationTests(unittest.TestCase):
                         f"both sides used the same words: {weaker & stronger}")
 
 
-class OverviewTests(unittest.TestCase):
+class OverviewTests(app_harness.MapTestCase):
     """The spectator's table, built from a real map."""
-
-    @classmethod
-    def setUpClass(cls):
-        from tests import app_harness
-        app_harness.boot()
-        cls.map = app_harness.boot_map()
 
     def build(self):
         """Runs open_spectator_messages and captures what it would show."""

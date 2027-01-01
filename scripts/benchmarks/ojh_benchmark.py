@@ -9,7 +9,7 @@ make up a turn. This tool measures GD5 through GD5's own code instead:
     python scripts/benchmarks/ojh_benchmark.py turns --turns 250 --scenario scenarios/historical/1939
     python scripts/benchmarks/ojh_benchmark.py fps --seconds 5 --late-turns 20 --scenario scenarios/historical/1939
 
-`turns` plays every nation as AI with no window (SDL's dummy driver) and times
+`turns` plays every country as AI with no window (SDL's dummy driver) and times
 each turn from the End Turn call to the end of the last map refresh: AI
 preparation (turn_processor.prepare_turn), resolution and the seven refresh
 passes, through turn_manager exactly as a player with Skip AI View on gets
@@ -19,13 +19,13 @@ data.platform.run_background, so each turn is timed start to finish.
 
 `fps` opens the real game window with no frame cap and times every frame of
 each scene after it settles: the main menu, the map at the start, zoomed all
-the way out, zoomed all the way in, scrolling, the largest nation's research screen, the map
+the way out, zoomed all the way in, scrolling, the largest country's research screen, the map
 while a turn resolves in the background (as a player watches it), and the map
 again after --late-turns turns.
 
 Both print OJH's line protocol on stdout, one line per fact:
 
-    OJH players <n>                       AI nations playing
+    OJH players <n>                       AI countries playing
     OJH regions <n> provinces
     OJH ready                             the game is loaded; turn 1 starts next
     OJH turn <n> <seconds>
@@ -112,7 +112,7 @@ def report_scene(name, frame_seconds):
 
 
 def boot(scenario, window):
-    """Loads the scenario into a real Controller and Map, every nation AI.
+    """Loads the scenario into a real Controller and Map, every country AI.
 
     Uses tests/app_harness.py, which already performs flip_state()'s map
     hand-off for every map-layered screen; a second copy of that here would
@@ -195,7 +195,7 @@ def run_turns(args):
     with contextlib.redirect_stdout(sys.stderr):
         _, _, map_screen = boot(args.scenario, window=False)
         from data import queries
-        players = len(queries.get_active_ai_nations(map_screen))
+        players = len(queries.get_active_ai_countries(map_screen))
     say(f"OJH players {players}")
     say(f"OJH regions {len(map_screen.world.map_data)} provinces")
     say("OJH ready")
@@ -337,23 +337,23 @@ def run_fps(args):
     return 0
 
 
-def largest_nation(map_screen):
-    """The nation holding the most provinces, the busiest research screen."""
+def largest_country(map_screen):
+    """The country holding the most provinces, the busiest research screen."""
     from data import queries
-    living = sorted(queries.get_living_nations(map_screen.world.map_data))
-    return max(living, key=lambda nation: len(queries.get_nation_provinces_and_units(nation, map_screen.world.map_data)[0]))
+    living = sorted(queries.get_living_countries(map_screen.world.map_data))
+    return max(living, key=lambda country: len(queries.get_country_provinces_and_units(country, map_screen.world.map_data)[0]))
 
 
 def run_research_scene(controller, map_screen, surface, seconds):
-    """The research screen, as a spectator sees it after picking a nation.
+    """The research screen, as a spectator sees it after picking a country.
 
-    A spectator has no research of its own: the screen shows the nation chosen
+    A spectator has no research of its own: the screen shows the country chosen
     through `viewing_research_country`. Without one it draws nothing, which
-    would time an empty screen, so the largest nation is picked for it and
+    would time an empty screen, so the largest country is picked for it and
     unpicked afterwards.
     """
     research = controller.states["RESEARCH"]
-    map_screen.viewing_research_country = largest_nation(map_screen)
+    map_screen.viewing_research_country = largest_country(map_screen)
     try:
         research.start_research(map_screen)
         run_scene("panel", research, surface, seconds)

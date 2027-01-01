@@ -29,7 +29,7 @@ class TerritoryTests(unittest.TestCase):
         self.assertEqual(self.game.owner_of(self.contested["id"]), "A")
 
     def test_a_white_peace_moves_nothing(self):
-        agreement = deal.ceasefire_deal("A", "B")
+        agreement = deal.white_peace_deal("A", "B")
         deal_effects.execute(self.game, agreement)
         self.assertEqual(self.game.owner_of(self.contested["id"]), "B")
 
@@ -83,7 +83,7 @@ class PaymentTests(unittest.TestCase):
         at what it said and collected at whatever was in the bank, so any number
         at all could be typed into the box, believed by the other side, and then
         not paid -- which is how a player bought the whole of Bulgaria for one
-        material. What a nation cannot cover out of stock it now owes.
+        material. What a country cannot cover out of stock it now owes.
         """
         self.game.world.nation_data["B"]["fuel"] = 50
         agreement = deal.new(deal.KIND_PEACE, ["A"], ["B"],
@@ -219,27 +219,27 @@ class OtherClauseTests(unittest.TestCase):
         for master_faction in ("", "Ours"):
             with self.subTest(master_faction=master_faction):
                 game = StubMapScreen(["A", "B", "C", "D"])
-                nations = game.world.nation_data
+                countries = game.world.nation_data
                 game.set_faction("Theirs", "C", "B")
                 if master_faction:
                     game.set_faction(master_faction, "A", "D")
                 game.set_war("A", "B")
                 deal_effects.execute(game, deal.new(deal.KIND_PEACE, ["A"], ["B"], [
                     deal.puppet_clause("A", "B"), {"type": deal.FACTION_EXIT, "nation": "B"}]))
-                self.assertEqual(nations["B"]["master"], "A")
-                self.assertEqual(queries.get_country_faction("B", nations), master_faction)
+                self.assertEqual(countries["B"]["master"], "A")
+                self.assertEqual(queries.get_country_faction("B", countries), master_faction)
 
     def test_a_master_that_leads_a_faction_does_not_desert_it_for_the_puppets(self):
         game = StubMapScreen(["A", "B", "C", "D"])
-        nations = game.world.nation_data
+        countries = game.world.nation_data
         game.set_faction("Ours", "A", "D")
         game.set_faction("Theirs", "B", "C")
         for enemy in ("B", "C"):
             game.set_war("A", enemy)
         deal_effects.execute(game, deal.new(deal.KIND_PEACE, ["A", "D"], ["B", "C"], [deal.puppet_clause("A", "B")]))
-        self.assertEqual({nation: queries.get_country_faction(nation, nations) for nation in "ABCD"},
+        self.assertEqual({country: queries.get_country_faction(country, countries) for country in "ABCD"},
                          {"A": "Ours", "B": "Ours", "C": "Theirs", "D": "Ours"})
-        self.assertEqual(queries.get_faction_leader("Ours", nations), "A")
+        self.assertEqual(queries.get_faction_leader("Ours", countries), "A")
 
     def test_demilitarization_is_recorded_in_turns(self):
         agreement = deal.new(deal.KIND_PEACE, ["A"], ["B"],
@@ -340,7 +340,7 @@ class WarEndingTests(unittest.TestCase):
         self.game.set_war("A", "B")
 
     def test_a_peace_deal_ends_the_war_and_writes_a_truce(self):
-        deal_effects.execute(self.game, deal.ceasefire_deal("A", "B"))
+        deal_effects.execute(self.game, deal.white_peace_deal("A", "B"))
 
         self.assertNotIn("B", self.game.world.nation_data["A"]["at_war_with"])
         self.assertNotIn("A", self.game.world.nation_data["B"]["at_war_with"])
@@ -368,13 +368,13 @@ class WarEndingTests(unittest.TestCase):
         self.game.world.nation_data["A"]["wargoals"] = {"B": {"type": c.WARGOAL_TAKE_CLAIMS}}
         self.game.world.nation_data["B"]["wargoals"] = {"A": {"type": c.WARGOAL_NO_CB}}
 
-        deal_effects.execute(self.game, deal.ceasefire_deal("A", "B"))
+        deal_effects.execute(self.game, deal.white_peace_deal("A", "B"))
 
         self.assertEqual(self.game.world.nation_data["A"]["wargoals"], {})
         self.assertEqual(self.game.world.nation_data["B"]["wargoals"], {})
 
     def test_executing_something_that_is_not_a_deal_does_nothing(self):
-        self.assertEqual(deal_effects.execute(self.game, "Ceasefire"), [])
+        self.assertEqual(deal_effects.execute(self.game, "White Peace"), [])
         self.assertIn("B", self.game.world.nation_data["A"]["at_war_with"])
 
 
@@ -386,7 +386,7 @@ class TruceSettingTests(unittest.TestCase):
     def test_zero_turn_truce_setting_allows_immediate_war(self):
         self.game.world.scenario_settings = {"truce_turns": 0}
 
-        deal_effects.execute(self.game, deal.ceasefire_deal("A", "B"))
+        deal_effects.execute(self.game, deal.white_peace_deal("A", "B"))
 
         self.assertNotIn("B", self.game.world.nation_data["A"]["truces"])
         self.assertNotIn("A", self.game.world.nation_data["B"]["truces"])

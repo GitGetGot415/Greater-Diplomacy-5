@@ -33,7 +33,7 @@ def decline_cooldown(context, sender, target, action):
     """Records that `target` said no, so the AI waits before asking again.
 
     Stamped when a proposal actually fails rather than when it is sent, so a
-    nation keeps offering help every turn until it is genuinely turned down.
+    country keeps offering help every turn until it is genuinely turned down.
     """
     world_state = world_for(context)
     if action in BILATERAL_ACTIONS:
@@ -41,21 +41,18 @@ def decline_cooldown(context, sender, target, action):
 
 
 def _offer_kind(action):
-    return deal_mod.KIND_PEACE if action in ("PEACE_TREATY", "CEASEFIRE") else deal_mod.KIND_TRADE
+    return deal_mod.KIND_PEACE if action == peace_scope.PEACE_ACTION else deal_mod.KIND_TRADE
 
 
 def _hold_offer_escrow(context, sender, target, info):
     """Takes what an offer promises out of the sender's hands as it leaves.
 
     Held on the entry itself as `escrow`, so the refund knows what was actually
-    taken rather than re-reading what was promised -- a nation that promised
+    taken rather than re-reading what was promised -- a country that promised
     more than it had escrowed less, and refunding the promise would have minted
     the difference.
 
-    This used to happen in the trade screen, which meant only the player ever
-    paid: an AI's offer cost it nothing, an accepted AI trade created materials
-    from thin air, and the old refund helper then handed the AI a refund for an
-    offer it had never funded. Both sides go through here now.
+    Both the player and the AI go through here.
     """
     world_state = world_for(context)
 
@@ -121,11 +118,11 @@ def _send_justify_wargoal(send):
     # Remove old claims that are currently owned by the target to allow unclaiming
     current_claims = world.nation_data[send.country].get("claims", [])
     new_claims = []
-    for cid in current_claims:
-        prov = world.id_to_province.get(cid)
+    for country_id in current_claims:
+        prov = world.id_to_province.get(country_id)
         if prov and prov.get("owner") == send.target:
             continue # Drop it so it can be overwritten
-        new_claims.append(cid)
+        new_claims.append(country_id)
 
     new_claims.extend(prov_ids)
     world.nation_data[send.country]["claims"] = list(set(new_claims))
@@ -147,11 +144,8 @@ def _send_war_declaration(send):
     world.nation_data[send.country].setdefault("wargoals", {})[send.target] = {"type": send.custom_msg}
     log_global_event(world.nation_data, f"WAR DECLARED: {send.country} has declared war on {send.target}!")
     # `custom_msg` is the wargoal here, not anything anyone said,
-    # so the words come off `prose` -- which is where they had to
-    # go once the wargoal took the message field. This line used
-    # to be a hardcoded sentence that ignored the model and the
-    # canned table alike, so at ABSOLUTE every war in the game
-    # was declared in exactly the same words.
+    # so the words come off `prose`, because the wargoal takes the message
+    # field.
     words = send.info.get("prose") or "We have declared war!"
     goal = f" ({c.WARGOAL_LABELS.get(send.custom_msg, send.custom_msg)})" if send.custom_msg else ""
     declaration_message = send_message(
@@ -238,7 +232,7 @@ def _send_annex_puppet(send):
 
 
 def _send_release_puppet(send):
-    finalize_release(send.world.map_data, send.world.nation_data, send.country, send.target, send.context)
+    finalize_release(send.world.map_data, send.world.nation_data, send.country, send.target)
     return True
 
 
@@ -312,7 +306,7 @@ def _send_offer(send):
     # Peace reparations are promised the moment the offer leaves, the
     # same as a trade's goods.
     _hold_offer_escrow(send.context, send.country, send.target, send.info)
-    if send.action in peace_scope.PEACE_ACTIONS:
+    if send.action == peace_scope.PEACE_ACTION:
         send.info["delivered_turn"] = send.world.time_manager.total_turns
     _announce(send, parameters=send.info.get("parameters"), note=send.info.get("note", ""))
     return False
@@ -392,8 +386,6 @@ def prepare_peace_request(nation_data, sender, target, request):
     agreement = peace_scope.prepare_offer(sender, target, request, nation_data)
     if agreement is None:
         return False
-    if request["action"] == "CEASEFIRE":
-        request["action"] = peace_scope.action_for(agreement)
     request["parameters"] = agreement
     return True
 

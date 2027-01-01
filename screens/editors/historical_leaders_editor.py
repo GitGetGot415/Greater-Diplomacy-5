@@ -23,7 +23,7 @@ import data.constants as c
 from data import queries
 from ui.dialogs import pickers
 from ui.dialogs import file_exchange
-from data.io.country_io import DEFAULT_NATION_COLOR
+from data.io.country_io import DEFAULT_COUNTRY_COLOR
 from ui import dialogs
 from ui.background_styles import EDITOR_PANEL_STYLES
 from ui.widgets import ui_elements
@@ -64,8 +64,8 @@ ROW2_Y_OFFSET = 92
 # a scenario's live date.
 
 
-def _new_entry(year=c.START_YEAR):
-    return {"year": year, "month": 1, "day": 1,
+def _new_entry():
+    return {"year": c.START_YEAR, "month": 1, "day": 1,
             "name": "", "adjective": "", "leader_name": "", "leader_title": ""}
 
 
@@ -140,7 +140,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
         self.sync_entries()
         country_data = queries.get_country_data()
         all_playable = sorted(name for name, stats in country_data.items()
-                              if stats.get("is_playable") and name not in c.UNPLAYABLE_NATIONS)
+                              if stats.get("is_playable") and name not in c.UNPLAYABLE_COUNTRIES)
         available = [n for n in all_playable if n not in self.data]
         if not available:
             dialogs.show_info("Add Country", "Every playable country is already being tracked.")
@@ -215,7 +215,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
     def pick_color(self, entry):
         self.sync_entries()
         current = entry.get("color") or queries.get_country_data().get(
-            self.active_country, {}).get("color", DEFAULT_NATION_COLOR)
+            self.active_country, {}).get("color", DEFAULT_COUNTRY_COLOR)
 
         def on_pick(rgb):
             entry["color"] = list(rgb)
@@ -473,7 +473,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
 
         # Kept well clear of the card's own right edge (timeline_rect.right - 20,
         # see the card_rect built in draw_elements) and the scrollbar track
-        # beside it -- previously this sat past the card's edge entirely.
+        # beside it.
         del_btn = Button(self.timeline_rect.right - 65, row1_y - 4, "tiny_square", "red", "X",
                          lambda e=entry: self.delete_entry(e), font_preset="button_small")
         self.add_pane_row("timeline", del_btn)

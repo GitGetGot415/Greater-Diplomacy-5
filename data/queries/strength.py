@@ -8,7 +8,7 @@ from data.queries.combat_state import get_unit_combat_owner
 from data.queries.air import air_unit_can_move_on_ground
 from data import queries
 
-# Used in data/queries/strength.py to estimate a nation's total economic power
+# Used in data/queries/strength.py to estimate a country's total economic power
 ECONOMY_WEIGHT_MANPOWER = 1
 ECONOMY_WEIGHT_MATERIALS = 10
 ECONOMY_WEIGHT_FUEL = 20
@@ -28,8 +28,8 @@ def typical_lane_slots():
     return c.COMBAT_WIDTH // 2
 
 
-def rank_combat_nations_by_health(units):
-    """Rank combat nations by the same cascade used for land capture.
+def rank_combat_countries_by_health(units):
+    """Rank combat countries by the same cascade used for land capture.
 
     Health is the primary result, followed by combined attack and then the
     highest speed. Callers must first select eligible units. Combat forecasts
@@ -42,26 +42,26 @@ def rank_combat_nations_by_health(units):
         owner = get_unit_combat_owner(unit)
         health_totals[owner] = health_totals.get(owner, 0) + unit.get("health", 0)
 
-    top_nations = _top_total_owners(health_totals)
-    if len(top_nations) > 1:
+    top_countries = _top_total_owners(health_totals)
+    if len(top_countries) > 1:
         attack_totals = {
             owner: sum(unit.get("attack", 0) for unit in units
                        if get_unit_combat_owner(unit) == owner)
-            for owner in top_nations
+            for owner in top_countries
         }
-        top_nations = _top_total_owners(attack_totals)
+        top_countries = _top_total_owners(attack_totals)
 
-    if len(top_nations) > 1:
+    if len(top_countries) > 1:
         speed_totals = {
             owner: max(
                 (unit.get("speed", 0) for unit in units
                  if get_unit_combat_owner(unit) == owner),
                 default=0)
-            for owner in top_nations
+            for owner in top_countries
         }
-        top_nations = _top_total_owners(speed_totals)
+        top_countries = _top_total_owners(speed_totals)
 
-    return top_nations
+    return top_countries
 
 
 def _top_total_owners(totals):
@@ -71,19 +71,19 @@ def _top_total_owners(totals):
     return [owner for owner, total in totals.items() if total == highest]
 
 
-def get_economic_power(nation, economies):
-    """Estimates a nation's economic power from its income per turn.
+def get_economic_power(country, economies):
+    """Estimates a country's economic power from its income per turn.
 
     `economies` is a calculate_all_economies result. Income is its
     `total_inc`, the Income column of the economy screen: before upkeep, and
     never the stockpile, so spending a stockpile does not change strength.
     """
-    return get_economic_power_breakdown(nation, economies)["total"]
+    return get_economic_power_breakdown(country, economies)["total"]
 
 
-def get_economic_power_breakdown(nation, economies):
+def get_economic_power_breakdown(country, economies):
     """The income per turn, the weights, each weighted value, and the total get_economic_power returns."""
-    income = economies.get(nation, {}).get("total_inc", {})
+    income = economies.get(country, {}).get("total_inc", {})
     manpower, materials, fuel = income.get("manpower", 0), income.get("materials", 0), income.get("fuel", 0)
     parts = {"manpower": manpower, "materials": materials, "fuel": fuel,
              "manpower_weight": ECONOMY_WEIGHT_MANPOWER, "materials_weight": ECONOMY_WEIGHT_MATERIALS,
@@ -95,19 +95,19 @@ def get_economic_power_breakdown(nation, economies):
     return parts
 
 
-def get_military_strength(nation, map_data):
-    """Calculates rough military strength of a nation based on unit stats."""
-    return get_military_strength_breakdown(nation, map_data)["total"]
+def get_military_strength(country, map_data):
+    """Calculates rough military strength of a country based on unit stats."""
+    return get_military_strength_breakdown(country, map_data)["total"]
 
 
-def get_military_strength_breakdown(nation, map_data):
+def get_military_strength_breakdown(country, map_data):
     """Unit count, summed attack, defense and health, the health that counts, and the
     total get_military_strength returns."""
     parts = {"units": 0, "attack": 0, "defense": 0, "health": 0,
              "health_divisor": MILITARY_STRENGTH_HEALTH_DIVISOR, "total": 0}
     for prov in map_data.values():
         for u in units_with_air_cargo(prov.get("units", [])):
-            if u.get("owner") == nation:
+            if u.get("owner") == country:
                 parts["units"] += 1
                 parts["attack"] += u.get("attack", 0)
                 parts["defense"] += u.get("defense", 0)
@@ -151,8 +151,7 @@ def get_top_attackers(units, count=None):
     An ESTIMATE, for the AI and the UI. It is not what the resolver does and
     must never be used to decide a fight: how many of these units actually fire
     depends on how many ways the tile splits into lanes, which only
-    combat_rules.build_battle can answer. This used to be the one place combat
-    width was applied, which is why the drift is worth naming here.
+    combat_rules.build_battle can answer.
     """
     if count is None: count = typical_lane_slots()
     return sorted(units, key=lambda x: x.get("attack", c.DEFAULT_UNIT_ATK), reverse=True)[:count]
@@ -163,7 +162,7 @@ def get_group_attack_sum(units, count=None):
     return sum(u.get("attack", c.DEFAULT_UNIT_ATK) for u in get_top_attackers(units, count))
 
 
-def get_front_and_relief(units, count=None, terrain=None):
+def get_front_and_relief(units, terrain=None):
     """The front rank plus one relief wave: what a tile is worth reinforcing to.
 
     Measuring a tile by its front rank alone undercounts it, since
@@ -171,13 +170,11 @@ def get_front_and_relief(units, count=None, terrain=None):
     whole stack overcounts it, since everything past the relief wave will not
     reach a slot before the tile resolves.
     """
-    if count is None:
-        # Local import: avoids a circular import with map_logic.system32.combat_rules.
-        from map_logic.system32 import combat_rules
+    # Local import: avoids a circular import with map_logic.system32.combat_rules.
+    from map_logic.system32 import combat_rules
 
-        slots = combat_rules.lane_slots(
-            1, combat_rules.combat_width_for_terrain(terrain))
-        count = int(slots * c.AI_RESERVE_DEPTH)
+    slots = combat_rules.lane_slots(1, combat_rules.combat_width_for_terrain(terrain))
+    count = int(slots * c.AI_RESERVE_DEPTH)
     return sorted(units, key=calculate_unit_strength, reverse=True)[:count]
 
 
@@ -195,7 +192,7 @@ def get_combat_predictions(context):
 
     # 1. Meeting engagements: use the same rule as the turn resolver, but only
     #    with movement orders the player is allowed to know. Faction and
-    #    alliance membership does not disclose another nation's plans.
+    #    alliance membership does not disclose another country's plans.
     from map_logic.system32 import combat_rules
     visible_to = None if is_spectator else {player_country}
     viewer = None if is_spectator else player_country

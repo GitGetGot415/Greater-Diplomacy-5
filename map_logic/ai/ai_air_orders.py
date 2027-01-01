@@ -14,12 +14,12 @@ from map_logic.territory import ownership
 
 def factory_objectives(context, country, visible, provinces_by_owner):
     """Visible completed factories, scored by lost and gained industrial output."""
-    nations = world_for(context).nation_data
-    own = queries.ProvinceProduction(nations, context)
-    foreign = (queries.ProvinceProduction({name: {"at_war_with": queries.get_enemies(name, nations)} for name in nations}, context)
+    countries = world_for(context).nation_data
+    own = queries.ProvinceProduction(countries, context)
+    foreign = (queries.ProvinceProduction({name: {"at_war_with": queries.get_enemies(name, countries)} for name in countries}, context)
                if visible is not None else own)
     scores = {}
-    for enemy in queries.get_enemies(country, nations):
+    for enemy in queries.get_enemies(country, countries):
         for province in provinces_by_owner.get(enemy, ()):
             tile = province["id"]
             if ((visible is not None and tile not in visible) or queries.is_water_province(province)
@@ -28,8 +28,8 @@ def factory_objectives(context, country, visible, provinces_by_owner):
             buildings = [name for name in province.get("buildings", ()) if own.library.get(name, {}).get("group") == "industry"]
             factory = dict(province, buildings=buildings, building_queue=())
             if visible is not None:
-                factory["units"] = queries.filter_visible_units(province.get("units", ()), country, province, nations)
-            recipient = ownership.conquest_owner(context, province, queries.get_faction_core_transfer_target(country, province, nations))
+                factory["units"] = queries.filter_visible_units(province.get("units", ()), country, province, countries)
+            recipient = ownership.conquest_owner(context, province, queries.get_faction_core_transfer_target(country, province, countries))
             loss = foreign.building_output(factory)
             producer = own if recipient == country else foreign
             gain = producer.building_output(dict(factory, owner=recipient, units=()))
@@ -254,7 +254,7 @@ def _patrol_protection_value(context, country, wings, threats, tile, unopposed_s
     world_state = world_for(context)
     if not wings:
         return 0.0
-    friendly = queries.get_all_friendly_nations(country, world_state.nation_data)
+    friendly = queries.get_all_friendly_countries(country, world_state.nation_data)
     garrison = [unit for unit in tile.get("units", ())
                 if unit.get("health", 0) > 0
                 and queries.get_unit_combat_owner(unit) in friendly]
@@ -333,6 +333,310 @@ def _shortest_move_path(context, unit, base, destinations):
     return min((path for path in paths.values() if path), key=lambda path: (len(path), path[-1]), default=None)
 
 
+class _AirOrders:
+    """The state and the steps of assign_air_orders for one country."""
+
+    def __init__(self, context, country, units_info, all_units_info, factories, known_supply, actual_supply):
+        self.context = context
+        self.country = country
+        self.world_state = world_for(context)
+        self.units_info = units_info
+        self.all_units_info = all_units_info
+        self.factories = factories
+        self.known_supply = known_supply
+        self.actual_supply = actual_supply
+        self.pool = []  # (unit, base, candidates) free for a mission
+        self.world = ai_world.for_screen(context)
+        # The turn's cached fog view. None when fog is off, where every use below
+        # already skips its fog filter.
+        self.visible = self.world.visible_provinces(country)
+        self.enemies = [province for province in self.world_state.map_data.values()
+                   if (self.visible is None or province["id"] in self.visible)
+                   and queries.air_target_is_hostile({"owner": country}, province,
+                       self.world_state.nation_data, visible_only=True)]
+        self.threatened = _air_base_threats(context, country, self.visible)
+        self.arrivals = None  # Searched only when an aircraft looks for a new base.
+        self.logistics = None
+        self.cargo_changed = False
+        self.unit_library = queries.get_unit_library(context)
+        self.tech_tree = queries.get_tech_tree(context)
+        self.range_cache = {}
+        self.patrol_threats = self.world.air_threats(country, allies=True)
+        self.patrol_cover = {}
+        self.strike_cover = {}
+        # Land our ground units hold, fight on or can attack: a strike there helps them.
+        self.supported = {tile for unit, base in all_units_info
+                     if not queries.is_air_unit(unit, context=context) and not queries.is_water_province(base)
+                     for tile in (base["id"], *base.get("neighbors", ()))}
+        self.protection_scores = {}
+        self.unopposed_strikes = {}
+        self.strike_scores = {}
+        for unit, base in units_info:
+            if not queries.is_tactical_player_unit(context, unit):
+                continue
+            order = unit.get("order") or {}
+            if order.get("type") == "AIR_PATROL":
+                for target_id in queries.get_air_targets(context, unit, base, "AIR_PATROL", cache=self.range_cache):
+                    self.patrol_cover.setdefault(target_id, []).append(unit)
+            elif order.get("type") == "AIR_ATTACK":
+                self.strike_cover.setdefault(order["target_id"], []).append(unit)
+
+        self.enemy_ids = frozenset(province["id"] for province in self.enemies)
+        self.home_ids = frozenset(province["id"] for province in self.world_state.map_data.values() if province.get("owner") == country)
+        self.target_values = {province["id"]: sum(queries.calculate_unit_strength(unit) for unit in
+                       queries.filter_visible_units(province.get("units", []), country,
+                                                    province, self.world_state.nation_data)
+                       if queries.are_at_war(country, queries.get_unit_combat_owner(unit), self.world_state.nation_data))
+                       for province in self.enemies}
+
+    def best_base(self, unit, bases, toward):
+        if self.arrivals is None:
+            self.arrivals = _air_base_arrivals(self.context, self.country, self.visible, ai_tuning.AI_AIR_BASE_LASTING_TURNS)
+        return _best_air_base(self.context, self.country, unit, bases, toward, self.arrivals, self.enemy_ids, self.range_cache)
+
+    def value(self, province):
+        return self.target_values[province["id"]]
+
+    def wing_key(self, wings):
+        return tuple(sorted((wing["type"], combat_rules.single_attacker_signature(wing))
+                            for wing in wings))
+
+    def strike_value(self, wings, target_id):
+        """Projected exchange of `wings` plus committed cover against a target."""
+        target = self.world_state.id_to_province[target_id]
+        wings = self.strike_cover.get(target_id, []) + list(wings)
+        key = (self.wing_key(wings), target_id)
+        if key not in self.strike_scores:
+            opponents = self.world.visible_hostile_units(self.country, target)
+            self.strike_scores[key] = _air_exchange_value(self.context, wings, opponents, target=target)
+        return self.strike_scores[key]
+
+    def protection(self, wings, target_id):
+        key = (self.wing_key(wings), target_id)
+        if key not in self.protection_scores:
+            self.protection_scores[key] = _patrol_protection_value(
+                self.context, self.country, wings, self.patrol_threats[target_id],
+                self.world_state.id_to_province[target_id], self.unopposed_strikes)
+        return self.protection_scores[key]
+
+    def strength(self, unit):
+        return (unit.get("attack", 0)
+                * combat_rules.effective_damage_multiplier(unit, self.world_state.nation_data))
+
+    def interception_bonus(self, unit):
+        """How much harder this aircraft hits other aircraft than the ground; above 0 it is an interceptor."""
+        return queries.unit_target_damage_multiplier(unit, unit, air_to_air=True, context=self.context) - 1
+
+    # --- 1. Housekeeping ----------------------------------------------------
+    def prepare_aircraft(self):
+        # Plan stronger interceptors first. Unit names do not define the preference.
+        self.units_info.sort(key=lambda item: item[0].get("attack", 0)
+                        * combat_rules.effective_damage_multiplier(item[0], self.world_state.nation_data)
+                        * max(0, self.interception_bonus(item[0])), reverse=True)
+        for unit, base in self.units_info:
+            if queries.is_tactical_player_unit(self.context, unit):
+                continue
+            if queries.is_air_transport(unit, context=self.context):
+                self._unpack_or_cross(unit, base)
+            else:
+                self._prepare(unit, base)
+        self.reaches = {id(unit): {order["target_id"]: order for order in candidates if order["type"] == "AIR_ATTACK"}
+                        for unit, _base, candidates in self.pool}
+
+    def _unpack_or_cross(self, unit, base):
+        """Move a transported aircraft toward a launch tile, or unpack it."""
+        if queries.is_country_in_combat_here(self.country, base, self.world_state.nation_data):
+            return
+        original = {"type": unit["original_type"]}
+        radius = queries.air_order_radius(original, "AIR_ATTACK", context=self.context)
+        target = max(self.enemies, key=lambda p: (self.value(p), -p["id"])) if self.enemies else None
+        path = None
+        if target and queries.air_unit_can_move_on_ground(original, context=self.context):
+            # The same tiles a missile on land heads for, so a crossing ends where it was meant to.
+            launch = self.world.launch_distances(self.country, original["type"])
+            if launch.get(base["id"]) != 0:
+                path = _shortest_move_path(self.context, unit, base, [
+                    p for p in self.world.provs_by_owner[self.country] if launch.get(p["id"]) == 0])
+        elif target and queries.air_distance_squared(self.context, base, target["id"]) > radius * radius:
+            destinations = [p for p in self.world_state.map_data.values()
+                if p.get("owner") == self.country and not queries.is_water_province(p)
+                and queries.air_distance_squared(self.context, p, target["id"]) <= radius * radius]
+            path = _shortest_move_path(self.context, unit, base, destinations)
+        unit_actions.apply_action(self.context, self.country, base, unit, {"type": "MOVE", "path": path} if path else
+            {"type": "MOVE", "path": []} if queries.is_water_province(base) else
+            queries.air_conversion_order(unit, context=self.context), authority="ai")
+
+    def _prepare(self, unit, base):
+        """Evacuate, carry cargo, repair or upgrade one aircraft. Any other aircraft joins the pool."""
+        if (not queries.is_air_unit(unit, context=self.context) or queries.is_water_province(base)
+                or queries.is_country_in_combat_here(self.country, base, self.world_state.nation_data)):
+            return
+        can_transport = queries.air_unit_can_transport(unit, context=self.context)
+        # Only evacuation and ferry flights consider landing outside this country.
+        landing_ids = None if base["id"] in self.threatened or can_transport else self.home_ids
+        repositions = legal_air_candidates(self.context, unit, base, range_cache=self.range_cache,
+                                           missions={"AIR_REPOSITION": landing_ids})
+        safe_repositions = [order for order in repositions
+                            if order["target_id"] != base["id"] and order["target_id"] not in self.threatened]
+        if base["id"] in self.threatened and safe_repositions:
+            landings = {order["target_id"]: order for order in safe_repositions}
+            destination = self.best_base(unit, [self.world_state.id_to_province[tile] for tile in landings], base)
+            unit_actions.apply_action(self.context, self.country, base, unit, landings[destination["id"]], authority="ai")
+            return
+        if can_transport:
+            if self.logistics is None:
+                self.logistics = self._transport_logistics()
+            if _assign_air_transport(self.context, self.country, unit, base, safe_repositions, self.all_units_info, self.logistics):
+                self.cargo_changed = True
+            return
+        repair = _aircraft_repair_order(self.context, self.country, unit, base, self.threatened, repositions, self.best_base)
+        if repair:
+            unit_actions.apply_action(self.context, self.country, base, unit, repair, authority="ai")
+            return
+        # A wounded aircraft is not upgraded: an upgrade keeps the health
+        # percentage, so it would spend the turn and still be wounded.
+        if (base["id"] not in self.threatened and queries.has_industry(base)
+                and queries.unit_health_fraction(unit) >= ai_tuning.AI_REPAIR_ON_SITE_FRACTION):
+            target = self.world.upgrade_target(self.country, unit["type"], self.unit_library, self.tech_tree)
+            if target:
+                unit_actions.apply_action(self.context, self.country, base, unit, {"type": "UPGRADE", "target_type": target}, authority="ai")
+                return
+        missions = legal_air_candidates(self.context, unit, base, range_cache=self.range_cache,
+                                        missions={"AIR_PATROL": None, "AIR_ATTACK": self.enemy_ids})
+        self.pool.append((unit, base, missions + repositions))
+
+    def _transport_logistics(self):
+        if self.factories is None:
+            self.factories = factory_objectives(self.context, self.country, self.visible, self.world.provs_by_owner)
+        if self.known_supply is None:
+            self.known_supply = queries.SupplySnapshot(self.context, visible_to=self.country, visible_provinces=self.visible)
+        transport_ranges = [(base, queries.air_order_radius(plane, "AIR_DROP", context=self.context) ** 2)
+                            for plane, base in self.units_info if queries.air_unit_can_transport(plane, context=self.context)]
+        reachable_factories = {tile: score for tile, score in self.factories.items()
+                               if any(queries.air_distance_squared(self.context, base, tile) <= radius
+                                      for base, radius in transport_ranges)}
+        return _air_transport_logistics(self.context, self.country, reachable_factories, self.known_supply, self.actual_supply)
+
+    # --- 2. Patrols ---------------------------------------------------------
+    def patrol(self):
+        """Returns the aircraft that stay free to strike."""
+        striking = list(self.pool)
+        if not self.patrol_threats:
+            return striking
+        for unit, base, candidates in self.pool:
+            patrol = next((order for order in candidates if order["type"] == "AIR_PATROL"), None)
+            if not patrol:
+                continue
+            coverage = queries.get_air_targets(self.context, unit, base, "AIR_PATROL", cache=self.range_cache)
+            gains = (self.protection(self.patrol_cover.get(target_id, []) + [unit], target_id)
+                     - self.protection(self.patrol_cover.get(target_id, []), target_id)
+                     for target_id in coverage.intersection(self.patrol_threats))
+            if self.interception_bonus(unit) > 0:
+                # An interceptor guards first, wherever it adds any protection.
+                patrols = any(gain > 0 for gain in gains)
+            else:
+                defense_value = max(gains, default=0.0)
+                if defense_value <= 0:
+                    continue
+                # What this aircraft adds to the full group that could strike each
+                # of its targets. A lone plane can be worthless against a target a
+                # group would break, so its solo value would undersell the strike.
+                attack_value = 0.0
+                for target_id in self.reaches[id(unit)]:
+                    group = [other for other, _b, _c in striking if target_id in self.reaches[id(other)]]
+                    without = [other for other in group if other is not unit]
+                    attack_value = max(attack_value, self.strike_value(group, target_id)
+                                       - self.strike_value(without, target_id))
+                patrols = defense_value > attack_value
+            if patrols:
+                unit_actions.apply_action(self.context, self.country, base, unit, patrol, authority="ai")
+                for target_id in coverage:
+                    self.patrol_cover.setdefault(target_id, []).append(unit)
+                striking = [entry for entry in striking if entry[0] is not unit]
+        return striking
+
+    # --- 3. Grouped strikes -------------------------------------------------
+    def best_group(self, target_id, available):
+        """The most valuable strongest-first group of `available` for a target."""
+        ranked = sorted((entry for entry in available if target_id in self.reaches[id(entry[0])]),
+                        key=lambda entry: self.strength(entry[0]), reverse=True)
+        base_value = self.strike_value([], target_id)
+        best, best_gain = [], 0.0
+        for size in range(1, len(ranked) + 1):
+            gain = self.strike_value([entry[0] for entry in ranked[:size]], target_id) - base_value
+            if gain > best_gain:
+                best, best_gain = ranked[:size], gain
+        return best, best_gain
+
+    def strike(self, striking):
+        """Returns the aircraft that have no worthwhile strike."""
+        while striking:
+            choices = []
+            for target_id in sorted({t for entry in striking for t in self.reaches[id(entry[0])]}):
+                group, gain = self.best_group(target_id, striking)
+                if group:
+                    weight = ai_tuning.AI_STRIKE_SUPPORT_WEIGHT if target_id in self.supported else 1
+                    choices.append((gain * weight, gain / len(group), -target_id, target_id, group))
+            if not choices:
+                break
+            _gain, _per_plane, _tie, target_id, group = max(choices, key=lambda choice: choice[:3])
+            for unit, base, _candidates in group:
+                unit_actions.apply_action(self.context, self.country, base, unit,
+                                          self.reaches[id(unit)][target_id], authority="ai")
+                self.strike_cover.setdefault(target_id, []).append(unit)
+            flown = {id(entry[0]) for entry in group}
+            striking = [entry for entry in striking if id(entry[0]) not in flown]
+        return striking
+
+    # --- 4. Leftovers: move to a better base, or patrol ---------------------
+    def use_leftovers(self, striking):
+        for unit, base, candidates in striking:
+            # Rebase on friendly land toward a known enemy; no hidden target stacks
+            # influence the choice. One-use weapons travel at their land speed.
+            if self.enemies:
+                target = max(self.enemies, key=lambda p: (self.value(p), -p["id"]))
+                radius = queries.air_order_radius(unit, "AIR_ATTACK", context=self.context)
+                friendly = [p for p in self.world_state.map_data.values()
+                            if not queries.is_water_province(p) and p.get("owner") == self.country
+                            and p["id"] != base["id"] and p["id"] not in self.threatened]
+                if queries.air_unit_stats(unit, context=self.context).get("air_consumable"):
+                    if self.reaches[id(unit)]:
+                        destinations = [p for p in friendly if queries.air_distance_squared(
+                            self.context, p, target["id"]) <= radius * radius]
+                    else:
+                        # Out of range of everything: any tile it can strike from will do.
+                        launch = self.world.launch_distances(self.country, unit["type"])
+                        destinations = [p for p in friendly if launch.get(p["id"]) == 0]
+                    path = _shortest_move_path(self.context, unit, base, destinations)
+                    relocation = {"type": "MOVE", "path": path} if path else None
+                    if relocation is None and base.get("is_coastal", False):
+                        transport = dict(unit)
+                        queries.load_transport(transport, "Convoy", context=self.context)
+                        if any(queries.find_unit_move_path(transport, base, destination["id"],
+                                self.world_state.id_to_province, self.world_state.nation_data, context=self.context) for destination in destinations):
+                            relocation = queries.canonical_unit_order(self.context, self.country, base, unit,
+                                                                     queries.air_conversion_order(unit, context=self.context))
+                    if relocation:
+                        unit_actions.apply_action(self.context, self.country, base, unit, relocation, authority="ai")
+                elif not self.reaches[id(unit)]:
+                    # Only an aircraft with nothing in range moves. One that has
+                    # targets but no worthwhile strike stays to patrol below. The
+                    # current base competes, so no move leaves a better one.
+                    landings = {order["target_id"]: order for order in candidates
+                                if order["type"] == "AIR_REPOSITION"}
+                    destination = self.best_base(unit, [base] + [p for p in friendly if p["id"] in landings], target)
+                    if destination is not base:
+                        unit_actions.apply_action(self.context, self.country, base, unit, landings[destination["id"]], authority="ai")
+                        continue
+            if (unit.get("order") or {}).get("type") == "CONVERT":
+                continue
+            patrol = next((order for order in candidates if order["type"] == "AIR_PATROL"), None)
+            if patrol:
+                unit_actions.apply_action(self.context, self.country, base, unit, patrol, authority="ai")
+                for target_id in queries.get_air_targets(self.context, unit, base, "AIR_PATROL", cache=self.range_cache):
+                    self.patrol_cover.setdefault(target_id, []).append(unit)
+
+
 def assign_air_orders(context, country, units_info, *, factories=None, known_supply=None, actual_supply=None):
     """Reusable aircraft fly; one-use weapons relocate through legal land paths.
 
@@ -353,294 +657,21 @@ def assign_air_orders(context, country, units_info, *, factories=None, known_sup
 
     Aircraft left over move to a better base (_best_air_base), or patrol.
     """
-    world_state = world_for(context)
-    all_units_info = units_info
-    units_info = [(unit, base) for unit, base in units_info
-                  if queries.is_air_unit(unit, context=context) or queries.is_air_transport(unit, context=context)]
-    if not units_info:
+    aircraft = [(unit, base) for unit, base in units_info
+                if queries.is_air_unit(unit, context=context) or queries.is_air_transport(unit, context=context)]
+    if not aircraft:
         return
-    world = ai_world.for_screen(context)
-    # The turn's cached fog view. None when fog is off, where every use below
-    # already skips its fog filter.
-    visible = world.visible_provinces(country)
-    enemies = [province for province in world_state.map_data.values()
-               if (visible is None or province["id"] in visible)
-               and queries.air_target_is_hostile({"owner": country}, province,
-                   world_state.nation_data, visible_only=True)]
-    threatened = _air_base_threats(context, country, visible)
-    arrivals = None  # Searched only when an aircraft looks for a new base.
-    logistics = None
-    cargo_changed = False
-    unit_library = queries.get_unit_library(context)
-    tech_tree = queries.get_tech_tree(context)
-    range_cache = {}
-    patrol_threats = world.air_threats(country, allies=True)
-    patrol_cover = {}
-    strike_cover = {}
-    # Land our ground units hold, fight on or can attack: a strike there helps them.
-    supported = {tile for unit, base in all_units_info
-                 if not queries.is_air_unit(unit, context=context) and not queries.is_water_province(base)
-                 for tile in (base["id"], *base.get("neighbors", ()))}
-    protection_scores = {}
-    unopposed_strikes = {}
-    strike_scores = {}
-    for unit, base in units_info:
-        if not queries.is_tactical_player_unit(context, unit):
-            continue
-        order = unit.get("order") or {}
-        if order.get("type") == "AIR_PATROL":
-            for target_id in queries.get_air_targets(context, unit, base, "AIR_PATROL", cache=range_cache):
-                patrol_cover.setdefault(target_id, []).append(unit)
-        elif order.get("type") == "AIR_ATTACK":
-            strike_cover.setdefault(order["target_id"], []).append(unit)
-
-    enemy_ids = frozenset(province["id"] for province in enemies)
-    home_ids = frozenset(province["id"] for province in world_state.map_data.values() if province.get("owner") == country)
-    target_values = {province["id"]: sum(queries.calculate_unit_strength(unit) for unit in
-                   queries.filter_visible_units(province.get("units", []), country,
-                                                province, world_state.nation_data)
-                   if queries.are_at_war(country, queries.get_unit_combat_owner(unit), world_state.nation_data))
-                   for province in enemies}
-
-    def best_base(unit, bases, toward):
-        nonlocal arrivals
-        if arrivals is None:
-            arrivals = _air_base_arrivals(context, country, visible, ai_tuning.AI_AIR_BASE_LASTING_TURNS)
-        return _best_air_base(context, country, unit, bases, toward, arrivals, enemy_ids, range_cache)
-
-    def value(province):
-        return target_values[province["id"]]
-
-    def wing_key(wings):
-        return tuple(sorted((wing["type"], combat_rules.single_attacker_signature(wing))
-                            for wing in wings))
-
-    def strike_value(wings, target_id):
-        """Projected exchange of `wings` plus committed cover against a target."""
-        target = world_state.id_to_province[target_id]
-        wings = strike_cover.get(target_id, []) + list(wings)
-        key = (wing_key(wings), target_id)
-        if key not in strike_scores:
-            opponents = world.visible_hostile_units(country, target)
-            strike_scores[key] = _air_exchange_value(context, wings, opponents, target=target)
-        return strike_scores[key]
-
-    def protection(wings, target_id):
-        key = (wing_key(wings), target_id)
-        if key not in protection_scores:
-            protection_scores[key] = _patrol_protection_value(
-                context, country, wings, patrol_threats[target_id],
-                world_state.id_to_province[target_id], unopposed_strikes)
-        return protection_scores[key]
-
-    def strength(unit):
-        return (unit.get("attack", 0)
-                * combat_rules.effective_damage_multiplier(unit, world_state.nation_data))
-
-    def interception_bonus(unit):
-        """How much harder this aircraft hits other aircraft than the ground; above 0 it is an interceptor."""
-        return queries.unit_target_damage_multiplier(unit, unit, air_to_air=True, context=context) - 1
-
-    # Plan stronger interceptors first. Unit names do not define the preference.
-    units_info.sort(key=lambda item: item[0].get("attack", 0)
-                    * combat_rules.effective_damage_multiplier(item[0], world_state.nation_data)
-                    * max(0, interception_bonus(item[0])), reverse=True)
-
-    # --- 1. Housekeeping ----------------------------------------------------
-    pool = []  # (unit, base, candidates) free for a mission
-    for unit, base in units_info:
-        if queries.is_tactical_player_unit(context, unit):
-            continue
-        if queries.is_air_transport(unit, context=context):
-            if not queries.is_nation_in_combat_here(country, base, world_state.nation_data):
-                original = {"type": unit["original_type"]}
-                radius = queries.air_order_radius(original, "AIR_ATTACK", context=context)
-                target = max(enemies, key=lambda p: (value(p), -p["id"])) if enemies else None
-                path = None
-                if target and queries.air_unit_can_move_on_ground(original, context=context):
-                    # The same tiles a missile on land heads for, so a crossing ends where it was meant to.
-                    launch = world.launch_distances(country, original["type"])
-                    if launch.get(base["id"]) != 0:
-                        path = _shortest_move_path(context, unit, base, [
-                            p for p in world.provs_by_owner[country] if launch.get(p["id"]) == 0])
-                elif target and queries.air_distance_squared(context, base, target["id"]) > radius * radius:
-                    destinations = [p for p in world_state.map_data.values()
-                        if p.get("owner") == country and not queries.is_water_province(p)
-                        and queries.air_distance_squared(context, p, target["id"]) <= radius * radius]
-                    path = _shortest_move_path(context, unit, base, destinations)
-                unit_actions.apply_action(context, country, base, unit, {"type": "MOVE", "path": path} if path else
-                    {"type": "MOVE", "path": []} if queries.is_water_province(base) else
-                    queries.air_conversion_order(unit, context=context), authority="ai")
-            continue
-        if (not queries.is_air_unit(unit, context=context) or queries.is_water_province(base)
-                or queries.is_nation_in_combat_here(country, base, world_state.nation_data)):
-            continue
-        can_transport = queries.air_unit_can_transport(unit, context=context)
-        # Only evacuation and ferry flights consider landing outside this country.
-        landing_ids = None if base["id"] in threatened or can_transport else home_ids
-        repositions = legal_air_candidates(context, unit, base, range_cache=range_cache,
-                                           missions={"AIR_REPOSITION": landing_ids})
-        safe_repositions = [order for order in repositions
-                            if order["target_id"] != base["id"] and order["target_id"] not in threatened]
-        if base["id"] in threatened and safe_repositions:
-            landings = {order["target_id"]: order for order in safe_repositions}
-            destination = best_base(unit, [world_state.id_to_province[tile] for tile in landings], base)
-            unit_actions.apply_action(context, country, base, unit, landings[destination["id"]], authority="ai")
-            continue
-        if can_transport:
-            if logistics is None:
-                if factories is None:
-                    factories = factory_objectives(context, country, visible, world.provs_by_owner)
-                if known_supply is None:
-                    known_supply = queries.SupplySnapshot(context, visible_to=country, visible_provinces=visible)
-                transport_ranges = [(base, queries.air_order_radius(plane, "AIR_DROP", context=context) ** 2)
-                                    for plane, base in units_info if queries.air_unit_can_transport(plane, context=context)]
-                reachable_factories = {tile: score for tile, score in factories.items()
-                                       if any(queries.air_distance_squared(context, base, tile) <= radius
-                                              for base, radius in transport_ranges)}
-                logistics = _air_transport_logistics(context, country, reachable_factories, known_supply, actual_supply)
-            if _assign_air_transport(context, country, unit, base, safe_repositions, all_units_info, logistics):
-                cargo_changed = True
-            continue
-        repair = _aircraft_repair_order(context, country, unit, base, threatened, repositions, best_base)
-        if repair:
-            unit_actions.apply_action(context, country, base, unit, repair, authority="ai")
-            continue
-        # A wounded aircraft is not upgraded: an upgrade keeps the health
-        # percentage, so it would spend the turn and still be wounded.
-        if (base["id"] not in threatened and queries.has_industry(base)
-                and queries.unit_health_fraction(unit) >= ai_tuning.AI_REPAIR_ON_SITE_FRACTION):
-            target = world.upgrade_target(country, unit["type"], unit_library, tech_tree)
-            if target:
-                unit_actions.apply_action(context, country, base, unit, {"type": "UPGRADE", "target_type": target}, authority="ai")
-                continue
-        missions = legal_air_candidates(context, unit, base, range_cache=range_cache,
-                                        missions={"AIR_PATROL": None, "AIR_ATTACK": enemy_ids})
-        pool.append((unit, base, missions + repositions))
-
-    def reach(unit_candidates):
-        return {order["target_id"]: order for order in unit_candidates if order["type"] == "AIR_ATTACK"}
-
-    reaches = {id(unit): reach(candidates) for unit, _base, candidates in pool}
-
-    # --- 2. Patrols ---------------------------------------------------------
-    striking = list(pool)
-    if patrol_threats:
-        for unit, base, candidates in pool:
-            patrol = next((order for order in candidates if order["type"] == "AIR_PATROL"), None)
-            if not patrol:
-                continue
-            coverage = queries.get_air_targets(context, unit, base, "AIR_PATROL", cache=range_cache)
-            gains = (protection(patrol_cover.get(target_id, []) + [unit], target_id)
-                     - protection(patrol_cover.get(target_id, []), target_id)
-                     for target_id in coverage.intersection(patrol_threats))
-            if interception_bonus(unit) > 0:
-                # An interceptor guards first, wherever it adds any protection.
-                patrols = any(gain > 0 for gain in gains)
-            else:
-                defense_value = max(gains, default=0.0)
-                if defense_value <= 0:
-                    continue
-                # What this aircraft adds to the full group that could strike each
-                # of its targets. A lone plane can be worthless against a target a
-                # group would break, so its solo value would undersell the strike.
-                attack_value = 0.0
-                for target_id in reaches[id(unit)]:
-                    group = [other for other, _b, _c in striking if target_id in reaches[id(other)]]
-                    without = [other for other in group if other is not unit]
-                    attack_value = max(attack_value, strike_value(group, target_id)
-                                       - strike_value(without, target_id))
-                patrols = defense_value > attack_value
-            if patrols:
-                unit_actions.apply_action(context, country, base, unit, patrol, authority="ai")
-                for target_id in coverage:
-                    patrol_cover.setdefault(target_id, []).append(unit)
-                striking = [entry for entry in striking if entry[0] is not unit]
-
-    # --- 3. Grouped strikes -------------------------------------------------
-    def best_group(target_id, available):
-        """The most valuable strongest-first group of `available` for a target."""
-        ranked = sorted((entry for entry in available if target_id in reaches[id(entry[0])]),
-                        key=lambda entry: strength(entry[0]), reverse=True)
-        base_value = strike_value([], target_id)
-        best, best_gain = [], 0.0
-        for size in range(1, len(ranked) + 1):
-            gain = strike_value([entry[0] for entry in ranked[:size]], target_id) - base_value
-            if gain > best_gain:
-                best, best_gain = ranked[:size], gain
-        return best, best_gain
-
-    while striking:
-        choices = []
-        for target_id in sorted({t for entry in striking for t in reaches[id(entry[0])]}):
-            group, gain = best_group(target_id, striking)
-            if group:
-                weight = ai_tuning.AI_STRIKE_SUPPORT_WEIGHT if target_id in supported else 1
-                choices.append((gain * weight, gain / len(group), -target_id, target_id, group))
-        if not choices:
-            break
-        _gain, _per_plane, _tie, target_id, group = max(choices, key=lambda choice: choice[:3])
-        for unit, base, _candidates in group:
-            unit_actions.apply_action(context, country, base, unit,
-                                      reaches[id(unit)][target_id], authority="ai")
-            strike_cover.setdefault(target_id, []).append(unit)
-        flown = {id(entry[0]) for entry in group}
-        striking = [entry for entry in striking if id(entry[0]) not in flown]
-
-    # --- 4. Leftovers: move to a better base, or patrol ---------------------
-    for unit, base, candidates in striking:
-        # Rebase on friendly land toward a known enemy; no hidden target stacks
-        # influence the choice. One-use weapons travel at their land speed.
-        if enemies:
-            target = max(enemies, key=lambda p: (value(p), -p["id"]))
-            radius = queries.air_order_radius(unit, "AIR_ATTACK", context=context)
-            friendly = [p for p in world_state.map_data.values()
-                        if not queries.is_water_province(p) and p.get("owner") == country
-                        and p["id"] != base["id"] and p["id"] not in threatened]
-            if queries.air_unit_stats(unit, context=context).get("air_consumable"):
-                if reaches[id(unit)]:
-                    destinations = [p for p in friendly if queries.air_distance_squared(
-                        context, p, target["id"]) <= radius * radius]
-                else:
-                    # Out of range of everything: any tile it can strike from will do.
-                    launch = world.launch_distances(country, unit["type"])
-                    destinations = [p for p in friendly if launch.get(p["id"]) == 0]
-                path = _shortest_move_path(context, unit, base, destinations)
-                relocation = {"type": "MOVE", "path": path} if path else None
-                if relocation is None and base.get("is_coastal", False):
-                    transport = dict(unit)
-                    queries.load_transport(transport, "Convoy", context=context)
-                    if any(queries.find_unit_move_path(transport, base, destination["id"],
-                            world_state.id_to_province, world_state.nation_data, context=context) for destination in destinations):
-                        relocation = queries.canonical_unit_order(context, country, base, unit,
-                                                                 queries.air_conversion_order(unit, context=context))
-                if relocation:
-                    unit_actions.apply_action(context, country, base, unit, relocation, authority="ai")
-            elif not reaches[id(unit)]:
-                # Only an aircraft with nothing in range moves. One that has
-                # targets but no worthwhile strike stays to patrol below. The
-                # current base competes, so no move leaves a better one.
-                landings = {order["target_id"]: order for order in candidates
-                            if order["type"] == "AIR_REPOSITION"}
-                destination = best_base(unit, [base] + [p for p in friendly if p["id"] in landings], target)
-                if destination is not base:
-                    unit_actions.apply_action(context, country, base, unit, landings[destination["id"]], authority="ai")
-                    continue
-        if (unit.get("order") or {}).get("type") == "CONVERT":
-            continue
-        patrol = next((order for order in candidates if order["type"] == "AIR_PATROL"), None)
-        if patrol:
-            unit_actions.apply_action(context, country, base, unit, patrol, authority="ai")
-            for target_id in queries.get_air_targets(context, unit, base, "AIR_PATROL", cache=range_cache):
-                patrol_cover.setdefault(target_id, []).append(unit)
-    return cargo_changed
+    orders = _AirOrders(context, country, aircraft, units_info, factories, known_supply, actual_supply)
+    orders.prepare_aircraft()
+    orders.use_leftovers(orders.strike(orders.patrol()))
+    return orders.cargo_changed
 
 
 def _safe_raid_targets(context, country, factories, known):
     if not factories:
         return {}
     provinces = known.provinces
-    enemies = set(queries.get_enemies(country, known.nations))
+    enemies = set(queries.get_enemies(country, known.countries))
     targets = {tile: value for tile, value in factories.items() if not known.occupants.get(tile, set()) & enemies}
     turns = 1 + queries.get_conversion_turns("AIR_DROP_RECOVERY", world_for(context).scenario_settings)
     land = provinces.keys() - known.water
@@ -655,7 +686,7 @@ def _safe_raid_targets(context, country, factories, known):
             recipient = targets[target][1]
             captured = dict(provinces[target], owner=recipient, _turn_start_owner=recipient)
             if any(near in reach and near not in stops and len(reach[near]) < budget
-                   and queries.can_unit_move_step(mover, provinces[near], captured, known.nations, context=context)
+                   and queries.can_unit_move_step(mover, provinces[near], captured, known.countries, context=context)
                    for near in captured.get("neighbors", ())):
                 targets.pop(target)
         return reach
@@ -703,7 +734,7 @@ def _air_transport_logistics(context, country, factories, known, actual_supply):
     """Share a country's raid candidates and friendly land routes across its transports."""
     supply = ai_supply.SupplyPlanner(actual_supply if actual_supply is not None else known, known, country)
     provinces = known.provinces
-    allies = queries.get_all_friendly_nations(country, known.nations)
+    allies = queries.get_all_friendly_countries(country, known.countries)
     visible = known.visible_provinces
     walkable = {tile: provinces[tile] for tile in known.for_country(country).province_area.keys() - known.water}
     guards = set(supply.critical)
@@ -712,14 +743,14 @@ def _air_transport_logistics(context, country, factories, known, actual_supply):
         if province["owner"] not in allies:
             continue
         neighbors = [provinces[near] for near in province.get("neighbors", ()) if near in provinces and near not in known.water]
-        if any(neighbor["owner"] in known.nations and neighbor["owner"] not in allies for neighbor in neighbors):
+        if any(neighbor["owner"] in known.countries and neighbor["owner"] not in allies for neighbor in neighbors):
             guards.add(tile)
         if not any((visible is None or neighbor["id"] in visible)
                    and (neighbor["owner"] in supply.enemies or known.occupants.get(neighbor["id"], set()) & supply.enemies)
                    for neighbor in neighbors):
             continue
         garrison = sum(len(known.land_units.get(ally, {}).get(tile, ())) for ally in allies)
-        capacity = combat_rules.nation_front_capacity(country, dict(province, units=known.visible_units.get(tile, ())), known.nations)
+        capacity = combat_rules.country_front_capacity(country, dict(province, units=known.visible_units.get(tile, ())), known.countries)
         if garrison < max(1, capacity):
             front.add(tile)
     return known, _safe_raid_targets(context, country, factories, known), walkable, front, guards, {}
@@ -736,7 +767,7 @@ def _air_ferry_order(context, cargo, base, repositions, known, walkable, front):
     if base["id"] in front:
         return None
     walker = cargo[0]
-    paths = (queries.find_unit_move_paths_to_destinations(walker, base, front, walkable, known.nations, context=context)
+    paths = (queries.find_unit_move_paths_to_destinations(walker, base, front, walkable, known.countries, context=context)
              if base["id"] in walkable else {})
     on_foot = {target: ceil(len(path) / speed) for target, path in paths.items()}
     current_best = min(on_foot.values(), default=inf)
@@ -759,7 +790,7 @@ def _air_ferry_order(context, cargo, base, repositions, known, walkable, front):
         if 1 + ceil((distance + 1) / speed) >= current_best:
             continue
         for earlier in incoming[tile]:
-            if earlier in nearest or not queries.can_unit_move_step(walker, walkable[earlier], walkable[tile], known.nations, context=context):
+            if earlier in nearest or not queries.can_unit_move_step(walker, walkable[earlier], walkable[tile], known.countries, context=context):
                 continue
             nearest[earlier] = front_tile, distance + 1
             unseen.discard(earlier)
@@ -798,7 +829,7 @@ def _assign_air_transport(context, country, plane, base, repositions, units_info
                   queries.air_distance_squared(context, base, tile), tile))
     for tile in raid:
         target = known.provinces[tile]
-        if (not queries.air_drop_target_is_legal(loaded, target, known.nations)
+        if (not queries.air_drop_target_is_legal(loaded, target, known.countries)
                 or not queries.air_target_in_range(context, loaded, base, "AIR_DROP", tile)):
             continue
         recipient = raid_targets[tile][1]

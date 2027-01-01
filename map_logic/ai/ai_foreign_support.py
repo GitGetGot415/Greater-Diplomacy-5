@@ -17,28 +17,28 @@ from map_logic.diplomacy.action_definitions import turned_off_reason
 #                              FRIENDS AND RIVALS                              #
 # ============================================================================ #
 
-def is_rival(world, nation, other):
-    """Whether `nation` wants to see `other` weakened: a land dispute, bad relations, or a stronger country that could attack it."""
-    return bool(world.claim_pressure[(nation, other)] or world.claim_pressure[(other, nation)]
-                or world.relation(nation, other) <= ai_tuning.AI_THREAT_BAD_RELATION
-                or (other in world.neighbors[nation] and world.may_attack(other, nation)
-                    and world.perceived_power_ratio(nation, other)[1] < 1.0))
+def is_rival(world, country, other):
+    """Whether `country` wants to see `other` weakened: a land dispute, bad relations, or a stronger country that could attack it."""
+    return bool(world.claim_pressure[(country, other)] or world.claim_pressure[(other, country)]
+                or world.relation(country, other) <= ai_tuning.AI_THREAT_BAD_RELATION
+                or (other in world.neighbors[country] and world.may_attack(other, country)
+                    and world.perceived_power_ratio(country, other)[1] < 1.0))
 
 
-def _turned_against_us(world, ai_name, country):
+def _turned_against_us(world, ai_country, country):
     """Whether a country lost our help: it claims our land, or relations with it are bad.
 
     This is narrower than is_rival. A host of our volunteers often takes land
     that we want from our common enemy, and that is no reason to leave its war.
     """
-    return bool(world.claim_pressure[(ai_name, country)] or world.relation(ai_name, country) <= ai_tuning.AI_THREAT_BAD_RELATION)
+    return bool(world.claim_pressure[(ai_country, country)] or world.relation(ai_country, country) <= ai_tuning.AI_THREAT_BAD_RELATION)
 
 
 # ============================================================================ #
 #                                  ATTACHÉS                                    #
 # ============================================================================ #
 
-def offer_attache(bag, ai_name, my_enemies, active_nations, world):
+def offer_attache(bag, ai_country, my_enemies, active_countries, world):
     """Asks one country that fights an enemy of ours to let us see what it sees.
 
     One request is enough for a whole side, so a host that we have asked counts
@@ -48,16 +48,16 @@ def offer_attache(bag, ai_name, my_enemies, active_nations, world):
     nation_data = world.nation_data
     if not queries.fog_of_war_enabled(world.scenario_settings) or turned_off_reason(military_attaches.ACTION, world.scenario_settings):
         return
-    pending = nation_data[ai_name].get("pending_diplomacy", {})
+    pending = nation_data[ai_country].get("pending_diplomacy", {})
     requested = [target for target, request in pending.items()
                  if isinstance(request, dict) and request.get("action") == military_attaches.ACTION]
 
     best = None
-    for enemy in sorted(set(my_enemies) & active_nations):
-        value = (enemy in world.neighbors[ai_name], world.perceived_military(ai_name, enemy))
-        for host in sorted(set(queries.get_enemies(enemy, nation_data)) & active_nations - {ai_name}):
-            if ((best is None or value > best[0]) and military_attaches.can_send(ai_name, host, nation_data, requested)[0]
-                    and _would_welcome(ai_name, host, military_attaches, nation_data)):
+    for enemy in sorted(set(my_enemies) & active_countries):
+        value = (enemy in world.neighbors[ai_country], world.perceived_military(ai_country, enemy))
+        for host in sorted(set(queries.get_enemies(enemy, nation_data)) & active_countries - {ai_country}):
+            if ((best is None or value > best[0]) and military_attaches.can_send(ai_country, host, nation_data, requested)[0]
+                    and _would_welcome(ai_country, host, military_attaches, nation_data)):
                 best = value, host, enemy
     if best is not None:
         _value, host, enemy = best
@@ -65,63 +65,63 @@ def offer_attache(bag, ai_name, my_enemies, active_nations, world):
                                    f"we both fight {enemy}, and an attaché would show us that front"))
 
 
-def _would_welcome(ai_name, host, support, nation_data):
+def _would_welcome(ai_country, host, support, nation_data):
     """Whether `host` has no reason to refuse this kind of support and has not refused it lately."""
-    return (ai_candidates.not_on_cooldown(nation_data, ai_name, host, support.ACTION)
-            and support.ai_can_accept(ai_name, host, nation_data)[0])
+    return (ai_candidates.not_on_cooldown(nation_data, ai_country, host, support.ACTION)
+            and support.ai_can_accept(ai_country, host, nation_data)[0])
 
 
 # ============================================================================ #
 #                                 VOLUNTEERS                                   #
 # ============================================================================ #
 
-def manage_volunteers(bag, context, ai_name, active_nations, world):
+def manage_volunteers(bag, context, ai_country, active_countries, world):
     """Recalls volunteers from a host that turned against us, and offers some to one country at war.
 
     Volunteers bring their donor nothing directly, so the reason to send them
     is an enemy of the host that is the donor's rival too.
     """
     nation_data = world.nation_data
-    data = nation_data[ai_name]
+    data = nation_data[ai_country]
     if data.get("master") and data.get("puppet_type") == c.PUPPET_TYPE_INTEGRATED:
         return
-    missions = volunteers.missions(nation_data, ai_name)
-    hosts = [host for host in sorted(active_nations - missions.keys() - {ai_name})
-             if queries.get_enemies(host, nation_data) and _may_offer(context, ai_name, host, nation_data)]
+    missions = volunteers.missions(nation_data, ai_country)
+    hosts = [host for host in sorted(active_countries - missions.keys() - {ai_country})
+             if queries.get_enemies(host, nation_data) and _may_offer(context, ai_country, host, nation_data)]
     if not missions and not hosts:
         return
 
     for host, mission in sorted(missions.items()):
-        if mission.get("state") in (volunteers.OUTBOUND, volunteers.DEPLOYED) and _turned_against_us(world, ai_name, host):
+        if mission.get("state") in (volunteers.OUTBOUND, volunteers.DEPLOYED) and _turned_against_us(world, ai_country, host):
             bag.add(ai_candidates.make(volunteers.RECALL_ACTION, host, ai_tuning.AI_SCORE_RECALL_VOLUNTEERS,
                                        "we no longer wish to help them"))
-    if any(border.threatened() for border in world.quiet_borders(ai_name)):
+    if any(border.threatened() for border in world.quiet_borders(ai_country)):
         return
 
     options = []
     for host in hosts:
-        friendship = world.relation(ai_name, host)
-        if friendship < 0 or is_rival(world, ai_name, host):
+        friendship = world.relation(ai_country, host)
+        if friendship < 0 or is_rival(world, ai_country, host):
             continue
-        for enemy in sorted(set(queries.get_enemies(host, nation_data)) & active_nations):
-            if world.relation(ai_name, enemy) < friendship and is_rival(world, ai_name, enemy):
-                options.append((world.relation(ai_name, enemy), -friendship, host, enemy))
-    if not options or volunteers.total_divisions(context, ai_name) < ai_tuning.AI_VOLUNTEER_MIN_DIVISIONS or not volunteers.remaining_capacity(context, ai_name):
+        for enemy in sorted(set(queries.get_enemies(host, nation_data)) & active_countries):
+            if world.relation(ai_country, enemy) < friendship and is_rival(world, ai_country, enemy):
+                options.append((world.relation(ai_country, enemy), -friendship, host, enemy))
+    if not options or volunteers.total_divisions(context, ai_country) < ai_tuning.AI_VOLUNTEER_MIN_DIVISIONS or not volunteers.remaining_capacity(context, ai_country):
         return
     for _hostility, _friendship, host, enemy in sorted(options):
         # Help changes nothing in a war that is as good as decided.
-        standing = war_score.between(context, host, enemy, world, viewer=ai_name)["mine"]
-        if ai_tuning.AI_VOLUNTEER_MIN_WAR_SCORE <= standing <= ai_tuning.AI_VOLUNTEER_MAX_WAR_SCORE and rank_volunteers(context, ai_name, host)[0]:
+        standing = war_score.between(context, host, enemy, world, viewer=ai_country)["mine"]
+        if ai_tuning.AI_VOLUNTEER_MIN_WAR_SCORE <= standing <= ai_tuning.AI_VOLUNTEER_MAX_WAR_SCORE and rank_volunteers(context, ai_country, host)[0]:
             bag.add(ai_candidates.make(volunteers.ACTION, host, ai_tuning.AI_SCORE_VOLUNTEERS,
                                        f"they fight {enemy}, and our volunteers would help to weaken it"))
             return
 
 
-def _may_offer(context, ai_name, host, nation_data):
+def _may_offer(context, ai_country, host, nation_data):
     """Whether the rules allow an offer that `host` has no reason to refuse, and none failed or was recalled lately."""
-    return (volunteers.can_offer(context, ai_name, host)[0]
-            and ai_candidates.not_on_cooldown(nation_data, ai_name, host, volunteers.RECALL_ACTION)
-            and _would_welcome(ai_name, host, volunteers, nation_data))
+    return (volunteers.can_offer(context, ai_country, host)[0]
+            and ai_candidates.not_on_cooldown(nation_data, ai_country, host, volunteers.RECALL_ACTION)
+            and _would_welcome(ai_country, host, volunteers, nation_data))
 
 
 def rank_volunteers(context, donor, host):
@@ -168,11 +168,11 @@ def going_to_war(pending, candidates):
     return not actions.union(candidate.action for candidate in candidates).isdisjoint(("WAR_DECLARATION", war_calls.JOIN_WARS))
 
 
-def reserve_volunteers(context, ai_name, host):
+def reserve_volunteers(context, ai_country, host):
     """Takes the chosen units off the map for an offer that goes out now. Returns its details, or None without one.
 
     Called when the country's choices are carried out, so an offer that its
     leader passes over costs nothing. Units can also get new orders until then.
     """
-    chosen = rank_volunteers(context, ai_name, host)[0][:volunteers.remaining_capacity(context, ai_name)]
-    return volunteers.create_offer(context, ai_name, host, chosen)[0]
+    chosen = rank_volunteers(context, ai_country, host)[0][:volunteers.remaining_capacity(context, ai_country)]
+    return volunteers.create_offer(context, ai_country, host, chosen)[0]

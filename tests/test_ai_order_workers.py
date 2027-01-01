@@ -77,9 +77,9 @@ class IsolatedPlanTests(unittest.TestCase):
         self.addCleanup(setattr, combat_rules, "before_battle", None)
         self.screen = GridScreen({1: ("Bruland", [2, 4]), 2: ("Avaria", [1, 3, 4]), 3: ("Avaria", [2]), 4: ("Cirenia", [1, 2])},
                                  scenario_settings={"fog_of_war": False})
-        nations = self.screen.world.nation_data
-        nations["Bruland"]["at_war_with"] = ["Avaria", "Cirenia"]
-        nations["Cirenia"]["at_war_with"] = ["Bruland"]
+        countries = self.screen.world.nation_data
+        countries["Bruland"]["at_war_with"] = ["Avaria", "Cirenia"]
+        countries["Cirenia"]["at_war_with"] = ["Bruland"]
         self.place(2, "Bruland", 1000, 1000, 10, 10)
         self.place(2, "Avaria", 1000, 10, 1000)
         self.place(2, "Cirenia", 1000, 10)
@@ -176,7 +176,7 @@ class EconomyTransferTests(unittest.TestCase):
         game = main.Map(load_path=app_harness.SCENARIO_PATH, is_scenario=True)
         game.session.player_country = "Spectator"
         game.ai_world = ai_world.build(game)
-        economy_pass = ai_construction.EconomyPass(game, queries.get_active_ai_nations(game), prioritize_naval_repairs=True)
+        economy_pass = ai_construction.EconomyPass(game, queries.get_active_ai_countries(game), prioritize_naval_repairs=True)
         payload = ai_order_workers._pack_state(game, economy_pass)
         state = ai_order_workers._EconomyState(None, payload)
         applied, _ = ai_order_workers._unpack_state(payload)
@@ -224,7 +224,7 @@ class WorkerProcessTests(unittest.TestCase):
         game = main.Map(load_path=app_harness.SCENARIO_PATH, is_scenario=True)
         game.session.player_country = "Spectator"
         game.ai_world = ai_world.build(game)
-        countries = queries.get_active_ai_nations(game)
+        countries = queries.get_active_ai_countries(game)
         self.enterContext(patch.object(ai_order_workers, "_enabled", True))
         self.enterContext(patch.object(ai_order_workers, "_worker_count", return_value=2))
         self.enterContext(patch.object(ai_order_workers.ai_tuning, "AI_ORDER_WORKER_MIN_UNITS", 0))

@@ -728,24 +728,16 @@ class Orders_Screen(UnitCommandControls, Screen):
         self.action_buttons = []
         self.unit_row_icons = {}
 
-        is_tactical = self.map_screen.session.tactical_mode
         rows = self._visible_rows(selected_records)
         player_units = [unit for _key, unit, _province, _index in rows
                         if self.map_screen.is_unit_selected(unit)]
-        all_player_units = [unit for province in self.map_screen.world.map_data.values()
-                            for unit in queries.units_with_carrier_aircraft(province.get("units", []))
-                            if self._has_unit_command(unit)]
-        target_player_units = [unit for unit in self.target_province.get("units", [])
-                               if self._has_unit_command(unit)]
 
         # Keep a focused province for the battle pane and a single unit's
         # targeting preview, but action buttons below always receive their
         # own row province.  Multi-selection therefore remains safe.
-        single_row = rows[0] if len(rows) == 1 else None
-        if single_row and single_row[2] is not self.target_province:
-            self.target_province = single_row[2]
+        if len(rows) == 1 and rows[0][2] is not self.target_province:
+            self.target_province = rows[0][2]
             rows = self._visible_rows(selected_records)
-            single_row = rows[0] if len(rows) == 1 else None
 
         # Build roster data at input and state changes. Frames draw these records.
         self._roster_rows = rows
@@ -758,14 +750,7 @@ class Orders_Screen(UnitCommandControls, Screen):
             unit["unit_id"] for unit, _province in selected_records
             if isinstance(unit.get("unit_id"), str))
         self._panel_title_text, self._panel_portrait = self._panel_heading(player_units)
-        controls_y = PANEL_Y
-        if self._panel_portrait is not None:
-            controls_y += max(0, HEADER_TITLE_OFFSET_Y + self._panel_portrait.get_height()
-                              + HEADER_PORTRAIT_GAP - TOP_BTN_ROW_OFFSET_Y)
-        self.panel_top = controls_y + LIST_TOP_OFFSET_Y
-        desired_height = self.panel_top - PANEL_Y + max(1, len(rows)) * self.row_height + PANEL_BOTTOM_INSET
-        self.panel_rect.height = min(PANEL_HEIGHT, desired_height)
-        self.panel_max_h = self.panel_rect.bottom - self.panel_top
+        controls_y = self._place_panel(len(rows))
         self._row_order_summaries = {
             key: self._order_summary(key, unit)
             for key, unit, _province, _index in rows
@@ -774,14 +759,44 @@ class Orders_Screen(UnitCommandControls, Screen):
         self._row_icon_overlays = {}
         self._presentation_state = self._current_presentation_state()
 
+        in_battle = self._add_battle_button(controls_y)
+        if not self.read_only:
+            self._add_selection_buttons(controls_y, bool(player_units), in_battle)
+            if len(player_units) > 1:
+                self._add_batch_buttons(controls_y, selected_records)
+        row_guard = self.content_hover_guard()
+        for display_index, row in enumerate(rows):
+            row_y = self.panel_top + (display_index * self.row_height) + self.scroll.value
+            self._add_unit_row(*row, row_y, row_guard)
+
+    def _place_panel(self, row_count):
+        """Fit the panel to its rows and limit its scroll. Return the top of the button rows."""
+        controls_y = PANEL_Y
+        if self._panel_portrait is not None:
+            controls_y += max(0, HEADER_TITLE_OFFSET_Y + self._panel_portrait.get_height()
+                              + HEADER_PORTRAIT_GAP - TOP_BTN_ROW_OFFSET_Y)
+        self.panel_top = controls_y + LIST_TOP_OFFSET_Y
+        desired_height = self.panel_top - PANEL_Y + max(1, row_count) * self.row_height + PANEL_BOTTOM_INSET
+        self.panel_rect.height = min(PANEL_HEIGHT, desired_height)
+        self.panel_max_h = self.panel_rect.bottom - self.panel_top
+        self.scroll.limit = min(0, self.panel_max_h - row_count * self.row_height)
+        self.scroll.value = max(self.scroll.limit, min(0, self.scroll.value))
+        self.scroll.content_rect = pygame.Rect(
+            self.PANEL_X + 2, self.panel_top,
+            self.PANEL_WIDTH - SCROLLBAR_WIDTH - 2, self.panel_max_h)
+        return controls_y
+
+    def _add_battle_button(self, controls_y):
+        """Add the button that opens the battle on this tile. Return whether there is a battle."""
         # Battle is deliberately a child of Orders.  Keep this available for
         # observers as well as participants: a read-only Orders view can still
         # inspect the fight, but no unit commands are enabled there.
         in_battle = queries.is_province_in_active_combat(
             self.target_province, self.map_screen.world.nation_data)
         if in_battle:
+            can_command = any(map(self._has_unit_command, self.target_province.get("units", [])))
             battle_label = ("Close Battle" if self.battle_screen is not None else
-                            ("Manage Battle" if target_player_units else "View Battle"))
+                            ("Manage Battle" if can_command else "View Battle"))
             battle_callback = (self.close_battle_panel if self.battle_screen is not None
                                else self.go_to_battle)
             battle_button = Button(
@@ -790,163 +805,156 @@ class Orders_Screen(UnitCommandControls, Screen):
                 "orders_header_button", "red", battle_label,
                 battle_callback, font_preset="tiny")
             self.elements.append(battle_button)
+        return in_battle
 
-        total_content_h = len(rows) * self.row_height
-        self.scroll.limit = min(0, self.panel_max_h - total_content_h)
-        self.scroll.value = max(self.scroll.limit, min(0, self.scroll.value))
-        self.scroll.content_rect = pygame.Rect(
-            self.PANEL_X + 2, self.panel_top,
-            self.PANEL_WIDTH - SCROLLBAR_WIDTH - 2, self.panel_max_h)
-        row_guard = self.content_hover_guard()
+    def _add_selection_buttons(self, controls_y, has_selection, in_battle):
+        is_tactical = self.map_screen.session.tactical_mode
+        all_player_units = [unit for province in self.map_screen.world.map_data.values()
+                            for unit in queries.units_with_carrier_aircraft(province.get("units", []))
+                            if self._has_unit_command(unit)]
+        button_x = self.PANEL_X + PANEL_INSET
+        all_selected = bool(all_player_units) and all(map(self.map_screen.is_unit_selected, all_player_units))
+        all_color = "grey" if is_tactical else (
+            "blue" if all_selected else "grey")
+        btn_all = Button(button_x, controls_y + TOP_BTN_ROW_OFFSET_Y,
+                         "orders_header_button", all_color, "Select All",
+                         lambda: self.select_unit("ALL"), font_preset="tiny", sound_kind=None)
+        btn_all.disabled = is_tactical
+        btn_all.is_selected = all_selected and not is_tactical
+        self.elements.append(btn_all)
+        button_x = btn_all.rect.right + TOP_BTN_GAP_X
 
-        if not self.read_only:
-            button_x = self.PANEL_X + PANEL_INSET
-            all_selected = bool(all_player_units) and all(
-                self.map_screen.is_unit_selected(unit) for unit in all_player_units)
-            all_color = "grey" if is_tactical else (
-                "blue" if all_selected else "grey")
-            btn_all = Button(button_x, controls_y + TOP_BTN_ROW_OFFSET_Y,
-                             "orders_header_button", all_color, "Select All",
-                             lambda: self.select_unit("ALL"), font_preset="tiny", sound_kind=None)
-            btn_all.disabled = is_tactical
-            btn_all.is_selected = all_selected and not is_tactical
-            self.elements.append(btn_all)
-            button_x = btn_all.rect.right + TOP_BTN_GAP_X
+        btn_clear = Button(button_x, controls_y + TOP_BTN_ROW_OFFSET_Y,
+                           "orders_clear_button", "red",
+                           "Clear ALL Orders", self.clear_all_orders,
+                           font_preset="tiny", sound_kind=None)
+        btn_clear.disabled = is_tactical
+        self.elements.append(btn_clear)
+        button_x = btn_clear.rect.right + TOP_BTN_GAP_X
 
-            btn_clear = Button(button_x, controls_y + TOP_BTN_ROW_OFFSET_Y,
-                               "orders_clear_button", "red",
-                               "Clear ALL Orders", self.clear_all_orders,
-                               font_preset="tiny", sound_kind=None)
-            btn_clear.disabled = is_tactical
-            self.elements.append(btn_clear)
-            button_x = btn_clear.rect.right + TOP_BTN_GAP_X
+        if has_selection:
+            # A battle command occupies the top-right slot only during
+            # combat. Keep the normal three controls on one line, while
+            # using a third header row in that exceptional view.
+            ungroup_y = controls_y + (BATTLE_UNGROUP_ROW_OFFSET_Y if in_battle
+                                    else TOP_BTN_ROW_OFFSET_Y)
+            btn_ungroup = Button(button_x, ungroup_y,
+                                 "orders_header_button", "grey", "Ungroup",
+                                 self.ungroup_selected, font_preset="tiny")
+            self.elements.append(btn_ungroup)
 
-            if player_units:
-                # A battle command occupies the top-right slot only during
-                # combat. Keep the normal three controls on one line, while
-                # using a third header row in that exceptional view.
-                ungroup_y = controls_y + (BATTLE_UNGROUP_ROW_OFFSET_Y if in_battle
-                                        else TOP_BTN_ROW_OFFSET_Y)
-                btn_ungroup = Button(button_x, ungroup_y,
-                                     "orders_header_button", "grey", "Ungroup",
-                                     self.ungroup_selected, font_preset="tiny")
-                self.elements.append(btn_ungroup)
+    def _add_batch_buttons(self, controls_y, selected_records):
+        """Add the buttons that give one order to every selected unit."""
+        batch_actions = (
+            ("Disband", "DISBAND", self.disband_selected_units, "UNIT_DISBAND"),
+            ("Repair", "REPAIR", self.repair_selected_units, "UNIT_REPAIR"),
+            ("Upgrade", "UPGRADE", self.upgrade_selected_units, "UNIT_UPGRADE"),
+        )
+        batch_count = len(batch_actions) + 1  # Includes Set Mission.
+        batch_width = ((self.PANEL_WIDTH - 2 * PANEL_INSET
+                        - (batch_count - 1) * TOP_BTN_GAP_X) // batch_count)
+        batch_x = self.PANEL_X + PANEL_INSET
+        for label, order_type, start_order, keybind_action in batch_actions:
+            active_orders = self._selected_units_with_order(order_type, selected_records)
+            candidates = self._batch_command_candidates(order_type, selected_records)
+            active_ids = {id(unit) for unit, _province in active_orders}
+            action_scope_ids = active_ids | {
+                id(candidate[0]) for candidate in candidates}
+            # A mixed selection can include units which cannot repair
+            # or upgrade. Once every unit that this action covers is
+            # already carrying it, offer the matching batch cancel.
+            is_active_for_every_selection = bool(active_ids) and all(
+                unit_id in active_ids for unit_id in action_scope_ids)
+            count = len(active_orders) if is_active_for_every_selection else len(candidates)
+            button_label = (f"Cancel {label} ({count})"
+                            if is_active_for_every_selection
+                            else f"{label} ({count})")
+            callback = (
+                (lambda action=order_type: self.cancel_selected_batch_orders(action))
+                if is_active_for_every_selection else start_order)
+            color = ("red" if is_active_for_every_selection else
+                     "green" if count else "grey")
+            button = Button(batch_x, controls_y + BATCH_BTN_ROW_OFFSET_Y,
+                            "orders_header_button", color,
+                            button_label, callback,
+                            font_preset="tiny",
+                            sound_kind=None if is_active_for_every_selection else "click")
+            self._fit_batch_button(button, batch_width)
+            button.apply_state(enabled=bool(count), color=color)
+            button_help = (
+                f"Cancel {label.lower()} for {count} selected units."
+                if is_active_for_every_selection else
+                f"{label} every eligible selected unit, replacing its current order.")
+            button.help_text = self._with_keybind_hint(keybind_action, button_help)
+            self.elements.append(button)
+            batch_x = button.rect.right + TOP_BTN_GAP_X
+        mission_records = self._batch_command_candidates("MISSION", selected_records)
+        mission_count = len(mission_records)
+        mission_label = f"Set Mission ({mission_count})"
+        mission_button = Button(batch_x, controls_y + BATCH_BTN_ROW_OFFSET_Y,
+            "orders_header_button", "blue", mission_label,
+            self.open_selected_air_mission_select, font_preset="tiny")
+        self._fit_batch_button(mission_button, batch_width)
+        mission_button.apply_state(enabled=bool(mission_count))
+        mission_button.help_text = self._with_keybind_hint(
+            "UNIT_BOMBARD_MISSION",
+            "Select a mission for the selected aircraft. No Mission cancels their orders.")
+        self.elements.append(mission_button)
 
-            if len(player_units) > 1:
-                batch_actions = (
-                    ("Disband", "DISBAND", self.disband_selected_units, "UNIT_DISBAND"),
-                    ("Repair", "REPAIR", self.repair_selected_units, "UNIT_REPAIR"),
-                    ("Upgrade", "UPGRADE", self.upgrade_selected_units, "UNIT_UPGRADE"),
-                )
-                batch_count = len(batch_actions) + 1  # Includes Set Mission.
-                batch_width = ((self.PANEL_WIDTH - 2 * PANEL_INSET
-                                - (batch_count - 1) * TOP_BTN_GAP_X) // batch_count)
-                batch_x = self.PANEL_X + PANEL_INSET
-                for label, order_type, start_order, keybind_action in batch_actions:
-                    active_orders = self._selected_units_with_order(order_type, selected_records)
-                    candidates = self._batch_command_candidates(order_type, selected_records)
-                    active_ids = {id(unit) for unit, _province in active_orders}
-                    action_scope_ids = active_ids | {
-                        id(candidate[0]) for candidate in candidates}
-                    # A mixed selection can include units which cannot repair
-                    # or upgrade. Once every unit that this action covers is
-                    # already carrying it, offer the matching batch cancel.
-                    is_active_for_every_selection = bool(active_ids) and all(
-                        unit_id in active_ids for unit_id in action_scope_ids)
-                    count = len(active_orders) if is_active_for_every_selection else len(candidates)
-                    button_label = (f"Cancel {label} ({count})"
-                                    if is_active_for_every_selection
-                                    else f"{label} ({count})")
-                    callback = (
-                        (lambda action=order_type: self.cancel_selected_batch_orders(action))
-                        if is_active_for_every_selection else start_order)
-                    color = ("red" if is_active_for_every_selection else
-                             "green" if count else "grey")
-                    button = Button(batch_x, controls_y + BATCH_BTN_ROW_OFFSET_Y,
-                                    "orders_header_button", color,
-                                    button_label, callback,
-                                    font_preset="tiny",
-                                    sound_kind=None if is_active_for_every_selection else "click")
-                    self._fit_batch_button(button, batch_width)
-                    button.apply_state(enabled=bool(count), color=color)
-                    button_help = (
-                        f"Cancel {label.lower()} for {count} selected units."
-                        if is_active_for_every_selection else
-                        f"{label} every eligible selected unit, replacing its current order.")
-                    button.help_text = self._with_keybind_hint(keybind_action, button_help)
-                    self.elements.append(button)
-                    batch_x = button.rect.right + TOP_BTN_GAP_X
-                mission_records = self._batch_command_candidates("MISSION", selected_records)
-                mission_count = len(mission_records)
-                mission_label = f"Set Mission ({mission_count})"
-                mission_button = Button(batch_x, controls_y + BATCH_BTN_ROW_OFFSET_Y,
-                    "orders_header_button", "blue", mission_label,
-                    self.open_selected_air_mission_select, font_preset="tiny")
-                self._fit_batch_button(mission_button, batch_width)
-                mission_button.apply_state(enabled=bool(mission_count))
-                mission_button.help_text = self._with_keybind_hint(
-                    "UNIT_BOMBARD_MISSION",
-                    "Select a mission for the selected aircraft. No Mission cancels their orders.")
-                self.elements.append(mission_button)
+    def _add_unit_row(self, row_key, unit, province, index, row_y, row_guard):
+        """Prepare one unit's icon and tooltip, and its click area and order buttons if it takes commands."""
+        row_rect = pygame.Rect(
+            self.PANEL_X + UNIT_ROW_X_OFFSET, row_y,
+            self.PANEL_WIDTH - SCROLLBAR_WIDTH - UNIT_ROW_X_OFFSET - 2,
+            self.row_height)
 
+        if not row_rect.colliderect(self.scroll.content_rect):
+            return
+
+        self._cache_row_icon(row_key, unit)
+        if self.unit_row_icons.get(row_key) is not None:
+            self._prepare_row_tooltip(row_key, unit, province)
+
+        # Not this player's unit, or (Tactical Mode) one of their own
+        # units that isn't the one they're piloting -- still listed with
+        # its icon/name/health, just nothing to click and no command
+        # column to the right of it.
+        if not self._has_unit_command(unit) or self._command_blocked_silent(unit):
+            return
+
+        hitbox = _OrdersRowHitbox(
+            pygame.Rect(row_rect.x, row_rect.y,
+                        ACTION_START_OFFSET_X - UNIT_ROW_X_OFFSET - 2,
+                        self.row_height),
+            lambda: self.toggle_selected_unit(unit, province),
+            lambda: self.toggle_selected_unit(unit, province, additive=True),
+            lambda: not self._command_blocked_silent(unit))
+        hitbox.is_scrollable = True
+        hitbox.click_guard = row_guard
+        self.elements.append(hitbox)
+
+        # Army peers are intentionally visible but unselected.  Their
+        # row remains a selection target, while individual orders and
+        # clear buttons remain exclusive to actively selected divisions
+        # and to the aircraft aboard a selected carrier.
+        if id(unit) not in self._command_unit_ids:
+            return
+
+        self._build_unit_action_buttons(row_key, index, unit, province, row_y, row_guard)
+
+    def _prepare_row_tooltip(self, row_key, unit, province):
         tiny_font = fonts.get("tiny")
-        supply = queries.presentation_supply(self.map_screen)
-        unit_library = queries.get_unit_library(self.map_screen)
-        nation_data = self.map_screen.world.nation_data
+        status = queries.unit_supply_status(queries.presentation_supply(self.map_screen), unit)
+        speed = queries.presentation_move_speed(self.map_screen, unit)
         warning = symbol_loader.get_symbol("Warning", zoom=1, alpha=SUPPLY_WARNING_ALPHA, style="classic",
                                            fit_size=(SUPPLY_WARNING_SIZE, SUPPLY_WARNING_SIZE))
-        for display_index, (row_key, unit, province, index) in enumerate(rows):
-            row_y = self.panel_top + (display_index * self.row_height) + self.scroll.value
-            row_rect = pygame.Rect(
-                self.PANEL_X + UNIT_ROW_X_OFFSET, row_y,
-                self.PANEL_WIDTH - SCROLLBAR_WIDTH - UNIT_ROW_X_OFFSET - 2,
-                self.row_height)
-
-            if not row_rect.colliderect(self.scroll.content_rect):
-                continue
-
-            self._cache_row_icon(row_key, unit)
-            if self.unit_row_icons.get(row_key) is not None:
-                status = queries.unit_supply_status(supply, unit)
-                speed = queries.presentation_move_speed(self.map_screen, unit)
-                if warning is not None and sidebar_info.unit_supply_shortage_details(unit, status, speed, unit_library, nation_data):
-                    self._row_icon_overlays[row_key] = warning
-                lines = self._unit_portrait_tooltip_lines(row_key, unit, province)
-                self._row_portrait_tooltips[row_key] = tuple(
-                    tiny_font.render(line, True, c.UI_TEXT_BRIGHT)
-                    for text in lines for line in wrap_text(text, tiny_font, UNIT_TOOLTIP_TEXT_WIDTH))
-
-            # Not this player's unit, or (Tactical Mode) one of their own
-            # units that isn't the one they're piloting -- still listed with
-            # its icon/name/health, just nothing to click and no command
-            # column to the right of it.
-            selectable = (self._has_unit_command(unit)
-                         and not self._command_blocked_silent(unit))
-            if not selectable:
-                continue
-
-            hitbox = _OrdersRowHitbox(
-                pygame.Rect(row_rect.x, row_rect.y,
-                            ACTION_START_OFFSET_X - UNIT_ROW_X_OFFSET - 2,
-                            self.row_height),
-                lambda selected_unit=unit, selected_province=province:
-                self.toggle_selected_unit(selected_unit, selected_province),
-                lambda selected_unit=unit, selected_province=province:
-                self.toggle_selected_unit(selected_unit, selected_province,
-                                          additive=True),
-                lambda selected_unit=unit: not self._command_blocked_silent(selected_unit))
-            hitbox.is_scrollable = True
-            hitbox.click_guard = row_guard
-            self.elements.append(hitbox)
-
-            # Army peers are intentionally visible but unselected.  Their
-            # row remains a selection target, while individual orders and
-            # clear buttons remain exclusive to actively selected divisions
-            # and to the aircraft aboard a selected carrier.
-            if id(unit) not in self._command_unit_ids:
-                continue
-
-            self._build_unit_action_buttons(row_key, index, unit, province, row_y, row_guard)
+        if warning is not None and sidebar_info.unit_supply_shortage_details(
+                unit, status, speed, queries.get_unit_library(self.map_screen), self.map_screen.world.nation_data):
+            self._row_icon_overlays[row_key] = warning
+        lines = self._unit_portrait_tooltip_lines(row_key, unit, province)
+        self._row_portrait_tooltips[row_key] = tuple(
+            tiny_font.render(line, True, c.UI_TEXT_BRIGHT)
+            for text in lines for line in wrap_text(text, tiny_font, UNIT_TOOLTIP_TEXT_WIDTH))
 
     def _shows_commands(self, unit, province):
         """Aircraft aboard have no map box, so selecting their carrier also opens their commands."""
@@ -991,9 +999,9 @@ class Orders_Screen(UnitCommandControls, Screen):
     def _unit_portrait_tooltip_lines(self, row_key, unit, province):
         owner = unit.get("owner", "Unknown")
         map_screen = self.map_screen
-        nations = map_screen.world.nation_data
+        countries = map_screen.world.nation_data
         is_own = owner == map_screen.session.player_country
-        if not queries.is_unit_visible_on_map(unit, map_screen.session.player_country, province, nations,
+        if not queries.is_unit_visible_on_map(unit, map_screen.session.player_country, province, countries,
                                               map_screen.visible_provinces):
             return ()
 
@@ -1003,11 +1011,11 @@ class Orders_Screen(UnitCommandControls, Screen):
         lines = [name]
         if name != unit_type:
             lines.append(unit_type)
-        lines.append(f"{queries.get_country_display_name(owner, nations)} | P{province['id']}")
+        lines.append(f"{queries.get_country_display_name(owner, countries)} | P{province['id']}")
         if unit.get("volunteer_host"):
-            lines.append(f"Volunteer: {queries.get_country_display_name(unit['volunteer_host'], nations)}")
+            lines.append(f"Volunteer: {queries.get_country_display_name(unit['volunteer_host'], countries)}")
 
-        lines.extend(self._unit_portrait_stat_lines(unit, province, nations, library))
+        lines.extend(self._unit_portrait_stat_lines(unit, province, countries, library))
         if is_own and (order_summary := self._row_order_summaries.get(row_key)):
             lines.append(order_summary[0])
         if capacity := queries.aircraft_capacity(unit, context=map_screen):
@@ -1018,15 +1026,15 @@ class Orders_Screen(UnitCommandControls, Screen):
             lines.append(f"Cargo: {name}")
             if name != kind:
                 lines.append(kind)
-            lines.extend(self._unit_portrait_stat_lines(member, province, nations, library, embarked=True))
+            lines.extend(self._unit_portrait_stat_lines(member, province, countries, library, embarked=True))
         return lines
 
-    def _unit_portrait_stat_lines(self, unit, province, nations, library, *, embarked=False):
+    def _unit_portrait_stat_lines(self, unit, province, countries, library, *, embarked=False):
         map_screen = self.map_screen
         supply = queries.presentation_supply(map_screen)
         with queries.combat_supply(supply):
-            active = not embarked and queries.is_province_in_active_combat(province, nations)
-            stats = sidebar_info.unit_roster_row(unit, province, nations, active, library=library)
+            active = not embarked and queries.is_province_in_active_combat(province, countries)
+            stats = sidebar_info.unit_roster_row(unit, province, countries, active, library=library)
         hp, max_hp = self._unit_row_health(unit)
         lines = [f"HP {hp:,.0f} / {max_hp:,.0f}"]
         number = queries.format_number
@@ -1047,7 +1055,7 @@ class Orders_Screen(UnitCommandControls, Screen):
             percent = sidebar_info.format_supply_percentage
             manpower, materials, fuel = status.fractions
             lines.append(f"Supply {percent(status.readiness)} | Manpower {percent(manpower)} | Materials {percent(materials)}")
-            fuel_readout = sidebar_info.unit_fuel_readout(unit, fuel, stats["speed"], library, nations)
+            fuel_readout = sidebar_info.unit_fuel_readout(unit, fuel, stats["speed"], library, countries)
             if fuel_readout:
                 fuel_percent, speed_change = fuel_readout
                 speed_note = f" | Speed {speed_change:+g}" if speed_change else ""
@@ -1063,7 +1071,7 @@ class Orders_Screen(UnitCommandControls, Screen):
             return self._row_portrait_tooltips.get(self._roster_rows[index][0], ())
         return ()
 
-    def _draw_panel_header(self, surface, rows, player_units, read_only):
+    def _draw_panel_header(self, surface, player_units, read_only):
         title_font = fonts.get("heading2")
         tiny_font = fonts.get("tiny")
         portrait = self._panel_portrait
@@ -1134,7 +1142,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         tiny_font = fonts.get("tiny")
 
         read_only = self.read_only
-        owner_color = self.map_screen.nation_colors.get(self.map_screen.session.player_country, country_io.DEFAULT_NATION_COLOR)
+        owner_color = self.map_screen.country_colors.get(self.map_screen.session.player_country, country_io.DEFAULT_COUNTRY_COLOR)
         rows = self._roster_rows
         player_units = [unit for _key, unit, _province, _index in rows
                         if self.map_screen.is_unit_selected(unit)]
@@ -1148,7 +1156,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         ui_elements.draw_pixel_panel(
             surface, self.panel_rect, style["color"], PANEL_BORDER_COLOR,
             gradient_strength=style["gradient_strength"])
-        self._draw_panel_header(surface, rows, player_units, read_only)
+        self._draw_panel_header(surface, player_units, read_only)
 
         content_rect = self.scroll.content_rect or pygame.Rect(
             self.PANEL_X + 2, self.panel_top,

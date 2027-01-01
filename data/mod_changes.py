@@ -38,13 +38,13 @@ import functools
 import itertools
 import math
 import string
-import json
 from typing import NamedTuple
 
 import mod_javascript
 import mod_loader
 import modding
 from data import formulas, mod_items, unit_variants
+from data.packed_libraries import read_library_file
 
 #: {JSON cache key: name of the mod file that changes it}
 CONTENT_FILES = {"unit_library": "units", "building_library": "buildings", "tech_tree": "research", "ai_responses": "text"}
@@ -171,6 +171,7 @@ RULES = {
     "RATIFICATION_TURNS": Rule("Turns to Ratify Peace", "Diplomacy", 1, 100),
     "DEAL_DEMILITARIZE_TURNS": Rule("Demilitarization Turns", "Diplomacy", 1, 1000),
     "DEAL_MAX_RESOURCE_TURNS": Rule("Turns of Income per Deal", "Diplomacy", 0, 100),
+    "DEAL_MAX_AMOUNT_DIGITS": Rule("Most Digits in a Deal Payment", "Diplomacy", 1, 15),
     "FACTION_CHALLENGE_TURNS": Rule("Turns to Challenge a Faction Leader", "Diplomacy", 1, 1000),
     "FACTION_CHALLENGE_MARGIN": Rule("Strength to Challenge a Faction Leader", "Diplomacy", 0, 100),
     "MAX_PUPPET_SIPHON": Rule("Highest Puppet Siphon", "Diplomacy", 0, 1),
@@ -385,8 +386,7 @@ def read_library(path, cache_key):
 
     The cached library can contain a loaded game's settings or omit its disabled families.
     """
-    with open(path, encoding="utf-8") as handle:
-        library = json.load(handle)
+    library = read_library_file(cache_key, path)
     change_content(cache_key, library)
     return library
 

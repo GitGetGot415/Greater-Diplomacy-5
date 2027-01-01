@@ -14,19 +14,10 @@ from unittest import mock
 import pygame
 
 from tests import app_harness
+from tests.app_harness import wheel
 
 
-def wheel(y):
-    return pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=y, flipped=False,
-                              precise_x=0.0, precise_y=float(y))
-
-
-class EditorScreenSmokeTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class EditorScreenSmokeTests(app_harness.MapTestCase):
     def setUp(self):
         self.surface.fill((0, 0, 0))
 
@@ -135,7 +126,7 @@ class EditorScreenSmokeTests(unittest.TestCase):
         self.map.world.ai_war_waits = {}
         try:
             screen = se._AIWarWaitScreen(self.map, self.map)
-            everyone, country = (cid for _label, cid in (item[:2] for item in screen.country_items[:2]))
+            everyone, country = (country_id for _label, country_id in (item[:2] for item in screen.country_items[:2]))
             self.assertEqual(everyone, scenario_options.ALL_COUNTRIES)
             for chosen, text in ((everyone, "1941-01-01"), (country, "20"), (country, "1939-09-01")):
                 screen.select(chosen)

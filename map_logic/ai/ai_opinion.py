@@ -1,15 +1,7 @@
-"""How much a nation wants a thing, rather than whether it is merely allowed.
-
-The AI's grand strategy ran on two booleans. `ai_thinks_it_can_win` returned
-true when border strength was 1.2x and global power 0.8x, and that was the whole
-of its reasoning about war; `will_ai_accept_peace` flipped on the same function.
-Relations were computed, displayed on the map, and consulted by exactly one
-branch of one function -- which OR'd them with a shared-enemy check that usually
-bypassed them anyway. A nation you had been friendly with for a hundred turns
-was exactly as likely to be invaded as a sworn enemy.
+"""How much a country wants a thing, rather than whether it is merely allowed.
 
 Everything here is a degree instead of a threshold, so the same position can
-produce different choices from different nations, and relations and temperament
+produce different choices from different countries, and relations and temperament
 both count. It works with the LLM off; Phase 4 layers a model on top of these
 numbers rather than replacing them.
 
@@ -39,52 +31,49 @@ def _sigmoid(value, midpoint, steepness):
         return 0.0 if value < midpoint else 1.0
 
 
-def traits(world, nation, scenario_settings=None):
-    return ai_personality.get(world.nation_data, nation, scenario_settings)
+def traits(world, country, scenario_settings=None):
+    return ai_personality.get(world.nation_data, country, scenario_settings)
 
 
-def war_load(world, nation):
-    """How stretched this nation already is, 0..1.
+def war_load(world, country):
+    """How stretched this country already is, 0..1.
 
-    A nation at war with three neighbours should be markedly less keen on a
-    fourth, which nothing in the old logic expressed -- it evaluated every
-    target in isolation.
+    A country at war with three neighbours should be markedly less keen on a
+    fourth, so targets are not evaluated in isolation.
     """
-    enemies = [e for e in queries.get_enemies(nation, world.nation_data)
+    enemies = [e for e in queries.get_enemies(country, world.nation_data)
                if e in world.nation_data]
     if not enemies:
         return 0.0
     return clamp01(len(enemies) / float(ai_tuning.AI_WAR_LOAD_SATURATION))
 
 
-def target_value(world, nation, target):
-    """How much this nation stands to gain from taking the target's land, 0..1."""
-    contested = world.claim_pressure.get((target, nation), 0)
+def target_value(world, country, target):
+    """How much this country stands to gain from taking the target's land, 0..1."""
+    contested = world.claim_pressure.get((target, country), 0)
     owned = max(1, len(world.provs_by_owner.get(target, ())))
     return clamp01(contested / float(owned))
 
 
-def war_desire(world, nation, target, scenario_settings=None):
-    """How much `nation` wants a war with `target`, 0..1.
+def war_desire(world, country, target, scenario_settings=None):
+    """How much `country` wants a war with `target`, 0..1.
 
     On land the two power terms are those of AIWorld.power_ratio. Across
     nearby water, overall power stands in for a nonexistent land front. The
     terms are read as degrees rather than as a pass/fail, with the crossover moved
-    by how cautious this nation is, so a bold country gambles on odds a careful
-    one turns down. The remaining terms are what the old logic had no way to
-    say at all: that we like them, that their guarantors would join, that we
-    are already fighting two wars.
+    by how cautious this country is, so a bold country gambles on odds a careful
+    one turns down. The remaining terms are that we like them, that their
+    guarantors would join, that we are already fighting two wars.
     """
-    person = traits(world, nation, scenario_settings)
+    person = traits(world, country, scenario_settings)
     caution = person.get("caution", 0.5)
 
-    border_ratio, global_ratio = world.war_power_ratio(nation, target)
+    border_ratio, global_ratio = world.war_power_ratio(country, target)
 
     # Each of these is 0..1 in its own right and they are *averaged*, not added.
-    # Summing them saturated the clamp at the top of the range -- any nation
-    # with decent odds came out at 1.0 whatever it thought of the target -- and
-    # in a full run that produced almost twice as many wars as the old boolean
-    # it was supposed to be a more considered version of.
+    # Summing them would saturate the clamp at the top of the range -- any
+    # country with decent odds comes out at 1.0 whatever it thinks of the
+    # target.
     odds = (ai_tuning.AI_WAR_BORDER_SHARE * _sigmoid(border_ratio,
                                              c.AI_WAR_STRENGTH_THRESHOLD * (0.7 + 0.6 * caution),
                                              ai_tuning.AI_ODDS_STEEPNESS)
@@ -92,27 +81,27 @@ def war_desire(world, nation, target, scenario_settings=None):
                                                       c.AI_GLOBAL_STRENGTH_THRESHOLD * (0.7 + 0.6 * caution),
                                                       ai_tuning.AI_ODDS_STEEPNESS))
 
-    appetite = (ai_tuning.AI_W_CLAIM * target_value(world, nation, target)
+    appetite = (ai_tuning.AI_W_CLAIM * target_value(world, country, target)
                 + ai_tuning.AI_W_AGGRO * person.get("aggression", 0.5)
                 + ai_tuning.AI_W_AMBITION * person.get("ambition", 0.5))
 
     core = ai_tuning.AI_WAR_ODDS_SHARE * odds + (1.0 - ai_tuning.AI_WAR_ODDS_SHARE) * appetite
 
     # Relations now suppress war, which they have never done. Measured from
-    # neutral upward only: being disliked does not by itself make a nation
+    # neutral upward only: being disliked does not by itself make a country
     # attack you, that is what aggression is for, but being genuinely friendly
     # holds it back.
-    goodwill = clamp01(max(0.0, world.relation(nation, target)) / 200.0)
+    goodwill = clamp01(max(0.0, world.relation(country, target)) / 200.0)
     restraint = (ai_tuning.AI_W_RELATION * goodwill
-                 + ai_tuning.AI_W_OVEREXTENSION * war_load(world, nation))
+                 + ai_tuning.AI_W_OVEREXTENSION * war_load(world, country))
 
     # Declaring on a guaranteed country also declares on every guarantor. The
     # strongest promised response is enough to deter a weak attacker, while a
     # clear great-power advantage can still carry a war through this restraint.
     guarantors = [g for g in guarantees.guarantors_of(target, world.nation_data)
-                  if g != nation]
+                  if g != country]
     if guarantors:
-        strongest_response = min(world.power_ratio(nation, guarantor)[1]
+        strongest_response = min(world.power_ratio(country, guarantor)[1]
                                  for guarantor in guarantors)
         guarantee_risk = 1.0 - _sigmoid(strongest_response, 1.0,
                                          ai_tuning.AI_ODDS_STEEPNESS)
@@ -121,26 +110,26 @@ def war_desire(world, nation, target, scenario_settings=None):
     return clamp01(core - restraint)
 
 
-def may_reopen_war(world, nation, enemy):
+def may_reopen_war(world, country, enemy):
     """Require a fresh strategic reason while the last settlement is still recent."""
     from map_logic.ai import ai_evaluation  # Reuse the declaration reader without an import cycle.
 
     data = world.nation_data
-    if not war_calls.recently_settled(nation, enemy, data):
+    if not war_calls.recently_settled(country, enemy, data):
         return True
 
     days = queries.get_days_per_turn(world.scenario_settings)
     for ally in queries.get_enemies(enemy, data):
-        if war_calls.are_pledged(nation, ally, data):
+        if war_calls.are_pledged(country, ally, data):
             declaration = ai_evaluation.war_origin(
                 data, ally, enemy, world.current_date, days, max_age=ai_tuning.AI_WAR_REENTRY_DEFENSIVE_TURNS)
             if declaration and declaration[0] == "they":
                 return True
 
-    if world.homeland_border_threatened(nation, enemy):
+    if world.homeland_border_threatened(country, enemy):
         return True
-    return (world.perceived_power_ratio(nation, enemy)[1] >= ai_tuning.AI_WAR_REENTRY_POWER_RATIO
-            and war_desire(world, nation, enemy, world.scenario_settings) >= ai_tuning.AI_WAR_DESIRE_THRESHOLD)
+    return (world.perceived_power_ratio(country, enemy)[1] >= ai_tuning.AI_WAR_REENTRY_POWER_RATIO
+            and war_desire(world, country, enemy, world.scenario_settings) >= ai_tuning.AI_WAR_DESIRE_THRESHOLD)
 
 
 def wars_to_join(world, fighter, joiner):
@@ -149,32 +138,28 @@ def wars_to_join(world, fighter, joiner):
             if may_reopen_war(world, joiner, enemy)]
 
 
-def peace_appetite(world, nation, enemy, scenario_settings=None, *, agreement=None, scores=None):
-    """How much this nation wants out of its war with `enemy`, 0..1.
+def peace_appetite(world, country, enemy, scenario_settings=None, *, agreement=None, scores=None):
+    """How much this country wants out of its war with `enemy`, 0..1.
 
-    Losing and cautious push toward the table. There was a third term, war
-    weariness -- how many turns the war had run, over a fixed twenty-five -- and
-    it is gone. It was the second-heaviest weight here, which meant a nation
-    winning a long war would sue for peace because of the calendar rather than
-    because of anything happening on the map, and the same counter was reading
-    as "leverage" on the war-score bar besides. What a nation wants out of a war
-    is now decided by how the war is going.
+    Losing and cautious push toward the table. The length of the war is
+    deliberately not a term: a country that wins a long war must not sue for
+    peace because of the calendar.
 
     How the war is going has two halves: the military balance, and how much of
-    the nation's homeland the enemy is standing on. Reading only the first, a
-    nation with most of its land overrun but an army still comparable to the
+    the country's homeland the enemy is standing on. Reading only the first, a
+    country with most of its land overrun but an army still comparable to the
     enemy's never wanted to talk. See AI_W_PEACE_OCCUPIED for how they combine.
 
     Military strength and occupation use the sides covered by the treaty.
     Under fog of war the AI estimates enemy power. When the front supplies no
     strength estimate, overall power provides the military balance.
     """
-    person = traits(world, nation, scenario_settings)
+    person = traits(world, country, scenario_settings)
     if scores is None:
-        scores = (war_score.for_treaty(world, nation, agreement, world, viewer=nation) if agreement is not None
-                  else war_score.between(world, nation, enemy, world, viewer=nation))
+        scores = (war_score.for_treaty(world, country, agreement, world, viewer=country) if agreement is not None
+                  else war_score.between(world, country, enemy, world, viewer=country))
     ratio = scores["parts"]["strength"] / max(1e-9, scores["their_parts"]["strength"])
-    our_front, their_front = world.treaty_front_strength(nation, *scores["sides"])
+    our_front, their_front = world.treaty_front_strength(country, *scores["sides"])
     if our_front or their_front:
         ratio = (ratio + our_front / max(1.0, their_front)) / 2.0
     outgunned = 1.0 - _sigmoid(ratio, 1.0, ai_tuning.AI_ODDS_STEEPNESS)
@@ -191,7 +176,7 @@ def peace_appetite(world, nation, enemy, scenario_settings=None, *, agreement=No
 #: second person, for the line under the leverage bar.
 #: A verdict, and the sentence explaining it twice over.
 #:
-#: `reason` is what it has always been -- the nation's own words about its own
+#: `reason` is what it has always been -- the country's own words about its own
 #: position, which is right for ai_evaluation, where it goes into the model's
 #: system prompt as that leader's private reasoning.
 #:
@@ -206,7 +191,7 @@ Peace = collections.namedtuple("Peace", "accepted slack reason detail",
                                defaults=("",))
 
 #: The two ways of saying a reason. Only pronouns vary: every figure is already
-#: formatted into the template, and nations take plural verbs in both voices, so
+#: formatted into the template, and countries take plural verbs in both voices, so
 #: "we hold" and "they hold" are both correct with no conjugation table.
 VOICE_SELF = {"we": "we", "us": "us", "our": "our", "ours": "ours"}
 VOICE_OTHER = {"we": "they", "us": "them", "our": "their", "ours": "theirs"}
@@ -218,7 +203,7 @@ def _verdict(accepted, slack, detail):
 
 
 def reason_about(verdict):
-    """The verdict's reason told to a third party about the nation that holds it.
+    """The verdict's reason told to a third party about the country that holds it.
 
     What a screen wants: "you hold 7% of their land and are asking for 36% of
     their country", rather than that same sentence in the first person, printed
@@ -228,16 +213,12 @@ def reason_about(verdict):
     return detail.format(**VOICE_OTHER) if detail else verdict.reason
 
 
-def peace_verdict(world, nation, proposer, agreement, scenario_settings=None):
-    """What this nation makes of the offered terms, and by how much.
+def peace_verdict(world, country, proposer, agreement, scenario_settings=None):
+    """What this country makes of the offered terms, and by how much.
 
-    It reads the terms rather than the first two words of the sentence they were
-    written in -- the version before the rework tested `peace_type.startswith`
-    against three constants and fell through to `return True`, so every AI peace
-    was agreed unconditionally. That is long fixed. What this rewrite adds is a
-    price on *stopping*.
+    It prices the terms, and it also puts a price on *stopping*.
 
-    Four quantities, all as fractions of what this nation is worth to itself:
+    Four quantities, all as fractions of what this country is worth to itself:
 
       demand      what the deal takes from us
       sweetener   what it hands us, with cash capped (see AI_PEACE_CASH_OFFSET_CAP)
@@ -248,47 +229,43 @@ def peace_verdict(world, nation, proposer, agreement, scenario_settings=None):
             and  demand fits inside what their occupation entitles them to ask
             and  willingness + sweetener >= demand + war_prize + margin
 
-    The two gates in the middle are the ones that were missing, and each maps to
-    a save that went wrong. Without `war_prize`, peace was free: a nation being
-    handed anything at all -- one material, in `ITS THAT SIMPLE` -- came out
-    ahead by arithmetic and signed, one turn into a war it was winning, because
-    the old shortcut read `demand <= 0` and returned `gain > 0`. Without the
-    occupation ceiling, a demand was weighed only against a *share* of leverage,
-    which never approaches zero, so Germany could be handed the British Isles
-    without a soldier on them.
+    Without `war_prize`, peace is free: a country that is handed anything at all
+    would sign one turn into a war that it is winning. Without the occupation
+    ceiling, a demand is weighed only against a *share* of leverage, which never
+    approaches zero, so Germany could be handed the British Isles without a
+    soldier on them.
 
     The ceiling is _land_cap_breach, and both sides of its comparison are shares
-    of the same nation priced the same way. They were not, which made it far too
-    strict in exactly the situation it was written for -- see the note there.
+    of the same country priced the same way. See the note there.
     """
 
     nation_data = world.nation_data
     if not deal_mod.is_deal(agreement):
-        agreement = peace_scope.offered_peace(proposer, nation, "PEACE_TREATY", agreement, nation_data)
-        agreement = peace_scope.with_separate_peace_cost(agreement, proposer, nation, nation_data)
+        agreement = peace_scope.offered_peace(proposer, country, agreement, nation_data)
+        agreement = peace_scope.with_separate_peace_cost(agreement, proposer, country, nation_data)
 
     map_data = world.map_data
-    departing = (peace_scope.departing_member(nation, proposer, nation_data)
-                 or peace_scope.departing_member(proposer, nation, nation_data))
-    duration = peace_scope.war_age(agreement, nation, proposer, nation_data)
-    if departing == nation:
-        held = deal_mod.occupied_fraction(agreement, nation, map_data, nation_data,
+    departing = (peace_scope.departing_member(country, proposer, nation_data)
+                 or peace_scope.departing_member(proposer, country, nation_data))
+    duration = peace_scope.war_age(agreement, country, proposer, nation_data)
+    if departing == country:
+        held = deal_mod.occupied_fraction(agreement, country, map_data, nation_data,
                                           whole_side=False, prewar_only=True)
         if held < ai_tuning.AI_SEPARATE_PEACE_OCCUPATION:
             return _verdict(False, _REFUSED_FLAT,
                             f"{{we}} will consider leaving {{our}} faction when at least "
                             f"{_pct(ai_tuning.AI_SEPARATE_PEACE_OCCUPATION)} of {{our}} homeland is occupied")
 
-    # Stopping a war we have barely started is its own decision. This used to be
-    # waived for anyone offering us something, which is precisely how a war two
-    # turns old was settled for a single material.
-    if not departing and duration < ai_tuning.MIN_TURNS_FOR_CEASEFIRE:
+    # Stopping a war we have barely started is its own decision. Do not waive it
+    # for a country that offers us something, or a war two turns old can end for
+    # a single material.
+    if not departing and duration < ai_tuning.MIN_TURNS_FOR_PEACE:
         return _verdict(False, _REFUSED_FLAT,
                         f"{{we}} have been at war {count_label(duration, 'turn')}; "
                         f"there is nothing to settle yet")
 
-    book = deal_mod.ledger(agreement, nation, map_data, nation_data)
-    worth = deal_mod.side_worth(agreement, nation, map_data, nation_data)
+    book = deal_mod.ledger(agreement, country, map_data, nation_data)
+    worth = deal_mod.side_worth(agreement, country, map_data, nation_data)
 
     # A bloc leader may put a member's territory on the table, so a treaty costs
     # whichever is worse: what the coalition gives up as a share of the
@@ -296,7 +273,7 @@ def peace_verdict(world, nation, proposer, agreement, scenario_settings=None):
     # Only the first of those existed, and "a fraction of the Allies" is exactly
     # how handing over the whole United Kingdom read as a modest request.
     bloc_demand = (book["given_land"] + book["given_other"]) / worth
-    demand = max(bloc_demand, _worst_hit_member(agreement, nation, map_data, nation_data))
+    demand = max(bloc_demand, _worst_hit_member(agreement, country, map_data, nation_data))
     sweetener = book["got_land"] / worth
     cash = book["got_other"] / worth
     # Goods may soften a territorial demand but never buy one outright.
@@ -313,50 +290,50 @@ def peace_verdict(world, nation, proposer, agreement, scenario_settings=None):
     ]) if departing else agreement
     exit_value = (sum(deal_mod.clause_value(clause, map_data, nation_data)
                       for clause in deal_mod.clauses(agreement)
-                      if clause["type"] == deal_mod.FACTION_EXIT and clause.get("nation") == nation)
-                  if departing == nation else 0.0)
-    breach = _land_cap_breach(land_agreement, nation, map_data, nation_data,
+                      if clause["type"] == deal_mod.FACTION_EXIT and clause.get("nation") == country)
+                  if departing == country else 0.0)
+    breach = _land_cap_breach(land_agreement, country, map_data, nation_data,
                               max(0.0, bloc_demand - exit_value / worth - sweetener))
     if breach:
         whose, asked, occupied = breach
         land = "{our} land" if whose is None else f"{whose}'s land"
-        country = "{our} country" if whose is None else "it"
+        whole = "{our} country" if whose is None else "it"
         return _verdict(False, _REFUSED_FLAT,
                         f"you hold {_pct(occupied)} of {land} and are asking "
-                        f"for {_pct(asked)} of {country}")
+                        f"for {_pct(asked)} of {whole}")
 
-    # This nation's own reading of the war, not the exact figures: see
+    # This country's own reading of the war, not the exact figures: see
     # war_score.leverage on `viewer`.
-    scores = war_score.for_treaty(world, nation, agreement, world, viewer=nation)
-    occupied = deal_mod.occupied_fraction(agreement, nation, map_data, nation_data)
-    appetite = peace_appetite(world, nation, proposer, scenario_settings, scores=scores)
+    scores = war_score.for_treaty(world, country, agreement, world, viewer=country)
+    occupied = deal_mod.occupied_fraction(agreement, country, map_data, nation_data)
+    appetite = peace_appetite(world, country, proposer, scenario_settings, scores=scores)
     willingness = (ai_tuning.AI_PEACE_LEVERAGE_SHARE * scores["theirs"]
                    + (1.0 - ai_tuning.AI_PEACE_LEVERAGE_SHARE) * appetite)
     war_prize = ai_tuning.AI_PEACE_PRIZE_W * scores["mine"]
-    restored, allied_relief = _peace_continuation_value(world, nation, agreement, departing, worth)
+    restored, allied_relief = _peace_continuation_value(world, country, agreement, departing, worth)
     war_prize = max(war_prize, restored) + allied_relief
 
-    caution = traits(world, nation, scenario_settings).get("caution", 0.5)
+    caution = traits(world, country, scenario_settings).get("caution", 0.5)
     margin = ai_tuning.AI_PEACE_MARGIN_BASE + ai_tuning.AI_PEACE_MARGIN_CAUTION * caution
 
     slack = (willingness + sweetener) - (demand + war_prize + margin)
     # The sentence quotes the exact share, which the leverage bar also draws.
-    exact_share = war_score.for_treaty(world, nation, agreement, world)["mine"]
+    exact_share = war_score.for_treaty(world, country, agreement, world)["mine"]
     detail = ("{our} allies could help {us} recover the land this treaty would cede"
               if slack < 0 <= slack + allied_relief
               else _peace_reason(slack, demand, war_prize, exact_share, occupied))
     return _verdict(slack >= 0, slack, detail)
 
 
-def _peace_continuation_value(world, nation, agreement, departing, worth):
+def _peace_continuation_value(world, country, agreement, departing, worth):
     """Value of holdings being returned and recoverable homeland being conceded."""
     map_data, data = world.map_data, world.nation_data
     prewar = deal_mod.prewar_index(data)
     transfers = deal_mod.tile_transfers(agreement, map_data, data)
     baseline = deal_mod.baseline_owners(agreement, map_data, data)
-    opponents = set(deal_mod.opponents_of(agreement, nation))
-    side = deal_mod.side_of(agreement, nation)
-    ours = set(agreement["sides"][side]) if side else {nation}
+    opponents = set(deal_mod.opponents_of(agreement, country))
+    side = deal_mod.side_of(agreement, country)
+    ours = set(agreement["sides"][side]) if side else {country}
     restored = 0.0
     at_risk = {}
     for province in map_data.values():
@@ -364,10 +341,10 @@ def _peace_continuation_value(world, nation, agreement, departing, worth):
         settled_owner = transfers.get(tile, baseline.get(tile, holder))
         if holder in ours and settled_owner in opponents and baseline.get(tile) == settled_owner:
             restored += deal_mod.tile_value(province)
-        if (departing == nation and holder in opponents and settled_owner != nation
-                and deal_mod.original_owner(province, prewar) == nation):
+        if (departing == country and holder in opponents and settled_owner != country
+                and deal_mod.original_owner(province, prewar) == country):
             at_risk[tile] = province
-    return restored / worth, world.allied_relief_value(nation, at_risk) / worth if at_risk else 0.0
+    return restored / worth, world.allied_relief_value(country, at_risk) / worth if at_risk else 0.0
 
 
 #: Slack reported for a refusal that no amount of sweetening fixes -- the war is
@@ -382,10 +359,10 @@ def _pct(fraction):
     return f"{int(round(max(0.0, min(1.0, fraction)) * 100))}%"
 
 
-def _worst_hit_member(deal, nation, map_data, nation_data):
-    """The heaviest loss any one nation on our side is being asked to take."""
+def _worst_hit_member(deal, country, map_data, nation_data):
+    """The heaviest loss any one country on our side is being asked to take."""
 
-    side = deal_mod.side_of(deal, nation)
+    side = deal_mod.side_of(deal, country)
     if not side:
         return 0.0
     return max((deal_mod.demand_fraction(deal, member, map_data, nation_data,
@@ -393,7 +370,7 @@ def _worst_hit_member(deal, nation, map_data, nation_data):
                 for member in deal["sides"][side]), default=0.0)
 
 
-def _land_cap_breach(deal, nation, map_data, nation_data, net_demand):
+def _land_cap_breach(deal, country, map_data, nation_data, net_demand):
     """The worst place this deal asks for more land than occupation entitles.
 
     Returns (whose, asked, occupied) or None. `whose` is None for the coalition
@@ -402,17 +379,14 @@ def _land_cap_breach(deal, nation, map_data, nation_data, net_demand):
     The rule -- you may demand at most AI_PEACE_LAND_ALLOWANCE times the share of
     a country you are actually holding -- is the one that stops an army which has
     not landed in Britain being handed Britain. Both halves have to be shares of
-    the *same* thing for that comparison to mean anything, and they were not:
-    the demand was measured against the hardest-hit member, and the occupation
-    against the whole coalition in a different price table. Twenty-two British
-    provinces read as 7% of the Allied homeland against a demand of 36% of the
-    United Kingdom, so asking for two of the twenty-two was refused outright.
+    the *same* thing for that comparison to mean anything, so do not measure the
+    demand against one member and the occupation against the whole coalition.
 
     Checked at both levels, each against itself: a coalition cannot be stripped
     beyond what is held of it, and neither can any one member of it.
     """
 
-    side = deal_mod.side_of(deal, nation)
+    side = deal_mod.side_of(deal, country)
     if not side:
         return None
 
@@ -424,7 +398,7 @@ def _land_cap_breach(deal, nation, map_data, nation_data, net_demand):
         return (asked, occupied) if asked > allowance else None
 
     worst = None
-    coalition = over(nation, net_demand, True)
+    coalition = over(country, net_demand, True)
     if coalition:
         worst = (None, *coalition)
 
@@ -433,7 +407,7 @@ def _land_cap_breach(deal, nation, map_data, nation_data, net_demand):
                                          whole_side=False)
         hit = over(member, asked, False)
         if hit and (worst is None or hit[0] - hit[1] > worst[1] - worst[2]):
-            worst = (None if member == nation else member, *hit)
+            worst = (None if member == country else member, *hit)
     return worst
 
 
@@ -493,48 +467,48 @@ def _goods_worth(goods, prices):
     return sum(prices.get(res, 1.0) * float(amount) for res, amount in goods.items())
 
 
-def _goods_flow(world, nation, sender, receive, give, prices, scenario_settings=None):
+def _goods_flow(world, country, sender, receive, give, prices, scenario_settings=None):
     """(what the goods on the table are worth to us, what ours are worth), gross.
 
     Kept as two figures rather than one net. Netting is right for the decision
-    and wrong for saying what is happening: a nation being offered 424 fuel for
+    and wrong for saying what is happening: a country being offered 424 fuel for
     25,770 materials comes out negative overall, and reporting that as "they are
     being offered nothing for it" is exactly the class of sentence this round
     exists to remove.
     """
-    person = traits(world, nation, scenario_settings)
+    person = traits(world, country, scenario_settings)
     gained = _goods_worth(receive, prices)
     lost = _goods_worth(give, prices)
 
-    goodwill = (world.relation(nation, sender) / 200.0) * person.get("trust", 0.5)
+    goodwill = (world.relation(country, sender) / 200.0) * person.get("trust", 0.5)
     return gained, lost * (1.0 - ai_tuning.AI_TRADE_GOODWILL_DISCOUNT * goodwill)
 
 
-def _trade_prices(world, nation):
-    """What this nation's own scarcity says its goods are worth."""
+def _trade_prices(world, country):
+    """What this country's own scarcity says its goods are worth."""
 
-    return ai_unit_eval.resource_prices(world.economies.get(nation, {}),
-                                        world.nation_data.get(nation, {}))
+    return ai_unit_eval.resource_prices(world.economies.get(country, {}),
+                                        world.nation_data.get(country, {}))
 
 
 def _as_goods(deal_value, prices):
-    """A deal-table value in one nation's own price terms.
+    """A deal-table value in one country's own price terms.
 
     DEAL_VALUE_RESOURCE_PRICES is the game's exchange rate between ground and
     goods -- set so that a bare province costs about 12,500 materials. Dividing
     by it turns a province back into the pile of materials it is priced as,
-    which this nation can then value by its own scarcity alongside everything
+    which this country can then value by its own scarcity alongside everything
     else on the table. Two pricing systems meet here and neither is discarded.
     """
     per_material = c.DEAL_VALUE_RESOURCE_PRICES.get("materials") or 0.02
     return (deal_value / per_material) * prices.get("materials", 1.0)
 
 
-def trade_balance(world, nation, sender, agreement, scenario_settings=None,
+def trade_balance(world, country, sender, agreement, scenario_settings=None,
                   prices=None):
-    """(what this nation gains, what it gives up) for a trade, both >= 0.
+    """(what this country gains, what it gives up) for a trade, both >= 0.
 
-    In the nation's own currency, with land and goods in the same units, so the
+    In the country's own currency, with land and goods in the same units, so the
     two figures can be compared and shown. trade_verdict is written on top of
     this and the builder screen reads it directly, which is the point: the
     balance line the player is shown and the number the engine decides on are
@@ -549,35 +523,35 @@ def trade_balance(world, nation, sender, agreement, scenario_settings=None,
 
     map_data = world.map_data
     nation_data = world.nation_data
-    prices = _trade_prices(world, nation) if prices is None else prices
+    prices = _trade_prices(world, country) if prices is None else prices
 
-    receive, give = deal_mod.resource_flows(agreement, nation)
-    gained, lost = _goods_flow(world, nation, sender, receive, give, prices,
+    receive, give = deal_mod.resource_flows(agreement, country)
+    gained, lost = _goods_flow(world, country, sender, receive, give, prices,
                                scenario_settings)
 
     # Only the land columns of the ledger: the other two are the same resource
     # clauses _goods_flow has already priced, and at the peace table's flat rate
-    # rather than this nation's own.
-    book = deal_mod.ledger(agreement, nation, map_data, nation_data)
+    # rather than this country's own.
+    book = deal_mod.ledger(agreement, country, map_data, nation_data)
     gained += _as_goods(book["got_land"], prices)
     lost += _as_goods(book["given_land"], prices)
 
     return max(0.0, gained), max(0.0, lost)
 
 
-def trade_goodwill(nation, agreement, economies, nation_data):
-    """How much a completed trade improves this nation's opinion of its partner, 0 or more.
+def trade_goodwill(country, agreement, economies, nation_data):
+    """How much a completed trade improves this country's opinion of its partner, 0 or more.
 
-    The net materials and fuel gained, at this nation's own scarcity prices, as
+    The net materials and fuel gained, at this country's own scarcity prices, as
     a share of one turn of its income. Land and subjects are not counted. The
     goodwill discount in _goods_flow is left out, or a good opinion would make
     every later trade raise the opinion further.
     """
     if not economies:
         return 0
-    econ = economies.get(nation, {})
-    prices = ai_unit_eval.resource_prices(econ, nation_data.get(nation, {}))
-    receive, give = deal_mod.resource_flows(agreement, nation)
+    econ = economies.get(country, {})
+    prices = ai_unit_eval.resource_prices(econ, nation_data.get(country, {}))
+    receive, give = deal_mod.resource_flows(agreement, country)
     net = _goods_worth(receive, prices) - _goods_worth(give, prices)
     income = _goods_worth({res: econ.get("total_inc", {}).get(res, 0) for res in c.TRADE_RESOURCE_KEYS}, prices)
     return round(c.REL_MOD_TRADE_GAIN * clamp01(net / max(1.0, income)))
@@ -628,25 +602,25 @@ def times_phrase(ratio):
 def naive_verdict(scenario_settings, world=None):
     """Acceptance of any trade or peace offered, under the Comically Naive AI rule; else None.
 
-    Only an answer to another nation's offer uses it. The AI still weighs the
+    Only an answer to another country's offer uses it. The AI still weighs the
     peace terms it proposes itself with peace_verdict. Without settings it reads
     the world's, never the global settings file, which describes no game.
     """
     if scenario_settings is None:
         scenario_settings = world.scenario_settings if world is not None else {}
-    if not queries.get_scenario_flag("comically_naive_ai", c.DEFAULT_COMICALLY_NAIVE_AI, scenario_settings):
+    if not queries.get_scenario_flag("comically_naive_ai", scenario_settings):
         return None
     return _verdict(True, _ACCEPTED_FLAT, ai_prompts.AI_FALLBACK_RESPONSES["AI_NAIVE_DEAL_REASON"])
 
 
-def peace_answer(world, nation, proposer, agreement, scenario_settings=None):
-    """This nation's answer to peace terms that `proposer` offers it."""
+def peace_answer(world, country, proposer, agreement, scenario_settings=None):
+    """This country's answer to peace terms that `proposer` offers it."""
     return (naive_verdict(scenario_settings, world)
-            or peace_verdict(world, nation, proposer, agreement, scenario_settings))
+            or peace_verdict(world, country, proposer, agreement, scenario_settings))
 
 
-def trade_verdict(world, nation, sender, agreement, scenario_settings=None):
-    """What this nation makes of a proposed trade, in the same shape as peace.
+def trade_verdict(world, country, sender, agreement, scenario_settings=None):
+    """What this country makes of a proposed trade, in the same shape as peace.
 
     One function so the line under the player's offer and the answer the engine
     gives come from the same arithmetic -- and so a trade gets a graded reading
@@ -655,7 +629,7 @@ def trade_verdict(world, nation, sender, agreement, scenario_settings=None):
     when the net is one material either way.
 
     Enemy offers are always refused. Being handed over as a
-    subject is not this nation's to agree to; and its own core ground is not for
+    subject is not this country's to agree to; and its own core ground is not for
     sale at any price, which is the one rule keeping a rich power from buying a
     poor one province by province in peacetime. Neither applies to a peace
     treaty, where losing the country is what losing means. The Comically Naive
@@ -666,20 +640,20 @@ def trade_verdict(world, nation, sender, agreement, scenario_settings=None):
     if naive:
         return naive
 
-    if queries.are_at_war(nation, sender, world.nation_data):
+    if queries.are_at_war(country, sender, world.nation_data):
         return _verdict(False, _REFUSED_FLAT, "{we} do not trade with an enemy")
 
-    if deal_mod.vassalizes(agreement, nation):
+    if deal_mod.vassalizes(agreement, country):
         return _verdict(False, _REFUSED_FLAT, "the terms are not {ours} to agree to")
 
     map_data = world.map_data
-    home_ground = deal_mod.homeland_losses(agreement, nation, map_data,
+    home_ground = deal_mod.homeland_losses(agreement, country, map_data,
                                            world.nation_data)
     if home_ground:
         return _verdict(False, _REFUSED_FLAT, _trade_reason(0.0, 0.0, home_ground))
 
-    prices = _trade_prices(world, nation)
-    gained, lost = trade_balance(world, nation, sender, agreement,
+    prices = _trade_prices(world, country)
+    gained, lost = trade_balance(world, country, sender, agreement,
                                  scenario_settings, prices)
     net = gained - lost
 
@@ -694,36 +668,36 @@ def trade_verdict(world, nation, sender, agreement, scenario_settings=None):
 FACTION_PROPOSALS = ("FACTION_INVITE", "JOIN_FACTION_REQ", "CREATE_FACTION")
 
 
-def faction_truce_active(nation, other, nation_data):
-    return (queries.has_active_truce(nation, other, nation_data)
-            or queries.has_active_truce(other, nation, nation_data))
+def faction_truce_active(country, other, nation_data):
+    return (queries.has_active_truce(country, other, nation_data)
+            or queries.has_active_truce(other, country, nation_data))
 
 
-def faction_alignment_refusal(world, nation, other):
+def faction_alignment_refusal(world, country, other):
     """Why this country would decline to align with the other country."""
-    accepted, reason = faction_alignment(world, nation, other)
+    accepted, reason = faction_alignment(world, country, other)
     return "" if accepted else reason
 
 
-def faction_alignment(world, nation, other):
+def faction_alignment(world, country, other):
     """Decide whether this country would align and return the reason."""
     responses = ai_prompts.AI_FALLBACK_RESPONSES
     nation_data = world.nation_data
-    if queries.are_at_war(nation, other, nation_data):
+    if queries.are_at_war(country, other, nation_data):
         return False, responses["AI_FACTION_AT_WAR"]
-    if faction_truce_active(nation, other, nation_data):
+    if faction_truce_active(country, other, nation_data):
         return False, responses["AI_FACTION_TRUCE"]
-    shared_enemy = set(queries.get_enemies(nation, nation_data)).intersection(queries.get_enemies(other, nation_data))
-    if not shared_enemy and world.relation(nation, other) < ai_tuning.AI_RELATION_FACTION_THRESHOLD:
+    shared_enemy = set(queries.get_enemies(country, nation_data)).intersection(queries.get_enemies(other, nation_data))
+    if not shared_enemy and world.relation(country, other) < ai_tuning.AI_RELATION_FACTION_THRESHOLD:
         return False, responses["AI_FACTION_NO_COMMON_INTEREST"].format(
             relations=ai_tuning.AI_RELATION_FACTION_THRESHOLD)
-    costly = _costly_new_wars(world, nation, other)
+    costly = _costly_new_wars(world, country, other)
     if costly:
         return False, responses["AI_FACTION_COSTLY_WARS"].format(enemies=_name_list(costly, nation_data))
     return True, responses["AI_FACTION_SHARED_ENEMY" if shared_enemy else "AI_FACTION_GOOD_RELATIONS"]
 
 
-def _costly_new_wars(world, nation, other):
+def _costly_new_wars(world, country, other):
     """The wars an alliance with `other` would bring, strongest enemy first, or [] if they are worth it.
 
     Faction members call each other to arms and the AI agrees, so every war on
@@ -733,17 +707,17 @@ def _costly_new_wars(world, nation, other):
     fog of war applies.
     """
     data = world.nation_data
-    ours, theirs = (queries.get_all_friendly_nations(country, data) for country in (nation, other))
+    ours, theirs = (queries.get_all_friendly_countries(member, data) for member in (country, other))
     allies = ours | theirs
-    new = {enemy for ally in theirs for enemy in war_calls.unshared_wars(ally, nation, data)} - allies
+    new = {enemy for ally in theirs for enemy in war_calls.unshared_wars(ally, country, data)} - allies
     if not new:
         return []
 
     def power(countries):
-        return sum(war_score.nation_power(world, country, world, viewer=nation)
-                   for country in countries if country in data and country not in c.UNPLAYABLE_NATIONS)
+        return sum(war_score.country_power(world, member, world, viewer=country)
+                   for member in countries if member in data and member not in c.UNPLAYABLE_COUNTRIES)
 
-    current = set(queries.get_enemies(nation, data)) - allies
+    current = set(queries.get_enemies(country, data)) - allies
     joint, facing = power(allies), power(current | new)
     # The second test is joint / facing >= ours / current, without dividing by zero at peace.
     if joint > facing or (current and joint * power(current) >= power(ours) * facing):
@@ -759,12 +733,12 @@ def _name_list(countries, nation_data):
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
-def alliance_appetite(world, nation, other, scenario_settings=None):
-    """How much this nation wants a formal bloc with `other`, 0..1."""
-    person = traits(world, nation, scenario_settings)
-    relation = clamp01((world.relation(nation, other) + 200.0) / 400.0)
+def alliance_appetite(world, country, other, scenario_settings=None):
+    """How much this country wants a formal bloc with `other`, 0..1."""
+    person = traits(world, country, scenario_settings)
+    relation = clamp01((world.relation(country, other) + 200.0) / 400.0)
 
-    mine = set(queries.get_enemies(nation, world.nation_data))
+    mine = set(queries.get_enemies(country, world.nation_data))
     theirs = set(queries.get_enemies(other, world.nation_data))
     shared = 1.0 if (mine & theirs) else 0.0
 

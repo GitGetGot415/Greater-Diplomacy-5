@@ -5,7 +5,7 @@ turn, choosing factory or recruitment centre by shuffling a list. It now values
 each option the way the Production screen describes it to a player -- what the
 building adds to that province (queries.group_yields) -- net of its real cost,
 with the payback rule research already used (ai_tech_eval.building_net_value),
-priced in the nation's own scarcity.
+priced in the country's own scarcity.
 
 Every building here is a fixture; nothing reads the real library.
 """
@@ -145,7 +145,7 @@ class ConstructionTests(unittest.TestCase):
         self.assertIs(yields.call_args_list[0].kwargs["modifiers"], yields.call_args_list[1].kwargs["modifiers"])
 
     def test_construction_checks_the_live_quote_after_an_earlier_purchase(self):
-        def quote(name, nation, map_data, library, nation_data, *, context):
+        def quote(name, country, map_data, library, nation_data, *, context):
             stats = library[name].copy()
             if any(prov["building_queue"] for prov in map_data.values()):
                 stats["cost_materials"] += 1
@@ -292,12 +292,12 @@ class CoringValueTests(unittest.TestCase):
 
     def test_core_gain_is_the_difference_a_core_makes_to_real_income(self):
         prov = {**province(1, factory=False), "cores": [], "resources": {}}
-        nations = {"Avaria": {"research": {}, "at_war_with": []}}
-        screen = map_double(map_data={1: prov}, id_to_province={1: prov}, nation_data=nations)
-        gain = queries.ProvinceProduction(nations, screen).core_gain(prov)
+        countries = {"Avaria": {"research": {}, "at_war_with": []}}
+        screen = map_double(map_data={1: prov}, id_to_province={1: prov}, nation_data=countries)
+        gain = queries.ProvinceProduction(countries, screen).core_gain(prov)
         self.assertEqual(prov["cores"], [], "valuing a core must not grant it")
-        before = queries.ProvinceProduction(nations, screen).total_output(prov)
-        after = queries.ProvinceProduction(nations, screen).total_output({**prov, "cores": ["Avaria"]})
+        before = queries.ProvinceProduction(countries, screen).total_output(prov)
+        after = queries.ProvinceProduction(countries, screen).total_output({**prov, "cores": ["Avaria"]})
         for res in ai_unit_eval.RESOURCES:
             self.assertAlmostEqual(gain[res], after[res] - before[res])
 
@@ -372,7 +372,7 @@ class UnitQueueLimitTests(unittest.TestCase):
         state.update(at_war=False, target_man=0.8, target_mat=0.8, target_fuel=0.8, role_counts={},
                      unit_values=values, role_targets={ai_unit_eval.ROLE_LINE: 50.0})
         with patch.multiple(ai_tuning, AI_MAX_UNIT_QUEUE_TURNS=self.LIMIT, AI_MARGINAL_FLOOR=0.0, AI_SAVE_UP_TURNS=2, AI_SAVE_UP_THRESHOLD=0.5):
-            reserve = ai_construction._run_purchase_loop(screen, "Avaria", data, provinces, library, {}, state)
+            reserve = ai_construction._run_purchase_loop(screen, "Avaria", data, provinces, library, state)
         added = {prov["id"]: len(prov["unit_queue"]) - bool(queues[prov["id"]]) for prov in provinces}
         return added, materials - data["materials"], reserve
 
@@ -412,7 +412,7 @@ class MissileSiteTests(unittest.TestCase):
                      unit_values={"Missile": value}, role_targets={ai_unit_eval.ROLE_LINE: 5.0})
         with patch.object(ai_tuning, "AI_MISSILE_STAGING_TURNS", 3), \
                 patch.object(ai_world.AIWorld, "launch_distances", return_value=distances):
-            ai_construction._run_purchase_loop(screen, "Avaria", data, provinces, library, {}, state)
+            ai_construction._run_purchase_loop(screen, "Avaria", data, provinces, library, state)
         return [len(prov["unit_queue"]) for prov in provinces], data["materials"]
 
     def test_only_factories_within_the_staging_time_build_it(self):

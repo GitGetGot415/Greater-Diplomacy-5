@@ -40,11 +40,7 @@ PROTOCOL = (
 )
 
 
-class ControllerConstructionTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-
+class ControllerConstructionTests(app_harness.AppTestCase):
     def test_cached_harness_recovers_after_another_test_resizes_the_display(self):
         from ui import dialogs
 
@@ -199,7 +195,7 @@ class ControllerConstructionTests(unittest.TestCase):
         self.assertEqual(editor_map.session.player_country, "Editor")
         update_button_states(editor_map)
 
-        self.assertTrue(editor_map.btn_ed_nation.visible)
+        self.assertTrue(editor_map.btn_ed_country.visible)
         self.assertFalse(editor_map.btn_declare_war.visible)
 
     def test_map_help_button_reopens_the_navigation_tutorial(self):

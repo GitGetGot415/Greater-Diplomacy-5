@@ -191,13 +191,13 @@ class CoringReachTests(unittest.TestCase):
         self.tiles = {1: self.inland, 2: self.neighbor}
 
     def test_a_nation_with_no_cores_can_start_anywhere(self):
-        self.assertFalse(queries.nation_has_any_core("A", self.tiles))
+        self.assertFalse(queries.country_has_any_core("A", self.tiles))
         self.assertTrue(queries.province_can_be_cored("A", self.inland, self.tiles, False))
 
     def test_inland_tile_needs_a_neighboring_core(self):
         self.assertFalse(queries.province_can_be_cored("A", self.inland, self.tiles, True))
         self.neighbor["cores"] = ["A"]
-        self.assertTrue(queries.nation_has_any_core("A", self.tiles))
+        self.assertTrue(queries.country_has_any_core("A", self.tiles))
         self.assertTrue(queries.province_can_be_cored("A", self.inland, self.tiles, True))
 
     def test_another_nations_core_does_not_help(self):

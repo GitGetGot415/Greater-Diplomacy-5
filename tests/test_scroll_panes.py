@@ -11,6 +11,8 @@ from unittest import mock
 
 import pygame
 
+from tests.app_harness import wheel
+
 from ui.navigation.screen import Screen
 from ui.widgets.scroll_panes import ScrollPanes
 
@@ -27,11 +29,6 @@ class TwoPaneScreen(ScrollPanes, Screen):
 
     def pane_rects(self):
         return {"left": self.left, "right": self.right}
-
-
-def wheel(y):
-    return pygame.event.Event(pygame.MOUSEWHEEL, x=0, y=y, flipped=False,
-                              precise_x=0.0, precise_y=float(y))
 
 
 class ScrollAttrTests(unittest.TestCase):

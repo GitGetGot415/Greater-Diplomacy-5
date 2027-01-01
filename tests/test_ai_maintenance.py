@@ -6,7 +6,7 @@ the AI ever sent one there, while _assign_unit_orders spends its time pushing
 units toward the enemy -- so it could only fire on a unit that happened to be
 shot up on top of its own factory. Upgrade additionally required a peace or
 coastal *border*, which excludes every interior province in the game, which is
-where a nation keeps its factories and their garrisons.
+where a country keeps its factories and their garrisons.
 
 So this covers the walk home: committing to it, staying on it across the turn
 boundary that wipes every other order, arriving, and giving up on it when the
@@ -57,7 +57,7 @@ def run(screen, provs, units_info, **ctx_over):
     ctx = {
         "war_borders": set(), "peace_borders": set(), "coastal_borders": set(),
         "active_battles": set(), "target_assignments": {},
-        "friendly_nations": {"Avaria"}, "unsafe_waters": {},
+        "friendly_countries": {"Avaria"}, "unsafe_waters": {},
     }
     ctx.update(ctx_over)
     ctx["repair_havens"] = ai_unit_maintenance.repair_havens(screen, "Avaria", mine)
@@ -299,7 +299,7 @@ class ShipsSailHomeTests(unittest.TestCase):
         screen = Screen(provs)
         ctx = {"war_borders": set(), "peace_borders": set(), "coastal_borders": set(),
                "active_battles": set(), "target_assignments": {},
-               "friendly_nations": {"Avaria"}, "unsafe_waters": {}}
+               "friendly_countries": {"Avaria"}, "unsafe_waters": {}}
         ctx["repair_havens"] = ai_unit_maintenance.repair_havens(screen, "Avaria", mine)
         water = {p["id"] for p in provs if p["terrain"] == "ocean"}
         neighbors = {p["id"]: list(p["neighbors"]) for p in provs}

@@ -1,7 +1,7 @@
 """Native pygame port of the tkinter Scripted Events Editor.
 
-The structure of the original is kept intact: a main window with nations down
-the left and that nation's events on the right, an event window holding a
+The structure of the original is kept intact: a main window with countries down
+the left and that country's events on the right, an event window holding a
 scrolling stack of conditional rows above a stack of action rows, plus the
 Variables editor and the Help popup it opened.
 
@@ -109,7 +109,7 @@ Only While at Peace?:
 Rules only apply while scripted events are enabled in scenario settings.
 
 - Declare War On: also covers joining a war against the target through Call to Arms or Join Wars.
-- Make Peace With: covers any ceasefire or peace treaty that would end their war, including one a faction leader signs for its members.
+- Make Peace With: covers any peace treaty that would end their war, including one a faction leader signs for its members.
 - Be In Faction With: covers faction invitations, join requests, and new factions. Subjects that follow a joining country count.
 - Join Any Faction Without: the country can only join a faction that the target is in, or start one with the target.
 - Guarantee Independence Of: covers guaranteeing the target.
@@ -229,7 +229,7 @@ class _VariablesScreen(_ModalScreen):
     # -- usage ---------------------------------------------------------- #
 
     def _usage(self, var_name):
-        """Every (nation, event) pair that reads or writes this variable."""
+        """Every (country, event) pair that reads or writes this variable."""
         return [(nat, ev) for nat, ndata in self.map_ref.world.nation_data.items()
                 for ev in ndata.get("scripted_events", []) if any(self._entries(ev, var_name))]
 
@@ -239,7 +239,7 @@ class _VariablesScreen(_ModalScreen):
         return (entry for entry in (*event.get("conditions", []), *event.get("actions", [])) if entry.get("variable") == var_name)
 
     @staticmethod
-    def _nations_used(usage):
+    def _countries_used(usage):
         return list({u[0] for u in usage})
 
     # -- actions -------------------------------------------------------- #
@@ -304,14 +304,14 @@ class _VariablesScreen(_ModalScreen):
 
         if old["type"] in ("int", "double") and new_type == "string" and usage:
             msg = (f"Changing to string will force all non-equals conditionals to '==' and "
-                   f"non-set actions to 'Set'.\nCountries using: {', '.join(self._nations_used(usage))}\n"
+                   f"non-set actions to 'Set'.\nCountries using: {', '.join(self._countries_used(usage))}\n"
                    f"Events affected: {len(usage)}\nProceed?")
             dialogs.ask_yes_no("Variables Editor", msg, _coerce_to_string)
             return
 
         if old["type"] == "string" and new_type in ("int", "double") and usage:
             msg = (f"Changing to int/double will reset non-numerical condition/action values to '0'.\n"
-                   f"Countries using: {', '.join(self._nations_used(usage))}\n"
+                   f"Countries using: {', '.join(self._countries_used(usage))}\n"
                    f"Events affected: {len(usage)}\nProceed?")
             dialogs.ask_yes_no("Variables Editor", msg, _coerce_to_numeric)
             return
@@ -332,7 +332,7 @@ class _VariablesScreen(_ModalScreen):
 
         if usage:
             msg = (f"Deleting this variable will delete {len(usage)} events across countries: "
-                   f"{', '.join(self._nations_used(usage))}.\nProceed?")
+                   f"{', '.join(self._countries_used(usage))}.\nProceed?")
 
             def on_confirm(ok):
                 if not ok:
@@ -449,8 +449,8 @@ class _GlobalRulesScreen(_ModalScreen):
         nation_data = map_ref.world.nation_data
         # Unlike event targets, rules can name countries that do not exist yet,
         # such as a country released partway through the game.
-        country_ids = sorted((cid for cid in nation_data if cid not in c.UNPLAYABLE_NATIONS),
-                             key=lambda cid: queries.get_country_display_name(cid, nation_data).lower())
+        country_ids = sorted((country_id for country_id in nation_data if country_id not in c.UNPLAYABLE_COUNTRIES),
+                             key=lambda country_id: queries.get_country_display_name(country_id, nation_data).lower())
         self.country_items = queries.country_picker_items(country_ids, nation_data)
 
         p = self.panel_rect
@@ -621,8 +621,8 @@ class _AIWarWaitScreen(_ModalScreen):
 
         nation_data = map_ref.world.nation_data
         # Like global rules, a wait can name a country that does not exist yet.
-        country_ids = sorted((cid for cid in nation_data if cid not in c.UNPLAYABLE_NATIONS),
-                             key=lambda cid: queries.get_country_display_name(cid, nation_data).lower())
+        country_ids = sorted((country_id for country_id in nation_data if country_id not in c.UNPLAYABLE_COUNTRIES),
+                             key=lambda country_id: queries.get_country_display_name(country_id, nation_data).lower())
         self.country_items = [("All Countries", scenario_options.ALL_COUNTRIES),
                               *queries.country_picker_items(country_ids, nation_data)]
 
@@ -677,7 +677,7 @@ class _AIWarWaitScreen(_ModalScreen):
             country, until = countries[i], self.waits[countries[i]]
             text = f"{self._country_name(country)}: {scenario_options.until_label(until)}"
             btn = self.button(self.list_x, y, row_w, "blue", text_utils.truncate_chars(text, row_w // 9),
-                              lambda cid=country: self.select(cid), sound_kind="select_sub_category")
+                              lambda country_id=country: self.select(country_id), sound_kind="select_sub_category")
             btn.is_selected = country == self.country
             btn.is_scrollable = True
             btn.click_guard = self.pane("waits").guard
@@ -994,25 +994,25 @@ class _EventEditScreen(_ModalScreen):
 class Scripted_Events_Editor_Screen(_ModalScreen):
     NAT_W = 260
     # Left column, top to bottom, as offsets from the panel top: Back, Global Rules, AI War Wait,
-    # the nation list, then Variables. The nation list fills the space between.
+    # the country list, then Variables. The country list fills the space between.
     BACK_Y = 16
     GLOBAL_RULES_Y = 62
     AI_WAR_WAIT_Y = 104
-    NATIONS_TOP = 166
+    COUNTRIES_TOP = 166
     VARIABLES_Y = 624
     VARIABLES_GAP = 12
 
     def __init__(self, map_ref):
         super().__init__(map_ref, "Scripted Events Editor")
         self.map_ref = map_ref
-        self.countries = sorted(queries.get_living_nations(map_ref.world.map_data))
+        self.countries = sorted(queries.get_living_countries(map_ref.world.map_data))
         self.target = None
         self.selected_event = None
 
         p = self.panel_rect
         self.nat_x = p.x + self.PAD
-        self.nations_top = p.y + self.NATIONS_TOP
-        self.nations_view_h = self.VARIABLES_Y - self.VARIABLES_GAP - self.NATIONS_TOP
+        self.countries_top = p.y + self.COUNTRIES_TOP
+        self.countries_view_h = self.VARIABLES_Y - self.VARIABLES_GAP - self.COUNTRIES_TOP
 
         self.events_x = self.nat_x + self.NAT_W + 40
         self.events_top = p.y + 130
@@ -1041,8 +1041,8 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
 
     # -- actions -------------------------------------------------------- #
 
-    def select_nation(self, cid):
-        self.target = cid
+    def select_country(self, country_id):
+        self.target = country_id
         self.selected_event = None
         self.pane("events").value = 0
         self.refresh_ui()
@@ -1108,17 +1108,17 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
                         self.open_variables),
         ]
 
-        self.pane("nations").content_rect = pygame.Rect(self.nat_x, self.nations_top, self.NAT_W, self.nations_view_h)
+        self.pane("nations").content_rect = pygame.Rect(self.nat_x, self.countries_top, self.NAT_W, self.countries_view_h)
         self.pane("events").content_rect = pygame.Rect(self.events_x, self.events_top,
                                            self.panel_rect.right - self.events_x, self.events_view_h)
 
-        for i, y in self.pane_rows("nations", len(self.countries), self.nations_top,
-                                 self.nations_view_h, row_h=30):
-            cid = self.countries[i]
-            color = "blue" if self.map_ref.world.nation_data.get(cid, {}).get("scripted_events") else "grey"
-            btn = self.button(self.nat_x, y, self.NAT_W - 24, color, text_utils.truncate_chars(cid, 26),
-                              lambda cc=cid: self.select_nation(cc), sound_kind="select_category")
-            btn.is_selected = cid == self.target
+        for i, y in self.pane_rows("nations", len(self.countries), self.countries_top,
+                                 self.countries_view_h, row_h=30):
+            country_id = self.countries[i]
+            color = "blue" if self.map_ref.world.nation_data.get(country_id, {}).get("scripted_events") else "grey"
+            btn = self.button(self.nat_x, y, self.NAT_W - 24, color, text_utils.truncate_chars(country_id, 26),
+                              lambda cc=country_id: self.select_country(cc), sound_kind="select_category")
+            btn.is_selected = country_id == self.target
             self.add_pane_row("nations", btn)
 
         events = self._events()
@@ -1159,7 +1159,7 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
 
     def draw_body(self, surface):
         p = self.panel_rect
-        self.label(surface, "Countries:", (self.nat_x, self.nations_top - 20))
+        self.label(surface, "Countries:", (self.nat_x, self.countries_top - 20))
         pygame.draw.line(surface, (70, 70, 95), (self.events_x - 20, p.y + 46),
                          (self.events_x - 20, p.bottom - 16), 1)
 
@@ -1171,14 +1171,14 @@ class Scripted_Events_Editor_Screen(_ModalScreen):
             self.label(surface, "No events for this country yet.",
                        (self.events_x + 4, self.events_top + 8), c.UI_TEXT_MUTED)
 
-        self.draw_list_scrollbar(surface, self.nat_x + self.NAT_W - 18, self.nations_top,
-                                 self.nations_view_h, scroll=self.pane("nations"))
+        self.draw_list_scrollbar(surface, self.nat_x + self.NAT_W - 18, self.countries_top,
+                                 self.countries_view_h, scroll=self.pane("nations"))
         self.draw_list_scrollbar(surface, p.right - 26, self.events_top, self.events_view_h,
                                  scroll=self.pane("events"))
 
 
 def open_scripted_events_editor(map_screen):
-    active_countries = queries.get_living_nations(map_screen.world.map_data)
+    active_countries = queries.get_living_countries(map_screen.world.map_data)
     if not active_countries:
         map_screen.show_feedback("No active countries on the map.")
         return

@@ -1,4 +1,4 @@
-"""Small inline national flags, for lists that name a nation on every row.
+"""Small inline national flags, for lists that name a country on every row.
 
 The garrison list, the combat roster and the lane manager all want the same
 thing: a country identified in eighteen pixels rather than eighteen characters,
@@ -30,29 +30,29 @@ ROW_FLAG_SIZE = (18, 12)
 _cache = {}
 
 
-def flag_surface(nation, nation_data, size=ROW_FLAG_SIZE):
-    """The nation's flag scaled to `size`, cached.
+def flag_surface(country, nation_data, size=ROW_FLAG_SIZE):
+    """The country's flag scaled to `size`, cached.
 
-    Keyed on the flag data rather than the nation name, so an editor changing a
+    Keyed on the flag data rather than the country name, so an editor changing a
     flag mid-session shows the new one instead of a stale cache entry.
     """
-    flag_data = (nation_data.get(nation) or {}).get("flag_data", "DEFAULT")
-    key = (nation, flag_data, size)
+    flag_data = (nation_data.get(country) or {}).get("flag_data", "DEFAULT")
+    key = (country, flag_data, size)
     if key not in _cache:
 
         full = queries.decode_b64_to_surf(flag_data, c.FLAG_SIZE,
-                                          is_portrait=False, country_name=nation)
+                                          is_portrait=False, country_name=country)
         _cache[key] = pygame.transform.scale(full, size)
     return _cache[key]
 
 
-def draw_flag(surface, nation, nation_data, x, y, size=ROW_FLAG_SIZE):
+def draw_flag(surface, country, nation_data, x, y, size=ROW_FLAG_SIZE):
     """Blits the flag with the thin border every list draws around it.
 
     Returns the x just past it, so callers can chain a name or stats onto the
     same line the way draw_icon_row does.
     """
-    flag = flag_surface(nation, nation_data, size)
+    flag = flag_surface(country, nation_data, size)
     surface.blit(_framed_flag(flag), (x, y))
     return x + size[0] + 6
 
@@ -64,6 +64,6 @@ def _framed_flag(flag):
     return framed
 
 
-def draw_flag_centered(surface, nation, nation_data, x, y, line_h, size=ROW_FLAG_SIZE):
+def draw_flag_centered(surface, country, nation_data, x, y, line_h, size=ROW_FLAG_SIZE):
     """Same, vertically centred against a line of text `line_h` tall."""
-    return draw_flag(surface, nation, nation_data, x, y + (line_h - size[1]) // 2, size)
+    return draw_flag(surface, country, nation_data, x, y + (line_h - size[1]) // 2, size)

@@ -28,15 +28,19 @@ KEYBIND_MOUSE_BUTTONS = {
     "MOUSE_RIGHT_CLICK": 3,
 }
 
-# Rebindable map and unit-command actions routed to optional screen handlers.
+# Rebindable actions, the optional screen handler of each, and the handler's arguments.
+# When two actions share a key, the first one here takes it.
 KEYBIND_ACTION_HANDLERS = (
-    ("MAP_TERRAIN", "handle_terrain_key"),
-    ("MAP_POLITICAL", "handle_political_key"),
-    ("MAP_RELATIONS", "handle_relations_key"),
-    ("MAP_CORES", "handle_cores_key"),
-    ("MAP_FACTIONS", "handle_factions_key"),
-    ("VIEW_RESOURCES", "handle_resources_key"),
-    ("VIEW_BLANK", "handle_blank_key"),
+    ("ORDERS", "handle_view_mode_key", "UNITS"),
+    ("ECONOMY", "handle_view_mode_key", "ECONOMY"),
+    ("CLEAR_ORDERS", "handle_clear_orders_key"),
+    ("MAP_TERRAIN", "handle_map_layer_key", "TERRAIN"),
+    ("MAP_POLITICAL", "handle_map_layer_key", "POLITICAL"),
+    ("MAP_RELATIONS", "handle_map_layer_key", "RELATIONS"),
+    ("MAP_CORES", "handle_map_layer_key", "CORES"),
+    ("MAP_FACTIONS", "handle_map_layer_key", "FACTIONS"),
+    ("VIEW_RESOURCES", "handle_view_mode_key", "RESOURCES"),
+    ("VIEW_BLANK", "handle_view_mode_key", "BLANK"),
     ("TOGGLE_NAMES", "handle_toggle_names_key"),
     ("UNIT_CONVERT", "handle_unit_convert_key"),
     ("UNIT_REPAIR", "handle_unit_repair_key"),
@@ -52,7 +56,7 @@ FUNCTION_KEYS = frozenset(getattr(pygame, f"K_F{number}") for number in range(1,
 DEFAULT_BG_COLOR = c.DEFAULT_BG_COLOR
 
 
-def resolve_keybind(state, action, default):
+def resolve_keybind(action, default):
     """Resolves a rebindable action's pygame key code.
 
     Delegates to the persisted settings rather than state.controller -- most
@@ -156,7 +160,7 @@ def dispatch_global_keys(state, event):
     # rebound to that key. Lightweight non-Screen callers need no reservation.
     if event.key in getattr(state, "reserved_keys", ()):
         return
-    back_key = resolve_keybind(state, "BACK", keybind_io.default_keybind("BACK"))
+    back_key = resolve_keybind("BACK", keybind_io.default_keybind("BACK"))
     # Back remains available while editing so a field or screen can offer its
     # normal cancel behavior; the remaining rebindable actions stay reserved
     # for the text bar.
@@ -164,21 +168,12 @@ def dispatch_global_keys(state, event):
         return
     if event.key == back_key:
         state.handle_back_key()
-    elif event.key == resolve_keybind(state, "ORDERS", keybind_io.default_keybind("ORDERS")):
-        if hasattr(state, "handle_orders_key"):
-            state.handle_orders_key()
-    elif event.key == resolve_keybind(state, "ECONOMY", keybind_io.default_keybind("ECONOMY")):
-        if hasattr(state, "handle_economy_key"):
-            state.handle_economy_key()
-    elif event.key == resolve_keybind(state, "CLEAR_ORDERS", keybind_io.default_keybind("CLEAR_ORDERS")):
-        if hasattr(state, "handle_clear_orders_key"):
-            state.handle_clear_orders_key()
     else:
-        for action, handler_name in KEYBIND_ACTION_HANDLERS:
-            if event.key == resolve_keybind(state, action, keybind_io.default_keybind(action)):
+        for action, handler_name, *arguments in KEYBIND_ACTION_HANDLERS:
+            if event.key == resolve_keybind(action, keybind_io.default_keybind(action)):
                 handler = getattr(state, handler_name, None)
                 if handler is not None:
-                    handler()
+                    handler(*arguments)
                 break
 
 class ScreenLayer:
@@ -592,7 +587,7 @@ class Screen(ScrollPaneOwner, metaclass=_ScreenType):
             if y + row_h > cull_top and y < cull_bottom:
                 yield i, y
 
-    def add_list_row(self, element, scroll=None):
+    def add_list_row(self, element):
         """Registers an element built inside a layout_list_rows loop.
 
         Call this after layout_list_rows has published the pane's guard. The
@@ -600,7 +595,7 @@ class Screen(ScrollPaneOwner, metaclass=_ScreenType):
         cropped part does not fire.
         """
         element.is_scrollable = True
-        element.click_guard = (scroll or self.scroll).guard
+        element.click_guard = self.scroll.guard
         self.elements.append(element)
         return element
 
@@ -767,16 +762,15 @@ class Screen(ScrollPaneOwner, metaclass=_ScreenType):
         if self.map_screen:
             feedback_text.draw_feedback(self.map_screen, surface)
 
-    def queue_diplomacy_action(self, target, action, params=""):
+    def queue_diplomacy_action(self, target, action):
         """Toggles a queued diplomatic action and rebuilds this screen.
 
         Every "queue this for next turn" button on a map-layered screen does
         the same three things -- toggle, report the returned message, refresh --
-        and each one used to spell them out. They now use the same diplomacy owner.
+        so they share this.
         """
         msg = diplomacy_processor.toggle_diplomacy_action(
-            self.map_screen.world.nation_data, self.map_screen.session.player_country,
-            target, action, params)
+            self.map_screen, self.map_screen.session.player_country, target, action)
         self.map_screen.show_feedback(msg)
         self.refresh_ui()
 
@@ -959,7 +953,7 @@ class FolderListState(Screen):
 
 
 class MapOverlayScreen(Screen):
-    """Base for screens drawn on top of the live map (claims, peace, trade, nation creation).
+    """Base for screens drawn on top of the live map (claims, peace, trade, country creation).
 
     Handles the camera pass-through, panel scrolling and the standard
     map-background sandwich; subclasses only supply draw_content().
@@ -974,14 +968,11 @@ class MapOverlayScreen(Screen):
     scroll_anywhere = False
 
     # Panel chrome, the same contract ModalScreen declares -- unpack one of
-    # constants' PANEL_THEME_* tuples into the first three. Every subclass used
-    # to pass these to ui_bars.draw_modal_box by hand, and then draw its own
-    # title underneath, so a panel's look lived in its draw_content body rather
-    # than anywhere you could see all of them at once.
+    # constants' PANEL_THEME_* tuples into the first three.
     PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_INFO
     PANEL_STYLE = None
     #: Header text drawn inside the panel. Override get_panel_title() instead
-    #: for one that names a nation or otherwise changes with the screen.
+    #: for one that names a country or otherwise changes with the screen.
     PANEL_TITLE = None
     TITLE_PRESET = "heading1"
     TITLE_Y_OFFSET = 15
@@ -1041,8 +1032,7 @@ class MapOverlayScreen(Screen):
         """Draws the bordered panel and its title -- call this from draw_content.
 
         Wherever a screen draws other things first (the peace screen previews
-        the post-treaty map underneath its panel), call this at the point the
-        old draw_modal_box call sat, so the layering is unchanged.
+        the post-treaty map underneath its panel), call this after those things.
         """
         ui_bars.draw_screen_panel(surface, self, self.get_panel_title())
 
@@ -1180,8 +1170,8 @@ class EditorSliderScreen(EditorOverlayScreen):
             surface.blit(small.render(high, True, c.UI_TEXT_MUTED), (slider.rect.right + self.POLE_LABEL_GAP, y))
 
 
-class NationListOverlayScreen(EditorOverlayScreen):
-    """Standard scrollable picker for the living nations on an editor map.
+class CountryListOverlayScreen(EditorOverlayScreen):
+    """Standard scrollable picker for the living countries on an editor map.
 
     Starting economy, politics, AI personality, and research each had the same panel,
     scroll bounds, button wiring, and scrollbar contract. They now only say
@@ -1208,7 +1198,7 @@ class NationListOverlayScreen(EditorOverlayScreen):
 
     def __init__(self, map_screen):
         super().__init__(map_screen, pygame.Rect(0, 0, *self.LIST_PANEL_SIZE))
-        countries = queries.get_living_nations(map_screen.world.map_data)
+        countries = queries.get_living_countries(map_screen.world.map_data)
         self.country_items = queries.country_picker_items(countries, map_screen.world.nation_data, sort_by_name=True)
         self.country_labels = {country_id: label for label, country_id in self.country_items}
         self.active_countries = list(self.country_labels)

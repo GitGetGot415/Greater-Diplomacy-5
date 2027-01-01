@@ -17,19 +17,19 @@ class EconomyProjectionTests(unittest.TestCase):
         """Income moves up a chain of Integrated Puppets, so each link needs the ones below it and its own master."""
         siphon = dict.fromkeys(c.ECON_RESOURCE_KEYS, c.MAX_PUPPET_SIPHON)
         subject = {"puppet_type": c.PUPPET_TYPE_INTEGRATED, "siphon_rates": siphon}
-        nations = {
+        countries = {
             "Subsubject": {"master": "Subject", **subject}, "Master": {}, "Subject": {"master": "Master", **subject},
             "Autonomous": {"master": "Master", "puppet_type": c.PUPPET_TYPE_AUTONOMOUS, "siphon_rates": siphon}, "Neutral": {},
         }
         provinces = {str(number): {"id": number, "owner": owner, "cores": [owner], "terrain": "plains", "units": [], "buildings": [], "resources": {}}
-                     for number, owner in enumerate([*nations, "Subsubject", "Subject"], start=1)}
-        world = map_double(map_data=provinces, nation_data=nations)
-        everyone = queries.calculate_all_economies(provinces, nations, context=world)
+                     for number, owner in enumerate([*countries, "Subsubject", "Subject"], start=1)}
+        world = map_double(map_data=provinces, nation_data=countries)
+        everyone = queries.calculate_all_economies(provinces, countries, context=world)
         self.assertGreater(everyone["Master"]["breakdown"]["manpower"]["siphon_income"], 0)
-        for country in nations:
+        for country in countries:
             expected = everyone[country]
             with self.subTest(country=country), patch.object(queries, "calculate_all_economies", wraps=queries.calculate_all_economies) as calculate:
-                self.assertEqual(queries.get_economy_projections(country, provinces, nations, context=world),
+                self.assertEqual(queries.get_economy_projections(country, provinces, countries, context=world),
                                  (expected["total_inc"], expected["upkeep"], expected["breakdown"]))
                 self.assertNotIn("Neutral" if country != "Neutral" else "Master", calculate.call_args.kwargs["countries"])
 

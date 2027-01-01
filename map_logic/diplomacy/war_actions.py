@@ -17,7 +17,7 @@ from map_logic.diplomacy import guarantees, military_attaches
 
 
 # --- SHARED STATE EDITS ---
-# The small, repeated edits to a nation's diplomatic bookkeeping. Each was
+# The small, repeated edits to a country's diplomatic bookkeeping. Each was
 # written out three or four times below with a different guard style, and the
 # odd one out was the one that could raise.
 
@@ -53,7 +53,7 @@ def shared_war_access(grantee, grantor, nation_data):
     return mutual, "" if mutual else "ACCESS_NO_SHARED_ENEMY"
 
 
-def reconcile_retired_military_access(nation_data, active_nations):
+def reconcile_retired_military_access(nation_data, active_countries):
     """Remove grants involving defunct countries and preserve faction exiles."""
     for country, data in nation_data.items():
         if not isinstance(data, dict):
@@ -64,7 +64,7 @@ def reconcile_retired_military_access(nation_data, active_nations):
             if isinstance(entries, container):
                 targets.update(target for target in entries if isinstance(target, str))
         for target in targets:
-            if country not in active_nations or target not in active_nations:
+            if country not in active_countries or target not in active_countries:
                 sever_military_access(nation_data, country, target)
 
 
@@ -95,10 +95,10 @@ def remove_enemy(nation_data, country, other):
 
 
 def link_war(nation_data, a, b):
-    """Puts two nations on each other's war list and revokes their passage.
+    """Puts two countries on each other's war list and revokes their passage.
 
     Four call sites wrote this out; one of them indexed nation_data directly
-    and raised KeyError for a nation that had never been given the key.  This
+    and raised KeyError for a country that had never been given the key.  This
     is also used for faction calls to arms and puppet cascades, so it is the
     one place every route into a war must remove bilateral military access.
     """
@@ -166,14 +166,14 @@ def _break_for_independence(map_data, nation_data, rebel, master, headline):
     log_global_event(nation_data, headline)
 
 
-def save_own_pre_war_map(map_data, nation_data, nation):
-    """Snapshots one nation's borders as it enters a war, if it is not already
+def save_own_pre_war_map(map_data, nation_data, country):
+    """Snapshots one country's borders as it enters a war, if it is not already
     in one.
 
     The faction version of this has existed all along, and until peace started
     handing occupied land back it was enough: the snapshot only ever fed the
     Faction Territories map and the faction-core capture rule, both of which are
-    about factions by definition. A nation with no faction had no record of where
+    about factions by definition. A country with no faction had no record of where
     its borders were before the shooting started, so deal_effects had nothing to
     restore them to and war_score fell back to reading the first core on the
     tile -- which is a decent guess and wrong for any land held long enough to
@@ -186,22 +186,22 @@ def save_own_pre_war_map(map_data, nation_data, nation):
     A defeated puppet has no wars and no land. It keeps the record of the war
     that its master is still fighting.
     """
-    if queries.get_enemies(nation, nation_data):
+    if queries.get_enemies(country, nation_data):
         return
-    borders = {str(prov["id"]): nation for prov in map_data.values() if prov.get("owner") == nation}
+    borders = {str(prov["id"]): country for prov in map_data.values() if prov.get("owner") == country}
     if borders:
-        nation_data.setdefault("WAR_PRE_MAPS", {})[nation] = borders
+        nation_data.setdefault("WAR_PRE_MAPS", {})[country] = borders
 
 
-def clear_own_pre_war_map_if_peace(nation_data, nation):
-    """Drops the snapshots of this nation and its puppets once they have no wars left to measure against."""
-    if queries.get_enemies(nation, nation_data):
+def clear_own_pre_war_map_if_peace(nation_data, country):
+    """Drops the snapshots of this country and its puppets once they have no wars left to measure against."""
+    if queries.get_enemies(country, nation_data):
         return
     maps = nation_data.get("WAR_PRE_MAPS")
     if isinstance(maps, dict):
-        for country in (nation, *queries.iter_puppet_descendants(nation, nation_data)):
-            if not queries.get_enemies(country, nation_data):
-                maps.pop(country, None)
+        for member in (country, *queries.iter_puppet_descendants(country, nation_data)):
+            if not queries.get_enemies(member, nation_data):
+                maps.pop(member, None)
 
 
 def finalize_war(map_data, nation_data, a, b, activate_guarantees=True):
@@ -216,11 +216,10 @@ def finalize_war(map_data, nation_data, a, b, activate_guarantees=True):
     # A faction cannot contain belligerents. Usually the declarer leaves before
     # the war begins. A master/puppet war is different: the puppet is about to
     # become independent, so it must leave instead. finalize_faction_leave
-    # correctly refuses to move an ordinary puppet on its own, but that rule
-    # used to leave the newly independent puppet in its former master's faction
-    # after this branch broke the puppet link below (Italy/Albania was the
-    # visible case). leave_faction is the shared, ungated mutation used by that
-    # forced independence transition.
+    # correctly refuses to move an ordinary puppet on its own, so that rule
+    # would keep the newly independent puppet in its former master's faction.
+    # leave_faction is the shared, ungated mutation used by that forced
+    # independence transition.
     if queries.are_in_same_faction(a, b, nation_data):
         if master_a == b:
             leave_faction(nation_data, a)
@@ -250,10 +249,8 @@ def finalize_war(map_data, nation_data, a, b, activate_guarantees=True):
             save_own_pre_war_map(map_data, nation_data, country)
 
     # Going to war ends passage between the two, both the standing grant and any
-    # request still in flight. This used to inline the grant half only, so a
-    # REQ_MILITARY_ACCESS pending when war was declared survived it and could
-    # still be answered mid-war; the puppet and faction paths, which go through
-    # sever_military_access, always cleared both.
+    # request still in flight. A request that survives could be answered
+    # mid-war, so sever_military_access clears both.
     sever_military_access(nation_data, a, b)
 
     # The ordinary declaration UI refuses to break a truce, but a defensive
@@ -264,7 +261,7 @@ def finalize_war(map_data, nation_data, a, b, activate_guarantees=True):
 
     for country, other in [(a, b), (b, a)]:
         if add_enemy(nation_data, country, other):
-            # NEW: Track war duration for ceasefire cooldowns
+            # NEW: Track war duration for the minimum war length before the AI makes peace
             nation_data[country].setdefault("war_durations", {})[other] = 0
 
         # Clear faction war cooldowns so allies can be called in

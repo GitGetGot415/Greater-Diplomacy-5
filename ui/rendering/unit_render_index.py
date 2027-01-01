@@ -6,7 +6,7 @@ from data import queries
 
 #: How far outside the viewport a province centre may sit and still be drawn.
 #: A province is culled by its centre, but what hangs off it is much bigger than
-#: a point: a stack of unit boxes for six nations at full zoom is a few hundred
+#: a point: a stack of unit boxes for six countries at full zoom is a few hundred
 #: pixels tall, and cropping one at the screen edge would make it pop.
 CULL_MARGIN = 250
 
@@ -138,7 +138,7 @@ class _UnitRenderIndex:
         if self._army_unit_object_ids is None:
             player = map_screen.session.player_country
             nation_data = map_screen.world.nation_data
-            unit_ids = {unit_id for army in queries.get_armies(player, nation_data, self._map_data)
+            unit_ids = {unit_id for army in queries.get_armies(player, nation_data)
                         for unit_id in army.get("unit_ids", []) if isinstance(unit_id, str)}
             self._army_unit_object_ids = frozenset(
                 id(unit) for unit, _province in self.records

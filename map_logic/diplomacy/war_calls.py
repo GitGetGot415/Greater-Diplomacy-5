@@ -6,24 +6,12 @@ There are exactly two of these messages and they are mirror images:
     JOIN_WARS      "let us fight in a war of yours"      -- the target is at war
 
 Which one is correct is not a matter of taste, it is a fact about the two
-nations' war lists, and until now nothing checked it. The proactive AI pass
-worked it out properly (ai_diplomacy._call_faction_to_arms and
-_join_faction_wars_proactively each look for wars the other side is missing),
-but the branch that queues a *model's* chosen action did not: JOIN_WARS,
-CEASEFIRE and JOIN_FACTION_REQ each got a guard and CALL_TO_ARMS got a single
-unguarded line. `ai_prompts` states the rule in prose to the model and hopes.
+countries' war lists. The model can choose the wrong one, so this module checks
+it.
 
-So a nation in no faction, at war with nobody, could call the player to arms --
-which is what `Hungary left and then asked to join in a faction war what` is a
-save of:
-
-    Hungary: faction = ""  at_war_with = []
-             pending_diplomacy = {"German Reich": {"action": "CALL_TO_ARMS", ...}}
-
-and an autonomous puppet, whose wars are by definition its master's already,
-could call its own master to arms in them. It had picked the wrong one of the
-pair: what it meant was "let us join you", and the fix is to send that instead
-of the reverse of it.
+The wars of an autonomous puppet are its master's already. When such a puppet
+calls its own master to arms, it means "let us join you", so that is what it
+sends.
 
 Deliberately its own module rather than an addition to data/queries/ -- a mod
 may ship its own copy of one of those files and shadow it wholesale, taking a new
@@ -56,19 +44,19 @@ def are_pledged(caller, target, nation_data):
     return mine.get("master") == target or theirs.get("master") == caller
 
 
-def _unshared_enemies(nation, other, nation_data):
+def _unshared_enemies(country, other, nation_data):
     theirs = set(queries.get_enemies(other, nation_data))
-    return [enemy for enemy in queries.get_enemies(nation, nation_data) if enemy not in theirs and enemy != other]
+    return [enemy for enemy in queries.get_enemies(country, nation_data) if enemy not in theirs and enemy != other]
 
 
-def unshared_wars(nation, other, nation_data):
-    """Wars `nation` is fighting that `other` is not, and could still join.
+def unshared_wars(country, other, nation_data):
+    """Wars `country` is fighting that `other` is not, and could still join.
 
     A truce is a signed peace, and being called to arms is not a reason to tear
     one up -- join_faction_wars already refuses to, so a call naming only truced
     enemies would be answered by doing nothing at all.
     """
-    return [enemy for enemy in _unshared_enemies(nation, other, nation_data)
+    return [enemy for enemy in _unshared_enemies(country, other, nation_data)
             if (enemy in nation_data and not queries.are_in_same_faction(other, enemy, nation_data))
             and not queries.has_active_truce(other, enemy, nation_data)
             and not queries.has_active_truce(enemy, other, nation_data)]
@@ -79,9 +67,9 @@ def parties(action, proposer, recipient):
     return (proposer, recipient) if action == CALL_TO_ARMS else (recipient, proposer)
 
 
-def recently_settled(nation, enemy, nation_data):
+def recently_settled(country, enemy, nation_data):
     """Whether the existing postwar relation marker is still active."""
-    entry = nation_data[nation].get("temp_modifiers", {}).get(enemy, {}).get("recent_war", 0)
+    entry = nation_data[country].get("temp_modifiers", {}).get(enemy, {}).get("recent_war", 0)
     return bool(queries.modifier_value(entry))
 
 

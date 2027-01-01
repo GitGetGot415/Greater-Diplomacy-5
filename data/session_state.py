@@ -116,6 +116,11 @@ class SessionState:
         return self.mode == MAP_EDITOR
 
     @property
+    def is_spectator(self):
+        """The ordinary all-seeing spectator, not a tournament spectator."""
+        return self.player_country == "Spectator"
+
+    @property
     def is_tournament(self):
         return self.mode == TOURNAMENT
 

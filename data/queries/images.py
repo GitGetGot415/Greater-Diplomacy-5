@@ -68,9 +68,9 @@ def get_default_b64(is_portrait=False):
 #: country -> (flag_b64, portrait_b64) for the on-disk assets, or None where
 #: there is no file. Answering this needs a disk load, an alpha conversion, a
 #: rescale and a full-buffer base64 per country, and the answer cannot change
-#: while the game runs -- but scrub_default_images is called once per nation per
-#: history snapshot, so on a 130-turn 752-nation save it was being computed
-#: ~98,000 times and cost 8.9 seconds of every save.
+#: while the game runs -- but scrub_default_images is called once per country per
+#: history snapshot, which is about 98,000 times for a save with 130 turns and
+#: 752 countries.
 _local_image_b64_cache = {}
 
 

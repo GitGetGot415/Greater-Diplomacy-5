@@ -9,11 +9,7 @@ from data.platform import LoadingSteps
 from tests import app_harness
 
 
-class ExportProgressTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-
+class ExportProgressTests(app_harness.AppTestCase):
     def test_a_long_export_reports_success_only_after_its_last_stage(self):
         from ui.dialogs import file_exchange
 

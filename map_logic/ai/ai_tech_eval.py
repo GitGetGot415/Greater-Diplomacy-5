@@ -1,22 +1,15 @@
-"""What researching a tech is actually worth to a particular nation.
+"""What researching a tech is actually worth to a particular country.
 
-The AI used to order its research by `(years overdue, is it new, cost)`. Every
-already-historical tech ties at zero on the first term, so in practice it
-researched whichever brand-new tech was cheapest -- with no notion of whether
-the thing it unlocked was any use. An island power researched armour, a nation
-being overrun by tanks researched recruitment buildings, and neither ever
-noticed.
-
-Value here is what the tech changes about the choices the nation has:
+Value here is what the tech changes about the choices the country has:
 
   - a tech that unlocks a unit is worth how much better that unit is than the
     best thing already available for the same job, scored by ai_unit_eval and so
-    priced against this nation's own scarcity and the war it is actually in
+    priced against this country's own scarcity and the war it is actually in
   - a tech that unlocks a building is worth the yield it adds, priced the same way
   - a flat economic tech is worth its bonus, priced the same way
 
 Which means the answer moves with the situation: the same tech is worth more to
-a nation whose fronts are collapsing than to one at peace, and armour research
+a country whose fronts are collapsing than to one at peace, and armour research
 is worth more when the enemy is armoured.
 
 `get_tech_unlocks` in data/queries/tech.py cannot be used for this -- it returns display
@@ -38,9 +31,9 @@ FLAT_ECONOMY_TECHS = {
 }
 
 #: Memo for "which units does one more level of this tech unlock", which depends
-#: only on the research -- not on prices, wars or geography. Nations in a
+#: only on the research -- not on prices, wars or geography. Countries in a
 #: scenario overwhelmingly share a research state, so this is asked once for a
-#: whole map rather than once per nation.
+#: whole map rather than once per country.
 _UNLOCK_CACHE = {}
 _UNLOCK_CACHE_LIBRARY = None
 
@@ -121,7 +114,7 @@ def _build_cost(name, building_library, prices, *, research=None, context=None):
 def _conversion_gain(level, prices, income):
     """What one more level of fuel_refining is worth.
 
-    It raises the ceiling on how much of a nation's materials income it may
+    It raises the ceiling on how much of a country's materials income it may
     convert into fuel, at FUEL_CONVERSION_RATIO. So it is worth something only
     where fuel is scarcer than the ten materials it takes to make a unit of it
     -- which is precisely the trade the slider offers, and can be negative.
@@ -153,10 +146,10 @@ class UnitGains:
     """Per-tech unit value, scored in one pass over every reachable unit.
 
     Every candidate tech has to be compared against the same baseline, so the
-    whole set -- what the nation can build now, plus everything any candidate
+    whole set -- what the country can build now, plus everything any candidate
     tech would newly unlock -- is valued once and each tech then reads its
     answer off it. Scoring per tech instead meant one full valuation per tech
-    per nation, which on a 33-nation map came to three seconds a turn.
+    per country, which on a 33-country map came to three seconds a turn.
     """
 
     def __init__(self, tech_keys, research, unit_library, ctx, current_names, *, research_index=None):
@@ -179,7 +172,7 @@ class UnitGains:
             for tech in tech_keys if "unit_training" in tree.get(tech, {})}
 
     def _training_gain(self, training, unit_library, ctx):
-        """Compare trained units with the units that the nation builds now.
+        """Compare trained units with the units that the country builds now.
 
         Scores are relative to the average of the scored set, so both versions share one set.
         """
@@ -208,22 +201,20 @@ class UnitGains:
 
         When we have nothing in that role at all, the comparison falls back to
         the best unit we field of any kind. Otherwise the baseline is zero and
-        every first-of-its-kind unlock scores a gain however bad it is: a
-        one-attack, ten-health unit that costs a fortune counted as progress
-        purely because it was the only thing in its column.
+        every first-of-its-kind unlock scores a gain however bad it is.
         """
         unlocked = [self._values[name] for name in self._unlocks.get(tech_key, ()) if name in self._values]
         return max(0.0, _best_improvement(unlocked, self._best_now), self._training_gains.get(tech_key, 0.0))
 
 
 def built_levels(provinces, building_library):
-    """The highest level of each building chain this nation has actually put up.
+    """The highest level of each building chain this country has actually put up.
 
     Researching a building level does not make it buildable: a province can only
-    ever queue the next item in its chain, so a nation whose factories are all at
+    ever queue the next item in its chain, so a country whose factories are all at
     Lvl 1 cannot touch Lvl 9 until it has built seven upgrades at twelve turns
     each. Without this, research runs off ahead of construction and never comes
-    back -- which is how a nation ends up holding factory level 8 with nothing
+    back -- which is how a country ends up holding factory level 8 with nothing
     above Lvl 1 anywhere on the map.
 
     A chain nobody has started is simply absent, which reads as level 0 -- so
@@ -246,11 +237,11 @@ def economy_gain(tech_key, level, prices, building_library, income, built=None, 
     """Per-turn economic value of a tech that unlocks a building or a flat bonus.
 
     Priced with the same scarcity vector as units, so a refinery is worth more
-    to a nation that has run dry than to one sitting on a fuel mountain.
+    to a country that has run dry than to one sitting on a fuel mountain.
 
     Value only the output added by this level.
     Building upgrades subtract the replaced building's output and include completed research bonuses.
-    Output research uses the nation's existing buildings and construction projects.
+    Output research uses the country's existing buildings and construction projects.
     """
     if context is None:
         context = building_library
@@ -284,7 +275,7 @@ def economy_gain(tech_key, level, prices, building_library, income, built=None, 
     if tech_key == "fuel_refining":
         return max(0.0, _conversion_gain(level, prices, income))
 
-    # A level the nation could not start building for decades is not worth
+    # A level the country could not start building for decades is not worth
     # researching now, however good it would eventually be. This is what stops
     # research running away from construction -- the USA in the save that
     # prompted this held factory level 8 with nothing above Lvl 1 on the map,
@@ -326,7 +317,7 @@ def economy_gain(tech_key, level, prices, building_library, income, built=None, 
 
 
 def schedule_pressure(current_year, target_year):
-    """How much this nation's own calendar wants this tech, 1.0 on schedule.
+    """How much this country's own calendar wants this tech, 1.0 on schedule.
 
     Two halves, and only the first existed. Ahead of its time a tech is
     genuinely several times its sticker price, because research_processor halves
@@ -356,15 +347,11 @@ def rank_available(available, research, unit_library, building_library, ctx,
 
     `available` is (tech_key, target_year, cost, is_new). Value per point of
     research, weighted by schedule_pressure: discounted for a tech ahead of its
-    historical year, and pulled up for one the world has already had. That term
-    used to be the primary sort key, which is why the AI's research order was
-    essentially "whatever is cheapest and historical".
+    historical year, and pulled up for one the world has already had.
 
     Ties break on schedule. Two techs of equal value are not equally sensible
-    picks, and a valuation of exactly zero -- a tech level that unlocks nothing
-    better than what we already field -- used to hand the slot to whichever
-    worthless tech had the larger epsilon, which in practice meant one fifty
-    years early.
+    picks, and many techs have a valuation of exactly zero: a tech level that
+    unlocks nothing better than what we already field.
     """
     if not available:
         return available
@@ -375,7 +362,7 @@ def rank_available(available, research, unit_library, building_library, ctx,
     # Unit gain and economy gain are not natively comparable: one is an
     # improvement in combat-per-cost, the other is resources per turn. Bridging
     # them through the value of what those resources would buy puts both in the
-    # same units -- combat this nation ends up fielding -- so the weight below
+    # same units -- combat this country ends up fielding -- so the weight below
     # is a genuine preference dial rather than a number that silently makes one
     # side always win. Without this the economy side was larger by ~10^7 and no
     # military tech was ever researched by anyone.
@@ -386,7 +373,7 @@ def rank_available(available, research, unit_library, building_library, ctx,
         tech_key, target_year, cost, _is_new = entry
         level = research.get(tech_key, 0) + 1
 
-        # Applied across the army this nation can afford, not to one unit.
+        # Applied across the army this country can afford, not to one unit.
         military = gains.gain(tech_key) * max(1.0, ctx.budget)
         economic = (economy_gain(tech_key, level, ctx.prices, building_library, income, built,
                                  research=research, provinces=provinces, context=building_library, factory_multiplier=factory_multiplier,
@@ -397,7 +384,7 @@ def rank_available(available, research, unit_library, building_library, ctx,
         worth = (military + economic) * pace / max(1.0, float(cost))
         # Anything further ahead than the early horizon sorts behind everything
         # that is actually reachable, however the arithmetic came out. It is
-        # still ranked rather than dropped, so a nation with nothing else on
+        # still ranked rather than dropped, so a country with nothing else on
         # offer picks it -- see AI_TECH_EARLY_HORIZON.
         reachable = 0 if target_year - current_year > ai_tuning.AI_TECH_EARLY_HORIZON else 1
         # Whole families evaluate at exactly zero at any given moment, because

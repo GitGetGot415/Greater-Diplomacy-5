@@ -1,17 +1,11 @@
 """Text fitting shared by every screen that renders into a fixed-width space.
 
-Before this module there were five word-wrap implementations and six truncation
-helpers scattered across `ui/` and `screens/`, and they had drifted: some
-compared with `<` and some with `<=` (so identical text broke at different
-words), some preserved blank lines and some collapsed them, some hard-broke an
-over-wide single word and some let it overflow, and one ellipsised with two dots
-instead of three. Screens also reached across module boundaries for each other's
-private helpers -- `ui/dialogs/checkbox_list_screen.py` imported `dialogs._wrap_text`.
+Wrap and shorten text here, not in each screen, so the same text breaks at the same
+words everywhere.
 
 Kept deliberately dependency-free (pygame + data.constants only) so it stays a
-leaf in the import graph: callers pass an already-resolved font object, which is
-what every existing call site already did, so there is no font_manager import
-and no risk of a cycle.
+leaf in the import graph: callers pass an already-resolved font object, so there
+is no font_manager import and no risk of a cycle.
 """
 
 from bisect import bisect_right
@@ -126,7 +120,7 @@ def wrap_text(text, font, max_width, *, keep_blank_lines=True,
 
     `max_lines` caps the result. `ellipsis` (when given alongside `max_lines`)
     is appended to the last kept line to signal the truncation; leave it None to
-    cut silently, which is what the diplomatic popup has always done.
+    cut silently, as the diplomatic popup does.
     """
     lines = []
     normalized = str(text).replace("\r\n", "\n").replace("\r", "\n")
@@ -239,7 +233,7 @@ def fit_text(text, font, max_width, ellipsis=c.ELLIPSIS):
     return (text[:lo] + ellipsis) if lo > 0 else ellipsis
 
 
-def fit_path(text, font, max_width, ellipsis=c.ELLIPSIS):
+def fit_path(text, font, max_width):
     """Counterpart to fit_text that trims from the *left*, which keeps the
     deepest -- and most identifying -- part of a file path readable."""
     text = str(text)
@@ -249,8 +243,8 @@ def fit_path(text, font, max_width, ellipsis=c.ELLIPSIS):
     lo, hi = 0, len(text)
     while lo < hi:
         mid = (lo + hi + 1) // 2
-        if font.size(ellipsis + text[len(text) - mid:])[0] <= max_width:
+        if font.size(c.ELLIPSIS + text[len(text) - mid:])[0] <= max_width:
             lo = mid
         else:
             hi = mid - 1
-    return (ellipsis + text[len(text) - lo:]) if lo > 0 else ellipsis
+    return (c.ELLIPSIS + text[len(text) - lo:]) if lo > 0 else c.ELLIPSIS

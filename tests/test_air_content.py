@@ -14,6 +14,7 @@ import pygame
 
 import data.constants as c
 from data import queries
+from data.packed_libraries import unpack_units
 from data.runtime_rules import RuntimeRules
 from ui.dialogs import pickers
 from ui.navigation import modal_stack
@@ -142,7 +143,7 @@ class AirRulesTests(unittest.TestCase):
         self.assertEqual(technology, generated_technology)
 
         library = queries.get_unit_library()
-        generated_units = json.loads(build_unit_data_text())
+        generated_units = unpack_units(json.loads(build_unit_data_text()))
         for level in range(1, technology["max_lvl"] + 1):
             name = f"{technology['display_name']} {c.ROMAN_NUMERALS[level]}"
             with self.subTest(unit=name):
@@ -227,7 +228,7 @@ class AirRulesTests(unittest.TestCase):
     def test_fort_damage_capabilities_survive_data_generation(self):
         from data.generators.generate_data import build_unit_data_text
         library = queries.get_unit_library()
-        generated = json.loads(build_unit_data_text())
+        generated = unpack_units(json.loads(build_unit_data_text()))
         for name, stats in library.items():
             if not stats.get("air_role"):
                 continue
@@ -541,12 +542,7 @@ class AirRealtimeTests(unittest.TestCase):
             self.assertEqual(host.world.nation_data["Leader"]["research"], research)
 
 
-class AirScreenTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class AirScreenTests(app_harness.MapTestCase):
     def setUp(self):
         self.research = self.controller.states["RESEARCH"]
         self.production = self.controller.states["PRODUCTION"]

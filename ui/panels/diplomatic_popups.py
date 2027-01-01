@@ -145,11 +145,11 @@ def spawn_popups_for_player(map_screen):
         map_screen.diplomatic_popups = []
 
     session = map_screen.session
-    if session.player_country == "Spectator":
+    if session.is_spectator:
         if not (session.is_networked or session.is_editor or session.tactical_mode):
             _spawn_spectator_release_notices(map_screen)
         return
-    if session.player_country in ("None", "Editor"):
+    if session.player_country in c.NON_COUNTRY_PLAYERS:
         return
 
     if session.tactical_mode:
@@ -192,9 +192,7 @@ def is_spent(map_screen, popup):
     """Whether this popup has stopped telling the player anything new.
 
     Two ways it can: the message has been read, or the request it was announcing
-    has been answered. Neither used to close it -- popups were created and then
-    never looked at again, so accepting a trade left its alert sitting on screen
-    until it was dismissed by hand, next to an offer that no longer existed.
+    has been answered. Both close the popup.
 
     Closing one by hand is deliberately not the same thing: the X leaves the
     message unread, because dismissing an alert is not reading your mail.

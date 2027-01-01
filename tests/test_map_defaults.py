@@ -140,11 +140,7 @@ class UnitFamilyTests(unittest.TestCase):
                                              {"type": "Other", "carrier_aircraft": [{"type": "Other", "air_cargo": []}]}])
 
 
-class MapEditorUnitDefaultsTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
-
+class MapEditorUnitDefaultsTests(app_harness.AppTestCase):
     def map_screen(self):
         family, names = real_family_units()
         game = world()

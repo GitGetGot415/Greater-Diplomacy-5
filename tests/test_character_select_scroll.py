@@ -6,11 +6,7 @@ from tests import app_harness
 from ui.dialogs.character_select_screen import CharacterSelectScreen
 
 
-class CharacterSelectScrollTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-
+class CharacterSelectScrollTests(app_harness.AppTestCase):
     def test_selected_portrait_is_centered_within_scroll_limits(self):
         images = [f"portrait_{i}.png" for i in range(80)]
         for index in (0, 35, 79, None):

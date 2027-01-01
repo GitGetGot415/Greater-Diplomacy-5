@@ -2,10 +2,10 @@
 
 _run_purchase_loop takes the argmax of ai_unit_eval's marginal score.
 _disband_worst_unit_if_deficit predates the overhaul and ranked by raw
-stats["attack"], so a nation paid for the unit its own evaluator rated best and
+stats["attack"], so a country paid for the unit its own evaluator rated best and
 then deleted that same unit as its "worst". On saves/Japan deletes their own
-units, 25 nations were simultaneously building and scrapping one type, four
-units were deleted while standing in a battle, and 46 of 85 nations were
+units, 25 countries were simultaneously building and scrapping one type, four
+units were deleted while standing in a battle, and 46 of 85 countries were
 disbanding something -- because the purchase loop accumulated upk_fuel and never
 once read it, so it bought fuel units without limit and the disband pass then
 paid the bill one unit per turn.
@@ -76,7 +76,7 @@ def province(pid, units=(), queue=(), owner="Avaria", neighbors=()):
 
 
 class DisbandChoiceTests(unittest.TestCase):
-    """Which unit the nation gives up, when it has to give one up."""
+    """Which unit the country gives up, when it has to give one up."""
 
     def disband(self, provs, deficits=("cost_fuel",), values=None, at_war=("Borland",)):
         screen = Screen(provs, at_war=at_war)
@@ -143,7 +143,7 @@ class NeverAtTheFrontTests(unittest.TestCase):
     def test_an_enemy_on_home_soil_stops_the_cull_everywhere(self):
         """The rear is not safe while the invader is inside the country.
 
-        Stronger than the per-province rule below, and deliberately so: a nation
+        Stronger than the per-province rule below, and deliberately so: a country
         being overrun fails the upkeep ratio *because* it is being overrun, the
         enemy having taken the income the ratio is measured against. France in
         saves/"france disbanding their tanks despite losing" scrapped a unit
@@ -247,7 +247,7 @@ class TacticalPlayerTests(unittest.TestCase):
     """A tactical-mode player's own division is not the host's to scrap.
 
     In tactical mode the player commands one unit and the AI is handed the
-    country around them on purpose (get_active_ai_nations empties the human
+    country around them on purpose (get_active_ai_countries empties the human
     player list), so both passes here are the host deciding what to do with the
     player's unit. From the player's side it would look like their division
     simply vanished.
@@ -315,7 +315,7 @@ class TacticalPlayerTests(unittest.TestCase):
 class FuelGuardTests(unittest.TestCase):
     """upk_fuel was accumulated by the purchase loop and never once read.
 
-    So a nation bought tanks and ships until its materials ran out, no matter
+    So a country bought tanks and ships until its materials ran out, no matter
     what they cost to run: on the reported save the German Reich was spending
     2.43x its fuel income on upkeep with ten fuel-burning units on order.
     """
@@ -342,7 +342,7 @@ class FuelGuardTests(unittest.TestCase):
         }
 
         ai_construction._run_purchase_loop(
-            screen, "Avaria", data, provs, LIBRARY, {}, state)
+            screen, "Avaria", data, provs, LIBRARY, state)
         return [q["unit_type"] for q in provs[0]["unit_queue"]]
 
     def test_a_nation_within_its_fuel_budget_buys_the_unit_it_rates_best(self):
@@ -354,18 +354,18 @@ class FuelGuardTests(unittest.TestCase):
 
     def test_it_keeps_raising_troops_that_need_no_fuel(self):
         """Fuel cannot join the materials/manpower break: most units burn none,
-        and stopping outright would leave a nation unable to afford armour and
+        and stopping outright would leave a country unable to afford armour and
         therefore unable to raise infantry either."""
         self.assertIn("Rifles", self.buy(ratio_fuel=2.43))
 
     def test_it_does_not_bank_money_for_a_tank_it_cannot_run(self):
         """Saving up for something unaffordable to operate is the same mistake
-        as buying it -- and would stop the nation buying anything at all."""
+        as buying it -- and would stop the country buying anything at all."""
         self.assertTrue(self.buy(ratio_fuel=2.43), "bought nothing, so it banked instead")
 
 
 class SurplusPurchaseTests(unittest.TestCase):
-    """Past its upkeep targets a nation buys what its stock can sustain."""
+    """Past its upkeep targets a country buys what its stock can sustain."""
 
     TARGETS = dict.fromkeys(("manpower", "materials", "fuel"), 0.5)
 
@@ -407,7 +407,7 @@ class SurplusPurchaseTests(unittest.TestCase):
             "unit_values": {name: value(name, 5.0) for name in names},
             "role_targets": {ai_unit_eval.ROLE_LINE: 50.0}, "role_counts": {},
         }
-        ai_construction._run_purchase_loop(screen, "Avaria", data, provs, LIBRARY, {}, state, surplus=surplus)
+        ai_construction._run_purchase_loop(screen, "Avaria", data, provs, LIBRARY, state, surplus=surplus)
         return {entry["unit_type"] for entry in provs[0]["unit_queue"]}, state.get("upkeep_limited", False)
 
     def test_only_the_surplus_pass_goes_past_the_target(self):
@@ -453,7 +453,7 @@ class DeficitAccountingTests(unittest.TestCase):
 class RunwayTests(unittest.TestCase):
     """Overspending is not the same question as running out.
 
-    _deficit_list answers the first; a nation losing a war fails it by
+    _deficit_list answers the first; a country losing a war fails it by
     definition, because the income it is measured against is what the enemy is
     taking. _short_of_runway answers the second, and only the second is worth
     giving up a division for.

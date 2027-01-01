@@ -1,11 +1,5 @@
 """Who is winning, as a number both the player and the AI can argue from.
 
-There was no such thing before. `will_ai_accept_peace` flipped on
-`ai_thinks_it_can_win`, a boolean about *future* prospects, so a nation sitting
-on half its enemy's territory had no more claim at the table than one that had
-taken nothing -- and the comment on that function said as much: "This query acts
-as a centralized place to expand logic later (e.g. check war score)."
-
 Leverage is advisory, not a budget. Nothing here forbids a demand; it decides
 how absurd one looks. That is the difference between this and a Hearts of Iron
 war-score bar, and it is deliberate: an outrageous offer should be *refused*,
@@ -16,12 +10,8 @@ Two things make up a hand:
   occupation  how much of the other side's pre-war homeland you are standing on
   strength    both blocs' armies and economies, as a share
 
-There was a third, weariness: how long the other side had been at it, on the
-theory that a tired enemy concedes sooner. It was a turn counter and nothing
-else, so it credited a side with leverage for the passage of time rather than
-for anything it had done, and at 0.15 it could tip a stalemate on the calendar
-alone. The whole mechanic is gone; its weight went to occupation, which is the
-thing it was standing in for.
+The length of the war is deliberately not part of it: a side must not gain
+leverage from the passage of time.
 
 Deliberately not in data/queries/: a mod can ship its own copy of one of those files
 and shadow it wholesale, which would take a brand new function down with it.
@@ -86,8 +76,8 @@ def occupation(context, side_a, side_b):
 # STRENGTH
 # ==========================================
 
-def nation_power(context, nation, world=None, viewer=None):
-    """One nation's weight: its army plus its weighted income / ECONOMY_POWER_DIVISOR.
+def country_power(context, country, world=None, viewer=None):
+    """One country's weight: its army plus its weighted income / ECONOMY_POWER_DIVISOR.
 
     The game's answer to "how strong is this country", and the unit _bloc_power
     sums. Public because a faction leadership challenge weighs one member
@@ -100,38 +90,38 @@ def nation_power(context, nation, world=None, viewer=None):
     """
     world_state = _map_and_countries(context)
     if world is not None and viewer is not None:
-        return (world.perceived_military(viewer, nation)
-                + world.perceived_econ(viewer, nation) / c.ECONOMY_POWER_DIVISOR)
+        return (world.perceived_military(viewer, country)
+                + world.perceived_econ(viewer, country) / c.ECONOMY_POWER_DIVISOR)
     if world is not None:
-        return world.military(nation) + world.econ_power(nation) / c.ECONOMY_POWER_DIVISOR
-    return (queries.get_military_strength(nation, world_state.map_data)
-            + queries.get_economic_power(nation, _economies(context)) / c.ECONOMY_POWER_DIVISOR)
+        return world.military(country) + world.econ_power(country) / c.ECONOMY_POWER_DIVISOR
+    return (queries.get_military_strength(country, world_state.map_data)
+            + queries.get_economic_power(country, _economies(context)) / c.ECONOMY_POWER_DIVISOR)
 
 
-def nation_power_breakdowns(context, nations):
-    """The parts of each nation's public nation_power reading, for a screen that shows the sums.
+def country_power_breakdowns(context, countries):
+    """The parts of each country's public country_power reading, for a screen that shows the sums.
 
-    Every nation reads the same economy sweep.
+    Every country reads the same economy sweep.
     """
     world_state = _map_and_countries(context)
     economies = _economies(context)
     breakdowns = {}
-    for nation in nations:
-        military = queries.get_military_strength_breakdown(nation, world_state.map_data)
-        economy = queries.get_economic_power_breakdown(nation, economies)
+    for country in countries:
+        military = queries.get_military_strength_breakdown(country, world_state.map_data)
+        economy = queries.get_economic_power_breakdown(country, economies)
         economy_power = economy["total"] / c.ECONOMY_POWER_DIVISOR
-        breakdowns[nation] = {"military": military, "economy": economy, "economy_divisor": c.ECONOMY_POWER_DIVISOR,
-                              "economy_power": economy_power, "total": military["total"] + economy_power}
+        breakdowns[country] = {"military": military, "economy": economy, "economy_divisor": c.ECONOMY_POWER_DIVISOR,
+                               "economy_power": economy_power, "total": military["total"] + economy_power}
     return breakdowns
 
 
 def _bloc_power(context, members, world=None, viewer=None):
     """Count each member's own army and economy once."""
-    return sum(nation_power(context, nation, world, viewer) for nation in members)
+    return sum(country_power(context, country, world, viewer) for country in members)
 
 
 def strength_share(context, side_a, side_b, world=None, viewer=None):
-    """Side a's share of the two blocs' combined power, 0..1. See nation_power for `viewer`."""
+    """Side a's share of the two blocs' combined power, 0..1. See country_power for `viewer`."""
     power_a = _bloc_power(context, side_a, world, viewer)
     power_b = _bloc_power(context, side_b, world, viewer)
     combined = power_a + power_b
@@ -161,7 +151,7 @@ def leverage(context, side_a, side_b, world=None, viewer=None):
     strength figures; the answer is the same without it.
 
     `viewer` makes this one country's reading of the war: strength comes from
-    its own estimate of the other side (see nation_power). Occupation is public
+    its own estimate of the other side (see country_power). Occupation is public
     map data and reads the same for everyone. A viewer needs a `world`.
     """
     side_a, side_b = list(side_a), list(side_b)
@@ -204,8 +194,8 @@ def _assess_sides(context, mine, theirs, world, viewer):
             "sides": (mine, theirs)}
 
 
-def between(context, nation, opponent, world=None, viewer=None):
-    """Leverage from `nation`'s point of view, sides resolved from the war itself.
+def between(context, country, opponent, world=None, viewer=None):
+    """Leverage from `country`'s point of view, sides resolved from the war itself.
 
     The convenience form: peace_scope decides who is actually bound by a
     settlement between these two, and this reports it as
@@ -214,15 +204,15 @@ def between(context, nation, opponent, world=None, viewer=None):
     """
     world_state = _map_and_countries(context)
 
-    side_mine, side_theirs = peace_scope.war_sides(nation, opponent, world_state.nation_data)
+    side_mine, side_theirs = peace_scope.war_sides(country, opponent, world_state.nation_data)
     return _assess_sides(context, side_mine, side_theirs, world, viewer)
 
 
-def for_treaty(context, nation, agreement, world=None, viewer=None):
+def for_treaty(context, country, agreement, world=None, viewer=None):
     """Leverage for the countries named by this agreement."""
-    side = deal_mod.side_of(agreement, nation)
-    mine = agreement["sides"][side] if side else [nation]
-    theirs = deal_mod.opponents_of(agreement, nation)
+    side = deal_mod.side_of(agreement, country)
+    mine = agreement["sides"][side] if side else [country]
+    theirs = deal_mod.opponents_of(agreement, country)
     return _assess_sides(context, mine, theirs, world, viewer)
 
 

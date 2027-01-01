@@ -545,7 +545,7 @@ def _table_has(table, key, country):
     key that exists only for other countries must read as absent -- exactly
     like a key that was never in the loaded style table -- so resolution falls through
     to the next fallback (and eventually to classic) instead of showing the
-    wrong nation's art.
+    wrong country's art.
     """
     if key not in table:
         return False

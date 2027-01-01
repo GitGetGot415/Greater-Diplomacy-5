@@ -1,12 +1,10 @@
 # ==========================================
 # FALLBACK / MANUAL AI RESPONSES
 # ==========================================
-# Every line the AI says when the model is not consulted. These used to be a
-# fifty-entry dict compiled into this file, one string per situation, so the
-# same war produced the same sentence every time and nobody could add a line
-# without editing Python. They now live in data/json/ai_responses.json, read
-# through the same cache as unit_data.json and the rest -- see resolve() for
-# the shape, and the _README key in the file itself for the authoring notes.
+# Every line the AI says when the model is not consulted. They live in
+# data/json/ai_responses.json, read through the same cache as unit_data.json and
+# the rest -- see resolve() for the shape, and the _README key in the file
+# itself for the authoring notes.
 
 from map_logic.ai import ai_settings
 from map_logic.diplomacy.action_definitions import ACTION_DEFINITIONS
@@ -32,7 +30,7 @@ def _situation(sender, target, nation_data, world=None, map_data=None):
 
     Everything here is either a direct read or already memoised on the turn's
     snapshot, so describing the situation costs nothing worth measuring even
-    when every nation on a large map wants a line in the same turn.
+    when every country on a large map wants a line in the same turn.
     """
     facts = {}
     if not sender or not target or nation_data is None:
@@ -134,17 +132,17 @@ def all_responses():
 
 def resolve(key, sender=None, target=None, nation_data=None, world=None,
             map_data=None, default=None, rng=None, fmt=None):
-    """The line this nation says for `key`, given who it is talking to.
+    """The line this country says for `key`, given who it is talking to.
 
     Groups whose conditions hold are filtered, the most specific wins, and one
-    of its lines is picked at random -- so the same nation making the same
+    of its lines is picked at random -- so the same country making the same
     proposal twice does not say the same words twice. Passing no sender leaves
     every condition unanswerable, which resolves to the unconditional group;
     that is what the forty-odd call sites that have no second party do.
 
     `fmt` is a dict rather than **kwargs because one of the placeholders this
     has to fill is literally called {target}, which would collide with the
-    nation being addressed and silently swallow it.
+    country being addressed and silently swallow it.
     """
     entry = all_responses().get(key)
     if entry is None:
@@ -247,32 +245,30 @@ def quoted_text_rule():
     return QUOTED_TEXT_RULE if ai_settings.get_prompt_injection_protection() else ""
 
 
-#: Where the part of the world context that every nation shares ends. Claude
+#: Where the part of the world context that every country shares ends. Claude
 #: puts its cache breakpoint here (see ai_handler._claude_content).
 SHARED_CONTEXT_END = "\n--- YOU ---\n"
 
 
-def build_world_context(current_date, ai_nation, active_nations_str, manpower, materials,
-                        politics_str, events_str, target_context_str, target_nation,
+def build_world_context(current_date, ai_country, active_countries_str, manpower, materials,
+                        politics_str, events_str, target_context_str, target_country,
                         relations_str="", standing_str="", target_label=""):
-    """Assembles the world, economy and politics a nation is reasoning about.
+    """Assembles the world, economy and politics a country is reasoning about.
 
     Everything true of the world regardless of who is asking comes first, and
-    byte-for-byte identically for every nation in a turn's batch; only the tail
+    byte-for-byte identically for every country in a turn's batch; only the tail
     knows whose turn it is.
 
     That ordering is the whole reason this is worth writing down. A local model
     re-reads the prompt from the first token that differs, and the world picture
-    is around ninety percent of it -- so weaving each nation's own relation
-    scores through the politics block, which is what this used to do, meant
-    twelve nations paid the full cost twelve times. Measured against llama3 on
-    a 12k-character prompt: 9.5s of prompt evaluation cold, 0.2s when the
-    prefix matches the previous call. Nothing here is hidden from the model
-    that was visible before; it is the same text in a different order.
+    is around ninety percent of it -- so text about one country in the middle of
+    it makes every country pay the full cost again. Measured against llama3 on a
+    12k-character prompt: 9.5s of prompt evaluation cold, 0.2s when the prefix
+    matches the previous call.
     """
-    # --- shared prefix: identical for every nation asked this turn ----------
+    # --- shared prefix: identical for every country asked this turn ----------
     context = f"Current Date: {current_date}\n"
-    context += f"CRITICAL RULE: The ONLY nations that currently exist in this world are: {active_nations_str}.\n"
+    context += f"CRITICAL RULE: The ONLY nations that currently exist in this world are: {active_countries_str}.\n"
     context += "Do NOT mention, reference, or interact with any country, empire, or nation not explicitly on this list.\n\n"
     # How war works, for a model deciding whether to start or end one. World
     # knowledge, identical for everyone asked this turn, so it costs nothing:
@@ -298,17 +294,17 @@ def build_world_context(current_date, ai_nation, active_nations_str, manpower, m
                     "above no longer exists.\n")
         context += quoted_text(events_str, mark="")
 
-    # --- per-nation tail ---------------------------------------------------
-    context += f"{SHARED_CONTEXT_END}You are the leader of {ai_nation}.\n"
+    # --- per-country tail ---------------------------------------------------
+    context += f"{SHARED_CONTEXT_END}You are the leader of {ai_country}.\n"
     context += standing_str
     context += f"Your economy: {manpower} Manpower, {materials} Materials.\n"
     if relations_str:
         context += ("How you regard the others (scale -200 to 200; anyone not "
                     "listed is neutral):\n" + relations_str)
 
-    if target_nation:
+    if target_country:
         context += (f"\n--- CURRENT TARGET ---\nYou are currently communicating with "
-                    f"{target_label or target_nation}.\n")
+                    f"{target_label or target_country}.\n")
         if target_context_str:
             context += "Recent message history:\n" + target_context_str
 
@@ -327,30 +323,26 @@ def get_proactive_action_context(action_type, target=None):
         return f"sending a diplomatic message: {quoted_text(action_type[4:])}"
     return "taking a diplomatic action"
 
-def get_unilateral_receive_context(action_type, sender_nation, custom_msg=""):
+def get_unilateral_receive_context(action_type, sender_country, custom_msg=""):
     # Returns the context for when an AI receives an un-rejectable action (like War).
     definition = ACTION_DEFINITIONS.get(action_type)
     context = ""
     if definition and definition.unilateral_notice:
-        context = definition.unilateral_notice.format(sender=sender_nation)
+        context = definition.unilateral_notice.format(sender=sender_country)
 
     if custom_msg:
         context += f" They included this official message: {quoted_text(custom_msg)}"
     return context
 
-def get_bilateral_receive_context(action_type, sender_nation, custom_msg="", note=""):
+def get_bilateral_receive_context(action_type, sender_country, custom_msg="", note=""):
     """What was proposed, and what its proposer said about it.
 
-    Two different things, and they used to share one field. `custom_msg` is the
-    terms -- for a trade it was literally rendered as "Terms: {custom_msg}", and
-    the "official message" line below was skipped for trades on the strength of
-    that. So a player could attach words to a treaty and have them read as terms,
-    or attach them to a trade and have the model never see the terms at all.
-    Terms are generated from the deal now; `note` is what the player wrote.
+    Two different things. `custom_msg` is the terms, which are generated from the
+    deal; `note` is what the player wrote.
     """
     definition = ACTION_DEFINITIONS.get(action_type)
     notice = (definition.proposal_notice if definition else None) or "{sender} has proposed a {name}."
-    context = notice.format(sender=sender_nation, terms=quoted_text(custom_msg, mark=""),
+    context = notice.format(sender=sender_country, terms=quoted_text(custom_msg, mark=""),
                             name=action_type.replace('_', ' ').title())
 
     if custom_msg and "{terms}" not in notice:
@@ -362,7 +354,7 @@ def get_bilateral_receive_context(action_type, sender_nation, custom_msg="", not
 
 #: How the message is to be written, as opposed to what it has to contain.
 #:
-#: Nothing said this before. Every prompt named the nation ("You are the leader
+#: Nothing said this before. Every prompt named the country ("You are the leader
 #: of X") and left the voice to be inferred, which a strong model does and a
 #: small one does not: llama3 wrote "Switzerland accepts your offer" into a
 #: message already labelled as being from Switzerland. Stated once here, since
@@ -411,21 +403,21 @@ def usable_message_text(text):
 #: friendly invitation picked it: Spain and the German Reich each pressed for
 #: war on the other in refusing a place in the Axis.
 REPLY_ACTIONS = ("NONE", "WAR_DECLARATION", "JOIN_WARS", "LEAVE_FACTION", "JOIN_FACTION_REQ",
-                 "CEASEFIRE", "CALL_TO_ARMS", "CREATE_FACTION", "KICK_FACTION_MEMBER",
+                 "PEACE_TREATY", "CALL_TO_ARMS", "CREATE_FACTION", "KICK_FACTION_MEMBER",
                  "DISBAND_FACTION")
 
 
-def reply_schema(nations, decides=False):
+def reply_schema(countries, decides=False):
     """The JSON schema of the reply that action_rules_and_schema describes.
 
     Ollama enforces it while it generates (see ai_handler.call_ollama), so a
     reply cannot name an unknown action or country, and its opinion_change
-    stays within AI_OPINION_CHANGE_MAX. `nations` lists every country that a
+    stays within AI_OPINION_CHANGE_MAX. `countries` lists every country that a
     target can name, by ID, as the world context names them. `decides` adds the
     'accepted' field of a proposal that the leader may overrule.
     """
     actions = {"type": "string", "enum": list(REPLY_ACTIONS)}
-    targets = {"type": "string", "enum": ["NONE", *sorted(nations)]}
+    targets = {"type": "string", "enum": ["NONE", *sorted(countries)]}
     properties = {
         "message": {"type": "string"},
         "action": actions,
@@ -471,9 +463,9 @@ def action_rules_and_schema(subject, message_hint, custom_voice=False):
         "- Do NOT output 'LEAVE_FACTION' while you are fighting a war alongside your faction. You do not abandon allies mid-war, and the request will be refused.\n"
         "- Do NOT output 'WAR_DECLARATION' against a member of your own faction. You have to leave your faction before doing that.\n"
         "- Do NOT output 'JOIN_WARS' if you're trying to join the war of someone not in your faction, instead just type 'WAR_DECLARATION' against the target country.\n"
-        "- If your plan requires two steps (like proposing a ceasefire this turn and a full peace next turn), "
+        "- If your plan requires two steps (like leaving your faction this turn and asking to join another next turn), "
         "put your immediate move in 'action'/'action_target' and your next move in 'follow_up_action'/'follow_up_target'.\n"
-        "- If you declare war on your master, put 'Independence' in the 'message' field. If you declare war on your puppet, put 'Preemptive'. Puppets and masters automatically leave shared factions upon war. A puppet cannot make peace or sign a ceasefire on its own authority, only with its own master.\n"
+        "- If you declare war on your master, put 'Independence' in the 'message' field. If you declare war on your puppet, put 'Preemptive'. Puppets and masters automatically leave shared factions upon war. A puppet cannot make peace on its own authority, only with its own master.\n"
         f"- You MUST specify an 'opinion_change' integer between -{c.AI_OPINION_CHANGE_MAX} and {c.AI_OPINION_CHANGE_MAX} indicating how much this {subject} improved or worsened your general opinion of the sender.\n"
         "Reply ONLY with a valid JSON object matching this schema: "
         '{"message": "' + message_hint + '", "action": "NONE", "action_target": "NONE", "follow_up_action": "NONE", "follow_up_target": "NONE", "opinion_change": 0}'
@@ -497,9 +489,6 @@ def get_bilateral_system_prompt(accepted, allow_override=False, reason="", confi
     it, which is both correct and cheaper to generate. When the call is
     genuinely marginal the recommendation is offered with its reasoning and the
     leader may overrule it.
-
-    Every proposal used to take the first form: "you have already decided to
-    strongly ACCEPT", with no reasoning attached and no way to disagree.
     """
     decision_str = 'ACCEPT' if accepted else 'REJECT'
     reply_rules = action_rules_and_schema(
@@ -541,22 +530,22 @@ def get_custom_message_system_prompt(*, custom_voice=False):
     return (
         "You are an AI leader in a grand strategy game. Respond to the incoming diplomatic message in character. "
         + ("" if custom_voice else default_style) +
-        "If you are at war, do not agree to anything friendly unless it's a 'CEASEFIRE'. "
+        "If you are at war, do not agree to anything friendly unless it's a 'PEACE_TREATY'. "
         "You may also take a diplomatic action if the sender's reasoning is convincing or offensive. "
         + action_rules_and_schema("message", "Your in-character response here", custom_voice)
     )
 
-def get_proactive_system_prompt(ai_nation, target_nation, action_context, *, custom_voice=False):
+def get_proactive_system_prompt(ai_country, target_country, action_context, *, custom_voice=False):
     if custom_voice:
         return (
             quoted_text_rule() +
-            f"You are the leader of {ai_nation}. Write to {target_nation} about {action_context}.\n"
+            f"You are the leader of {ai_country}. Write to {target_country} about {action_context}.\n"
             + voice_rule(custom_voice) +
             'Reply strictly with a JSON object: {"message": "Your text here"}'
         )
     return (
         quoted_text_rule() +
-        f"You are the leader of {ai_nation}. Write to {target_nation} "
+        f"You are the leader of {ai_country}. Write to {target_country} "
         f"about {action_context}. Reply strictly with a JSON object: "
         '{"message": "Your text here"}'
     )

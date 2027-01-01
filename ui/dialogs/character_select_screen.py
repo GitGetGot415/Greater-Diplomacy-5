@@ -1,10 +1,7 @@
 """Modal image grid and the character portrait picker.
 
-Originally the main menu's Hildehrand button just toggled between two
-hardcoded images (assets/images/Hildehrand F.png / M.png). This replaces that
-with a picker over every portrait in assets/characters/ (Aamari, Hildehrand's
-F and M subfolders, Pierre, Rachel, Yasmine, ...), so it stays useful as more
-characters/variants are added without any code change.
+The picker shows every portrait in assets/characters/, so a new character needs
+no code change.
 """
 import os
 

@@ -22,11 +22,11 @@ from map_logic.diplomacy.faction_actions import rename_faction
 class Diplomacy_Editor_Screen(ScrollPanes, EditorOverlayScreen):
     """The map's diplomatic relationships on a single screen.
 
-    Keeps the shape of the tkinter original: nations down the left, and the
-    selected nation's relations laid out live to the right. Picking a nation
+    Keeps the shape of the tkinter original: countries down the left, and the
+    selected country's relations laid out live to the right. Picking a country
     only swaps what the right-hand side is editing -- and, like the original,
     reloads from nation_data, so switching away drops unsaved edits. Saving
-    leaves the screen open so several nations can be edited in a row.
+    leaves the screen open so several countries can be edited in a row.
     """
     overlay_alpha = 220
     PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_INFO
@@ -47,7 +47,7 @@ class Diplomacy_Editor_Screen(ScrollPanes, EditorOverlayScreen):
     def __init__(self, map_screen):
         super().__init__(map_screen, pygame.Rect(0, 0, 1240, 660))
 
-        self.countries = sorted(queries.get_living_nations(map_screen.world.map_data))
+        self.countries = sorted(queries.get_living_countries(map_screen.world.map_data))
         self.target = None
         self.others = []
         self.wars = set()
@@ -67,22 +67,22 @@ class Diplomacy_Editor_Screen(ScrollPanes, EditorOverlayScreen):
         self._layout()
 
         if self.countries:
-            self.select_nation(self.countries[0])
+            self.select_country(self.countries[0])
         else:
             self.refresh_ui()
 
     def _layout(self):
         p = self.panel_rect
         self.nat_x = p.x + 16
-        self.nations_top = p.y + 108
-        self.nations_view_h = p.bottom - 16 - self.nations_top
+        self.countries_top = p.y + 108
+        self.countries_view_h = p.bottom - 16 - self.countries_top
 
         self.cols_x = self.nat_x + self.NAT_W + 20
         self.lists_top = p.y + 132
         self.row_a_y = self.lists_top + self.LIST_VIEW_H + 20
         self.row_b_y = self.row_a_y + 56
 
-        self.regions = {"nations": pygame.Rect(self.nat_x, self.nations_top, self.NAT_W, self.nations_view_h)}
+        self.regions = {"nations": pygame.Rect(self.nat_x, self.countries_top, self.NAT_W, self.countries_view_h)}
         for i, name in enumerate(("wars", "members", "master")):
             self.regions[name] = pygame.Rect(self._col_x(i), self.lists_top, self.COL_W, self.LIST_VIEW_H)
         # The agreement view reuses the same three visible columns, but each
@@ -107,24 +107,24 @@ class Diplomacy_Editor_Screen(ScrollPanes, EditorOverlayScreen):
     #                             SELECTION                              #
     # ------------------------------------------------------------------ #
 
-    def select_nation(self, cid):
-        """Loads a nation into the right-hand side, discarding unsaved edits."""
-        data = self.map_screen.world.nation_data.get(cid, {})
-        self.target = cid
-        self.others = [n for n in self.countries if n != cid]
+    def select_country(self, country_id):
+        """Loads a country into the right-hand side, discarding unsaved edits."""
+        data = self.map_screen.world.nation_data.get(country_id, {})
+        self.target = country_id
+        self.others = [n for n in self.countries if n != country_id]
 
         self.wars = {n for n in data.get("at_war_with", []) if n in self.others}
-        self.guarantees = {n for n in guarantees.guaranteed_targets(cid, self.map_screen.world.nation_data)
+        self.guarantees = {n for n in guarantees.guaranteed_targets(country_id, self.map_screen.world.nation_data)
                            if n in self.others}
-        self.attaches = {n for n in military_attaches.hosts_for(cid, self.map_screen.world.nation_data)
+        self.attaches = {n for n in military_attaches.hosts_for(country_id, self.map_screen.world.nation_data)
                          if n in self.others}
         self.access = {n for n in self.others
-                       if cid in self.map_screen.world.nation_data.get(n, {}).get("military_access", [])}
-        self.is_leader = queries.is_faction_leader(cid, self.map_screen.world.nation_data)
+                       if country_id in self.map_screen.world.nation_data.get(n, {}).get("military_access", [])}
+        self.is_leader = queries.is_faction_leader(country_id, self.map_screen.world.nation_data)
         self.master = data.get("master", "") or "None"
         self.puppet_type = data.get("puppet_type", "") or c.PUPPET_TYPE_AUTONOMOUS
 
-        faction = queries.get_country_faction(cid, self.map_screen.world.nation_data)
+        faction = queries.get_country_faction(country_id, self.map_screen.world.nation_data)
         self.faction_field.text = faction
         self.faction_field.active = False
         self.members = {n for n in self.others
@@ -292,11 +292,11 @@ class Diplomacy_Editor_Screen(ScrollPanes, EditorOverlayScreen):
         p = self.panel_rect
         self.elements = [make_back_button(self.exit_screen, pos=(self.nat_x, p.y + 10))]
 
-        for i, y in self.pane_rows("nations", len(self.countries), self.nations_top, self.nations_view_h):
-            cid = self.countries[i]
-            btn = self._row(self.nat_x, y, self.NAT_W - 24, "blue", text_utils.truncate_chars(cid, 26),
-                            lambda cc=cid: self.select_nation(cc))
-            btn.is_selected = cid == self.target
+        for i, y in self.pane_rows("nations", len(self.countries), self.countries_top, self.countries_view_h):
+            country_id = self.countries[i]
+            btn = self._row(self.nat_x, y, self.NAT_W - 24, "blue", text_utils.truncate_chars(country_id, 26),
+                            lambda cc=country_id: self.select_country(cc))
+            btn.is_selected = country_id == self.target
             btn.sound_kind = "select_category"
             self.add_pane_row("nations", btn)
 
@@ -342,9 +342,9 @@ class Diplomacy_Editor_Screen(ScrollPanes, EditorOverlayScreen):
         """Return only the panes currently visible to the player.
 
         The core and agreements views occupy identical columns but keep their
-        own scroll offsets.  Routing every region here left the hidden view's
-        previously drawn scrollbar track live, so after changing tabs it could
-        consume a click meant for Guarantees, Attachés, or Military Access.
+        own scroll offsets. With every region here, the scrollbar track of the
+        hidden view would stay live and could consume a click meant for
+        Guarantees, Attachés, or Military Access.
         """
         if not self.target:
             return {"nations": self.regions["nations"]}
@@ -357,7 +357,7 @@ class Diplomacy_Editor_Screen(ScrollPanes, EditorOverlayScreen):
         self.route_pane_scroll(event)
 
     def draw_elements(self, surface):
-        """The nations pane and the three lists in the active view scroll independently."""
+        """The countries pane and the three lists in the active view scroll independently."""
         self.draw_panes(surface)
 
     def draw_content(self, surface):
@@ -365,7 +365,7 @@ class Diplomacy_Editor_Screen(ScrollPanes, EditorOverlayScreen):
         self.draw_panel(surface)
 
         small = fonts.get("small")
-        surface.blit(small.render("Countries:", True, c.UI_TEXT_DIM), (self.nat_x, self.nations_top - 20))
+        surface.blit(small.render("Countries:", True, c.UI_TEXT_DIM), (self.nat_x, self.countries_top - 20))
         pygame.draw.line(surface, (70, 70, 95), (self.cols_x - 10, p.y + 60),
                          (self.cols_x - 10, p.bottom - 16), 1)
 
@@ -386,5 +386,5 @@ class Diplomacy_Editor_Screen(ScrollPanes, EditorOverlayScreen):
             self.draw_list_scrollbar(surface, col_x + self.COL_W - 18, self.lists_top, self.LIST_VIEW_H,
                                      scroll=self.pane(region))
 
-        self.draw_list_scrollbar(surface, self.nat_x + self.NAT_W - 18, self.nations_top,
-                                 self.nations_view_h, scroll=self.pane("nations"))
+        self.draw_list_scrollbar(surface, self.nat_x + self.NAT_W - 18, self.countries_top,
+                                 self.countries_view_h, scroll=self.pane("nations"))

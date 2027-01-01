@@ -154,7 +154,7 @@ class NavalBattleTests(unittest.TestCase):
             throttle, heading = simulation._naval_course(fighter, target)
             toward = math.atan2(target.y - fighter.y, target.x - fighter.x)
             self.assertEqual(throttle, 0)
-            self.assertAlmostEqual(abs(naval.wrap(heading - toward)), math.pi / 2)
+            self.assertAlmostEqual(abs(naval.wrap_angle(heading - toward)), math.pi / 2)
 
     def test_shell_rises_falls_and_hits_a_stationary_ship(self):
         simulation = self.simulation()
@@ -700,7 +700,7 @@ class NavalBattleTests(unittest.TestCase):
                 for fighter, start in zip((top, bottom), starts):
                     if immobile:
                         # Already close enough to stop: each turns to bring its torpedo tube onto the enemy and fires.
-                        self.assertLess(abs(rules.wrap_angle(math.atan2(enemy.y - fighter.y, enemy.x - fighter.x) - fighter.angle)), naval.FORWARD_TORPEDO[0].arc / 2)
+                        self.assertLess(abs(naval.wrap_angle(math.atan2(enemy.y - fighter.y, enemy.x - fighter.x) - fighter.angle)), naval.FORWARD_TORPEDO[0].arc / 2)
                         self.assertIn(fighter.index, launched)
                     else:
                         self.assertGreater(math.dist(start, (fighter.x, fighter.y)), 100)
@@ -730,7 +730,7 @@ class NavalBattleTests(unittest.TestCase):
         throttle, heading = simulation._naval_firing_course(source, ally, target)
         toward = math.atan2(target.y - source.y, target.x - source.x)
         self.assertEqual(throttle, source.pace)
-        self.assertAlmostEqual(abs(rules.wrap_angle(heading - toward)), naval.TORPEDO_CLEARING_ANGLE)
+        self.assertAlmostEqual(abs(naval.wrap_angle(heading - toward)), naval.TORPEDO_CLEARING_ANGLE)
         # Away from the ally, which sits just below the line to the target.
         self.assertLess(math.sin(heading), 0)
         # Decided again every tick, so it ends as soon as the path is clear.

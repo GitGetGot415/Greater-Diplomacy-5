@@ -2,12 +2,12 @@ import pygame
 import data.constants as c
 from ui import sound_effects
 from ui.widgets import text_utils
-from ui.navigation.modal_screen import ModalScreen
-from ui.widgets.ui_elements import Button, MainTextField, field_text
+from ui.dialogs.search_list_screen import SearchListScreen
+from ui.widgets.ui_elements import Button
 from ui.rendering.font_manager import fonts
 
 
-class ListSelectScreen(ModalScreen):
+class ListSelectScreen(SearchListScreen):
     """In-engine stand-in for a tkinter listbox picker.
 
     Caches the screen behind a dimmed modal panel and shows a
@@ -23,11 +23,6 @@ class ListSelectScreen(ModalScreen):
 
     SEARCH_BOX_Y = 92
     SEARCH_BOX_HEIGHT = 34
-    SEARCH_MAX_CHARS = 40
-
-    # The BACK key clears the filter or closes the picker, although the search box has focus.
-    listening_for = None
-    search_text = field_text(lambda screen: screen.search_field)
 
     def __init__(self, game_state, title, prompt, items, on_confirm, *, is_enabled=None,
                  close_on_select=True, background_draw=None, selected_value=None, row_color=None):
@@ -41,10 +36,9 @@ class ListSelectScreen(ModalScreen):
         self.close_on_select = close_on_select
         self.background_draw = background_draw
         self.selected_value = selected_value
-        self.search_field = MainTextField(
-            self.panel_rect.x + 20, self.panel_rect.y + self.SEARCH_BOX_Y, self.panel_rect.width - 40, self.SEARCH_BOX_HEIGHT,
-            max_length=self.SEARCH_MAX_CHARS, on_submit=self._select_first, on_change=self._filter_rows, pad_x=10,
-            placeholder="Search...")
+        self.search_field = self.make_search_field(
+            (self.panel_rect.x + 20, self.panel_rect.y + self.SEARCH_BOX_Y, self.panel_rect.width - 40, self.SEARCH_BOX_HEIGHT),
+            on_submit=self._select_first)
         self.visible_items = self.items
         if selected_value is not None:
             selected_row = next((index for index, item in enumerate(self.items)
@@ -111,39 +105,18 @@ class ListSelectScreen(ModalScreen):
             btn.apply_state(enabled=self._item_enabled(item), color=color)
             self.add_list_row(btn)
 
-    def handle_back_key(self):
-        # Escape clears an active filter first; only closes the screen once
-        # the search box is already empty, so "give up on this search" and
-        # "cancel the picker" are two separate presses instead of one.
-        if self.search_text:
-            self.search_field.set_text("")
-        else:
-            self.go_back()
-
-    def _filter_rows(self, _text):
-        self.scroll.value = 0
-        self.refresh_ui()
-
     def _select_first(self):
         """Enter picks the first row that the player can use."""
         item = next(filter(self._item_enabled, self.visible_items), None)
         if item is not None:
             self.select(item)
 
-    def additional_events(self, event):
-        self.handle_list_scroll(event, content=True)
-
     def draw_body(self, surface):
         prompt_surf = fonts.get("normal").render(self.prompt, True, c.UI_TEXT_BRIGHT)
         surface.blit(prompt_surf, prompt_surf.get_rect(center=(self.panel_rect.centerx, self.panel_rect.y + 75)))
 
-        if not self.visible_items:
-            font = fonts.get("normal")
-            msg = font.render("No matches found." if self.search_text else "Nothing to show.",
-                              True, c.UI_TEXT_LIGHT)
-            list_top = self.panel_rect.y + self.ROW_TOP
-            view_h = self.panel_rect.height - self.ROW_TOP - 30
-            surface.blit(msg, msg.get_rect(center=(self.panel_rect.centerx, list_top + view_h // 2)))
+        view_h = self.panel_rect.height - self.ROW_TOP - 30
+        self.draw_empty_message(surface, self.panel_rect.y + self.ROW_TOP + view_h // 2)
 
     def draw_foreground(self, surface):
         self.draw_list_scrollbar(surface, self.panel_rect.right - 30, self.panel_rect.y + self.ROW_TOP,

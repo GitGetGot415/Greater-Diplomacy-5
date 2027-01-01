@@ -16,7 +16,7 @@ from tests.stub_map_screen import StubMapScreen, map_double
 from ui.widgets.ui_elements import Button
 
 
-def nation(**overrides):
+def country(**overrides):
     data = {"at_war_with": [], "claims": [], "puppets": [],
             "master": "", "puppet_type": "", "faction": "",
             "is_faction_leader": False, "temp_modifiers": {},
@@ -25,16 +25,12 @@ def nation(**overrides):
     return data
 
 
-class BlockedCountryActionTests(unittest.TestCase):
+class BlockedCountryActionTests(app_harness.AppTestCase):
     """Every grey button on the country menu carries the NO mark with its reason."""
-
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
 
     def setUp(self):
         self.game = StubMapScreen(["A", "B", "C"], human_players=["A"])
-        self.nations = self.game.world.nation_data
+        self.countries = self.game.world.nation_data
         self.game.ai_response_images = {key: pygame.Surface((16, 16)) for key in ("YES", "NO", "MAYBE")}
         map_buttons._build_province_buttons(self.game)
         self.game.home_of("A")["units"] = [{"owner": "A", "type": "Infantry Type 1910", "health": 100, "max_health": 100}]
@@ -64,12 +60,12 @@ class BlockedCountryActionTests(unittest.TestCase):
             self.game.set_war("B", "C")
 
         def truce():
-            self.nations["A"]["truces"] = {"B": 3}
-            self.nations["B"]["truces"] = {"A": 3}
+            self.countries["A"]["truces"] = {"B": 3}
+            self.countries["B"]["truces"] = {"A": 3}
 
         def peace_offer_sent():
             self.game.set_war("A", "B")
-            self.nations["A"]["pending_diplomacy"]["B"] = {"action": "PEACE_TREATY", "turns": 1}
+            self.countries["A"]["pending_diplomacy"]["B"] = {"action": "PEACE_TREATY", "turns": 1}
 
         def same_faction():
             self.game.set_faction("Pact", "B", "A")
@@ -87,11 +83,11 @@ class BlockedCountryActionTests(unittest.TestCase):
             self.game.home_of("A")["units"] = []
 
         def returning_volunteers():
-            self.nations["A"]["volunteer_missions"] = {"B": {"state": volunteers.RETURNING, "turns_left": 2}}
+            self.countries["A"]["volunteer_missions"] = {"B": {"state": volunteers.RETURNING, "turns_left": 2}}
 
         def unanswered_volunteers():
             self.game.set_war("B", "C")
-            self.nations["A"]["volunteer_missions"] = {"B": {"state": volunteers.AWAITING, "held_units": []}}
+            self.countries["A"]["volunteer_missions"] = {"B": {"state": volunteers.AWAITING, "held_units": []}}
 
         def tactical():
             self.game.session.tactical_mode = True
@@ -118,7 +114,7 @@ class BlockedCountryActionTests(unittest.TestCase):
         self.assertFalse(button.right_image_tooltip)
 
     def test_a_promise_can_still_end_while_guarantees_are_off(self):
-        self.nations["A"]["guarantees"] = ["B"]
+        self.countries["A"]["guarantees"] = ["B"]
         self.game.world.scenario_settings["allow_guarantees"] = False
         self.update()
         self.assertFalse(self.game.btn_guarantee.disabled)
@@ -130,7 +126,7 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
         self.screen = map_double(
             player_country="Sender",
             active_players=["Sender"],
-            nation_data={"Sender": nation(), "Target": nation()},
+            nation_data={"Sender": country(), "Target": country()},
             map_data={},
             scenario_settings={},
         )
@@ -165,15 +161,15 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
         screen.ai_response_images = {key: pygame.Surface((16, 16)) for key in ("YES", "NO")}
         button = Button(40, 80, (180, 30), "blue", "Request Access", lambda: None)
         screen.country_action_buttons = [button]
-        nations = screen.world.nation_data
-        nations["Sender"]["at_war_with"] = ["Enemy"]
+        countries = screen.world.nation_data
+        countries["Sender"]["at_war_with"] = ["Enemy"]
 
         action = "REQ_MILITARY_ACCESS"
         for target_enemies, mark in ((["Enemy"], "YES"), ([], "NO")):
             with self.subTest(mark=mark):
-                nations["Target"]["at_war_with"] = target_enemies
+                countries["Target"]["at_war_with"] = target_enemies
                 screen._presentation_cache_revision += 1
-                verdict = ai_evaluation.evaluate_verdict(nations, {}, "Target", "Sender", action)
+                verdict = ai_evaluation.evaluate_verdict(countries, {}, "Target", "Sender", action)
                 map_buttons.set_bilateral_response_indicator(screen, button, "Target", action)
                 self.assertIs(button.right_image, screen.ai_response_images[mark])
                 self.assertTrue(verdict.reason)
@@ -210,8 +206,8 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
 
     def test_member_invitation_shows_no_for_ai_and_human_targets(self):
         queries.set_country_faction(self.screen.world.nation_data, 'Sender', 'Pact')
-        for nation_name in ("Sender", "Target"):
-            self.screen.world.nation_data[nation_name]["at_war_with"] = ["Enemy"]
+        for country_name in ("Sender", "Target"):
+            self.screen.world.nation_data[country_name]["at_war_with"] = ["Enemy"]
         for human_target in (False, True):
             with self.subTest(human_target=human_target):
                 self.screen.session.active_players = ["Sender", "Target"] if human_target else ["Sender"]
@@ -231,8 +227,8 @@ class BilateralResponseIndicatorTests(unittest.TestCase):
     def test_legal_leader_invitation_keeps_the_ai_acceptance_prediction(self):
         queries.set_country_faction(self.screen.world.nation_data, 'Sender', 'Pact')
         queries.set_faction_leadership(self.screen.world.nation_data, 'Sender', True)
-        for nation_name in ("Sender", "Target"):
-            self.screen.world.nation_data[nation_name]["at_war_with"] = ["Enemy"]
+        for country_name in ("Sender", "Target"):
+            self.screen.world.nation_data[country_name]["at_war_with"] = ["Enemy"]
         self.assertEqual(bilateral_response_forecast(
             self.screen, "Target", "FACTION_INVITE")[0], "YES")
         self.screen.world.nation_data["Target"]["truces"] = {"Sender": 2}

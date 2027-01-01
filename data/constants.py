@@ -17,9 +17,16 @@ WATER_MAPPING = {
 WATER_TERRAINS = ["ocean", "coastal_sea", "inland_sea", "lakes"]
 OCEAN_TERRAINS = ["ocean", "coastal_sea", "inland_sea"]
 
-# Owner groupings for logic and UI checks
-WATER_NATIONS = ["Ocean", "Lakes"]
-UNPLAYABLE_NATIONS = ["None", "Unclaimed", "The Rot", "Ocean", "Lakes", "Spectator", "GLOBAL_EVENTS", "FACTION_WAR_MAPS"]
+# Owner groupings for logic and UI checks. OWNERLESS_OWNERS and
+# UNOWNED_LAND_OWNERS below are for land that nobody owns.
+WATER_COUNTRIES = ["Ocean", "Lakes"]
+UNPLAYABLE_COUNTRIES = ["None", "Unclaimed", "The Rot", "Ocean", "Lakes", "Spectator", "GLOBAL_EVENTS", "FACTION_WAR_MAPS"]
+# Map owners that are not countries, but that the map editor can paint and give units to.
+PAINTABLE_SPECIAL_OWNERS = ("Unclaimed", "The Rot")
+
+# Values of player_country for a viewer that does not play a country.
+OBSERVERS = ("Spectator", "Editor")
+NON_COUNTRY_PLAYERS = (*OBSERVERS, "None")
 
 # Width and Height
 SCREEN_WIDTH = 1280
@@ -129,7 +136,7 @@ BASIC_FACTORY_COST_MULTIPLIER = 1000
 
 # --- Research ---
 BASE_RESEARCH_POINTS_PER_DAY = 10
-RESEARCH_SLOTS = 3 # Number of techs a nation can research simultaneously
+RESEARCH_SLOTS = 3 # Number of techs a country can research simultaneously
 # The speed of a research one year before its date. It applies again for each more year.
 EARLY_RESEARCH_MULTIPLIER = 0.5
 # Faction partners that have already completed the exact tech level being
@@ -145,16 +152,10 @@ RATIFICATION_TURNS = 1
 DEAL_DEMILITARIZE_TURNS = 6         # how long a demilitarization clause runs
 #: How many turns of raw output one deal may move, per resource and per payer.
 #:
-#: The number in the box used to mean nothing. Both halves of paying clamped to
-#: the payer's stockpile -- escrow when the offer went out, delivery when it was
-#: signed -- so a promise of 99,999,999 materials was priced at 99,999,999 and
-#: collected at whatever was in the bank. Anything could be bought with money
-#: that did not exist.
-#:
-#: A term is now capped at what a nation actually produces, and collected in
-#: full: see deal.resource_cap and the payment loop in deal_effects.execute.
-#: One turn also bounds the debt that collection can leave behind, because the
-#: income arriving next turn is the same figure that set the ceiling.
+#: A term is capped at what a country produces, and it is collected in full: see
+#: deal.resource_cap and the payment loop in deal_effects.execute. So the debt
+#: that collection can leave behind is never more than the income of the next
+#: turn.
 DEAL_MAX_RESOURCE_TURNS = 1
 #: The most digits that a payment in a deal may have. Far above any real output, so
 #: deal.resource_cap stays the gameplay limit. This one keeps the deal screen fast
@@ -173,7 +174,7 @@ DEAL_MAX_AMOUNT_DIGITS = 12
 FACTION_CHALLENGE_TURNS = 6
 FACTION_CHALLENGE_MARGIN = 1.5
 MAX_PUPPET_SIPHON = 0.50
-# A nation's strength is its army strength plus its weighted income per turn
+# A country's strength is its army strength plus its weighted income per turn
 # (never its stockpile) divided by this number. Faction leadership, the war score, the peace table,
 # and the AI's war checks all use it. A smaller number makes economy count more.
 ECONOMY_POWER_DIVISOR = 10
@@ -186,8 +187,8 @@ REL_MOD_RECENT_FACTION = -20
 REL_MOD_COMMON_ENEMY = 20
 # How a puppet and its master regard each other. Asymmetric on purpose: a
 # master is fonder of the puppet it installed than the puppet is of the master.
-REL_MOD_MASTER_OF = 50   # our view of a nation we puppeted
-REL_MOD_PUPPET_OF = 20   # our view of the nation that puppeted us
+REL_MOD_MASTER_OF = 50   # our view of a country we puppeted
+REL_MOD_PUPPET_OF = 20   # our view of the country that puppeted us
 #: How a deposed faction leader regards the member that took the chair. One-way
 #: on purpose, unlike walking out of a faction: the rest of the bloc did not
 #: lose anything, and did not have a say either.
@@ -208,7 +209,7 @@ FORT_DEFENSE_PER_LEVEL = 10
 # hostile powers standing on it -- and these three numbers decide how many units
 # get to be in those duels. See map_logic/system32/combat_rules.py.
 #
-# Width covers ground and sea combat across every lane, rather than each nation.
+# Width covers ground and sea combat across every lane, rather than each country.
 # Flying missions have no width limit. Terrain can override width in
 # combat_rules.combat_width_for_terrain.
 COMBAT_WIDTH = 16
@@ -302,13 +303,9 @@ AI_GLOBAL_STRENGTH_THRESHOLD = 0.8 # AI must have at least 80% of the target's t
 AI_DIPLO_COOLDOWN = 12 # How many turns before AI can retry a rejected/ignored proactive diplomatic action. -1 means infinite.
 AI_WAR_COOLDOWN = 12
 # How long an AI must have been in a faction before it will consider walking
-# out. Nothing in the game measured membership at all: the LLM could answer a
-# message with {"action": "LEAVE_FACTION"} and that was the entire process, no
-# war state, no relations, no delay. In saves/"what happened to the allies" the
-# United Kingdom and then the United States each left the Allies that way, ~14
-# turns apart, and each dragged its puppets with it -- which is the whole of how
-# a faction of thirteen became a faction of six with the rest sitting in a rival
-# bloc. Applies to the AI only; a player may still leave whenever they like.
+# out. Without this limit the model can leave a faction in the middle of a war,
+# and its puppets go with it. Applies to the AI only; a player may still leave
+# whenever they like.
 AI_FACTION_MIN_TENURE = 15
 AI_WEAK_NEIGHBOR_STRENGTH_RATIO = 0.60 # Target must be this much weaker (e.g. 60% of AI's power) to be bullied with claims
 AI_NEARBY_SEA_TILES = 3 # Longest water crossing considered nearby for AI claims and wars
@@ -328,7 +325,7 @@ RANDOM_SCENARIO_MIN_FACTORIES = 2 # Minimum factories a country should spawn wit
 # Economy Data
 # Shared resource ordering used across economy and UI calculations.
 # ECON_RESOURCE_KEYS is the canonical order for anything that touches all three;
-# TRADE_RESOURCE_KEYS is the subset nations can actually hand to each other.
+# TRADE_RESOURCE_KEYS is the subset countries can actually hand to each other.
 ECON_RESOURCE_KEYS = ("manpower", "materials", "fuel")
 TRADE_RESOURCE_KEYS = ("materials", "fuel")
 
@@ -409,54 +406,21 @@ GAME_VERSION = "v58"
 # SCENARIO SETTINGS
 # ==========================================
 
+# data/json/starting_defaults.json has the starting value of every scenario rule,
+# and queries.get_scenario_flag reads the on/off rules from it.
+
 # --- FOG OF WAR ---
-DEFAULT_FOG_OF_WAR = get_starting_value("scenario_settings.json", "fog_of_war")
 DEFAULT_FOG_OF_WAR_STRENGTH = get_starting_value("scenario_settings.json", "fog_of_war_strength")
 
 # Tournament spectators authenticate with this deliberately public key, but
-# receive the same no-territory fog perspective as a nation with no vision.
+# receive the same no-territory fog perspective as a country with no vision.
 # Keep this distinct from the ordinary all-seeing ``Spectator`` game mode.
 TOURNAMENT_SPECTATOR = "Tournament Spectator"
 TOURNAMENT_SPECTATOR_KEY = "Spectator"
 TOURNAMENT_SPECTATOR_ROLE = "TOURNAMENT_SPECTATOR"
 
-# --- CASUS BELLI ---
-DEFAULT_CASUS_BELLI = get_starting_value("scenario_settings.json", "casus_belli_required")
-
-# --- SURPRISE ATTACK ---
-DEFAULT_SURPRISE_ATTACK = get_starting_value("scenario_settings.json", "surprise_attack")
-
-# --- SCRIPTED EVENTS & AI ---
-DEFAULT_USE_SCRIPTED_EVENTS = get_starting_value("game_setup", "use_scripted_events")
-DEFAULT_USE_FOCUS_TREES = get_starting_value("game_setup", "use_focus_trees")
-DEFAULT_AI_DISABLED = get_starting_value("scenario_settings.json", "ai_disabled")
-DEFAULT_COMICALLY_NAIVE_AI = get_starting_value("scenario_settings.json", "comically_naive_ai")
-DEFAULT_PREDICTIVE_AI = get_starting_value("scenario_settings.json", "predictive_ai")
-
-# --- RESEARCH ---
-DEFAULT_FORCE_TIME_APPROPRIATE_RESEARCH = get_starting_value("scenario_settings.json", "force_time_appropriate_research")
-
-# --- BATTLE ROYALE ---
-DEFAULT_BATTLE_ROYALE = get_starting_value("scenario_settings.json", "battle_royale")
-DEFAULT_BOUNCE_TIEBREAKER = get_starting_value("scenario_settings.json", "bounce_tiebreaker")
-
-# --- FACTIONS ---
-DEFAULT_DISABLE_FACTIONS = get_starting_value("scenario_settings.json", "disable_factions")
-
-# --- HELP FOR OTHER COUNTRIES ---
-DEFAULT_ALLOW_GUARANTEES = get_starting_value("scenario_settings.json", "allow_guarantees")
-DEFAULT_ALLOW_VOLUNTEERS = get_starting_value("scenario_settings.json", "allow_volunteers")
-DEFAULT_ALLOW_MILITARY_ATTACHES = get_starting_value("scenario_settings.json", "allow_military_attaches")
-
 # --- CORES ---
 DISABLE_CORES = get_starting_value("scenario_settings.json", "disable_cores")
-DEFAULT_DISABLE_CORES = get_starting_value("scenario_settings.json", "disable_cores")
-
-# --- REPAIRS ---
-# Whether repairing a damaged unit costs nothing at all. Off makes repair cost
-# materials/manpower/fuel proportional to missing health -- see
-# screens.game.orders.Orders_Screen.repair_unit.
-DEFAULT_FREE_REPAIRS = get_starting_value("scenario_settings.json", "free_repairs")
 
 # ==========================================
 # DEFAULTS & ASSETS
@@ -598,9 +562,8 @@ TRUCE_TURNS = DEFAULT_TRUCE_TURNS
 # ratios between these matter.
 
 #: How long a covering note attached to an offer may be, and how many names a
-#: roster prints before it gives up and says "+N more". Both exist because a
-#: bloc-wide treaty has to fit on one screen: the panel title used to join both
-#: sides' full membership and ran off both edges of the window at once.
+#: roster prints before it gives up and says "+N more". A treaty between blocs
+#: must fit on one screen.
 DEAL_NOTE_MAX_LEN = 160
 DEAL_NAMES_SHOWN = 3
 
@@ -608,7 +571,7 @@ DEAL_VALUE_TILE_BASE = 250.0        # a bare province with nothing on it
 DEAL_VALUE_BUILDING = 120.0         # per building standing on it
 DEAL_VALUE_RESOURCE_UNIT = 40.0     # per point of any NATURAL_RESOURCE_OUTPUTS deposit
 
-# A nation's own core land is worth far more to it than land it merely holds,
+# A country's own core land is worth far more to it than land it merely holds,
 # and land the receiver already has a claim on is cheaper to ask for -- which is
 # the whole remaining job of the claims system now that it no longer gates the
 # peace screen's buttons.
@@ -620,12 +583,9 @@ DEAL_VALUE_OCCUPIED_MULT = 0.6      # already under the receiver's guns
 #: -- the AI's *trade* pricing is the separate scarcity-based
 #: ai_unit_eval.resource_prices and is not affected by this.
 #:
-#: Quartered from 0.08/0.2/0.12. A stockpile is a short-term gain and a province
-#: is a permanent one, and the old table did not say so: a demand summed land and
-#: goods into one figure, so on the save these were measured from, the German
-#: treasury of 33,000 materials read as 34% of the Netherlands -- about five of
-#: its core provinces -- and 14% of Hungary. A bare province now costs about
-#: 12,500 materials, which is more than most nations hold.
+#: Kept low because a stockpile is a short-term gain and a province is a
+#: permanent one. A bare province costs about 12,500 materials, which is more
+#: than most countries hold.
 DEAL_VALUE_RESOURCE_PRICES = {"materials": 0.02, "fuel": 0.05, "manpower": 0.03}
 DEAL_VALUE_VASSAL_FRACTION = 0.75   # of everything the subject owns
 DEAL_VALUE_DEMILITARIZE_PER_TURN = 60.0
@@ -789,10 +749,7 @@ HUD_PANEL_BORDER = (100, 100, 250)
 #     class Declare_War_Screen(MapOverlayScreen):
 #         PANEL_BG, PANEL_BORDER, PANEL_BORDER_WIDTH = c.PANEL_THEME_DANGER
 #
-# Seventeen panels used to pass their own hand-picked RGB straight to
-# ui_bars.draw_modal_box -- no two calls alike, several a couple of RGB points
-# apart from each other, and two files repeating the same tuple twice. The
-# border is what carries a panel's identity, so the backgrounds are all
+# The border is what carries a panel's identity, so the backgrounds are all
 # MODAL_BG apart from the deliberately red-tinted danger one.
 PANEL_THEME_DANGER  = ((40, 30, 30), (255, 50, 50), 3)   # declaring war, leaving, wiping the map
 PANEL_THEME_CONFIRM = (MODAL_BG, (76, 175, 80), 3)       # agreeing to something: peace, trade
@@ -821,7 +778,7 @@ INPUT_BORDER_ACTIVE = (255, 255, 255)
 # screens layered over the map sit beside the top UI bar instead.
 BACK_BTN_TOPLEFT = (20, 20)
 
-# Owner names that mean "nobody owns this". Deliberately NOT UNPLAYABLE_NATIONS:
+# Owner names that mean "nobody owns this". Deliberately NOT UNPLAYABLE_COUNTRIES:
 # that list also carries "The Rot"/"Spectator"/"GLOBAL_EVENTS"/"FACTION_WAR_MAPS"
 # and omits "", so substituting it would change which provinces count as empty.
 OWNERLESS_OWNERS = ("Unclaimed", "None", "Ocean", "Lakes")
@@ -943,10 +900,7 @@ CUSTOM_BATTLE_UNITS_PER_COLUMN = 2
 CUSTOM_BATTLE_MAX_UNITS_PER_SIDE = CUSTOM_BATTLE_MAX_COLUMNS_PER_SIDE * CUSTOM_BATTLE_UNITS_PER_COLUMN
 
 #: The roman numeral alphabet, largest first. Both directions of the conversion
-#: read it, so they cannot disagree about which symbols exist: data/queries/unit_info.py's
-#: roman_to_int used to know only I/V/X while _gen_roman could emit L and C, so
-#: a tier numeral past XLIX parsed as a smaller number (or as zero) and the tier
-#: suffix silently failed to strip off a unit's name.
+#: read it, so they cannot disagree about which symbols exist.
 ROMAN_SYMBOL_VALUES = (
     ("M", 1000), ("CM", 900), ("D", 500), ("CD", 400),
     ("C", 100), ("XC", 90), ("L", 50), ("XL", 40),
@@ -1083,7 +1037,7 @@ UNIT_TECH_KEY_OVERRIDES = {
 
 # motorized_infantry/mechanized_infantry/infantry_fighting_vehicle (see
 # UNIT_TECH_KEY_OVERRIDES above) aren't leveled techs of their own - each is
-# unlocked by a one-time "vehicle" tech and then tracks the nation's own
+# unlocked by a one-time "vehicle" tech and then tracks the country's own
 # infantry_type year exactly (see queries.get_infantry_family_year).
 VEHICLE_INFANTRY_GATES = {
     "motorized_infantry": "trucks",
@@ -1152,16 +1106,10 @@ AI_WAR_DECLARATION_CHANCE = get_starting_value("scenario_settings.json", "ai_war
 # AI RECRUITMENT PREFERENCES
 # ==========================================
 
-# Fallbacks only. map_logic/ai/ai_unit_eval.py scores every unit the nation can
+# Fallbacks only. map_logic/ai/ai_unit_eval.py scores every unit the country can
 # actually build from its stats, so a change to unit_data.json changes what the AI
 # builds without anyone editing a list here. queries.get_best_offensive_unit and
-# get_best_naval_unit read these lists only for a nation with no research to score.
-#
-# For the record, what they used to do: get_best_preferred_unit walks them in
-# REVERSE, so the last entry won. That meant the AI always reached for Main
-# Battle Tanks and Destroyers the moment it had a single level of either,
-# whatever they cost, and never built Heavy Tanks, Super Heavy Tanks, Artillery,
-# Submarines or Carriers at all -- three of those aren't even on the lists.
+# get_best_naval_unit read these lists only for a country with no research to score.
 AI_OFFENSIVE_UNIT_PREFERENCE = [
     "Cavalry",
     # the stuff below requires fuel, make sure the ai can handle it
@@ -1183,7 +1131,7 @@ AI_NAVAL_UNIT_PREFERENCE = [
 # AI UNIT VALUATION (map_logic/ai/ai_unit_eval.py)
 # ==========================================
 # Weights for the stat-derived replacement for the lists above. They are applied
-# to values normalised against the mean of whatever the nation can currently
+# to values normalised against the mean of whatever the country can currently
 # build, so they stay meaningful after any rebalance of unit_data.json.
 
 # Waves deep a tile is worth reinforcing to: one front rank, and one relief rank
@@ -1215,7 +1163,7 @@ AI_UPKEEP_TARGETS = {
 
 
 # Proposals that require the target to explicitly Accept or Reject
-# Moves a nation makes about itself rather than at somebody. The distinction
+# Moves a country makes about itself rather than at somebody. The distinction
 # matters for rate limiting: a diplomatic cooldown is keyed (sender, target,
 # action), and these have no real target, so keying them on whoever the AI
 # happened to be talking to made their cooldown per-interlocutor -- i.e. no
@@ -1405,8 +1353,7 @@ MOUSE_BUTTON_ACTIONS = default_mouse_button_actions()
 # ==========================================
 # A handful of settings are mirrored onto this module because the code that
 # reads them -- the renderer, the camera, the save paths -- is too low-level to
-# reach the Controller. Every one of them used to be copied across by hand at
-# six different call sites, and the lists had already fallen out of step.
+# reach the Controller.
 
 #: setting name (as used by data/io/settings_schema.py) -> constant name here.
 RUNTIME_SETTINGS = {

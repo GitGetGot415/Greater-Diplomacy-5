@@ -261,7 +261,7 @@ def _build_editor_buttons(map_screen):
     # An entry without an icon shows its label instead.
     bottom_strip = (
         ("btn_ed_load", -0.5, "small_square", "blue", "Load", lambda: editor_menus.editor_load_map(map_screen), None),
-        ("btn_ed_nation", 1.5, "small", "grey", "Country Brush", lambda: editor_menus.select_brush_nation(map_screen), None),
+        ("btn_ed_country", 1.5, "small", "grey", "Country Brush", lambda: editor_menus.select_brush_country(map_screen), None),
         ("btn_ed_core", 2.5, "small", "pink", "Core Brush", lambda: editor_menus.select_core_brush(map_screen), None),
         ("btn_ed_autocore", 3, "small_square", "pink", "Autocore", map_screen.auto_assign_cores, None),
         ("btn_ed_bulk", 3.5, "small_square", "blue", "Bulk Edit", lambda: editor_menus.open_bulk_editor(map_screen), "stack"),
@@ -361,8 +361,8 @@ def _unsubmit_realtime_turn(map_screen):
 
 def _export_tournament_move(map_screen):
     turn = map_screen.world.time_manager.total_turns
-    cid = map_screen.session.player_country
-    save_name = f"Turn_{turn}_{cid}.gd5move"
+    country_id = map_screen.session.player_country
+    save_name = f"Turn_{turn}_{country_id}.gd5move"
     export_path = os.path.join(c.TOURNAMENT_SAVES_DIR, save_name)
     player_key = map_screen.multiplayer_player_key
 
@@ -381,9 +381,9 @@ def _export_tournament_move(map_screen):
 def _import_tournament_move(map_screen):
     def on_picked(file_path, accept_large=False):
         if file_path:
-            cid = map_screen.session.player_country
+            country_id = map_screen.session.player_country
             player_key = map_screen.multiplayer_player_key
-            keys_dict = {cid: player_key}
+            keys_dict = {country_id: player_key}
 
             summary = tournament_files.load_move_files(map_screen, [file_path], keys_dict, accept_large=accept_large,
                                                         accept_other_mods=True)
@@ -448,7 +448,7 @@ def _build_left_bar_buttons(map_screen):
     icons = ui_elements.UI_ICONS
 
     def open_edit_country_action():
-        if map_screen.session.player_country == "Spectator" or map_screen.session.is_editor:
+        if map_screen.session.is_spectator or map_screen.session.is_editor:
             editor_menus.spec_select_edit_country(map_screen)
         elif map_screen.session.player_country and map_screen.session.player_country != "None":
             map_screen.editing_country = map_screen.session.player_country
@@ -457,7 +457,7 @@ def _build_left_bar_buttons(map_screen):
     # Deferred to execution time to prevent initialization sequence bugs: whether
     # the player is an editor/spectator isn't settled when the buttons are built.
     def editor_or(editor_action, player_state):
-        return lambda: (editor_action(map_screen) if (map_screen.session.is_editor or map_screen.session.player_country == "Spectator")
+        return lambda: (editor_action(map_screen) if (map_screen.session.is_editor or map_screen.session.is_spectator)
                         else map_screen.change_state(player_state))
 
     def research_callback():
@@ -468,7 +468,7 @@ def _build_left_bar_buttons(map_screen):
         """
         if map_screen.session.is_editor:
             editor_menus.open_map_research_editor(map_screen)
-        elif map_screen.session.player_country == "Spectator":
+        elif map_screen.session.is_spectator:
             editor_menus.spec_select_research_country(map_screen)
         else:
             map_screen.viewing_research_country = ""
@@ -477,10 +477,10 @@ def _build_left_bar_buttons(map_screen):
     def politics_callback():
         """Steer your own compass or author a country's starting coordinates.
 
-        Same split as research_callback: the map editor sets what a nation
+        Same split as research_callback: the map editor sets what a country
         *starts* at, a player picks which way their own country is heading.
         """
-        if map_screen.session.is_editor or map_screen.session.player_country == "Spectator":
+        if map_screen.session.is_editor or map_screen.session.is_spectator:
             editor_menus.open_politics_editor(map_screen)
         else:
             _sub_screen_opener(map_screen, "screens.game.politics_screen",
@@ -491,7 +491,7 @@ def _build_left_bar_buttons(map_screen):
     def msgs_callback():
         if map_screen.session.is_editor:
             editor_menus.open_editor_metadata(map_screen)
-        elif map_screen.session.player_country == "Spectator":
+        elif map_screen.session.is_spectator:
             editor_menus.open_spectator_messages(map_screen)
         else:
             map_screen.change_state("MESSAGES")
@@ -531,7 +531,7 @@ def _build_left_bar_buttons(map_screen):
         if attr == "btn_gp_msgs":
             if map_screen.session.is_editor:
                 sound_kind = "paper"
-            elif map_screen.session.player_country == "Spectator":
+            elif map_screen.session.is_spectator:
                 sound_kind = None
             else:
                 sound_kind = "paper"
@@ -662,7 +662,7 @@ def _build_general_buttons(map_screen):
         map_screen.session.tactical_mode = not map_screen.session.tactical_mode
 
         # Tactical selection needs division boxes, while strategic country
-        # selection remains a clean political view for choosing a nation.
+        # selection remains a clean political view for choosing a country.
         if map_screen.session.selection_mode and not map_screen.session.tactical_mode:
             map_screen.set_country_selection_view_defaults()
         else:
@@ -674,14 +674,14 @@ def _build_general_buttons(map_screen):
         if not focus_trees.has_trees(map_screen.world):
             return
         enabled = queries.toggle_scenario_flag(
-            map_screen.world.scenario_settings, "use_focus_trees", c.DEFAULT_USE_FOCUS_TREES, persist=False)
+            map_screen.world.scenario_settings, "use_focus_trees", persist=False)
         map_screen.show_feedback(f"Focus Trees: {'ON' if enabled else 'OFF'}")
 
     def toggle_scripted_events_action():
         if not queries.scenario_has_scripted_events(map_screen.world.nation_data):
             return
         enabled = queries.toggle_scenario_flag(
-            map_screen.world.scenario_settings, "use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS, persist=False)
+            map_screen.world.scenario_settings, "use_scripted_events", persist=False)
         map_screen.show_feedback(f"Scripted Events: {'ON' if enabled else 'OFF'}")
 
     map_screen.btn_spectator = Button(LEFT_UI_BAR_X, BTN_SPECTATOR_Y, SELECTION_MODE_BTN_SIZE, "grey", "Spectator Mode", start_spectator_action)
@@ -733,7 +733,7 @@ def render_buttons(map_screen):
         map_screen.btn_view_terrain, map_screen.btn_view_political, map_screen.btn_view_relations, map_screen.btn_view_cores, map_screen.btn_view_factions,
         map_screen.btn_view_resources, map_screen.btn_view_blank, map_screen.btn_view_units, map_screen.btn_view_economy, map_screen.btn_toggle_names,
         map_screen.btn_unit_events,
-        map_screen.btn_ed_stats, map_screen.btn_ed_load, map_screen.btn_ed_nation, map_screen.btn_ed_brush, map_screen.btn_ed_paint,
+        map_screen.btn_ed_stats, map_screen.btn_ed_load, map_screen.btn_ed_country, map_screen.btn_ed_brush, map_screen.btn_ed_paint,
         map_screen.btn_ed_core, map_screen.btn_ed_claim, map_screen.btn_ed_autocore, map_screen.btn_ed_resource, map_screen.btn_ed_building,
         map_screen.btn_ed_unit, map_screen.btn_ed_refresh, map_screen.btn_ed_edited, map_screen.btn_ed_date, map_screen.btn_ed_diplo, map_screen.btn_ed_personality, map_screen.btn_ed_scripts, map_screen.btn_ed_bulk,
         map_screen.btn_next_turn, map_screen.btn_import_turn, map_screen.btn_skip_ai, map_screen.btn_multi_turn, map_screen.btn_declare_indep, map_screen.btn_gp_edit, map_screen.btn_gp_econ, map_screen.btn_gp_rd, map_screen.btn_gp_msgs,
@@ -808,9 +808,7 @@ def bilateral_response_forecast(map_screen, target, action):
         return "MAYBE", ""
 
     scenario_settings = map_screen.world.scenario_settings
-    scripted_events_enabled = queries.get_scenario_flag(
-        "use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS,
-        scenario_settings)
+    scripted_events_enabled = queries.get_scenario_flag("use_scripted_events", scenario_settings)
     if (map_screen.world.nation_data[target].get("scripted_events")
             and scripted_events_enabled):
         turns = queries.get_total_turns(map_screen.world.time_manager)
@@ -948,8 +946,7 @@ def _update_selection_mode_buttons(map_screen):
         color=ui_elements.on_off_color(trees_enabled) if has_trees else "grey")
 
     has_events = queries.scenario_has_scripted_events(map_screen.world.nation_data)
-    events_enabled = queries.get_scenario_flag("use_scripted_events", c.DEFAULT_USE_SCRIPTED_EVENTS,
-                                               map_screen.world.scenario_settings)
+    events_enabled = queries.get_scenario_flag("use_scripted_events", map_screen.world.scenario_settings)
     map_screen.btn_setup_scripted_events.apply_state(
         visible=True, enabled=has_events and not pending,
         text=f"Scripted Events: {'ON' if events_enabled else 'OFF'}" if has_events else "No Scripted Events",
@@ -959,7 +956,7 @@ def _update_selection_mode_buttons(map_screen):
 def _update_view_toggles(map_screen):
     map_screen.btn_help.visible = True
     map_screen.btn_refresh_all.visible = True
-    map_screen.btn_global_econ_overview.visible = map_screen.session.is_editor or map_screen.session.player_country == "Spectator"
+    map_screen.btn_global_econ_overview.visible = map_screen.session.is_editor or map_screen.session.is_spectator
 
     toggles = [
         (map_screen.btn_view_terrain, map_screen.base_layer == "TERRAIN"),
@@ -1006,7 +1003,7 @@ def _update_editor_buttons(map_screen, is_sel):
     ed_btns = [
         map_screen.btn_gp_edit, map_screen.btn_gp_econ, map_screen.btn_gp_rd,
         map_screen.btn_gp_msgs, map_screen.btn_gp_save, map_screen.btn_gp_claims,
-        map_screen.btn_ed_stats, map_screen.btn_ed_load, map_screen.btn_ed_nation, map_screen.btn_ed_brush, map_screen.btn_ed_paint, map_screen.btn_ed_core, map_screen.btn_ed_claim,
+        map_screen.btn_ed_stats, map_screen.btn_ed_load, map_screen.btn_ed_country, map_screen.btn_ed_brush, map_screen.btn_ed_paint, map_screen.btn_ed_core, map_screen.btn_ed_claim,
         map_screen.btn_ed_autocore, map_screen.btn_ed_resource, map_screen.btn_ed_building,
         map_screen.btn_ed_unit, map_screen.btn_ed_refresh, map_screen.btn_ed_bulk,
         map_screen.btn_ed_date, map_screen.btn_ed_edited, map_screen.btn_ed_diplo, map_screen.btn_ed_personality, map_screen.btn_ed_scripts,
@@ -1021,7 +1018,7 @@ def _update_editor_buttons(map_screen, is_sel):
 
     # Use the cleaner 'is_selected' gold border instead of overriding raw RGB values
     for mode, btn in (("RESOURCE", map_screen.btn_ed_resource),
-                      ("NATION", map_screen.btn_ed_nation),
+                      ("NATION", map_screen.btn_ed_country),
                       ("BUILDING", map_screen.btn_ed_building),
                       ("CORE", map_screen.btn_ed_core),
                       ("CLAIM", map_screen.btn_ed_claim),
@@ -1034,7 +1031,7 @@ def _update_editor_buttons(map_screen, is_sel):
         btn.is_selected = (not btn.disabled and map_screen.editor_selection_tool == tool)
 
     # A painted province may be selected, but the editor is not a player
-    # nation.  Do not let that selection fall through into the gameplay
+    # country.  Do not let that selection fall through into the gameplay
     # diplomacy controls, which require a nation_data player record.
     map_screen.btn_exit_to_menu.visible = True
     map_screen.btn_close_info.visible = is_sel
@@ -1116,7 +1113,7 @@ def _update_turn_buttons(map_screen, is_sel, is_thinking):
         map_screen.btn_skip_ai.text = "Skip AI: ON" if skip_on else "Skip AI: OFF"
         map_screen.btn_skip_ai.set_palette("green" if skip_on else "red")
 
-    is_spec = map_screen.session.player_country == "Spectator"
+    is_spec = map_screen.session.is_spectator
     map_screen.btn_multi_turn.visible = not is_sel and not is_thinking and is_spec
 
     if is_spec:
@@ -1156,7 +1153,7 @@ def _update_gameplay_buttons(map_screen, is_sel, is_thinking):
     map_screen.btn_gp_faction.disabled = not bool(my_faction)
 
     # DISABLE BUTTONS FOR BATTLE ROYALE
-    if queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, map_screen.world.scenario_settings):
+    if queries.get_scenario_flag("battle_royale", map_screen.world.scenario_settings):
         map_screen.btn_gp_faction.disabled = True
         map_screen.btn_gp_claims.disabled = True
 
@@ -1171,7 +1168,7 @@ def _update_gameplay_buttons(map_screen, is_sel, is_thinking):
         map_screen.btn_gp_puppets.set_palette("pink")
 
         # --- Update Automation Bubble ---
-        if map_screen.session.player_country in map_screen.world.nation_data and map_screen.session.player_country not in ["Spectator", "None", "Editor"]:
+        if map_screen.session.player_country in map_screen.world.nation_data and map_screen.session.player_country not in c.NON_COUNTRY_PLAYERS:
             p_data = map_screen.world.nation_data.get(map_screen.session.player_country, {})
             auto = p_data.get("automation", {})
             active_count = sum(1 for val in auto.values() if val)
@@ -1223,14 +1220,14 @@ def _update_war_button(map_screen, owner, pending_action, pending_turns, at_war)
     # Fetch the exact number of turns remaining ---
     truce_turns = map_screen.world.nation_data.get(map_screen.session.player_country, {}).get("truces", {}).get(owner, 0)
 
-    # This button is also the peace button, and handle_ceasefire explains a refused peace.
+    # This button is also the peace button, and open_peace_offer explains a refused peace.
     # Otherwise it declares war, so it is enabled only when the shared war rule allows that.
     if at_war or faction_peace_active:
         block_reason = ""
     else:
         block_reason = availability(map_screen, map_screen.session.player_country, owner, "WAR_DECLARATION").reason
 
-    if pending_action == "PEACE_TREATY" or pending_action == "CEASEFIRE":
+    if pending_action == peace_scope.PEACE_ACTION:
         if pending_turns > 0:
             dw_text = "Peace Offer Pending"
             block_reason = "That country has not answered your peace offer yet."
@@ -1243,7 +1240,7 @@ def _update_war_button(map_screen, owner, pending_action, pending_turns, at_war)
             dw_text = f"Truce Active ({truce_turns})"
         else:
             if at_war or faction_peace_active:
-                if queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, map_screen.world.scenario_settings):
+                if queries.get_scenario_flag("battle_royale", map_screen.world.scenario_settings):
                     dw_text = "Battle Royale (No Peace)"
                     block_reason = "Countries cannot make peace in Battle Royale."
                 else:
@@ -1355,18 +1352,17 @@ def _update_attache_buttons(map_screen, owner, pending_action, pending_turns):
 
 
 def _update_faction_offer_buttons(map_screen, owner, set_offer, at_war):
-    nations = map_screen.world.nation_data
+    countries = map_screen.world.nation_data
     player = map_screen.session.player_country
-    my_faction = queries.get_country_faction(player, nations)
-    target_faction = queries.get_country_faction(owner, nations)
-    factions_enabled = not queries.get_scenario_flag(
-        "disable_factions", c.DEFAULT_DISABLE_FACTIONS, map_screen.world.scenario_settings)
+    my_faction = queries.get_country_faction(player, countries)
+    target_faction = queries.get_country_faction(owner, countries)
+    factions_enabled = not queries.get_scenario_flag("disable_factions", map_screen.world.scenario_settings)
 
     # For those two membership buttons a click can still explain who has to make the request.
     explain_invite = bool(factions_enabled and my_faction and not target_faction
-                          and queries.can_choose_own_faction(owner, nations))
+                          and queries.can_choose_own_faction(owner, countries))
     explain_join = bool(factions_enabled and target_faction and not my_faction
-                        and queries.can_choose_own_faction(player, nations))
+                        and queries.can_choose_own_faction(player, countries))
     offers = (
         (map_screen.btn_fac_invite, "FACTION_INVITE", "green", explain_invite),
         (map_screen.btn_fac_join_req, "JOIN_FACTION_REQ", "green", explain_join),
@@ -1401,11 +1397,11 @@ def _update_access_buttons(map_screen, owner, set_offer):
 
 def _update_foreign_country_buttons(map_screen, owner):
     player = map_screen.session.player_country
-    nations = map_screen.world.nation_data
-    at_war = queries.are_at_war(player, owner, nations)
-    pending_action, pending_turns = queries.get_diplomatic_status(player, owner, nations)
+    countries = map_screen.world.nation_data
+    at_war = queries.are_at_war(player, owner, countries)
+    pending_action, pending_turns = queries.get_diplomatic_status(player, owner, countries)
 
-    pending = diplomacy_messages.get_pending(nations, player, owner)
+    pending = diplomacy_messages.get_pending(countries, player, owner)
     state = diplomacy_lifecycle.request_state(pending)
     if pending_action in UNILATERAL_ACTIONS and state is diplomacy_lifecycle.RequestState.AWAITING_REACTION:
         pending_action = ""
@@ -1422,7 +1418,7 @@ def _update_foreign_country_buttons(map_screen, owner):
         if not block_reason:
             block_reason = availability(map_screen, player, owner, action).reason
             if (explain_leadership and block_reason
-                    and block_reason == queries.faction_request_leadership_error(player, owner, action, nations)):
+                    and block_reason == queries.faction_request_leadership_error(player, owner, action, countries)):
                 block_reason = ""
         set_country_action(map_screen, button, block_reason, label, color)
         return not block_reason
@@ -1460,7 +1456,7 @@ def _update_foreign_country_buttons(map_screen, owner):
             set_bilateral_response_indicator(map_screen, button, owner, action)
 
     # HIDE ALLIANCE/FACTION BUTTONS IN BATTLE ROYALE
-    if queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, map_screen.world.scenario_settings):
+    if queries.get_scenario_flag("battle_royale", map_screen.world.scenario_settings):
         for button in map_screen.foreign_action_buttons:
             if button is not map_screen.btn_declare_war:
                 button.visible = False
@@ -1514,12 +1510,12 @@ def update_button_states(map_screen):
                    or map_screen.session.is_refreshing or map_screen.session.is_saving)
     map_screen.btn_unit_events.visible = (
         not map_screen.session.is_editor and not map_screen.hide_resource_hud
-        and (has_player_country or map_screen.session.player_country == "Spectator")
+        and (has_player_country or map_screen.session.is_spectator)
         and not is_thinking and not map_screen.session.viewing_ai_moves
         and not map_screen.show_player_ready_screen)
     map_screen.btn_unit_events.notification_count = map_screen._unit_event_unread
     if (not map_screen.session.is_editor
-            and map_screen.session.player_country != "Spectator"
+            and not map_screen.session.is_spectator
             and not has_player_country):
         _update_unassigned_viewer_buttons(map_screen, is_sel, is_thinking)
         return
@@ -1542,11 +1538,11 @@ def update_button_states(map_screen):
         is_sel and not map_screen.session.is_editor
         and selected_owner != map_screen.session.player_country
         and selected_owner in map_screen.world.nation_data
-        and selected_owner not in c.UNPLAYABLE_NATIONS)
+        and selected_owner not in c.UNPLAYABLE_COUNTRIES)
 
     if is_sel:
         owner = map_screen.selected_province.get("owner", "Unclaimed")
-        if map_screen.session.player_country == "Spectator":
+        if map_screen.session.is_spectator:
             _update_spectator_province_buttons(map_screen, owner)
         else:
             _update_player_province_buttons(map_screen, owner)

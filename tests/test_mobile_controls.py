@@ -2,6 +2,7 @@
 
 from types import SimpleNamespace
 import unittest
+from tests import app_harness
 from unittest import mock
 
 import pygame
@@ -461,10 +462,10 @@ class SecondaryActionAvailabilityTests(unittest.TestCase):
         self.game.session.mode = MAP_EDITOR
         self.game.editor_selection_tool = "PAINT"
         self.game.editor_mode = "NATION"
-        self.game.brush_nation = "B"
+        self.game.brush_country = "B"
         with mock.patch.object(queries, "get_clicked_province", return_value=self.destination):
             self.assertTrue(map_input.has_secondary_map_action(self.game, (600, 350)))
-            self.game.brush_nation = "A"
+            self.game.brush_country = "A"
             self.assertFalse(map_input.has_secondary_map_action(self.game, (600, 350)))
             self.game.editor_mode = "CORE"
             self.destination["cores"] = ["A"]
@@ -560,13 +561,7 @@ class ControlModeTests(unittest.TestCase):
             self.assertEqual(screen.controller.touch_input.cancel.call_count, 3)
 
 
-class MobileWorkspaceTests(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        from tests import app_harness
-        cls.controller, cls.surface = app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class MobileWorkspaceTests(app_harness.MapTestCase):
     def test_live_map_and_orders_expose_map_but_not_controls(self):
         from tests import app_harness
         with app_harness.patch_map(self.map, selected_province=None,

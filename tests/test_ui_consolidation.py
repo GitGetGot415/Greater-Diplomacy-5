@@ -10,12 +10,9 @@ from unittest import mock
 import pygame
 
 from tests import app_harness
+from tests.app_harness import key
 from tests.stub_map_screen import map_double, mock_map
 from data.session_state import LOCAL_PLAY, MAP_EDITOR
-
-
-def key(code, text=""):
-    return pygame.event.Event(pygame.KEYDOWN, key=code, unicode=text, mod=0)
 
 
 def click(pos):
@@ -39,10 +36,8 @@ def save_browser(*, ironman_mode=False):
     return screen
 
 
-class SharedUiTestCase(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.controller, cls.surface = app_harness.boot()
+class SharedUiTestCase(app_harness.AppTestCase):
+    pass
 
 
 class TextFieldTests(SharedUiTestCase):
@@ -578,7 +573,7 @@ class DeclareIndependenceFieldTests(SharedUiTestCase):
         game.world.nation_data["Alpha"] = {"manpower": 7, "materials": 7, "fuel": 7, "research": {}}
         game.session.player_unit = {"type": "Fixture", "owner": "Alpha", "order": {"type": "MOVE", "path": [2]}}
         game.session.active_players = ["Alpha"]
-        game.nation_colors = {}
+        game.country_colors = {}
         screen.name_field.text = "Breakaway"
         with mock.patch.object(declare_independence.turn_manager, "advance_time"), \
                 mock.patch.object(declare_independence.queries, "set_unit_owner"), \
@@ -648,7 +643,7 @@ class EditorWindowTests(SharedUiTestCase):
         from screens.editors.date_economy_screens import Starting_Economy_Edit_Screen, Starting_Economy_List_Screen
 
         map_screen = mock_map(player_country="Editor", map_data={}, nation_data={"Alpha": {}})
-        with mock.patch("ui.navigation.screen.queries.get_living_nations", return_value=["Alpha"]):
+        with mock.patch("ui.navigation.screen.queries.get_living_countries", return_value=["Alpha"]):
             screen = Starting_Economy_List_Screen(map_screen)
         with mock.patch("ui.navigation.screen_runner._run_pygame_sub_screen") as run:
             screen.edit("Alpha")
@@ -662,7 +657,7 @@ class EditorWindowTests(SharedUiTestCase):
 
         game = mock_map(player_country="Editor", map_data={}, nation_data={
             "A": {"name": "Zulu"}, "B": {"name": "Alpha"}, "C": {"name": "Alpha"}})
-        with mock.patch("ui.navigation.screen.queries.get_living_nations", return_value={"A", "B", "C"}):
+        with mock.patch("ui.navigation.screen.queries.get_living_countries", return_value={"A", "B", "C"}):
             screen = Starting_Economy_List_Screen(game)
         self.assertEqual(screen.visible_countries, [("Alpha (B)", "B"), ("Alpha (C)", "C"), ("Zulu", "A")])
         screen.search_field.set_text("ALPHA")
@@ -1180,7 +1175,7 @@ class OneSoundPerClickTests(SharedUiTestCase):
                 screen.kind = deal_screen.deal_mod.KIND_TRADE
                 screen.map_screen = map_double(
                     nation_data={"A": {"pending_diplomacy": pending}}, show_feedback=mock.Mock())
-                screen.player, screen.target_nation = "A", "B"
+                screen.player, screen.target_country = "A", "B"
                 screen._clear_draft = mock.Mock()
                 with mock.patch.object(deal_screen.sound_effects, "play_ui_sound") as sound:
                     screen.revoke_offer()
@@ -1220,7 +1215,7 @@ class OneSoundPerClickTests(SharedUiTestCase):
                     screen = object.__new__(deal_screen.Deal_Screen)
                     screen.kind = deal_screen.deal_mod.KIND_TRADE
                     screen.map_screen = map_double(map_data={}, nation_data={"A": {}, "B": {}}, show_feedback=mock.Mock())
-                    screen.player, screen.target_nation = "A", "B"
+                    screen.player, screen.target_country = "A", "B"
                     screen.fields = {"NOTE": SimpleNamespace(text="Fixture note")}
                     screen.reach = {}
                     screen.is_editing = editing
@@ -1443,12 +1438,12 @@ class FullscreenKeyTests(SharedUiTestCase):
         from ui.navigation.screen import Screen, fullscreen_key_is_captured
 
         screen = object.__new__(Screen)
-        for key in (pygame.K_F11, pygame.K_f):
-            self.assertFalse(fullscreen_key_is_captured(screen, key))
+        for code in (pygame.K_F11, pygame.K_f):
+            self.assertFalse(fullscreen_key_is_captured(screen, code))
         screen.listening_for = "field"
         self.assertFalse(fullscreen_key_is_captured(screen, pygame.K_F11))
-        for key in (pygame.K_f, pygame.K_RETURN, pygame.K_BACKSPACE, pygame.K_LEFT):
-            self.assertTrue(fullscreen_key_is_captured(screen, key))
+        for code in (pygame.K_f, pygame.K_RETURN, pygame.K_BACKSPACE, pygame.K_LEFT):
+            self.assertTrue(fullscreen_key_is_captured(screen, code))
 
     def test_keybind_capture_and_loading_keep_every_key(self):
         from screens.menus.keybinds import Keybinds
@@ -1468,13 +1463,47 @@ class KeybindSoundTests(SharedUiTestCase):
         from screens.game import map_input
         from ui import sound_effects
 
-        for mode, action in (("UNITS", "ORDERS"), ("ECONOMY", "ECONOMY")):
+        for mode, action in map_input.VIEW_MODE_SCREEN_ACTIONS.items():
             with self.subTest(action=action), mock.patch.object(sound_effects, "play_ui_sound") as sound, \
                     mock.patch.object(map_input.queries, "get_keybind_changes_screen", return_value=False):
-                map_screen = mock.Mock()
-                map_input.handle_view_mode_keybind(map_screen, mode, action)
+                screen = self.orders_screen()
+                screen.refresh_ui = mock.Mock()
+                map_screen = screen.map_screen = mock.Mock()
+                screen.handle_view_mode_key(mode)
                 sound.assert_called_once_with("select_view")
                 map_screen.set_view_mode.assert_called_once_with(mode)
+
+    def test_every_map_key_reaches_a_handler_of_the_map_and_its_screens(self):
+        from data.io import keybind_io
+        from screens.game.map import Map
+        from screens.game.orders import Orders_Screen
+        from screens.game.production import Production_Screen
+        from ui.navigation import screen as screen_module
+
+        keys = {"MAP_TERRAIN", "MAP_POLITICAL", "MAP_RELATIONS", "MAP_CORES", "MAP_FACTIONS", "VIEW_RESOURCES",
+                "VIEW_BLANK", "TOGGLE_NAMES", "ORDERS", "ECONOMY"}
+        for screen_class in (Map, Orders_Screen, Production_Screen):
+            for action, handler, *arguments in screen_module.KEYBIND_ACTION_HANDLERS:
+                if action not in keys:
+                    continue
+                with self.subTest(screen=screen_class.__name__, action=action), \
+                        mock.patch.object(screen_module, "keyboard_input_is_captured", return_value=False), \
+                        mock.patch.object(screen_class, handler) as handle:
+                    screen = object.__new__(screen_class)
+                    screen_module.dispatch_global_keys(
+                        screen, pygame.event.Event(pygame.KEYDOWN, key=keybind_io.default_keybind(action)))
+                    handle.assert_called_once_with(*arguments)
+
+    def test_production_does_not_change_the_view_mode_in_tactical_mode(self):
+        from screens.game.production import Production_Screen
+        from ui import sound_effects
+
+        screen = object.__new__(Production_Screen)
+        for mode in ("UNITS", "ECONOMY", "RESOURCES", "BLANK"):
+            with self.subTest(mode=mode), mock.patch.object(sound_effects, "play_ui_sound") as sound:
+                screen.map_screen = mock_map(tactical_mode=True)
+                screen.handle_view_mode_key(mode)
+                sound.assert_not_called()
 
     def orders_screen(self):
         from screens.game.orders import Orders_Screen

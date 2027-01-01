@@ -1,6 +1,6 @@
 """Land you cannot get to is not land you can be given.
 
-A treaty could name any province on the map. Nobody asked whether the nation
+A treaty could name any province on the map. Nobody asked whether the country
 receiving it had any way of reaching the place, so a war with the United Kingdom
 could be settled by demanding Australia, and a trade could move a province
 between two countries on opposite sides of the world.
@@ -112,7 +112,7 @@ class ThroughOtherPeopleTests(unittest.TestCase):
 
     A ---- B ---- C, where B is A's puppet and its ally. That is exactly the
     arrangement the rule was asked for -- "puppets and allies shouldn't count as
-    ways to reach a territory" -- and queries.is_nation_reachable, which answers
+    ways to reach a territory" -- and queries.is_country_reachable, which answers
     a different question for war planning, would say yes to all of it.
     """
 

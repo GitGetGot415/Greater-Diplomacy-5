@@ -35,7 +35,7 @@ class Declare_Independence_Screen(MapOverlayScreen):
         if self.map_screen.session.player_unit:
             for prov in self.map_screen.world.map_data.values():
                 if self.map_screen.session.player_unit in prov.get("units", []):
-                    self.available_cores = [core for core in prov.get("cores", []) if core not in c.UNPLAYABLE_NATIONS]
+                    self.available_cores = [core for core in prov.get("cores", []) if core not in c.UNPLAYABLE_COUNTRIES]
                     break
 
         self.refresh_ui()
@@ -107,11 +107,11 @@ class Declare_Independence_Screen(MapOverlayScreen):
         new_tag = "country-" + uuid.uuid4().hex
         nation_data[new_tag] = queries.new_country_record(
             name, self.new_country_color, nation_data.get(old_tag, {}).get("research", {}),
-            at_war_with=[old_tag] if old_tag not in c.UNPLAYABLE_NATIONS else [],
+            at_war_with=[old_tag] if old_tag not in c.UNPLAYABLE_COUNTRIES else [],
             **c.TACTICAL_INDEPENDENCE_STOCKPILE)
         
         # Force bidirectional war
-        if old_tag not in c.UNPLAYABLE_NATIONS:
+        if old_tag not in c.UNPLAYABLE_COUNTRIES:
             self.map_screen.world.nation_data[old_tag].setdefault("at_war_with", []).append(new_tag)
             
         # 2. Grant the tile the unit is currently standing on
@@ -124,7 +124,7 @@ class Declare_Independence_Screen(MapOverlayScreen):
         if unit_prov:
             ownership.conquer_province(self.map_screen, unit_prov, new_tag)
             ownership.add_core(self.map_screen, unit_prov, new_tag)
-            if old_tag not in c.UNPLAYABLE_NATIONS:
+            if old_tag not in c.UNPLAYABLE_COUNTRIES:
                 ownership.add_claim(self.map_screen, unit_prov, old_tag)
                 
             if self.selected_core:
@@ -152,7 +152,7 @@ class Declare_Independence_Screen(MapOverlayScreen):
         old_name = queries.get_country_display_name(old_tag, nation_data)
         log_global_event(nation_data, f"{name} has declared its independence from {old_name}!")
         
-        self.map_screen.nation_colors[new_tag] = tuple(self.new_country_color)
+        self.map_screen.country_colors[new_tag] = tuple(self.new_country_color)
         
         # 6. Kick off the AI response/turn processing immediately
         turn_manager.advance_time(self.map_screen)

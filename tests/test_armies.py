@@ -82,7 +82,7 @@ class ArmyQueryTests(unittest.TestCase):
             {"owner": "A", "type": "Tank"},
         ]}
         self.world = {"one": self.first, "two": self.second}
-        self.nations = {"A": {"armies": []}, "B": {"armies": []}}
+        self.countries = {"A": {"armies": []}, "B": {"armies": []}}
 
     def test_batched_routes_keep_shortest_path_ties_and_destination_order(self):
         provinces = {tile: {"id": tile, "neighbors": neighbors} for tile, neighbors in
@@ -106,12 +106,12 @@ class ArmyQueryTests(unittest.TestCase):
             {"owner": "A", "type": "Convoy (Infantry)"},
             {"owner": "B", "type": "Infantry"},
         ])
-        queries.normalize_armies(self.nations, self.world)
+        queries.normalize_armies(self.countries, self.world)
         assigned = self.first["units"][0]
-        queries.create_army("A", [assigned["unit_id"]], self.nations, self.world)
-        before = copy.deepcopy(self.nations)
+        queries.create_army("A", [assigned["unit_id"]], self.countries, self.world)
+        before = copy.deepcopy(self.countries)
 
-        unassigned = queries.get_unassigned_army("A", self.nations, self.world)
+        unassigned = queries.get_unassigned_army("A", self.countries, self.world)
 
         expected = {unit["unit_id"] for province in self.world.values()
                     for unit in province["units"]
@@ -122,72 +122,72 @@ class ArmyQueryTests(unittest.TestCase):
         self.assertEqual(unassigned["symbol"], "")
         self.assertIsNone(unassigned["custom_symbol"])
         self.assertEqual(unassigned["defense_area"], [])
-        self.assertEqual(self.nations, before)
+        self.assertEqual(self.countries, before)
         for province in self.world.values():
             for unit in province["units"]:
                 if unit["unit_id"] in expected:
-                    self.assertIsNone(queries.army_for_unit(unit, self.nations))
-                    self.assertIsNone(queries.army_color_for_unit(unit, self.nations))
+                    self.assertIsNone(queries.army_for_unit(unit, self.countries))
+                    self.assertIsNone(queries.army_color_for_unit(unit, self.countries))
         self.assertEqual(queries.group_units_by_army(
-            [self.second["units"][0]], self.nations), [(None, [self.second["units"][0]])])
+            [self.second["units"][0]], self.countries), [(None, [self.second["units"][0]])])
 
     def test_unassigned_rejects_every_army_mutation_and_target_orders(self):
-        queries.normalize_armies(self.nations, self.world)
+        queries.normalize_armies(self.countries, self.world)
         unit_id = self.first["units"][0]["unit_id"]
-        queries.create_army("A", [unit_id], self.nations, self.world)
-        before = copy.deepcopy((self.nations, self.world))
+        queries.create_army("A", [unit_id], self.countries, self.world)
+        before = copy.deepcopy((self.countries, self.world))
         reserved = c.UNASSIGNED_ARMY_ID
         self.assertFalse(queries.assign_units_to_army(
-            "A", reserved, [unit_id], self.nations, self.world))
-        self.assertFalse(queries.disband_army("A", reserved, self.nations, self.world))
-        self.assertFalse(queries.move_army("A", reserved, 1, self.nations, self.world))
+            "A", reserved, [unit_id], self.countries, self.world))
+        self.assertFalse(queries.disband_army("A", reserved, self.countries, self.world))
+        self.assertFalse(queries.move_army("A", reserved, 1, self.countries, self.world))
         self.assertIsNone(queries.update_army_presentation(
             "A", reserved, "Changed", "", [1, 2, 3], 0, False, None,
-            self.nations, self.world))
+            self.countries, self.world))
         self.assertIsNone(queries.set_army_defense_area(
-            "A", reserved, [2], self.nations, self.world))
-        map_stub = map_double(map_data=self.world, nation_data=self.nations)
+            "A", reserved, [2], self.countries, self.world))
+        map_stub = map_double(map_data=self.world, nation_data=self.countries)
         self.assertEqual(queries.queue_army_defense_orders(map_stub, "A", reserved), 0)
-        self.assertEqual((self.nations, self.world), before)
+        self.assertEqual((self.countries, self.world), before)
 
     def test_saved_reserved_entry_does_not_claim_units_during_normalization(self):
         queries.ensure_unit_ids(self.world)
         unit_id = self.first["units"][0]["unit_id"]
-        self.nations["A"]["armies"] = [
+        self.countries["A"]["armies"] = [
             {"id": c.UNASSIGNED_ARMY_ID, "name": "Forged", "unit_ids": [unit_id]},
             {"id": "real", "name": "Army 1", "unit_ids": [unit_id]},
         ]
-        queries.normalize_armies(self.nations, self.world)
-        self.assertEqual([army["id"] for army in self.nations["A"]["armies"]], ["real"])
-        self.assertEqual(self.nations["A"]["armies"][0]["unit_ids"], [unit_id])
+        queries.normalize_armies(self.countries, self.world)
+        self.assertEqual([army["id"] for army in self.countries["A"]["armies"]], ["real"])
+        self.assertEqual(self.countries["A"]["armies"][0]["unit_ids"], [unit_id])
 
     def test_legacy_units_gain_ids_and_armies_are_exclusive(self):
-        queries.normalize_armies(self.nations, self.world)
+        queries.normalize_armies(self.countries, self.world)
         ids = [unit["unit_id"] for province in self.world.values()
                for unit in province["units"]]
         self.assertEqual(len(set(ids)), 3)
-        first_army = queries.create_army("A", ids[:2], self.nations, self.world)
+        first_army = queries.create_army("A", ids[:2], self.countries, self.world)
         self.assertEqual(first_army["unit_ids"], ids[:2])
         self.assertTrue(queries.assign_units_to_army(
-            "A", first_army["id"], [ids[2]], self.nations, self.world))
-        first_army = self.nations["A"]["armies"][0]
+            "A", first_army["id"], [ids[2]], self.countries, self.world))
+        first_army = self.countries["A"]["armies"][0]
         self.assertEqual(set(first_army["unit_ids"]), set(ids))
-        self.assertTrue(queries.ungroup_units("A", [ids[1]], self.nations, self.world))
-        first_army = self.nations["A"]["armies"][0]
+        self.assertTrue(queries.ungroup_units("A", [ids[1]], self.countries, self.world))
+        first_army = self.countries["A"]["armies"][0]
         self.assertNotIn(ids[1], first_army["unit_ids"])
-        self.assertTrue(queries.disband_army("A", first_army["id"], self.nations, self.world))
-        self.assertEqual(self.nations["A"]["armies"], [])
+        self.assertTrue(queries.disband_army("A", first_army["id"], self.countries, self.world))
+        self.assertEqual(self.countries["A"]["armies"], [])
         self.assertEqual(sum(len(p["units"]) for p in self.world.values()), 3)
 
     def test_normalization_drops_foreign_missing_and_empty_armies(self):
         queries.ensure_unit_ids(self.world)
         own_id = self.first["units"][0]["unit_id"]
-        self.nations["A"]["armies"] = [
+        self.countries["A"]["armies"] = [
             {"id": "keep", "name": "Army 1", "unit_ids": [own_id, "missing"]},
             {"id": "bad", "name": "Army 2", "unit_ids": ["foreign"]},
         ]
-        queries.normalize_armies(self.nations, self.world)
-        self.assertEqual(self.nations["A"]["armies"], [
+        queries.normalize_armies(self.countries, self.world)
+        self.assertEqual(self.countries["A"]["armies"], [
             {"id": "keep", "name": "Army 1", "unit_ids": [own_id],
              "symbol": "", "symbol_color": list(c.DEFAULT_ARMY_SYMBOL_COLOR),
              "symbol_rotation": c.DEFAULT_ARMY_SYMBOL_ROTATION,
@@ -198,29 +198,29 @@ class ArmyQueryTests(unittest.TestCase):
     def test_normalization_discards_retired_frontline_fields(self):
         queries.ensure_unit_ids(self.world)
         unit_id = self.first["units"][0]["unit_id"]
-        self.nations["A"]["armies"] = [{
+        self.countries["A"]["armies"] = [{
             "id": "keep", "name": "Army 1", "unit_ids": [unit_id],
             "frontline_country": "B", "offensive_area": [self.second["id"]],
             "order_mode": "OFFENSIVE",
         }]
 
-        queries.normalize_armies(self.nations, self.world)
+        queries.normalize_armies(self.countries, self.world)
 
-        army = self.nations["A"]["armies"][0]
+        army = self.countries["A"]["armies"][0]
         self.assertNotIn("frontline_country", army)
         self.assertNotIn("offensive_area", army)
         self.assertNotIn("order_mode", army)
 
     def test_army_presentation_round_trips_and_invalid_legacy_art_is_removed(self):
-        queries.normalize_armies(self.nations, self.world)
+        queries.normalize_armies(self.countries, self.world)
         unit_id = self.first["units"][0]["unit_id"]
-        army = queries.create_army("A", [unit_id], self.nations, self.world)
+        army = queries.create_army("A", [unit_id], self.countries, self.world)
         symbol = queries.army_symbol_choices()[0]
         custom_symbol = ([c.ARMY_CUSTOM_SYMBOL_RED + c.ARMY_CUSTOM_SYMBOL_EMPTY * 19]
                          + [c.ARMY_CUSTOM_SYMBOL_EMPTY * 20] * 19)
         updated = queries.update_army_presentation(
             "A", army["id"], "Northern Command", symbol, [12, 90, 230], 90,
-            True, custom_symbol, self.nations, self.world)
+            True, custom_symbol, self.countries, self.world)
         self.assertEqual(updated["name"], "Northern Command")
         self.assertEqual(updated["symbol"], "")
         self.assertEqual(updated["symbol_color"], [12, 90, 230])
@@ -232,8 +232,8 @@ class ArmyQueryTests(unittest.TestCase):
         updated["symbol_rotation"] = 45
         updated["symbol_flipped"] = "yes"
         updated["custom_symbol"] = ["invalid"]
-        queries.normalize_armies(self.nations, self.world)
-        normalized = self.nations["A"]["armies"][0]
+        queries.normalize_armies(self.countries, self.world)
+        normalized = self.countries["A"]["armies"][0]
         self.assertEqual(normalized["symbol"], "")
         self.assertEqual(normalized["symbol_color"], list(c.DEFAULT_ARMY_SYMBOL_COLOR))
         self.assertEqual(normalized["symbol_rotation"], c.DEFAULT_ARMY_SYMBOL_ROTATION)
@@ -241,31 +241,31 @@ class ArmyQueryTests(unittest.TestCase):
         self.assertIsNone(normalized["custom_symbol"])
 
     @patch("data.queries.random_army_symbol", return_value="Star")
-    @patch("data.queries.random.choice", return_value=(12, 90, 230))
+    @patch("random.choice", return_value=(12, 90, 230))
     def test_new_army_uses_a_random_persistent_color_for_member_bands(
             self, choose_color, choose_symbol):
-        queries.normalize_armies(self.nations, self.world)
+        queries.normalize_armies(self.countries, self.world)
         member, ungrouped = self.first["units"]
-        army = queries.create_army("A", [member["unit_id"]], self.nations, self.world)
+        army = queries.create_army("A", [member["unit_id"]], self.countries, self.world)
 
         choose_symbol.assert_called_once_with()
         choose_color.assert_called_once_with(c.ARMY_SYMBOL_COLOR_CHOICES)
         self.assertEqual(army["symbol"], "Star")
         self.assertEqual(army["symbol_color"], [12, 90, 230])
         self.assertFalse(army["symbol_flipped"])
-        self.assertEqual(queries.army_color_for_unit(member, self.nations), (12, 90, 230))
-        self.assertIsNone(queries.army_color_for_unit(ungrouped, self.nations))
+        self.assertEqual(queries.army_color_for_unit(member, self.countries), (12, 90, 230))
+        self.assertIsNone(queries.army_color_for_unit(ungrouped, self.countries))
 
     def test_map_stack_groups_each_army_and_keeps_ungrouped_units_together(self):
-        queries.normalize_armies(self.nations, self.world)
+        queries.normalize_armies(self.countries, self.world)
         first, second = self.first["units"]
         third = self.second["units"][0]
         first_army = queries.create_army("A", [first["unit_id"]],
-                                         self.nations, self.world)
+                                         self.countries, self.world)
         second_army = queries.create_army("A", [second["unit_id"]],
-                                          self.nations, self.world)
+                                          self.countries, self.world)
 
-        groups = queries.group_units_by_army([first, second, third], self.nations)
+        groups = queries.group_units_by_army([first, second, third], self.countries)
 
         self.assertEqual([(army.get("id") if army else None, members)
                           for army, members in groups], [
@@ -275,22 +275,22 @@ class ArmyQueryTests(unittest.TestCase):
                           ])
 
     @patch("data.queries.army_symbol_choices", return_value=["Banner", "Crown"])
-    @patch("data.queries.random.choice", return_value="Crown")
+    @patch("random.choice", return_value="Crown")
     def test_random_army_symbol_chooses_only_installed_emblems(self, choose, choices):
         self.assertEqual(queries.random_army_symbol(), "Crown")
         choose.assert_called_once_with(["Banner", "Crown"])
         choices.assert_called_once_with()
 
     def test_orders_shows_unselected_peers_without_selecting_them(self):
-        queries.normalize_armies(self.nations, self.world)
+        queries.normalize_armies(self.countries, self.world)
         first_unit, second_unit = self.first["units"]
         # The army's saved order is intentionally the reverse of its map
         # order, so a selected member proves it is not promoted to row one.
         queries.create_army("A", [second_unit["unit_id"], first_unit["unit_id"]],
-                            self.nations, self.world)
+                            self.countries, self.world)
         selected_ids = {first_unit["unit_id"]}
         map_stub = map_double(
-            player_country="A", nation_data=self.nations, map_data=self.world,
+            player_country="A", nation_data=self.countries, map_data=self.world,
             selected_unit_records=lambda: [(first_unit, self.first)])
         orders = bare_orders_screen()
         orders.map_screen = map_stub
@@ -302,14 +302,14 @@ class ArmyQueryTests(unittest.TestCase):
         self.assertEqual(selected_ids, {first_unit["unit_id"]})
 
     def test_orders_heading_uses_the_selected_army_name_and_portrait(self):
-        queries.normalize_armies(self.nations, self.world)
+        queries.normalize_armies(self.countries, self.world)
         first_unit, second_unit = self.first["units"]
         army = queries.create_army(
             "A", [first_unit["unit_id"], second_unit["unit_id"]],
-            self.nations, self.world)
+            self.countries, self.world)
         army["name"] = "Northern Command"
         orders = bare_orders_screen()
-        orders.map_screen = map_double(nation_data=self.nations)
+        orders.map_screen = map_double(nation_data=self.countries)
 
         title, portrait = orders._panel_heading([first_unit])
         self.assertIn(army["name"], title)
@@ -322,31 +322,31 @@ class ArmyQueryTests(unittest.TestCase):
         self.assertEqual(orders._panel_heading([first_unit, self.second["units"][0]]), orders._panel_heading([]))
 
     def test_army_order_is_player_managed_and_persistent(self):
-        queries.normalize_armies(self.nations, self.world)
+        queries.normalize_armies(self.countries, self.world)
         first_id = self.first["units"][0]["unit_id"]
         second_id = self.second["units"][0]["unit_id"]
-        first_army = queries.create_army("A", [first_id], self.nations, self.world)
-        second_army = queries.create_army("A", [second_id], self.nations, self.world)
+        first_army = queries.create_army("A", [first_id], self.countries, self.world)
+        second_army = queries.create_army("A", [second_id], self.countries, self.world)
         self.assertTrue(queries.move_army("A", second_army["id"], -1,
-                                          self.nations, self.world))
-        self.assertEqual([army["id"] for army in self.nations["A"]["armies"]],
+                                          self.countries, self.world))
+        self.assertEqual([army["id"] for army in self.countries["A"]["armies"]],
                          [second_army["id"], first_army["id"]])
         self.assertFalse(queries.move_army("A", second_army["id"], -1,
-                                           self.nations, self.world))
+                                           self.countries, self.world))
 
     def test_defense_area_queues_routes_now_and_only_returns_idle_units_later(self):
         self.first["neighbors"] = [self.second["id"]]
         self.second["neighbors"] = [self.first["id"]]
-        queries.normalize_armies(self.nations, self.world)
+        queries.normalize_armies(self.countries, self.world)
         unit = self.first["units"][0]
-        army = queries.create_army("A", [unit["unit_id"]], self.nations, self.world)
+        army = queries.create_army("A", [unit["unit_id"]], self.countries, self.world)
         saved = queries.set_army_defense_area(
             "A", army["id"], [self.second["id"], self.second["id"], 999],
-            self.nations, self.world)
+            self.countries, self.world)
         self.assertEqual(saved["defense_area"], [self.second["id"]])
 
         map_ref = map_double(
-            nation_data=self.nations, map_data=self.world,
+            nation_data=self.countries, map_data=self.world,
             id_to_province={province["id"]: province for province in self.world.values()},
             _units_with_move_order_this_turn=set())
         self.assertEqual(queries.queue_army_defense_orders(map_ref, "A", army["id"]), 1)
@@ -367,14 +367,14 @@ class ArmyQueryTests(unittest.TestCase):
         self.first["neighbors"] = [third["id"], fourth["id"]]
         self.second["neighbors"] = [third["id"], fourth["id"]]
         self.world.update({"three": third, "four": fourth})
-        queries.normalize_armies(self.nations, self.world)
+        queries.normalize_armies(self.countries, self.world)
         members = self.first["units"] + self.second["units"]
         army = queries.create_army(
-            "A", [unit["unit_id"] for unit in members], self.nations, self.world)
+            "A", [unit["unit_id"] for unit in members], self.countries, self.world)
         queries.set_army_defense_area(
-            "A", army["id"], [third["id"], fourth["id"]], self.nations, self.world)
+            "A", army["id"], [third["id"], fourth["id"]], self.countries, self.world)
         map_ref = map_double(
-            nation_data=self.nations, map_data=self.world,
+            nation_data=self.countries, map_data=self.world,
             id_to_province={province["id"]: province for province in self.world.values()})
 
         self.assertEqual(queries.queue_army_defense_orders(map_ref, "A", army["id"]), 3)
@@ -756,7 +756,7 @@ class ArmyControlTests(unittest.TestCase):
         first = {"owner": "A", "unit_id": "first"}
         second = {"owner": "A", "unit_id": "second"}
         foreign = {"owner": "B", "unit_id": "foreign"}
-        nations = {
+        countries = {
             "A": {"armies": [
                 {"id": "one", "unit_ids": ["first"], "symbol_color": [220, 60, 70]},
                 {"id": "two", "unit_ids": ["second"], "symbol_color": [50, 140, 230]},
@@ -770,13 +770,13 @@ class ArmyControlTests(unittest.TestCase):
         box = pygame.Rect(40, 30, 40, 20)
 
         band_left = unit_boxes.draw_army_unit_bands(
-            surface, [first, second], "A", "A", nations, box, box.width)
+            surface, [first, second], "A", "A", countries, box, box.width)
         self.assertLess(band_left, box.left)
 
         foreign_surface = pygame.Surface((100, 100))
         foreign_surface.fill((0, 0, 0))
         self.assertEqual(unit_boxes.draw_army_unit_bands(
-            foreign_surface, [foreign], "B", "A", nations, box, box.width), box.left)
+            foreign_surface, [foreign], "B", "A", countries, box, box.width), box.left)
         self.assertEqual(foreign_surface.get_at((box.left - 3, box.centery))[:3], (0, 0, 0))
 
     def test_map_renders_armies_as_distinct_stacks_with_one_emblem_each(self):
@@ -790,7 +790,7 @@ class ArmyControlTests(unittest.TestCase):
         nation_data = {"A": {"armies": [first_army, second_army]}}
         map_screen = map_double(
             camera=SimpleNamespace(zoom=4, tilt_factor=1), player_country="A",
-            nation_data=nation_data, nation_colors={"A": (220, 60, 70)},
+            nation_data=nation_data, country_colors={"A": (220, 60, 70)},
             tactical_mode=False, player_unit=None, hovered_unit_stack=None,
             unit_hover_hitboxes=[], unit_stack_hitboxes=[],
             unit_selection_drag=None, is_unit_selected=lambda _unit: False)
@@ -803,7 +803,7 @@ class ArmyControlTests(unittest.TestCase):
                                kwargs.get("size", _args[4]), pygame.SRCALPHA)) as boxes,
               patch.object(unit_boxes, "draw_army_unit_bands",
                            side_effect=lambda _surface, _units, _owner, _player,
-                                              _nations, box, _width, army=None: box.left),
+                                              _countries, box, _width, army=None: box.left),
               patch.object(unit_boxes, "draw_army_emblem") as emblems):
             overlay_renderer.draw_unit_icon(
                 map_screen, surface, 100, 100, province, units_are_visible=True)
@@ -823,7 +823,7 @@ class ArmyControlTests(unittest.TestCase):
         selected_ids.update(unit["unit_id"] for unit in second_tile_units[:3])
         map_screen = map_double(
             camera=SimpleNamespace(zoom=4, tilt_factor=1), player_country="A",
-            nation_data={"A": {"armies": []}}, nation_colors={"A": (220, 60, 70)},
+            nation_data={"A": {"armies": []}}, country_colors={"A": (220, 60, 70)},
             tactical_mode=False, player_unit=None, hovered_unit_stack=None,
             unit_hover_hitboxes=[], unit_stack_hitboxes=[], unit_selection_drag=None,
             is_unit_selected=lambda unit: unit["unit_id"] in selected_ids)
@@ -837,7 +837,7 @@ class ArmyControlTests(unittest.TestCase):
                                kwargs.get("size", _args[4]), pygame.SRCALPHA)) as boxes,
               patch.object(unit_boxes, "draw_army_unit_bands",
                            side_effect=lambda _surface, _units, _owner, _player,
-                                              _nations, box, _width, army=None: box.left),
+                                              _countries, box, _width, army=None: box.left),
               patch.object(unit_boxes, "draw_army_emblem")):
             overlay_renderer.draw_unit_icon(
                 map_screen, surface, 50, 50, first_province,
@@ -867,7 +867,7 @@ class ArmyControlTests(unittest.TestCase):
             player_country="A", nation_data={"A": {"armies": [army]}},
             map_data={"first": first_province, "second": second_province},
             map_w=100, loop_map=False,
-            nation_colors={"A": (220, 60, 70)}, tactical_mode=False,
+            country_colors={"A": (220, 60, 70)}, tactical_mode=False,
             player_unit=None, hovered_unit_stack=None, unit_hover_hitboxes=[],
             unit_stack_hitboxes=[], unit_selection_drag=None,
             is_unit_selected=lambda _unit: False)
@@ -934,7 +934,7 @@ class ArmyControlTests(unittest.TestCase):
                 {"id": "one", "unit_ids": ["organized"]}]}, "B": {}},
             map_data={"province": province, "nearby": nearby_province},
             map_w=100, loop_map=False,
-            nation_colors={"A": (220, 60, 70), "B": (70, 120, 220)})
+            country_colors={"A": (220, 60, 70), "B": (70, 120, 220)})
 
         self.assertEqual(unit_render_index.index_for(map_screen).army_unit_object_ids(map_screen), {id(organized)})
 
@@ -971,30 +971,24 @@ class ArmyControlTests(unittest.TestCase):
             player_country="A", nation_data={"A": {"armies": []}, "B": {}},
             map_data={"province": {"id": 1, "center": (20, 20), "units": [
                 selected_unit, other_local, foreign]}}, map_w=100, loop_map=False,
-            nation_colors={"A": (220, 60, 70), "B": (70, 120, 220)},
-            is_unit_selected=lambda unit: unit is selected_unit,
-            strategic_unit_fade_states={id(foreign): {"target_alpha": 0}})
+            country_colors={"A": (220, 60, 70), "B": (70, 120, 220)},
+            is_unit_selected=lambda unit: unit is selected_unit)
 
         marker = pygame.Surface((20, 20), pygame.SRCALPHA)
         with patch.object(army_markers, "compact_army_group_icon", return_value=marker):
             groups = army_markers.compact_area_unit_groups(map_screen, set(), set())
 
         self.assertEqual([group["units"] for group in groups], [[foreign]])
-        self.assertEqual(army_markers.strategic_unit_fade_alphas(map_screen), {})
-        self.assertEqual(map_screen.strategic_unit_fade_states, {})
 
-    def test_tactical_zoom_never_compacts_or_fades_units(self):
+    def test_tactical_zoom_never_compacts_units(self):
         local = {"owner": "A", "unit_id": "local", "type": "Infantry"}
         foreign = {"owner": "B", "unit_id": "foreign", "type": "Infantry"}
         map_screen = map_double(
             camera=SimpleNamespace(zoom=army_markers.ARMY_GROUP_ICON_MAX_ZOOM),
             player_country="A", nation_data={"A": {"armies": []}, "B": {}},
-            map_data={"province": {"units": [local, foreign]}}, tactical_mode=True,
-            strategic_unit_fade_states={id(local): {"target_alpha": 0}})
+            map_data={"province": {"units": [local, foreign]}}, tactical_mode=True)
 
         self.assertFalse(army_markers.uses_compact_army_icons(map_screen))
-        self.assertEqual(army_markers.strategic_unit_fade_alphas(map_screen), {})
-        self.assertEqual(map_screen.strategic_unit_fade_states, {})
 
     def test_tactical_country_name_cache_follows_selection_and_toggle(self):
         surface = pygame.Surface((100, 100))
@@ -1048,6 +1042,20 @@ class ArmyControlTests(unittest.TestCase):
                          [(35, 25), (65, 35)])
         self.assertEqual(expanding_groups[0]["alpha"], 255)
         self.assertEqual(halfway_expanding_groups[0]["alpha"], 128)
+
+    def test_marker_that_returns_while_it_opens_animates_again_the_next_time(self):
+        unit = {"unit_id": "first"}
+        province = {"center": (20, 20), "units": [unit]}
+        map_screen = map_double(map_data={"first": province}, loop_map=False, map_w=100)
+        desired = [{"army": {"id": "one"}, "units": [unit], "province": province, "center": (50, 30),
+                    "icon": pygame.Surface((20, 20), pygame.SRCALPHA)}]
+        step = round(army_markers.ARMY_GROUP_TRANSITION_SECONDS * 1000) + 1
+        with patch.object(pygame.time, "get_ticks", side_effect=[0, step, step, step + 1, 5 * step]):
+            for groups in (desired, desired, [], desired):
+                army_markers.army_group_presentation(map_screen, groups, set())
+            self.assertFalse(army_markers.transitions_are_running(map_screen))
+            _groups, moving, _suppressed = army_markers.army_group_presentation(map_screen, [], set())
+        self.assertEqual([record["position"] for record in moving], [(50, 30)])
 
     def test_disabling_army_group_animations_switches_markers_immediately(self):
         first = {"unit_id": "first"}
@@ -1243,7 +1251,7 @@ class ArmyControlTests(unittest.TestCase):
                                    tilt_factor=1),
             player_country="A", nation_data={"A": {"armies": [army]}},
             map_data={"first": first_province, "second": second_province},
-            map_w=100, loop_map=False, nation_colors={"A": (220, 60, 70)},
+            map_w=100, loop_map=False, country_colors={"A": (220, 60, 70)},
             hovered_unit_stack=None, unit_hover_hitboxes=[], unit_stack_hitboxes=[],
             unit_selection_drag=None, is_unit_selected=lambda _unit: False)
         surface = pygame.Surface((200, 200), pygame.SRCALPHA)
@@ -1269,25 +1277,25 @@ class ArmyControlTests(unittest.TestCase):
                 {"owner": "A", "type": "Tank"},
             ]},
         }
-        nations = {"A": {"armies": []}}
-        queries.normalize_armies(nations, world)
+        countries = {"A": {"armies": []}}
+        queries.normalize_armies(countries, world)
         first_id, second_id = [unit["unit_id"] for unit in world["one"]["units"]]
-        army = queries.create_army("A", [first_id], nations, world)
+        army = queries.create_army("A", [first_id], countries, world)
         selected_ids = [second_id]
         map_stub = map_double(
-            player_country="A", nation_data=nations, map_data=world,
+            player_country="A", nation_data=countries, map_data=world,
             selected_province=world["one"], army_panel_visible_in_orders=True,
             selection_mode=False, mode=LOCAL_PLAY, tactical_mode=False, map_w=1000, map_h=500,
             selected_map_unit_ids=lambda: selected_ids,
             can_select_map_units=lambda: True,
             assign_selection_to_army=lambda army_id: queries.assign_units_to_army(
-                "A", army_id, selected_ids, nations, world),
+                "A", army_id, selected_ids, countries, world),
             create_army_from_selection=lambda: queries.create_army(
-                "A", selected_ids, nations, world),
+                "A", selected_ids, countries, world),
             select_army=lambda *_args, **_kwargs: True,
         )
         def assign_selection(army_id):
-            queries.assign_units_to_army("A", army_id, selected_ids, nations, world)
+            queries.assign_units_to_army("A", army_id, selected_ids, countries, world)
             army_panel.prepare(map_stub)
         map_stub.assign_selection_to_army = assign_selection
         army_panel.prepare(map_stub)
@@ -1298,7 +1306,7 @@ class ArmyControlTests(unittest.TestCase):
         army_panel.handle_event(
             map_stub, pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=3, pos=card.center),
             orders_screen=orders)
-        self.assertEqual(set(nations["A"]["armies"][0]["unit_ids"]), {first_id, second_id})
+        self.assertEqual(set(countries["A"]["armies"][0]["unit_ids"]), {first_id, second_id})
         orders.refresh_ui.assert_called_once()
         self.assertTrue(army_panel.handle_event(
             map_stub, pygame.event.Event(pygame.MOUSEBUTTONUP, button=3, pos=card.center),
@@ -1311,7 +1319,7 @@ class ArmyControlTests(unittest.TestCase):
         army_panel.handle_event(
             map_stub, pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=create.center),
             orders_screen=orders)
-        self.assertEqual(len(nations["A"]["armies"]), 2)
+        self.assertEqual(len(countries["A"]["armies"]), 2)
 
     def test_province_view_hides_the_army_tray_until_orders_open(self):
         map_ref = map_double(mode=LOCAL_PLAY, selected_province=None,
@@ -1347,9 +1355,9 @@ class UnassignedArmyPanelTests(unittest.TestCase):
             {"owner": "A", "type": "Infantry"},
             {"owner": "A", "type": "Tank"},
         ]}}
-        self.nations = {"A": {"armies": []}}
+        self.countries = {"A": {"armies": []}}
         self.map = map_double(
-            player_country="A", nation_data=self.nations, map_data=self.world,
+            player_country="A", nation_data=self.countries, map_data=self.world,
             selected_province=None, selection_mode=False, mode=LOCAL_PLAY,
             tactical_mode=False, map_w=1000, map_h=500,
             selected_map_unit_ids=lambda: [], can_select_map_units=lambda: True,
@@ -1359,10 +1367,10 @@ class UnassignedArmyPanelTests(unittest.TestCase):
         self.ids = [unit["unit_id"] for unit in self.world["home"]["units"]]
 
     def test_show_unclaimed_only_controls_the_fixed_card_and_updates_immediately(self):
-        army = queries.create_army("A", [self.ids[0]], self.nations, self.world)
+        army = queries.create_army("A", [self.ids[0]], self.countries, self.world)
         army_panel.prepare(self.map)
         cached = self.map.unassigned_army_card
-        before = copy.deepcopy((self.nations, self.world))
+        before = copy.deepcopy((self.countries, self.world))
         orders = SimpleNamespace(read_only=False, battle_screen=None)
         with patch.object(queries, "get_unassigned_army", side_effect=AssertionError("frame scan")):
             for context in (None, orders):
@@ -1370,26 +1378,26 @@ class UnassignedArmyPanelTests(unittest.TestCase):
                 self.assertEqual(army_panel._armies(self.map, context), [army])
                 c.apply_runtime_settings({"show_unclaimed": True})
                 self.assertEqual(army_panel._armies(self.map, context), [cached, army])
-        self.assertEqual((self.nations, self.world), before)
+        self.assertEqual((self.countries, self.world), before)
         self.assertIs(self.map.unassigned_army_card, cached)
 
     def test_fixed_entry_hides_only_when_no_owned_units_are_unassigned(self):
         self.assertEqual([army["id"] for army in army_panel._armies(self.map)],
                          [c.UNASSIGNED_ARMY_ID])
-        army = queries.create_army("A", self.ids, self.nations, self.world)
+        army = queries.create_army("A", self.ids, self.countries, self.world)
         army_panel.prepare(self.map)
         self.assertEqual(army_panel._armies(self.map), [army])
 
-        queries.ungroup_units("A", [self.ids[0]], self.nations, self.world)
+        queries.ungroup_units("A", [self.ids[0]], self.countries, self.world)
         army_panel.prepare(self.map)
         self.assertEqual(army_panel._armies(self.map)[0]["unit_ids"], [self.ids[0]])
-        queries.assign_units_to_army("A", army["id"], self.ids, self.nations, self.world)
+        queries.assign_units_to_army("A", army["id"], self.ids, self.countries, self.world)
         self.world["home"]["units"].append({"owner": "A", "type": "Infantry"})
         army_panel.prepare(self.map)
         new_id = self.world["home"]["units"][-1]["unit_id"]
         self.assertEqual(army_panel._armies(self.map)[0]["unit_ids"], [new_id])
 
-        queries.disband_army("A", army["id"], self.nations, self.world)
+        queries.disband_army("A", army["id"], self.countries, self.world)
         army_panel.prepare(self.map)
         self.assertEqual(set(army_panel._armies(self.map)[0]["unit_ids"]),
                          {*self.ids, new_id})
@@ -1400,23 +1408,23 @@ class UnassignedArmyPanelTests(unittest.TestCase):
     def test_commanded_puppet_division_can_be_selected_and_added_from_unassigned(self):
         from screens.game.map import Map
 
-        nations = self.map.world.nation_data
+        countries = self.map.world.nation_data
         map_data = self.map.world.map_data
-        nations["A"]["puppets"] = ["P"]
-        nations["P"] = {"master": "A", "puppet_type": c.PUPPET_TYPE_INTEGRATED}
+        countries["A"]["puppets"] = ["P"]
+        countries["P"] = {"master": "A", "puppet_type": c.PUPPET_TYPE_INTEGRATED}
         division = {"owner": "P", "unit_id": "attached", "type": "Fixture"}
         map_data["home"]["units"].append(division)
-        self.assertIsNotNone(queries.create_army("P", ["attached"], nations, map_data))
-        army = queries.create_army("A", self.ids, nations, map_data)
+        self.assertIsNotNone(queries.create_army("P", ["attached"], countries, map_data))
+        army = queries.create_army("A", self.ids, countries, map_data)
         division["puppet_commander"] = "A"
-        queries.normalize_armies(nations, map_data)
+        queries.normalize_armies(countries, map_data)
         army_panel.prepare(self.map)
 
         with patch.object(c, "SHOW_UNCLAIMED", False):
             self.assertEqual([item["id"] for item in army_panel._armies(self.map)], [army["id"]])
         card, _army = army_panel._armies(self.map)
         self.assertEqual(card["unit_ids"], ["attached"])
-        self.assertEqual(queries.get_armies("P", nations, map_data), [])
+        self.assertEqual(queries.get_armies("P", countries), [])
         self.map.select_map_units = Mock()
         self.map.refresh_ui = Mock()
         self.map.focus_camera_on_army = Mock()
@@ -1427,13 +1435,13 @@ class UnassignedArmyPanelTests(unittest.TestCase):
         self.map.selected_map_unit_ids = lambda: Map.selected_map_unit_ids(self.map)
         self.map.invalidate_map_presentation_cache = lambda **_: army_panel.prepare(self.map)
         self.assertTrue(Map.assign_selection_to_army(self.map, army["id"]))
-        self.assertEqual(queries.army_for_unit(division, nations)["id"], army["id"])
-        self.assertEqual(army_panel._armies(self.map), queries.get_armies("A", nations, map_data))
+        self.assertEqual(queries.army_for_unit(division, countries)["id"], army["id"])
+        self.assertEqual(army_panel._armies(self.map), queries.get_armies("A", countries))
 
         division.pop("puppet_commander")
-        queries.normalize_armies(nations, map_data)
-        self.assertEqual(queries.get_armies("A", nations, map_data)[0]["unit_ids"], self.ids)
-        self.assertEqual(queries.get_unassigned_army("P", nations, map_data)["unit_ids"], ["attached"])
+        queries.normalize_armies(countries, map_data)
+        self.assertEqual(queries.get_armies("A", countries)[0]["unit_ids"], self.ids)
+        self.assertEqual(queries.get_unassigned_army("P", countries, map_data)["unit_ids"], ["attached"])
 
     def test_virtual_card_has_no_editor_target_reorder_or_delete_controls(self):
         tray, _armies = army_panel._layout(self.map)
@@ -1486,9 +1494,9 @@ class UnassignedArmyPanelTests(unittest.TestCase):
 
     def test_unassigned_stays_first_after_real_armies_move_or_are_deleted(self):
         self.world["home"]["units"].append({"owner": "A", "type": "Infantry"})
-        first = queries.create_army("A", [self.ids[0]], self.nations, self.world)
-        second = queries.create_army("A", [self.ids[1]], self.nations, self.world)
-        queries.move_army("A", second["id"], -1, self.nations, self.world)
+        first = queries.create_army("A", [self.ids[0]], self.countries, self.world)
+        second = queries.create_army("A", [self.ids[1]], self.countries, self.world)
+        queries.move_army("A", second["id"], -1, self.countries, self.world)
         army_panel.prepare(self.map)
         self.assertEqual([army["id"] for army in army_panel._armies(self.map)],
                          [c.UNASSIGNED_ARMY_ID, second["id"], first["id"]])
@@ -1503,7 +1511,7 @@ class UnassignedArmyPanelTests(unittest.TestCase):
 
     def test_selecting_unassigned_selects_its_current_units_and_checks_permissions(self):
         from screens.game.map import Map
-        queries.create_army("A", [self.ids[0]], self.nations, self.world)
+        queries.create_army("A", [self.ids[0]], self.countries, self.world)
         self.map.select_map_units = Mock()
         self.map.refresh_ui = Mock()
         self.map.focus_camera_on_army = Mock()
@@ -1518,7 +1526,7 @@ class UnassignedArmyPanelTests(unittest.TestCase):
         self.map.select_map_units.assert_not_called()
 
     def test_cached_unassigned_members_are_private_to_the_prepared_player(self):
-        self.nations["B"] = {"armies": []}
+        self.countries["B"] = {"armies": []}
         self.world["home"]["units"].append({"owner": "B", "type": "Infantry"})
         self.map.session.player_country = "B"
         self.assertEqual(army_panel._armies(self.map), [])

@@ -93,8 +93,8 @@ class AiTradeEscrowTests(unittest.TestCase):
         self.game = StubMapScreen(["A", "B"], human_players=("A",))
         self.game.propose("B", "A", "TRADE", parameters=trade_terms("B", "A", **OFFER))
 
-    def stock(self, nation):
-        data = self.game.world.nation_data[nation]
+    def stock(self, country):
+        data = self.game.world.nation_data[country]
         return data["materials"], data["fuel"]
 
     def test_nothing_leaves_the_treasury_while_the_offer_is_only_drafted(self):
@@ -145,8 +145,8 @@ class PlayerTradeEscrowTests(unittest.TestCase):
         self.game = StubMapScreen(["A", "B"], human_players=("A",))
         self.game.propose("A", "B", "TRADE", parameters=trade_terms("A", "B", **OFFER))
 
-    def stock(self, nation):
-        data = self.game.world.nation_data[nation]
+    def stock(self, country):
+        data = self.game.world.nation_data[country]
         return data["materials"], data["fuel"]
 
     def test_sending_escrows_the_players_side(self):
@@ -160,7 +160,7 @@ class PlayerTradeEscrowTests(unittest.TestCase):
     def test_a_promise_larger_than_the_treasury_is_a_debt(self):
         """It used to escrow only what was there, which made the number in the
         box free: promise anything, be priced on it, pay what you happen to have.
-        What a nation may promise is capped at its income instead, and what it
+        What a country may promise is capped at its income instead, and what it
         promises it owes."""
         self.game.world.nation_data["A"]["materials"] = 120
         self.game.propose("A", "B", "TRADE")   # clear the draft from setUp

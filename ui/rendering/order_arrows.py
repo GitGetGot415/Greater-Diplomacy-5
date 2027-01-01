@@ -2,6 +2,7 @@
 
 import pygame
 import math
+import data.constants as c
 from data import queries
 from map_logic import tactical_campaign
 from ui.rendering import combat_bubbles, map_utils, symbol_loader, unit_render_index
@@ -86,7 +87,7 @@ def _midpoint_meetings(map_screen):
     """
     player = map_screen.session.player_country
     full_board = (map_screen.session.viewing_ai_moves
-                  or player in ("Spectator", "Editor")
+                  or player in c.OBSERVERS
                   or map_screen.session.is_editor)
     visible_to = None if full_board else {player}
     records = [(unit, province) for province in map_screen.world.map_data.values()
@@ -163,7 +164,7 @@ def draw_midpoint_bounces(map_screen, surface):
     horizontally.
     """
     if not map_screen.session.viewing_ai_moves and not (
-            map_screen.session.player_country in ("Spectator", "Editor")
+            map_screen.session.player_country in c.OBSERVERS
             or map_screen.session.is_editor):
         return
 

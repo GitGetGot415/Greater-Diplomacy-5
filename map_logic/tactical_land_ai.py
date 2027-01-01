@@ -391,7 +391,7 @@ class LandBehavior:
             lead_x, lead_y = self._lead_point(gun_target, (fighter.x, fighter.y), fighter.weapon(slot)["speed"])
             desired = math.atan2(lead_y - fighter.y, lead_x - fighter.x)
             if (fighter.weapon_cooldown(slot) <= 0 and math.dist((fighter.x, fighter.y), (gun_target.x, gun_target.y)) <= rules.WEAPON_RANGE
-                    and abs(rules.wrap_angle(desired - fighter.aim)) <= rules.AIM_TOLERANCE
+                    and abs(naval.wrap_angle(desired - fighter.aim)) <= rules.AIM_TOLERANCE
                     and self._weapon_can_hurt(fighter, gun_target, slot)
                     and self._clear_shot(fighter, gun_target, slot=slot)):
                 self._queue_shot(fighter, shots, slot)
@@ -467,19 +467,30 @@ class LandBehavior:
             if blocked is not None:
                 reach *= blocked[0]
                 end_x, end_y = shot.x + shot.vx / speed * reach, shot.y + shot.vy / speed * reach
-            danger = rules.DODGE_DANGER * self.max_radius / rules.UNIT_RADIUS
-            nearby = (unit for crowd in crowds for unit in crowd.within(
-                min(shot.x, end_x) - danger, min(shot.y, end_y) - danger,
-                max(shot.x, end_x) + danger, max(shot.y, end_y) + danger))
-            for unit in nearby:
-                if (unit is shot.source or not self._can_dodge(unit) or unit.dodge > 0 or self._ready_to_fire(unit)
-                        or (unit.ram_committed and unit.target is not None
-                            and math.hypot(unit.x - unit.target.x, unit.y - unit.target.y) <= rules.RAM_COMMIT_RANGE)):
-                    continue
-                along = ((unit.x - shot.x) * shot.vx + (unit.y - shot.y) * shot.vy) / speed
-                across = ((unit.y - shot.y) * shot.vx - (unit.x - shot.x) * shot.vy) / speed
-                if 0 <= along <= reach and abs(across) <= rules.DODGE_DANGER * unit.radius / rules.UNIT_RADIUS:
+            for unit, along, _clear in self._units_in_path(shot, end_x, end_y, crowds, self._can_dodge):
+                if 0 <= along <= reach:
                     self._start_dodge(unit, shot)
+
+    def _units_in_path(self, shot, end_x, end_y, crowds, can_dodge):
+        """Sub-units that a shot to (end_x, end_y) passes too close to and that are free to sidestep it.
+
+        ``can_dodge`` is the kind of unit that sidesteps this shot. Each row is the unit, its distance
+        along the path, and how far it must move to be clear of the path.
+        """
+        speed = math.hypot(shot.vx, shot.vy)
+        danger = rules.DODGE_DANGER * self.max_radius / rules.UNIT_RADIUS
+        nearby = (unit for crowd in crowds for unit in crowd.within(
+            min(shot.x, end_x) - danger, min(shot.y, end_y) - danger,
+            max(shot.x, end_x) + danger, max(shot.y, end_y) + danger))
+        for unit in nearby:
+            if (unit is shot.source or not can_dodge(unit) or unit.dodge > 0 or self._ready_to_fire(unit)
+                    or (unit.ram_committed and unit.target is not None
+                        and math.hypot(unit.x - unit.target.x, unit.y - unit.target.y) <= rules.RAM_COMMIT_RANGE)):
+                continue
+            across = ((unit.y - shot.y) * shot.vx - (unit.x - shot.x) * shot.vy) / speed
+            clear = rules.DODGE_DANGER * unit.radius / rules.UNIT_RADIUS - abs(across)
+            if clear >= 0:
+                yield unit, ((unit.x - shot.x) * shot.vx + (unit.y - shot.y) * shot.vy) / speed, clear
 
     def _dodge_falling_shell(self, shot, crowds):
         """AI land units where a falling shell comes down step clear, whatever their speed, if they can in time.
@@ -491,24 +502,15 @@ class LandBehavior:
         """
         speed = math.hypot(shot.vx, shot.vy)
         land_x, land_y = shot.x + shot.vx * shot.remaining, shot.y + shot.vy * shot.remaining
-        danger = rules.DODGE_DANGER * self.max_radius / rules.UNIT_RADIUS
-        nearby = (unit for crowd in crowds for unit in crowd.within(
-            min(shot.x, land_x) - danger, min(shot.y, land_y) - danger, max(shot.x, land_x) + danger, max(shot.y, land_y) + danger))
-        for unit in nearby:
-            if (unit.naval or unit is shot.source or unit is self.controlled or unit.dodge > 0 or self._ready_to_fire(unit)
-                    or (unit.ram_committed and unit.target is not None
-                        and math.hypot(unit.x - unit.target.x, unit.y - unit.target.y) <= rules.RAM_COMMIT_RANGE)):
-                continue
+        for unit, along, clear in self._units_in_path(
+                shot, land_x, land_y, crowds, lambda unit: not unit.naval and unit is not self.controlled):
             low, land = rules.falling_window(shot, self.battlefield.elevation((unit.x, unit.y)) + battle_terrain.BODY_HEIGHT)
-            along = ((unit.x - shot.x) * shot.vx + (unit.y - shot.y) * shot.vy) / speed
-            across = ((unit.y - shot.y) * shot.vx - (unit.x - shot.x) * shot.vy) / speed
-            reach = rules.DODGE_DANGER * unit.radius / rules.UNIT_RADIUS
-            if not (speed * low <= along <= speed * land and abs(across) <= reach):
+            if not speed * low <= along <= speed * land:
                 continue
             arrival = along / speed
             seconds, degrees, _turn_seconds = rules.MOBILITY[unit.shape]
             # Turning side-on takes up to a quarter turn; then the unit accelerates clear of the path.
-            escape = math.pi / 2 / math.radians(degrees) + rules.time_to_shift(reach - abs(across), unit.max_speed, unit.max_speed / seconds)
+            escape = math.pi / 2 / math.radians(degrees) + rules.time_to_shift(clear, unit.max_speed, unit.max_speed / seconds)
             if escape <= arrival:
                 self._sidestep(unit, shot.x, shot.y, shot.vx, shot.vy, arrival)
 

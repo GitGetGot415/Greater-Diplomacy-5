@@ -235,10 +235,10 @@ class MapSaveFormatTests(unittest.TestCase):
             for turn, expected in ((None, []), (retired_turn, []), (active_turn, ["Borland"])):
                 with self.subTest(turn=turn):
                     loaded = load_map.load_backend_state(directory, history_turn=turn, skip_initial_income=True)
-                    nations = loaded.world.nation_data
-                    self.assertEqual(queries.get_military_access_granted_to("Avaria", nations), expected)
-                    self.assertEqual(queries.get_military_access_granted_by("Avaria", nations), expected)
-                    self.assertEqual(list(nations["Avaria"].get("military_access_reasons", {})), expected)
+                    countries = loaded.world.nation_data
+                    self.assertEqual(queries.get_military_access_granted_to("Avaria", countries), expected)
+                    self.assertEqual(queries.get_military_access_granted_by("Avaria", countries), expected)
+                    self.assertEqual(list(countries["Avaria"].get("military_access_reasons", {})), expected)
 
     def tactical_context(self):
         context = sample_map_screen()

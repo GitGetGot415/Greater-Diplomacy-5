@@ -58,7 +58,7 @@ class BattleView:
             combat_owner = queries.get_unit_combat_owner(unit)
             row["unit_icon"] = symbol_loader.get_symbol(
                 unit["type"], zoom=1, country=combat_owner,
-                color=self.map_screen.nation_colors.get(combat_owner, c.UI_TEXT_LIGHT),
+                color=self.map_screen.country_colors.get(combat_owner, c.UI_TEXT_LIGHT),
                 fit_size=unit_icon_size)
             row["entries"] = get_combat_stat_entries(
                 row["attack"], row["defense"], int(profile.get("health", 0)),
@@ -107,21 +107,21 @@ class BattleView:
     def side_units(side):
         """All units visually contributing to a combat side.
 
-        `side.nations` is intentionally the effective military allegiance, so
+        `side.countries` is intentionally the effective military allegiance, so
         a volunteer is listed under its host there.  The battle UI instead
         uses actual owners for its flags and roster identity.
         """
         return list(getattr(side, "front", ())) + list(getattr(side, "reserve", ()))
 
-    def side_display_nations(self, side):
+    def side_display_countries(self, side):
         """Actual owners in stable order for a side's visual presentation."""
-        nations = []
+        countries = []
         for unit in self.side_units(side):
             owner = unit.get("owner")
-            if owner and owner not in nations:
-                nations.append(owner)
-        # An empty side still has the nations that would fill it.
-        return nations or list(side.nations)
+            if owner and owner not in countries:
+                countries.append(owner)
+        # An empty side still has the countries that would fill it.
+        return countries or list(side.countries)
 
     def my_units(self):
         """The units on this tile the player may actually give orders to.
@@ -158,7 +158,7 @@ class BattleView:
         outnumbered three to six may be nothing of the kind. Showing only our
         own made every fight look like we were holding it alone.
 
-        "Everyone else" includes our own nation's other divisions in tactical
+        "Everyone else" includes our own country's other divisions in tactical
         mode, where the player commands one of them and the rest are the host's
         -- the same units the front column already lists without giving away.
         """
@@ -170,10 +170,10 @@ class BattleView:
         rest = [u for u in self.province.get("units", [])
                 if id(u) in side_unit_ids
                 and id(u) not in seated and id(u) not in commanded]
-        # Grouped by nation so the flags read as blocks; sorted() is stable, so
-        # within a nation they keep the order they stand in on the tile.
-        display_nations = self.side_display_nations(side)
-        rest.sort(key=lambda u: display_nations.index(u.get("owner")))
+        # Grouped by country so the flags read as blocks; sorted() is stable, so
+        # within a country they keep the order they stand in on the tile.
+        display_countries = self.side_display_countries(side)
+        rest.sort(key=lambda u: display_countries.index(u.get("owner")))
         return mine + rest
 
     def composition(self, side):
@@ -183,8 +183,8 @@ class BattleView:
             owner = unit.get("owner", "?")
             counts[owner] = counts.get(owner, 0) + 1
         return "  +  ".join(
-            f"{queries.get_country_display_name(nation, self.map_screen.world.nation_data)} {count}"
-            for nation, count in counts.items())
+            f"{queries.get_country_display_name(country, self.map_screen.world.nation_data)} {count}"
+            for country, count in counts.items())
 
     def estimate_outcome(self, lane):
         """Project this lane independently, including its waiting reserves."""
@@ -200,17 +200,17 @@ class BattleView:
         """A side's flags in a row inside `width`, counting the ones that do not fit.
 
         A truncated list of flags is worse than a short one with a number: it
-        looks like the whole side is two nations. The count itself is left out
+        looks like the whole side is two countries. The count itself is left out
         only when there is no room for it beside a single flag.
         """
-        nations = self.side_display_nations(side)
-        shown = min(len(nations), max_flags or len(nations))
+        countries = self.side_display_countries(side)
+        shown = min(len(countries), max_flags or len(countries))
         while shown > 1 and self._flags_width(side, font, shown) > width:
             shown -= 1
-        for nation in nations[:shown]:
-            x = flag_icons.draw_flag_centered(surface, nation, self.map_screen.world.nation_data,
+        for country in countries[:shown]:
+            x = flag_icons.draw_flag_centered(surface, country, self.map_screen.world.nation_data,
                                               x, rect.y, rect.height)
-        extra = len(nations) - shown
+        extra = len(countries) - shown
         if extra > 0 and self._flags_width(side, font, shown) <= width:
             more = font.render(f"+{extra}", True, c.UI_TEXT_MUTED)
             surface.blit(more, (x, rect.y + (rect.height - font.get_height()) // 2))
@@ -218,8 +218,8 @@ class BattleView:
         return x
 
     def _flags_width(self, side, font, max_flags):
-        """The width of `max_flags` flags and the count of the nations left out."""
-        total = len(self.side_display_nations(side))
+        """The width of `max_flags` flags and the count of the countries left out."""
+        total = len(self.side_display_countries(side))
         shown = min(total, max_flags)
         flags = shown * (flag_icons.ROW_FLAG_SIZE[0] + 6)
         return flags + (font.size(f"+{total - shown}")[0] + 6 if total > shown else 0)

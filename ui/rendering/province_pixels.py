@@ -1,9 +1,6 @@
 """Which province color every pixel of the id map shows, worked out once.
 
-Every map layer, the fog and the one-province repaints used to start by reading
-the whole id map again: pack each pixel's three channels into one 24-bit number,
-then look that number up in a table with an entry for every possible color. The
-id map never changes in place -- loaders and the map generator replace the
+The id map never changes in place -- loaders and the map generator replace the
 surface instead -- so all of that can be done once per surface. A layer build
 then fills one small table entry per province color and reads it back with a
 single lookup per pixel.

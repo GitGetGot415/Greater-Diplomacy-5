@@ -105,7 +105,7 @@ def entries_for(context):
     rows = saved_log(context)["events"]
     if session_state.is_editor or session_state.player_country == c.TOURNAMENT_SPECTATOR:
         return []
-    if session_state.player_country == "Spectator":
+    if session_state.is_spectator:
         return rows
     rows = [row for row in rows if row["owner"] == session_state.player_country]
     if session_state.tactical_mode:

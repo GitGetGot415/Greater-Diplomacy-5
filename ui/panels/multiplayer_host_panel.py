@@ -12,8 +12,8 @@ def show_move_rejection(map_ref, rejection, on_result=None):
     """Show the file, country, and full rejection reason in a scrollable dialog."""
 
     file_name = os.path.basename(rejection["file_path"])
-    cid = rejection["country_id"]
-    country = queries.get_country_display_name(cid, map_ref.world.nation_data) if cid else "Unknown country"
+    country_id = rejection["country_id"]
+    country = queries.get_country_display_name(country_id, map_ref.world.nation_data) if country_id else "Unknown country"
     message = f"Rejected {file_name}\nCountry: {country}\n\n{rejection['reason']}"
     dialogs.show_message(
         "Tournament Move Rejected", message, kind="warning", on_result=on_result,
@@ -69,8 +69,8 @@ def load_multiplayer_moves(map_ref, on_result):
             approved holds the overrides the host already accepted for this file.
             """
             file_name = os.path.basename(rejection["file_path"])
-            cid = rejection["country_id"]
-            country = queries.get_country_display_name(cid, map_ref.world.nation_data) if cid else "Unknown country"
+            country_id = rejection["country_id"]
+            country = queries.get_country_display_name(country_id, map_ref.world.nation_data) if country_id else "Unknown country"
             override = rejection["override"]
 
             def after_details():
@@ -164,9 +164,9 @@ def export_next_turn(map_ref):
                                           title="Export Tournament")
 
 def _playable_countries(map_ref):
-    """Every playable nation still on the map, ordered by display name."""
-    countries = queries.get_active_playable_nations(map_ref.world.map_data, map_ref.world.nation_data)
-    countries.sort(key=lambda cid: queries.get_country_display_name(cid, map_ref.world.nation_data))
+    """Every playable country still on the map, ordered by display name."""
+    countries = queries.get_active_playable_countries(map_ref.world.map_data, map_ref.world.nation_data)
+    countries.sort(key=lambda country_id: queries.get_country_display_name(country_id, map_ref.world.nation_data))
     return countries
 
 
@@ -181,10 +181,10 @@ def manage_players_panel(map_ref):
         rows = []
         countries = _playable_countries(map_ref)
         labels = _country_labels(countries, map_ref.world.nation_data)
-        for cid in countries:
-            has_move = cid in map_ref.session.submitted_moves
-            rows.append(CheckboxItem(cid, labels[cid],
-                                     checked=cid in map_ref.session.multiplayer_protected_countries,
+        for country_id in countries:
+            has_move = country_id in map_ref.session.submitted_moves
+            rows.append(CheckboxItem(country_id, labels[country_id],
+                                     checked=country_id in map_ref.session.multiplayer_protected_countries,
                                      note="Submitted" if has_move else "Waiting",
                                      note_color=(120, 230, 120) if has_move else (190, 190, 190)))
         return rows
@@ -219,9 +219,9 @@ def manage_keys_panel(map_ref):
     """Queues which countries get a fresh player key on the next export."""
     countries = _playable_countries(map_ref)
     labels = _country_labels(countries, map_ref.world.nation_data)
-    rows = [CheckboxItem(cid, labels[cid],
-                         checked=cid in map_ref.session.multiplayer_pending_key_regen)
-            for cid in countries]
+    rows = [CheckboxItem(country_id, labels[country_id],
+                         checked=country_id in map_ref.session.multiplayer_pending_key_regen)
+            for country_id in countries]
 
     def on_queued(queued):
         if queued is None:

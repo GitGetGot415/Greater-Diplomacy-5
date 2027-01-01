@@ -19,8 +19,7 @@ from screens.game import country_summary
 # The three panels that sit on the map at fixed screen rects: Buildings/Garrison,
 # Diplomatic Info and the production queue overlay. Each publishes a rect and a
 # scroll ceiling under these attribute prefixes, and all three want identical
-# treatment -- block the map underneath, take the wheel, and be draggable. They
-# were previously three copy-pasted blocks per behaviour, nine in total.
+# treatment -- block the map underneath, take the wheel, and be draggable.
 MAP_PANELS = ("sidebar", "diplomatic", "queue")
 
 # The map maker's brushes use the left and right buttons, so they never pan there.
@@ -519,13 +518,13 @@ def has_secondary_map_action(map_screen, position):
     if map_screen.session.is_editor:
         # Paint already handles a synthetic right press. Other brush modes
         # require the physical right button to stay pressed while painting.
-        if (province is None or province.get("owner") in c.WATER_NATIONS
+        if (province is None or province.get("owner") in c.WATER_COUNTRIES
                 or map_screen.editor_selection_tool != "PAINT"):
             return False
         if map_screen.editor_mode == "NATION":
-            return province.get("owner", "Unclaimed") != map_screen.brush_nation
+            return province.get("owner", "Unclaimed") != map_screen.brush_country
         if map_screen.editor_mode == "CORE":
-            return any(map_screen.brush_nation in target.get("cores", [])
+            return any(map_screen.brush_country in target.get("cores", [])
                        for target in queries.get_editor_paint_region(
                            province, map_screen.world.id_to_province, "CORE"))
         return False
@@ -550,9 +549,9 @@ def _handle_editor_undo(map_screen, event):
 
 
 def _paint_claim(map_screen, province, before_change):
-    if province.get("owner") in c.WATER_NATIONS:
+    if province.get("owner") in c.WATER_COUNTRIES:
         return False
-    if map_screen.brush_nation in c.UNOWNED_LAND_OWNERS:
+    if map_screen.brush_country in c.UNOWNED_LAND_OWNERS:
         province_id = province["id"]
         if any(province_id in data.get("claims", [])
                for data in map_screen.world.nation_data.values()):
@@ -560,10 +559,10 @@ def _paint_claim(map_screen, province, before_change):
             ownership.clear_claims(map_screen, province)
             return True
         return False
-    claims = map_screen.world.nation_data.get(map_screen.brush_nation, {}).get("claims", [])
+    claims = map_screen.world.nation_data.get(map_screen.brush_country, {}).get("claims", [])
     if province["id"] not in claims:
         before_change()
-        ownership.add_claim(map_screen, province, map_screen.brush_nation)
+        ownership.add_claim(map_screen, province, map_screen.brush_country)
         return True
     return False
 
@@ -612,7 +611,7 @@ def _paint_resource(map_screen, province, before_change):
 
 def _erase_or_pick_with_brush(map_screen, province, editor_layers, before_change):
     """The right mouse button: removes a core or claim, or picks the tile's owner."""
-    if province.get("owner") in c.WATER_NATIONS:
+    if province.get("owner") in c.WATER_COUNTRIES:
         return False
     if map_screen.editor_mode == "CORE":
         changed_layers = ownership.apply_editor_territory_brush(map_screen, province, remove=True, before_change=before_change)
@@ -620,15 +619,15 @@ def _erase_or_pick_with_brush(map_screen, province, editor_layers, before_change
         return bool(changed_layers)
     if map_screen.editor_mode == "CLAIM":
         claims = map_screen.world.nation_data.get(
-            map_screen.brush_nation, {}).get("claims", [])
+            map_screen.brush_country, {}).get("claims", [])
         if province["id"] in claims:
             before_change()
-            ownership.remove_claim(map_screen, province, map_screen.brush_nation)
+            ownership.remove_claim(map_screen, province, map_screen.brush_country)
             return True
         return False
-    map_screen.brush_nation = province.get("owner", "Unclaimed")
+    map_screen.brush_country = province.get("owner", "Unclaimed")
     map_screen.show_feedback("Picked: " + queries.get_country_display_name(
-        map_screen.brush_nation, map_screen.world.nation_data))
+        map_screen.brush_country, map_screen.world.nation_data))
     return False
 
 
@@ -651,7 +650,7 @@ def _place_unit_with_brush(map_screen, province, before_change=None):
         return False
 
     owner = province.get("owner", "Unclaimed")
-    if owner in c.UNPLAYABLE_NATIONS:
+    if owner in c.UNPLAYABLE_COUNTRIES:
         map_screen.show_feedback("Cannot place units in an unowned province.")
         return False
     try:
@@ -737,7 +736,7 @@ def _handle_country_selection(map_screen, event, mx, my, on_ui):
 
 def _handle_combat_bubble_click(map_screen, event, on_ui, origin=None):
     """A province combat bubble opens that tile's Orders view with its battle
-    inspector already visible. Midpoint records are not produced anymore."""
+    inspector already visible."""
     if (event.type != pygame.MOUSEBUTTONDOWN or event.button != 1
             or map_screen.session.viewing_ai_moves or on_ui
             or map_screen._ignore_left_until_release):
@@ -836,7 +835,7 @@ def navigate_view_mode(map_screen, mode, origin=None):
 
     This is for the view-mode row's own buttons (and a plain tile click) only.
     The Orders/Production keybinds jump independently of Classic/Preemptive --
-    see handle_view_mode_keybind.
+    see MapViewKeys.
     """
     origin = origin or map_screen
     map_screen.set_view_mode(mode)
@@ -846,41 +845,54 @@ def navigate_view_mode(map_screen, mode, origin=None):
     _jump_to_view_mode_screen(map_screen, mode, origin)
 
 
-def handle_view_mode_keybind(map_screen, mode, action, origin=None):
-    """E/R. Always sets the view mode; also jumps straight to the screen it
-    implies (Orders for UNITS, Production for ECONOMY) when the
-    Keybinds screen's "change screen with this keybind" toggle for `action`
-    ("ORDERS" or "ECONOMY") is on -- see queries.get_keybind_changes_screen.
+# The view modes that have a screen, and the keybind action that opens it.
+VIEW_MODE_SCREEN_ACTIONS = {"UNITS": "ORDERS", "ECONOMY": "ECONOMY"}
 
-    Deliberately independent of Classic/Preemptive map navigation
-    (navigate_view_mode): a Classic player can still want E/R to jump, and a
-    Preemptive one can still want them not to, without changing how a click or
-    the view-mode row's own buttons behave. Plays the same sound as those buttons.
+
+class MapViewKeys:
+    """The map keys of the map and of the screens that it draws under.
+
+    Each key does the same as a click on the button that it stands for, with
+    the same sound.
     """
-    origin = origin or map_screen
-    sound_effects.play_ui_sound("select_view")
-    map_screen.set_view_mode(mode)
-    _resync_view_mode_row(origin)
-    if queries.get_keybind_changes_screen(action):
-        _jump_to_view_mode_screen(map_screen, mode, origin)
 
+    def _map_of_view_keys(self):
+        return getattr(self, "map_screen", self)
 
-def handle_map_layer_keybind(map_screen, layer_name):
-    """Switch the base map layer with the same sound as the green mode buttons."""
-    sound_effects.play_ui_sound("select_mode")
-    map_screen.set_map_layer(layer_name)
+    def view_mode_key_works(self, mode):
+        """Whether this screen accepts the key of a view mode now."""
+        return True
 
+    def handle_view_mode_key(self, mode):
+        """Set the view mode. The Units and Economy keys can also open a screen.
 
-def handle_view_toggle_keybind(map_screen, mode, origin=None):
-    """Switch to Resources/Blank using the same path and sound as the buttons."""
-    sound_effects.play_ui_sound("select_view")
-    navigate_view_mode(map_screen, mode, origin=origin)
+        The Units key opens Orders and the Economy key opens Production when the
+        Keybinds screen's "change screen with this keybind" toggle is on for that
+        key -- see queries.get_keybind_changes_screen. This does not depend on
+        Classic or Preemptive map navigation (navigate_view_mode): a Classic
+        player can want E and R to jump, and a Preemptive player can want them
+        not to, and a click on a button stays the same.
+        """
+        if not self.view_mode_key_works(mode):
+            return
+        map_screen = self._map_of_view_keys()
+        sound_effects.play_ui_sound("select_view")
+        action = VIEW_MODE_SCREEN_ACTIONS.get(mode)
+        if action is None:
+            navigate_view_mode(map_screen, mode, origin=self)
+            return
+        map_screen.set_view_mode(mode)
+        _resync_view_mode_row(self)
+        if queries.get_keybind_changes_screen(action):
+            _jump_to_view_mode_screen(map_screen, mode, self)
 
+    def handle_map_layer_key(self, layer_name):
+        sound_effects.play_ui_sound("select_mode")
+        self._map_of_view_keys().set_map_layer(layer_name)
 
-def handle_toggle_names_keybind(map_screen):
-    """Toggle country names with the same sound as the Names button."""
-    sound_effects.play_ui_sound("click")
-    map_screen.toggle_country_names()
+    def handle_toggle_names_key(self):
+        sound_effects.play_ui_sound("click")
+        self._map_of_view_keys().toggle_country_names()
 
 
 def _resync_view_mode_row(origin):
@@ -902,7 +914,7 @@ def _resync_view_mode_row(origin):
 
 def _jump_to_view_mode_screen(map_screen, mode, origin=None):
     """Shared by navigate_view_mode's Preemptive branch and by
-    handle_view_mode_keybind: jumps to whatever screen `mode` implies for the
+    MapViewKeys.handle_view_mode_key: jumps to whatever screen `mode` implies for the
     selected province.
 
     `origin` is whichever screen the click/keypress came from: the Map itself
@@ -953,7 +965,7 @@ def _jump_to_view_mode_screen(map_screen, mode, origin=None):
             to(orders_state(map_screen))
     elif mode == "ECONOMY":
         owner = province.get("owner")
-        owned = owner == map_screen.session.player_country or map_screen.session.player_country == "Spectator"
+        owned = owner == map_screen.session.player_country or map_screen.session.is_spectator
         if not map_screen.session.tactical_mode and owned and not queries.is_water_province(province):
             to("PRODUCTION")
         else:

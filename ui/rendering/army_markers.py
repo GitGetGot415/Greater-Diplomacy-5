@@ -63,22 +63,6 @@ def uses_compact_army_icons(map_screen):
     return marker_zoom is not None and map_screen.camera.zoom <= marker_zoom
 
 
-def strategic_unit_fade_alphas(map_screen):
-    """Clear legacy strategic-fade state and leave unit opacity unchanged.
-
-    Strategic zoom now represents every fully visible non-combat unit with an
-    army or area marker, rather than fading unorganized and foreign units out.
-    The marker presentation owns its own short compression animation, so this
-    compatibility helper intentionally returns no per-unit opacity overrides.
-    """
-    states = map_screen.strategic_unit_fade_states
-    if states is None:
-        states = {}
-        map_screen.strategic_unit_fade_states = states
-    states.clear()
-    return {}
-
-
 def compact_army_group_icon(army, best_unit, owner_color, owner, size, count,
                             zoom=ARMY_GROUP_ICON_MAX_ZOOM):
     """Return a larger circular formation marker with its icon and count."""
@@ -169,7 +153,7 @@ def compact_army_groups(map_screen, combat_unit_ids):
         return []
 
     player_country = map_screen.session.player_country
-    armies = queries.get_armies(player_country, map_screen.world.nation_data, map_screen.world.map_data)
+    armies = queries.get_armies(player_country, map_screen.world.nation_data)
     if not armies:
         return []
     unit_index = unit_render_index.index_for(map_screen)
@@ -208,7 +192,7 @@ def compact_army_groups(map_screen, combat_unit_ids):
                 [unit for unit, _province in domain_records])
             if not best_unit:
                 continue
-            owner_color = map_screen.nation_colors.get(player_country, country_io.DEFAULT_NATION_COLOR)
+            owner_color = map_screen.country_colors.get(player_country, country_io.DEFAULT_COUNTRY_COLOR)
             icon = compact_army_group_icon(army, best_unit, owner_color, player_country,
                                            box_size, len(units), zoom=map_screen.camera.zoom)
             groups.append({"army": army, "units": units,
@@ -336,7 +320,7 @@ def compact_area_unit_groups(map_screen, combat_unit_ids, organized_unit_object_
         # obvious and can be manipulated without a marker covering it.
         if any(is_selected(unit) for unit in units):
             continue
-        owner_color = map_screen.nation_colors.get(owner, country_io.DEFAULT_NATION_COLOR)
+        owner_color = map_screen.country_colors.get(owner, country_io.DEFAULT_COUNTRY_COLOR)
         icon = compact_army_group_icon(None, cluster["best_unit"], owner_color, owner,
                                        box_size, len(units), zoom=map_screen.camera.zoom)
         groups.append({"army": None, "units": units,
@@ -375,6 +359,124 @@ def _compact_group_presentation_id(group):
     return army.get("id") if army else None
 
 
+class _GroupAnimation:
+    """One frame of the army markers that move into and out of their units.
+
+    groups, units, and suppressed_ids are the markers to draw, the units in
+    motion, and the ids of the units that have no normal unit box this frame.
+    """
+
+    def __init__(self, map_screen, states, desired_groups):
+        self.map_screen = map_screen
+        self.states = states
+        self.now = pygame.time.get_ticks() / 1000.0
+        self.unit_index = unit_render_index.index_for(map_screen)
+        self.live_records = self.unit_index.live_by_object_id
+        self.desired_unit_ids = {id(unit) for group in desired_groups for unit in group["units"]}
+        self.groups, self.units, self.suppressed_ids = [], [], set()
+
+    def progress(self, started_at):
+        return min(1.0, (self.now - started_at) / ARMY_GROUP_TRANSITION_SECONDS)
+
+    def move_unit(self, unit_id, start, end, progress):
+        unit, province = self.live_records[unit_id]
+        self.units.append({"unit": unit, "province": province,
+                           "position": _interpolate_army_position(start, end, progress, self.map_screen)})
+
+    def _start_compression(self, group, unit_ids):
+        return {"phase": "compress", "unit_ids": unit_ids,
+                "member_ids": unit_ids,
+                "starts": {unit_id: self.live_records[unit_id][1]["center"] for unit_id in unit_ids},
+                "center": group["center"], "icon": group["icon"],
+                "province": group["province"], "started_at": self.now}
+
+    def _change_members(self, state, group, unit_ids):
+        """Selected units leave a collapsed army marker, and the others stay.
+
+        The state remembers all members it has collapsed.  That lets a selection
+        swap (A selected, then B selected) emit only B from the marker instead of
+        rebuilding every other unit's compression animation. The center stays, so
+        a partial selection does not make the marker jump.
+        """
+        member_ids = tuple(dict.fromkeys((*state.get("member_ids", ()), *unit_ids)))
+        selected_before = set(member_ids) - set(state["unit_ids"])
+        selected_now = set(member_ids) - set(unit_ids)
+        departing_ids = tuple(unit_id for unit_id in state["unit_ids"]
+                              if unit_id in selected_now - selected_before)
+        if departing_ids:
+            state.setdefault("departures", []).append({
+                "unit_ids": departing_ids, "center": state["center"], "started_at": self.now})
+        state.update(unit_ids=unit_ids, member_ids=member_ids, icon=group["icon"], province=group["province"])
+
+    def show_group(self, group_id, group):
+        """Draw a wanted marker, which its units may still move into."""
+        unit_ids = tuple(id(unit) for unit in group["units"])
+        state = self.states.get(group_id)
+        if state is not None and state["unit_ids"] != unit_ids:
+            # Only a persistent army keeps its marker. An automatic area changing
+            # membership means units moved or disappeared, not that they were selected.
+            if state["phase"] == "collapsed" and group.get("army") is not None:
+                self._change_members(state, group, unit_ids)
+            else:
+                state = None
+        if state is None:
+            state = self.states[group_id] = self._start_compression(group, unit_ids)
+        state["stack_key"] = _compact_stack_key(self.unit_index.stack_keys[unit_ids[0]])
+        state["screen_offset"] = group.get("screen_offset", (0, 0))
+        self.suppressed_ids.update(unit_ids)
+
+        progress = self.progress(state["started_at"]) if state["phase"] == "compress" else 1.0
+        if progress >= 1.0:
+            state["phase"] = "collapsed"
+            self.groups.append(group)
+        else:
+            self.groups.append(dict(group, alpha=round(255 * progress)))
+            for unit_id in unit_ids:
+                self.move_unit(unit_id, state["starts"][unit_id], state["center"], progress)
+        self._show_departures(state, unit_ids)
+
+    def _show_departures(self, state, unit_ids):
+        """Move the units that were selected out of the marker to their tiles."""
+        selected_ids = set(state.get("member_ids", ())) - set(unit_ids)
+        active = []
+        for departure in state.pop("departures", ()):
+            # A unit that has been deselected since its departure started is
+            # back inside the marker and should not keep an old animation.
+            departing_ids = tuple(unit_id for unit_id in departure["unit_ids"]
+                                  if unit_id in selected_ids and unit_id in self.live_records
+                                  and unit_id not in self.desired_unit_ids)
+            progress = self.progress(departure["started_at"])
+            if not departing_ids or progress >= 1.0:
+                continue
+            active.append(dict(departure, unit_ids=departing_ids))
+            self.suppressed_ids.update(departing_ids)
+            for unit_id in departing_ids:
+                self.move_unit(unit_id, departure["center"], self.live_records[unit_id][1]["center"], progress)
+        if active:
+            state["departures"] = active
+
+    def hide_group(self, group_id, combat_unit_ids):
+        """Move the units of a marker that is no longer wanted back to their tiles."""
+        state = self.states[group_id]
+        unit_ids = [unit_id for unit_id in state["unit_ids"]
+                    if unit_id in self.live_records and unit_id not in self.desired_unit_ids
+                    and _compact_stack_key(self.unit_index.stack_keys[unit_id]) == state["stack_key"]]
+        if state["phase"] != "expand":
+            state["phase"] = "expand"
+            state["started_at"] = self.now
+        progress = self.progress(state["started_at"])
+        if not unit_ids or not combat_unit_ids.isdisjoint(unit_ids) or progress >= 1.0:
+            del self.states[group_id]
+            return
+        self.suppressed_ids.update(unit_ids)
+        for unit_id in unit_ids:
+            self.move_unit(unit_id, state["center"], self.live_records[unit_id][1]["center"], progress)
+        self.groups.append({"army": None, "units": [self.live_records[unit_id][0] for unit_id in unit_ids],
+                            "province": state["province"], "center": state["center"],
+                            "icon": state["icon"], "screen_offset": state["screen_offset"],
+                            "alpha": round(255 * (1.0 - progress))})
+
+
 def army_group_presentation(map_screen, desired_groups, combat_unit_ids):
     """Animate army markers into and out of the expanded unit presentation."""
     states = map_screen.army_group_transition_states
@@ -390,141 +492,16 @@ def army_group_presentation(map_screen, desired_groups, combat_unit_ids):
         # in-flight state so it cannot resume later, then publish exactly the
         # groups requested for this frame with no transitional unit displays.
         states.clear()
-        suppressed_unit_ids = {
-            id(unit)
-            for group in desired_groups
-            for unit in group["units"]
-        }
-        return list(desired_groups), [], suppressed_unit_ids
+        return list(desired_groups), [], {id(unit) for group in desired_groups for unit in group["units"]}
 
-    now = pygame.time.get_ticks() / 1000.0
-    unit_index = unit_render_index.index_for(map_screen)
-    live_records = unit_index.live_by_object_id
-    desired_by_army = {
-        presentation_id: group
-        for group in desired_groups
-        for presentation_id in [_compact_group_presentation_id(group)]
-        if presentation_id is not None
-    }
-    presented_groups, transition_units, suppressed_unit_ids = [], [], set()
-    desired_unit_ids = {id(unit) for group in desired_groups for unit in group["units"]}
-
-    def start_compression(group, unit_ids):
-        return {"phase": "compress", "unit_ids": unit_ids,
-                "member_ids": unit_ids,
-                "starts": {unit_id: live_records[unit_id][1]["center"] for unit_id in unit_ids},
-                "center": group["center"], "icon": group["icon"],
-                "province": group["province"], "started_at": now}
-
-    for army_id, group in desired_by_army.items():
-        unit_ids = tuple(id(unit) for unit in group["units"])
-        state = states.get(army_id)
-        if state is None:
-            state = states[army_id] = start_compression(group, unit_ids)
-        elif state["unit_ids"] != unit_ids:
-            if state["phase"] == "collapsed" and group.get("army") is not None:
-                # The state remembers all members it has collapsed.  That
-                # lets a selection swap (A selected, then B selected) emit
-                # only B from the marker instead of rebuilding every other
-                # unit's compression animation.  This is only meaningful for
-                # a persistent army: an automatic area changing membership
-                # means units moved or disappeared, not that they were
-                # selected. Keep the existing center so a partial selection
-                # does not make the marker jump.
-                member_ids = tuple(dict.fromkeys((*state.get("member_ids", ()),
-                                                  *unit_ids)))
-                selected_before = set(member_ids) - set(state["unit_ids"])
-                selected_now = set(member_ids) - set(unit_ids)
-                departing_ids = tuple(unit_id for unit_id in state["unit_ids"]
-                                      if unit_id in selected_now - selected_before)
-                if departing_ids:
-                    state.setdefault("departures", []).append({
-                        "unit_ids": departing_ids,
-                        "center": state["center"], "started_at": now,
-                    })
-                state["unit_ids"] = unit_ids
-                state["member_ids"] = member_ids
-                state["icon"] = group["icon"]
-                state["province"] = group["province"]
-            else:
-                state = states[army_id] = start_compression(group, unit_ids)
-        state["stack_key"] = _compact_stack_key(unit_index.stack_keys[unit_ids[0]])
-        state["screen_offset"] = group.get("screen_offset", (0, 0))
-        suppressed_unit_ids.update(unit_ids)
-        if state["phase"] == "compress":
-            progress = min(1.0, (now - state["started_at"])
-                           / ARMY_GROUP_TRANSITION_SECONDS)
-            if progress >= 1.0:
-                state["phase"] = "collapsed"
-                presented_groups.append(group)
-            else:
-                presented_groups.append(dict(group, alpha=round(255 * progress)))
-                for unit_id in unit_ids:
-                    unit, province = live_records[unit_id]
-                    transition_units.append({"unit": unit, "province": province,
-                                             "position": _interpolate_army_position(
-                                                 state["starts"][unit_id], state["center"],
-                                                 progress, map_screen)})
-        else:
-            presented_groups.append(group)
-
-        active_departures = []
-        selected_unit_ids = set(state.get("member_ids", ())) - set(unit_ids)
-        for departure in state.get("departures", []):
-            # A unit that has been deselected since its departure started is
-            # back inside the marker and should not keep an old animation.
-            departure_unit_ids = tuple(
-                unit_id for unit_id in departure["unit_ids"]
-                if unit_id in selected_unit_ids and unit_id in live_records
-                and unit_id not in desired_unit_ids)
-            if not departure_unit_ids:
-                continue
-            progress = min(1.0, (now - departure["started_at"])
-                           / ARMY_GROUP_TRANSITION_SECONDS)
-            if progress >= 1.0:
-                continue
-            active_departures.append(dict(departure, unit_ids=departure_unit_ids))
-            suppressed_unit_ids.update(departure_unit_ids)
-            for unit_id in departure_unit_ids:
-                unit, province = live_records[unit_id]
-                transition_units.append({"unit": unit, "province": province,
-                                         "position": _interpolate_army_position(
-                                             departure["center"], province["center"],
-                                             progress, map_screen)})
-        if active_departures:
-            state["departures"] = active_departures
-        else:
-            state.pop("departures", None)
-
-    for army_id, state in list(states.items()):
-        if army_id in desired_by_army:
-            continue
-        records = [live_records[unit_id] for unit_id in state["unit_ids"]
-                   if unit_id in live_records and unit_id not in desired_unit_ids
-                   and _compact_stack_key(unit_index.stack_keys[unit_id]) == state["stack_key"]]
-        if not records or any(id(unit) in combat_unit_ids for unit, _province in records):
-            del states[army_id]
-            continue
-        if state["phase"] != "expand":
-            state["phase"] = "expand"
-            state["started_at"] = now
-        progress = min(1.0, (now - state["started_at"])
-                       / ARMY_GROUP_TRANSITION_SECONDS)
-        if progress >= 1.0:
-            del states[army_id]
-            continue
-        suppressed_unit_ids.update(id(unit) for unit, _province in records)
-        for unit, province in records:
-            transition_units.append({"unit": unit, "province": province,
-                                     "position": _interpolate_army_position(
-                                         state["center"], province["center"],
-                                         progress, map_screen)})
-        presented_groups.append({"army": None, "units": [unit for unit, _province in records],
-                                 "province": state["province"], "center": state["center"],
-                                 "icon": state["icon"],
-                                 "screen_offset": state["screen_offset"],
-                                 "alpha": round(255 * (1.0 - progress))})
-    return presented_groups, transition_units, suppressed_unit_ids
+    desired_by_id = {_compact_group_presentation_id(group): group for group in desired_groups}
+    desired_by_id.pop(None, None)
+    animation = _GroupAnimation(map_screen, states, desired_groups)
+    for group_id, group in desired_by_id.items():
+        animation.show_group(group_id, group)
+    for group_id in [group_id for group_id in states if group_id not in desired_by_id]:
+        animation.hide_group(group_id, combat_unit_ids)
+    return animation.groups, animation.units, animation.suppressed_ids
 
 
 def transitions_are_running(map_screen):
@@ -555,5 +532,4 @@ def draw_compact_army_groups(map_screen, surface, groups):
             rect = icon.get_rect(center=(int(sx), int(sy)))
             surface.blit(icon, rect)
             unit_boxes.publish_unit_stack_hitbox(
-                map_screen, surface, rect, group["province"], group["units"],
-                map_screen.session.player_country, display_scale)
+                map_screen, surface, rect, group["province"], group["units"], display_scale)

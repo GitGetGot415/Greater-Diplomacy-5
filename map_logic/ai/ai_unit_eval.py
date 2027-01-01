@@ -1,13 +1,10 @@
-"""What a unit is worth to a particular nation right now, from its stats.
+"""What a unit is worth to a particular country right now, from its stats.
 
-The AI used to pick units off two hand-written lists in constants.py, walked in
-reverse so the last entry won. That meant Main Battle Tanks and Destroyers the
-moment either was researched, at any price, and Heavy Tanks, Super Heavy Tanks,
-Artillery, Submarines and Carriers never, because nobody had put them on a list.
-Rebalancing unit_data.json changed nothing about how the AI played.
+Unit choices follow the values in unit_data.json, so a change there changes what
+the AI builds.
 
-Everything here is derived instead, and it is derived from how combat actually
-resolves rather than from a general notion of "good stats":
+Everything here is derived from how combat actually resolves rather than from a
+general notion of "good stats":
 
   - A tile splits into lanes -- one duel per pair of hostile powers on it --
     and only a lane's front rank deals damage. typical_lane_slots() of them in an
@@ -19,16 +16,15 @@ resolves rather than from a general notion of "good stats":
     (combat_processor.apply_group_damage). So defense is worth much more than
     its magnitude suggests. Bodies past the front absorb NOTHING -- they wait in
     reserve, untouchable, which is worth something as a queue of replacements
-    and nothing at all as protection. Under the pot this replaced they thinned
-    the volley for the whole stack, which is why AI_RESERVE_DEPTH now caps how
-    many of them are worth buying.
+    and nothing at all as protection. AI_RESERVE_DEPTH caps how many of them are
+    worth buying.
   - Terrain modifiers depend on the tile a unit fights on, which is not known
     when it is built, so terrain is not scored.
 
-Cost is priced against the nation's own scarcity rather than in absolute
-numbers, which is what replaces the old `fuel_shortage` boolean: a nation with
-no fuel income prices fuel near the cap, so every fuel-burning unit falls to the
-bottom on its own, and recovers on its own when the oil starts flowing.
+Cost is priced against the country's own scarcity rather than in absolute
+numbers: a country with no fuel income prices fuel near the cap, so every
+fuel-burning unit falls to the bottom on its own, and recovers on its own when
+the oil starts flowing.
 
 Stdlib and `data` only, so it imports under Pyodide with the rest of the
 heuristic AI.
@@ -57,7 +53,7 @@ ROLE_TRANSPORT = "TRANSPORT"
 
 LAND_ROLES = (ROLE_ASSAULT, ROLE_LINE, ROLE_BOMBARD)
 
-#: One unit's worth to one nation this turn.
+#: One unit's worth to one country this turn.
 #: `score` is value per unit of resource pain; `pain` is what it costs in those
 #: terms, so a caller that has to check affordability separately still can.
 #: `quality` is the front-slot factor already folded into `score`, and `weight`
@@ -67,16 +63,16 @@ UnitValue = collections.namedtuple(
     "UnitValue", "name role score combat offense durability soak pain stats naval quality weight",
     defaults=(1.0, 1.0))
 
-#: What the valuation is relative to -- the war this nation is actually fighting.
+#: What the valuation is relative to -- the war this country is actually fighting.
 #: prices      -- pain per point of each resource, from resource_prices()
-#: volley      -- the attack this nation's stacks expect to eat in one exchange
+#: volley      -- the attack this country's stacks expect to eat in one exchange
 #: stack       -- how many friendly units typically share that volley
 #: enemy_def   -- mean defense of the units being shot at, which is subtracted
 #:                flat from every hit and is what makes weak attacks worthless
 #: enemy_stack -- how many enemy bodies a volley gets divided between
 #: frontline   -- tiles that need holding, which caps how many hitters can fire
 #: coast       -- coastal tiles, which sets the naval target
-#: budget      -- total pain this nation can still commit to new units, which the
+#: budget      -- total pain this country can still commit to new units, which the
 #:                role targets divide up together with the army it already has
 #: air_pressure -- how much of the interception it needs is missing, 0 to 1
 #: training    -- completed unit training, from queries.get_unit_training()
@@ -98,23 +94,23 @@ def context(prices, volley=1.0, stack=5.0, enemy_def=0.0, enemy_stack=5.0,
                    training=training, air_volley=air_volley)
 
 
-def air_threat_profile(world, nation, unit_library):
-    """The enemy aircraft this nation must intercept: (need, defense, stack).
+def air_threat_profile(world, country, unit_library):
+    """The enemy aircraft this country must intercept: (need, defense, stack).
 
     `need` is 1 with no cover and falls to 0 once our interceptors, standing and
     on order, bring AI_AIR_COVER_MARGIN times the attack of the aircraft that
     could strike us (AIWorld.air_threats). Bombers can patrol too, but they are
     not counted as cover: they are bought to strike.
     """
-    threats = world.air_threats(nation) if world is not None else {}
+    threats = world.air_threats(country) if world is not None else {}
     raiders = list({id(unit): unit for units in threats.values() for unit in units}.values())
     threat = sum(float(unit.get("attack", 0)) for unit in raiders)
     if threat <= 0:
         return 0.0, 0.0, 1.0
-    ours = [(unit["type"], float(unit.get("attack", 0))) for unit, _ in world.units_by_owner.get(nation, ())
+    ours = [(unit["type"], float(unit.get("attack", 0))) for unit, _ in world.units_by_owner.get(country, ())
             if unit.get("health", 0) > 0]
     ours += [(name, float(unit_library.get(name, {}).get("attack", 0)))
-             for province in world.provs_by_owner.get(nation, ()) for item in province.get("unit_queue", ())
+             for province in world.provs_by_owner.get(country, ()) for item in province.get("unit_queue", ())
              if (name := item.get("unit_type", ""))]
     cover = 0.0
     for name, attack in ours:
@@ -129,7 +125,7 @@ def air_threat_profile(world, nation, unit_library):
 
 
 def spending_budget(econ, stockpile, prices):
-    """Total pain this nation could commit to new units before upkeep bites.
+    """Total pain this country could commit to new units before upkeep bites.
 
     Its stockpile plus the income it has spare under the upkeep targets, over
     the same horizon a unit's upkeep is charged against. Priced in the same
@@ -174,10 +170,10 @@ def effective_attack(attack, ctx):
 # ----------------------------------------------------------------------------
 
 def resource_prices(econ, stockpile):
-    """Pain per point of each resource, for this nation, right now.
+    """Pain per point of each resource, for this country, right now.
 
     Cheap when there is headroom under the upkeep target and a stockpile to draw
-    on; expensive as either runs out. A nation with no fuel income and no fuel in
+    on; expensive as either runs out. A country with no fuel income and no fuel in
     the bank prices fuel at the cap, which is what makes every fuel-burning unit
     score near zero without a special case anywhere.
     """
@@ -186,17 +182,17 @@ def resource_prices(econ, stockpile):
         income = float(econ.get("total_inc", {}).get(res, 0))
         upkeep = float(econ.get("upkeep", {}).get(res, 0))
 
-        # Fraction of this nation's income still unspoken for. Zero income means
+        # Fraction of this country's income still unspoken for. Zero income means
         # zero headroom -- measuring it as a fraction of a denominator clamped to
-        # 1 instead reported a broke nation as having the full upkeep target
-        # spare, which made fuel look cheap to a nation with no oil at all.
+        # 1 instead reported a broke country as having the full upkeep target
+        # spare, which made fuel look cheap to a country with no oil at all.
         if income > 0:
             headroom = max(0.0, income * c.AI_UPKEEP_TARGETS[res] - upkeep) / income
         else:
             headroom = 0.0
 
         # Turns of reserve in the bank, capped at ten so a hoard isn't infinite
-        # slack. A nation with no income but a full warehouse is still fine today.
+        # slack. A country with no income but a full warehouse is still fine today.
         buffer = min(10.0, max(0.0, float(stockpile.get(res, 0))) / max(1.0, income)) / 10.0
 
         slack = 0.5 * headroom + 0.5 * buffer
@@ -219,7 +215,7 @@ def unit_pain(stats, prices):
 
 #: Memo for buildable_units, keyed on the research that produced the answer.
 #: Scanning the 602-entry library is regex-heavy and was 89% of the whole
-#: economy pass -- but most nations in a scenario start on identical research,
+#: economy pass -- but most countries in a scenario start on identical research,
 #: so a map of fifty countries usually asks only a handful of distinct
 #: questions. Keyed on the library object too, so a mod swapping it invalidates.
 _BUILDABLE_CACHE = {}
@@ -285,10 +281,9 @@ def _mean(values):
 def bombard_range(name, stats):
     """How far this unit shells, from its own stats first.
 
-    The stats-win-over-table rule now lives in queries.get_bombardment_range, so
-    what the AI values and what the turn processor lets a unit do are the same
-    number. They used to be derived separately, which meant a unit given a
-    bombard_range by hand was priced for a barrage it could never fire.
+    The stats-win-over-table rule is in queries.get_bombardment_range, so what
+    the AI values and what the turn processor lets a unit do are the same
+    number.
 
     `stats` is still consulted first for callers holding a synthetic library the
     real one has never heard of -- which is every test in this module.
@@ -297,7 +292,7 @@ def bombard_range(name, stats):
 
 
 def evaluate(names, unit_library, ctx):
-    """Scores each named unit for this nation, as {name: UnitValue}.
+    """Scores each named unit for this country, as {name: UnitValue}.
 
     Offence and staying power are normalised against the mean of this candidate
     set before being weighted together, so the weights in constants.py stay
@@ -347,12 +342,10 @@ def evaluate(names, unit_library, ctx):
         # apply_group_damage deals sum(max(0, volley/N - defense_i)), so with
         # defense 0 that sum is exactly `volley` for any N -- splitting a stack
         # into more zero-defense bodies reduces incoming damage by nothing at
-        # all. This term used to be flat, on the reasoning that dividing damage
-        # across more defenders helps whatever the body is made of; the combat
-        # model says otherwise, and the flat version is why a nation with cheap
-        # manpower would fill its queues with militia. Scaled by health it would
-        # count health twice, since durability above already has it; scaled by
-        # what a body soaks, it does the one thing it should.
+        # all. With a flat term, a country with cheap manpower fills its queues
+        # with militia.
+        # Scaled by health it would count health twice, since durability above
+        # already has it; scaled by what a body soaks, it does the one thing it should.
         soak_share = min(defense, share) / share if share > 0 else 0.0
         combat = (offense + durability / mean_durability
                   + ai_tuning.AI_W_SOAK * soak_share)
@@ -454,7 +447,7 @@ def purchasable(values):
 def _cheapest_pain(values, role):
     """What the most affordable unit of this role costs, in pain.
 
-    The cheapest rather than the mean, because the target is what the nation
+    The cheapest rather than the mean, because the target is what the country
     could buy if it spent this role's share on it, and it would spend that share
     on whatever was best value -- averaging in an expensive outlier shrinks the
     target for no reason.
@@ -482,24 +475,19 @@ def reprice(values, prices):
 
 
 def role_targets(ctx, naval_need, values=None, owned_pain=0.0):
-    """How many of each role this nation wants, from its budget and its geography.
+    """How many of each role this country wants, from its budget and its geography.
 
-    Targets are a division of what this nation can actually spend, not of the
+    Targets are a division of what this country can actually spend, not of the
     front it would like to hold. That distinction is the whole function:
-    scaling them with frontline instead produced targets in the high hundreds
-    for any large country, so no role ever saturated, the diminishing-returns
-    term never bit, and the single best value-per-pain unit won every purchase
-    for the rest of the game -- which is how the first version of this ended up
-    building 83% infantry and not one tank.
+    scaling them with frontline instead gives targets in the high hundreds for
+    any large country, so no role ever saturates, and the single best
+    value-per-pain unit wins every purchase.
 
     Within the budget:
       - assault is additionally capped by the combat rules, since only a lane's
         front rank fires and the unit after that contributes nothing
-      - depth is capped too, which is new. Under the pot this replaced an extra
-        body always thinned somebody's volley, so depth had unbounded if
-        diminishing value; under lanes a body past the relief rank absorbs
-        nothing at all, so it is pure waste and AI_LINE_SPEND_RATIO is no longer
-        the only thing bounding it
+      - depth is capped too: a body past the relief rank absorbs nothing at all,
+        so it is pure waste
       - depth and guns take their share by *spend*, because a heavy tank costs
         seventeen infantry and a count-based split silently commits the whole
         budget to armour
@@ -507,8 +495,8 @@ def role_targets(ctx, naval_need, values=None, owned_pain=0.0):
     The budget is only what can still be spent, and the targets are compared
     with the whole army. `owned_pain` is what the units already owned or on
     order cost in the same terms, without ships, whose target is `naval_need`.
-    Left out, every large army read as several times its target, so a nation
-    with a full stock bought nothing (saves/NormalGermanyRunForOnce, turn 50).
+    Without it, every large army reads as several times its target, so a country
+    with a full stock buys nothing.
 
     `values` is optional only so targets can be asked for before a valuation
     exists; without one it falls back to plain counts.
@@ -558,9 +546,7 @@ def marginal_score(value, have, targets):
     """A unit's score discounted by how saturated its role already is.
 
     Diminishing rather than capped, so a role past its target still wins if
-    nothing else is worth buying -- which is what stops the AI hoarding, the way
-    the old force-tank quota did when it could not afford the tank it was
-    saving for.
+    nothing else is worth buying -- which is what stops the AI hoarding.
     """
     target = targets.get(value.role, 0.0)
     if target <= 0:
@@ -572,7 +558,7 @@ def marginal_score(value, have, targets):
 def pick_next(values, have, targets, affordable=None):
     """The best unit to buy next, or None when nothing is worth it.
 
-    `affordable` filters to what the nation can actually pay for right now, so
+    `affordable` filters to what the country can actually pay for right now, so
     the choice is always executable.
     """
     best, best_marginal = None, 0.0
@@ -593,23 +579,23 @@ def best_by_role(values, role):
     return max(candidates, key=lambda v: (v.score, v.name)).name
 
 
-def _enemy_fronts(world, nation):
-    """(visible hostile units, lane slots) for each enemy garrison on this nation's fronts."""
+def _enemy_fronts(world, country):
+    """(visible hostile units, lane slots) for each enemy garrison on this country's fronts."""
     if world is None:
         return
-    for enemy in queries.get_enemies(nation, world.nation_data):
-        for prov_id in world.border_tiles.get(frozenset((nation, enemy)), ()):
+    for enemy in queries.get_enemies(country, world.nation_data):
+        for prov_id in world.border_tiles.get(frozenset((country, enemy)), ()):
             prov = world.id_to_province.get(prov_id)
             if not prov:
                 continue
-            hostile = [u for u in world.visible_units(nation, prov) if u.get("owner") == enemy]
+            hostile = [u for u in world.visible_units(country, prov) if u.get("owner") == enemy]
             if hostile:
                 yield hostile, combat_rules.lane_slots(
                     1, combat_rules.combat_width_for_terrain(prov.get("terrain")))
 
 
-def air_return_fire(world, nation, unit_library):
-    """The attack the front ranks this nation faces can aim at aircraft, or None with no front to read.
+def air_return_fire(world, country, unit_library):
+    """The attack the front ranks this country faces can aim at aircraft, or None with no front to read.
 
     Tanks and submarines cannot hit aircraft (queries.unit_target_damage_multiplier)
     but still take their place in the front rank.
@@ -619,12 +605,12 @@ def air_return_fire(world, nation, unit_library):
         return None
     volleys = [sum(float(unit.get("attack", 0)) * queries.unit_target_damage_multiplier(unit, aircraft, unit_library=unit_library)
                    for unit in queries.get_top_attackers(hostile, slots))
-               for hostile, slots in _enemy_fronts(world, nation)]
+               for hostile, slots in _enemy_fronts(world, country)]
     return _mean(volleys) if volleys else None
 
 
-def threat_profile(world, nation, unit_library, candidates):
-    """What this nation is up against: (volley, enemy_defense, enemy_stack).
+def threat_profile(world, country, unit_library, candidates):
+    """What this country is up against: (volley, enemy_defense, enemy_stack).
 
     Measured off the units actually standing on its fronts, so an AI facing
     heavy armour values armour-piercing attack while one facing militia does
@@ -636,7 +622,7 @@ def threat_profile(world, nation, unit_library, candidates):
 
     volleys, defenses, stacks = [], [], []
 
-    for hostile, slots in _enemy_fronts(world, nation):
+    for hostile, slots in _enemy_fronts(world, country):
         volleys.append(queries.get_group_attack_sum(hostile, count=slots))
         defenses.append(_mean(float(u.get("defense", 0)) for u in hostile))
         # A FRONT size, not a headcount: the volley is divided across

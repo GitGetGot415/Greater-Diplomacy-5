@@ -4,7 +4,7 @@ Claims used to live on a tab of their own, reached from the left bar, with
 nothing on either screen saying it had anything to do with the war it existed to
 start: you claimed land in one place and declared war in another. There is no
 Claims tab in a game now -- the picker opens from the declare-war window, aimed
-at the nation you are building a case against, and it is the same screen the
+at the country you are building a case against, and it is the same screen the
 editor still uses to browse every claim on the map.
 """
 
@@ -18,25 +18,20 @@ from tests import app_harness
 from data.session_state import LOCAL_PLAY, MAP_EDITOR
 
 
-class WarScreenTestCase(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        app_harness.boot()
-        cls.map = app_harness.boot_map()
-
+class WarScreenTestCase(app_harness.MapTestCase):
     def setUp(self):
         self.surface = pygame.Surface((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
 
         # The harness map is shared across the run and earlier modules move
         # provinces around on it, so ownership is read live rather than cached.
-        landed = [n for n in sorted(queries.get_living_nations(self.map.world.map_data))
-                  if n not in c.UNPLAYABLE_NATIONS and n in self.map.world.nation_data]
+        landed = [n for n in sorted(queries.get_living_countries(self.map.world.map_data))
+                  if n not in c.UNPLAYABLE_COUNTRIES and n in self.map.world.nation_data]
         self.player, self.target = landed[0], landed[1]
 
         self.map.session.player_country = self.player
         self.map.session.active_players = [self.player]
-        for nation in (self.player, self.target):
-            data = self.map.world.nation_data[nation]
+        for country in (self.player, self.target):
+            data = self.map.world.nation_data[country]
             data["at_war_with"] = []
             data["pending_diplomacy"] = {}
             data["claims"] = []
