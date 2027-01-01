@@ -171,6 +171,7 @@ RULES = {
     "RATIFICATION_TURNS": Rule("Turns to Ratify Peace", "Diplomacy", 1, 100),
     "DEAL_DEMILITARIZE_TURNS": Rule("Demilitarization Turns", "Diplomacy", 1, 1000),
     "DEAL_MAX_RESOURCE_TURNS": Rule("Turns of Income per Deal", "Diplomacy", 0, 100),
+    "DEAL_MAX_AMOUNT_DIGITS": Rule("Most Digits in a Deal Payment", "Diplomacy", 1, 15),
     "FACTION_CHALLENGE_TURNS": Rule("Turns to Challenge a Faction Leader", "Diplomacy", 1, 1000),
     "FACTION_CHALLENGE_MARGIN": Rule("Strength to Challenge a Faction Leader", "Diplomacy", 0, 100),
     "MAX_PUPPET_SIPHON": Rule("Highest Puppet Siphon", "Diplomacy", 0, 1),
