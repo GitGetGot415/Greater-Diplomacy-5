@@ -1,7 +1,7 @@
-"""The help that the AI gives to countries outside its faction: attachés, volunteers and guarantees.
+"""The help that the AI gives to countries outside its faction: attachés and volunteers.
 
-military_attaches, volunteers and guarantees own what is legal. This module
-owns what the AI wants: whom to help, which units go, and when the help ends.
+military_attaches and volunteers own what is legal. This module owns
+what the AI wants: whom to help, which units go, and when the help ends.
 """
 
 from statistics import median
@@ -9,7 +9,7 @@ from statistics import median
 import data.constants as c
 from data import queries
 from map_logic.ai import ai_candidates, ai_movement_paths, ai_tuning, ai_world
-from map_logic.diplomacy import guarantees, military_attaches, volunteers, war_calls, war_score
+from map_logic.diplomacy import military_attaches, volunteers, war_calls, war_score
 from map_logic.diplomacy.action_definitions import turned_off_reason
 
 
@@ -165,7 +165,7 @@ def rank_volunteers(context, donor, host):
 def going_to_war(pending, candidates):
     """Whether these choices, or the country's open requests, start a war of its own.
 
-    Such a country has no divisions or protection to spare: a war ends any volunteer offer.
+    Such a country has no divisions to spare: a war ends any volunteer offer.
     """
     actions = {request.get("action") for request in pending.values() if isinstance(request, dict)}
     return not actions.union(candidate.action for candidate in candidates).isdisjoint(("WAR_DECLARATION", war_calls.JOIN_WARS))
@@ -179,67 +179,3 @@ def reserve_volunteers(context, ai_name, host):
     """
     chosen = rank_volunteers(context, ai_name, host)[0][:volunteers.remaining_capacity(context, ai_name)]
     return volunteers.create_offer(context, ai_name, host, chosen)[0]
-
-
-# ============================================================================ #
-#                                 GUARANTEES                                   #
-# ============================================================================ #
-
-def manage_guarantees(bag, context, ai_name, active_nations, world):
-    """Ends promises to countries that turned against us, and offers protection to one friend that a rival may attack.
-
-    A promise never ends because the danger grew: that is what it is for.
-    """
-    nation_data = world.nation_data
-    protected = guarantees.guaranteed_targets(ai_name, nation_data)
-    for friend in protected:
-        if _turned_against_us(world, ai_name, friend):
-            bag.add(ai_candidates.make(guarantees.REVOKE_ACTION, friend, ai_tuning.AI_SCORE_REVOKE_GUARANTEE,
-                                       "we no longer wish to protect them"))
-    # A puppet that enters a war takes its master with it, so the promise is not its own to make.
-    if (len(protected) >= ai_tuning.AI_MAX_GUARANTEES or nation_data[ai_name].get("master")
-            or queries.get_enemies(ai_name, nation_data) or turned_off_reason(guarantees.ACTION, world.scenario_settings)):
-        return
-
-    options = []
-    for friend in sorted(active_nations - set(protected) - {ai_name}):
-        friendship = world.relation(ai_name, friend)
-        if (friendship < 0 or nation_data[friend].get("master") or not guarantees.is_eligible(ai_name, friend, nation_data)[0]
-                or not ai_candidates.not_on_cooldown(nation_data, ai_name, friend, guarantees.REVOKE_ACTION) or is_rival(world, ai_name, friend)):
-            continue
-        rivals = _rivals_to_deter(context, ai_name, friend, active_nations, world)
-        if rivals:
-            hostility, rival = min((world.relation(ai_name, rival), rival) for rival in rivals)
-            options.append((hostility, -friendship, friend, rival))
-    for _hostility, _friendship, friend, rival in sorted(options):
-        if bag.add(ai_candidates.make(guarantees.ACTION, friend, ai_tuning.AI_SCORE_GUARANTEE,
-                                      f"{rival} claims their land, and our promise may keep it from attacking")):
-            return
-
-
-def _rivals_to_deter(context, ai_name, friend, active_nations, world):
-    """Our rivals among the countries that may attack `friend` and would beat it. Empty when our promise would be unwise.
-
-    The promise holds against every attacker, so each of these countries must
-    be one that we can reach, that the promise can stop, and that we like less
-    than `friend`. Countries that already protect `friend` count on its side.
-    """
-    nation_data = world.nation_data
-
-    def side(*countries):
-        return set().union(*(queries.get_all_friendly_nations(country, nation_data) for country in countries))
-
-    defenders = side(friend, *guarantees.guarantors_of(friend, nation_data))
-    rivals = []
-    for threat in sorted(active_nations - defenders):
-        if not (world.claim_pressure[(friend, threat)] and friend in world.war_targets(threat) and world.may_attack(threat, friend)):
-            continue
-        attackers = side(threat)
-        if war_score.strength_share(context, defenders, attackers, world, ai_name) >= 0.5:
-            continue
-        if (ai_name in attackers or world.relation(ai_name, threat) >= world.relation(ai_name, friend) or not world.reachable(ai_name, threat)
-                or war_score.strength_share(context, defenders | side(ai_name), attackers, world, ai_name) < 0.5):
-            return []
-        if is_rival(world, ai_name, threat):
-            rivals.append(threat)
-    return rivals

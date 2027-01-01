@@ -300,8 +300,6 @@ AI_ACTION_PHRASES = {
     "SEND_MILITARY_ATTACHE": "send a military attaché to",
     "SEND_VOLUNTEERS": "send volunteers to",
     "RECALL_VOLUNTEERS": "recall our volunteers from",
-    "GUARANTEE": "guarantee the independence of",
-    "REVOKE_GUARANTEE": "end our guarantee of",
     "TRADE": "propose a trade with",
 }
 
@@ -320,8 +318,6 @@ AI_ACTION_EFFECTS = {
     "SEND_MILITARY_ATTACHE": "a request to observe the war there; you do not join it",
     "SEND_VOLUNTEERS": "an offer of some of your divisions for the war there; you do not join it",
     "RECALL_VOLUNTEERS": "this message announces the recall; it is not an offer and cannot be refused",
-    "GUARANTEE": "this message announces your promise to fight any country that attacks there; it cannot be refused",
-    "REVOKE_GUARANTEE": "this message announces that you end your promise of protection; it cannot be refused",
 }
 
 #: {enemy} in AI_ACTION_EFFECTS when an option names no particular war.
@@ -366,8 +362,6 @@ AI_SCORE_CLAIM_LEADERSHIP = 0.70        # six turns in the making; do not sit on
 AI_SCORE_MILITARY_ATTACHE = 0.35        # costs nothing, so it waits for everything else
 AI_SCORE_VOLUNTEERS = 0.35              # weakens a rival, but the divisions are gone from home
 AI_SCORE_RECALL_VOLUNTEERS = 0.75       # our divisions fight for a country that turned against us
-AI_SCORE_GUARANTEE = 0.45               # may prevent a war, or start one for us
-AI_SCORE_REVOKE_GUARANTEE = 0.75        # we would have to fight for a country that turned against us
 
 # A country with fewer land divisions than this keeps them all at home.
 AI_VOLUNTEER_MIN_DIVISIONS = 6
@@ -376,8 +370,6 @@ AI_VOLUNTEER_STRENGTH_SHARE = 0.5
 # The host's share of the war score (war_score.between) outside which its war is as good as decided.
 AI_VOLUNTEER_MIN_WAR_SCORE = 0.25
 AI_VOLUNTEER_MAX_WAR_SCORE = 0.75
-# A country that protects this many others promises no more.
-AI_MAX_GUARANTEES = 2
 
 # How badly a war must be going before the AI sues for peace. Below the bar at
 # which it would accept a ceasefire offered to it: asking costs standing, so it
