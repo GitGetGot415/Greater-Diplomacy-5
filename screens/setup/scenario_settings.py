@@ -71,6 +71,13 @@ STATS_EDITOR_ROW_Y = 675
 TOGGLE_ROWS = [
     ("casus_belli_required", c.DEFAULT_CASUS_BELLI, "Casus Belli Required",
      "Requires a valid justification (casus belli) before a country can declare war on another."),
+    ("free_repairs", c.DEFAULT_FREE_REPAIRS, "Free Repairs",
+     "When enabled, repairing a damaged unit costs nothing. When disabled, repair "
+     "costs materials, manpower, and fuel proportional to missing health."),
+    ("surprise_attack", c.DEFAULT_SURPRISE_ATTACK, "Surprise Attack",
+     "Lets armies attack on the same turn as a war declaration instead of making them wait until the other size receives it, catching the enemy by surprise."),
+    ("disable_factions", c.DEFAULT_DISABLE_FACTIONS, "Disable Factions",
+     "Disables the faction system for every country."),
     ("allow_guarantees", c.DEFAULT_ALLOW_GUARANTEES, "Allow Guarantees",
      "Lets countries guarantee the independence of other countries. When disabled, nobody can "
      "make a new guarantee, but guarantees that the scenario starts with still count."),
@@ -79,13 +86,6 @@ TOGGLE_ROWS = [
     ("allow_military_attaches", c.DEFAULT_ALLOW_MILITARY_ATTACHES, "Allow Attachés",
      "Lets countries send a military attaché to a country at war, to see what it sees. When disabled, nobody "
      "can send a new attaché, but attachés that the scenario starts with stay."),
-    ("free_repairs", c.DEFAULT_FREE_REPAIRS, "Free Repairs",
-     "When enabled, repairing a damaged unit costs nothing. When disabled, repair "
-     "costs materials, manpower, and fuel proportional to missing health."),
-    ("surprise_attack", c.DEFAULT_SURPRISE_ATTACK, "Surprise Attack",
-     "Lets armies attack on the same turn as a war declaration instead of making them wait until the other size receives it, catching the enemy by surprise."),
-    ("disable_factions", c.DEFAULT_DISABLE_FACTIONS, "Disable Factions",
-     "Disables the faction system for every country."),
     ("battle_royale", c.DEFAULT_BATTLE_ROYALE, "Battle Royale",
      "Starts every country at war with every other country from turn one."),
     ("bounce_tiebreaker", c.DEFAULT_BOUNCE_TIEBREAKER, "Bounce Tiebreaker",
