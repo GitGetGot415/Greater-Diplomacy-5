@@ -66,7 +66,7 @@ def is_rival(world, nation, other):
 
 
 def manage_volunteers(bag, context, ai_name, active_nations, world):
-    """Recalls volunteers that are needed at home or help a rival. Otherwise offers some to one country at war.
+    """Recalls volunteers from a host that became a rival, and offers some to one country at war.
 
     Volunteers bring their donor nothing directly, so the reason to send them
     is an enemy of the host that is the donor's rival too.
@@ -81,13 +81,11 @@ def manage_volunteers(bag, context, ai_name, active_nations, world):
     if not missions and not hosts:
         return
 
-    borders = world.quiet_borders(ai_name)
-    needed = _needed_at_home(context, ai_name, borders)
     for host, mission in sorted(missions.items()):
-        if mission.get("state") in (volunteers.OUTBOUND, volunteers.DEPLOYED) and (needed or is_rival(world, ai_name, host)):
+        if mission.get("state") in (volunteers.OUTBOUND, volunteers.DEPLOYED) and is_rival(world, ai_name, host):
             bag.add(ai_candidates.make(volunteers.RECALL_ACTION, host, ai_tuning.AI_SCORE_RECALL_VOLUNTEERS,
-                                       "we need our volunteers at home" if needed else "we no longer wish to help them"))
-    if any(border.threatened() for border in borders):
+                                       "we no longer wish to help them"))
+    if any(border.threatened() for border in world.quiet_borders(ai_name)):
         return
 
     options = []
@@ -107,27 +105,6 @@ def manage_volunteers(bag, context, ai_name, active_nations, world):
             bag.add(ai_candidates.make(volunteers.ACTION, host, ai_tuning.AI_SCORE_VOLUNTEERS,
                                        f"they fight {enemy}, and our volunteers would help to weaken it"))
             return
-
-
-def _needed_at_home(context, ai_name, borders):
-    """Whether the units at home that can move are too weak to end the threat on every border.
-
-    A single threatened border is not enough: units from the rest of the
-    country reach it sooner than volunteers from abroad do. A border's strength
-    includes allied units, and these free our own units there for other borders.
-    """
-    missing = sum(border.missing for border in borders)
-    if not missing:
-        return False
-    strength = {}
-    for province, unit in volunteers.available_units(context, ai_name):
-        strength[province["id"]] = strength.get(province["id"], 0.0) + queries.calculate_unit_strength(unit)
-    guarded = {tile for border in borders for tile in border.tiles}
-    spare = sum(value for tile, value in strength.items() if tile not in guarded)
-    for border in borders:
-        ours = sum(strength.get(tile, 0.0) for tile in border.tiles)
-        spare += min(ours, max(0.0, border.ours - border.theirs / border.ratio))
-    return spare < missing
 
 
 def _may_offer(context, ai_name, host, nation_data):

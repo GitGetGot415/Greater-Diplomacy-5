@@ -152,27 +152,10 @@ class VolunteerChoiceTests(VolunteerCase):
         self.nations["A"]["volunteer_missions"] = {"B": {"state": volunteers.DEPLOYED, "travel_turns": 1, "held_units": []}}
         self.game.home_of("B")["units"] = [unit("A", volunteer_host="B", volunteer_origin_id=self.home["id"])]
 
-    def test_volunteers_come_back_when_home_is_threatened(self):
-        self.deploy()
-        self.assertEqual(self.offers(), {})
-        self.threaten()
-        self.assertEqual(self.offers(), {"B": volunteers.RECALL_ACTION})
-
-    def test_volunteers_stay_abroad_while_units_at_home_can_cover_the_border(self):
+    def test_a_threat_at_home_does_not_bring_volunteers_back(self):
         self.deploy()
         self.threaten()
-        inland = self.game.home_of("C")
-        inland["owner"] = "A"
-        inland["units"] = [unit("A", attack=10 ** 7, health=10 ** 7)]
         self.assertEqual(self.offers(), {})
-
-    def test_units_that_allies_free_at_one_border_cover_another(self):
-        own = sum(queries.calculate_unit_strength(entry) for entry in self.home["units"])
-        weak = ai_world.QuietBorder(set(), 0.0, own / 2, 1.0)
-        for allied, needed in ((own, False), (0.0, True)):
-            with self.subTest(allied=allied):
-                held = ai_world.QuietBorder({self.home["id"]}, own + allied, own, 1.0)
-                self.assertEqual(ai_foreign_support._needed_at_home(self.game, "A", [held, weak]), needed)
 
     def test_volunteers_leave_a_host_that_became_a_rival(self):
         self.deploy()
