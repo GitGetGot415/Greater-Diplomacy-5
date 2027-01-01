@@ -18,6 +18,7 @@ from data import migrations, mod_changes, mod_items, queries, research_display
 from data.map import load_map
 from data.runtime_rules import RuntimeRules
 from screens.editors import mod_maker_items
+from ui.navigation import modal_stack
 from ui.rendering import symbol_loader
 
 
@@ -492,6 +493,8 @@ class YearsOutsideTheTimelineTests(unittest.TestCase):
         self.assertEqual(self.screen.details_screen.node["status"], "LOCKED")
         self.screen.details_screen.draw(self.surface)
         self.screen.details_screen.exit_screen()
+        modal_stack.active().update()
+        self.assertIsNone(modal_stack.active())
 
     def test_a_picker_shows_a_late_level_and_does_not_choose_it(self):
         self.open(years={"first": c.END_YEAR, "gap": 1})
