@@ -150,6 +150,13 @@ class ConversationRow(Button):
             surface.blit(self.badge, self.badge.get_rect(center=badge_rect.center))
 
 
+def _bubble(content, **details):
+    """One message of a conversation as the thread draws it."""
+    return {"content": content, "is_player": False, "is_system": False,
+            "system_author": diplomacy_messages.SYSTEM_NOTICE_AUTHOR, "is_draft": False, "is_diplo": False,
+            "date": "", "forwarded_header": [], "forward_source": None, **details}
+
+
 class Messages_Screen(Screen):
     back_state = "MAP"
     compose_text = field_text(lambda screen: screen.compose_field)
@@ -662,30 +669,36 @@ class Messages_Screen(Screen):
         if not self.map_screen: return
         nation_data = self.map_screen.world.nation_data
         player = self.map_screen.session.player_country
-        active_nations = queries.get_living_nations(self.map_screen.world.map_data)
-        playable = {country for country in active_nations
-                    if country != player and nation_data.get(country, {}).get("is_playable")}
-        self._active_contacts = playable
-        inbox = nation_data.get(player, {}).get("inbox", [])
+        self._active_contacts = {country for country in queries.get_living_nations(self.map_screen.world.map_data)
+                                 if country != player and nation_data.get(country, {}).get("is_playable")}
         self.thread_rect = pygame.Rect(MSG_LEFT_PANE_W, MSG_HEADER_H,
                                        c.SCREEN_WIDTH - MSG_LEFT_PANE_W,
                                        c.SCREEN_HEIGHT - MSG_HEADER_H - MSG_INPUT_H)
         self.thread_scroll.content_rect = self.thread_rect
         self._prepare_thread()
         self._prepare_composer()
-        unread_x = c.SCREEN_WIDTH - MSG_MARGIN - MSG_HEADER_UNREAD_W
-        trade_x = unread_x - MSG_CONTROL_GAP - MSG_HEADER_TRADE_W
-        theme_x = trade_x - MSG_CONTROL_GAP - MSG_HEADER_THEME_W
+        self._add_contact_list(colors)
+        self._add_conversation_buttons()
+
+    def _prepare_header(self, left, right):
+        """Draw the selected country's name and flag, and the other fixed texts."""
+        nation_data = self.map_screen.world.nation_data
         header = (self._contact_name(self.selected_recipient, nation_data)
                   if self.selected_recipient else "Messages")
         header_font = fonts.get("heading2")
-        self.header_flag = (flag_icons.flag_surface(self.selected_recipient, self.map_screen.world.nation_data, MSG_HEADER_FLAG_SIZE)
+        self.header_flag = (flag_icons.flag_surface(self.selected_recipient, nation_data, MSG_HEADER_FLAG_SIZE)
                             if self.selected_recipient and not self.viewing_game_notices else None)
         flag_space = self.header_flag.get_width() + MSG_FLAG_GAP if self.header_flag is not None else 0
-        header_width = theme_x - MSG_LEFT_PANE_W - 2 * MSG_MARGIN - flag_space
+        header_width = right - left - 2 * MSG_MARGIN - flag_space
         self.header_surface = header_font.render(text_utils.fit_text(header, header_font, header_width), True, (241, 245, 250))
         self.sidebar_title_surface = fonts.get("normal").render("Messages", True, (220, 229, 240))
         self.empty_thread_surface = header_font.render("Select a country to view communications.", True, MSG_EMPTY_TEXT_COLOR)
+
+    def _history_contacts(self, inbox):
+        """Return every country with a message, a draft, or a request between us."""
+        nation_data = self.map_screen.world.nation_data
+        player = self.map_screen.session.player_country
+        playable = self._active_contacts
         history_contacts = set()
         for msg in inbox:
             sender = msg.get("sender", "")
@@ -696,41 +709,30 @@ class Messages_Screen(Screen):
 
         # These all iterate snapshots -- a turn can still be resolving while this
         # screen rebuilds, and a live iterator would trip over the changes.
-        pending = diplomacy_messages.get_pending_map(self.map_screen.world.nation_data, self.map_screen.session.player_country)
+        pending = diplomacy_messages.get_pending_map(nation_data, player)
         for target, p_info in list(pending.items()):
             if target in playable and isinstance(p_info, dict) and p_info.get("action"):
                 history_contacts.add(target)
-            elif target in playable and queries.get_message_draft(self.map_screen.session.player_country, target, self.map_screen.world.nation_data).strip():
+            elif target in playable and queries.get_message_draft(player, target, nation_data).strip():
                 history_contacts.add(target)
 
         # Anyone waiting on our answer, plus anyone we've already answered. Without
         # this a request whose message went astray would raise the unread badge
         # while having no row here to click -- a notification with nowhere to go.
-        for sender in queries.get_pending_request_senders(self.map_screen.session.player_country, self.map_screen.world.nation_data):
+        for sender in queries.get_pending_request_senders(player, nation_data):
             if sender in playable:
                 history_contacts.add(sender)
-        for sender in list(diplomacy_messages.get_response_map(self.map_screen.world.nation_data, self.map_screen.session.player_country)):
+        for sender in list(diplomacy_messages.get_response_map(nation_data, player)):
             if sender in playable:
                 history_contacts.add(sender)
 
         if self.selected_recipient:
             history_contacts.add(self.selected_recipient)
+        return history_contacts
 
-        self.scroll.content_rect = pygame.Rect(MSG_MARGIN, MSG_CONTACT_LIST_TOP_Y,
-                                               MSG_LEFT_PANE_W - 2 * MSG_MARGIN - 14,
-                                               c.SCREEN_HEIGHT - MSG_CONTACT_LIST_TOP_Y - MSG_MARGIN)
-        if self.show_all_contacts:
-            self.elements.append(Button(132, MSG_CONTACT_TOOLBAR_Y, (132, MSG_HEADER_BUTTON_H), "red", "Cancel", self.toggle_add_contact,
-                                        font_preset="button_small"))
-            contacts = playable - history_contacts
-        else:
-            self.elements.append(Button(MSG_SORT_BUTTON_X, MSG_CONTACT_TOOLBAR_Y, (MSG_SORT_BUTTON_W, MSG_HEADER_BUTTON_H), "grey",
-                                        self.contact_sort, self.cycle_contact_sort, font_preset="button_small"))
-            self.elements.append(Button(MSG_ADD_BUTTON_X, MSG_CONTACT_TOOLBAR_Y, (MSG_ADD_BUTTON_W, MSG_HEADER_BUTTON_H), "green", "+",
-                                        self.toggle_add_contact, font_preset="button_small", sound_kind="new_contact"))
-            contacts = history_contacts - {"", player}
-        contact_names = {country: self._contact_name(country, nation_data) for country in contacts}
-        display_list = sorted(contacts, key=lambda country: (contact_names[country], country))
+    @staticmethod
+    def _inbox_summary(inbox):
+        """Return each country's newest text, its count of unread messages, and its recency rank."""
         previews = {}
         unread_counts = {}
         # The inbox is newest first, so a contact's first entry gives its recency rank.
@@ -748,7 +750,30 @@ class Messages_Screen(Screen):
                 previews[country] = prefix + " ".join(content.split())
             if not outgoing and not message.get("read", False):
                 unread_counts[country] = unread_counts.get(country, 0) + 1
+        return previews, unread_counts, recency
 
+    def _add_contact_list(self, colors):
+        nation_data = self.map_screen.world.nation_data
+        player = self.map_screen.session.player_country
+        playable = self._active_contacts
+        inbox = nation_data.get(player, {}).get("inbox", [])
+        history_contacts = self._history_contacts(inbox)
+        self.scroll.content_rect = pygame.Rect(MSG_MARGIN, MSG_CONTACT_LIST_TOP_Y,
+                                               MSG_LEFT_PANE_W - 2 * MSG_MARGIN - 14,
+                                               c.SCREEN_HEIGHT - MSG_CONTACT_LIST_TOP_Y - MSG_MARGIN)
+        if self.show_all_contacts:
+            self.elements.append(Button(132, MSG_CONTACT_TOOLBAR_Y, (132, MSG_HEADER_BUTTON_H), "red", "Cancel", self.toggle_add_contact,
+                                        font_preset="button_small"))
+            contacts = playable - history_contacts
+        else:
+            self.elements.append(Button(MSG_SORT_BUTTON_X, MSG_CONTACT_TOOLBAR_Y, (MSG_SORT_BUTTON_W, MSG_HEADER_BUTTON_H), "grey",
+                                        self.contact_sort, self.cycle_contact_sort, font_preset="button_small"))
+            self.elements.append(Button(MSG_ADD_BUTTON_X, MSG_CONTACT_TOOLBAR_Y, (MSG_ADD_BUTTON_W, MSG_HEADER_BUTTON_H), "green", "+",
+                                        self.toggle_add_contact, font_preset="button_small", sound_kind="new_contact"))
+            contacts = history_contacts - {"", player}
+        contact_names = {country: self._contact_name(country, nation_data) for country in contacts}
+        display_list = sorted(contacts, key=lambda country: (contact_names[country], country))
+        previews, unread_counts, recency = self._inbox_summary(inbox)
         # display_list starts in A-Z order. The Add list has no messages, so it stays A-Z.
         if not self.show_all_contacts:
             if self.contact_sort == "Z-A":
@@ -782,6 +807,12 @@ class Messages_Screen(Screen):
             self.add_list_row(row)
             row.click_guard = click_guard
 
+    def _add_conversation_buttons(self):
+        """Add the buttons of the top bar and the compose bar."""
+        unread_x = c.SCREEN_WIDTH - MSG_MARGIN - MSG_HEADER_UNREAD_W
+        trade_x = unread_x - MSG_CONTROL_GAP - MSG_HEADER_TRADE_W
+        theme_x = trade_x - MSG_CONTROL_GAP - MSG_HEADER_THEME_W
+        self._prepare_header(MSG_LEFT_PANE_W, theme_x)
         is_tactical = self.map_screen.session.tactical_mode
         queue_button = Button(c.SCREEN_WIDTH - MSG_MARGIN - MSG_QUEUE_W,
                               c.SCREEN_HEIGHT - MSG_INPUT_H + MSG_MARGIN,
@@ -966,233 +997,189 @@ class Messages_Screen(Screen):
         if not self.selected_recipient:
             return
 
-        nation_data = self.map_screen.world.nation_data
-        player = self.map_screen.session.player_country
-        p_data = nation_data.get(player, {})
-        inbox = p_data.get("inbox", [])
-        seen_notices = set()
-
-        display_thread = []
-        archived_terms = False
         # Each open offer's reply buttons go under the newest message that made it.
         offers = self._open_offers() if self.has_active_recipient else []
         for offer in offers:
             offer["at"], offer["rank"] = None, 0
+        bubbles = self._history_bubbles(offers)
+        self._attach_offers(bubbles, offers)
+        if self.has_active_recipient:
+            bubbles.extend(self._draft_bubbles())
 
-        # 1. Build thread with historical messages (reversed so oldest is at index 0)
-        for msg in reversed(inbox):
-            if msg.get("sender") == self.selected_recipient or msg.get("sender") == f"To: {self.selected_recipient}":
-                is_player = msg["sender"].startswith("To: ")
-                is_system = diplomacy_messages.is_system_notice(msg)
-                key = diplomacy_messages.system_notice_id(msg)
-                if key:
-                    if key in seen_notices:
-                        continue
-                    seen_notices.add(key)
-
-                # Detect newlines and split them back into multiple visual bubbles automatically
-                content = msg.get("content", "")
-                diagnostic = diplomacy_messages.llm_reply_diagnostic(p_data, msg)
-                if diagnostic:
-                    content += f"\nAI reply fallback. {diagnostic}"
-                lines_split = [t for t in content.split("\n") if t.strip()]
-                for idx, sub_text in enumerate(lines_split):
-                    # Only append the date to the first bubble if it's a split message
-                    show_date = msg.get("date", "") if idx == 0 else ""
-                    forwarded_header = []
-                    if idx == 0 and diplomacy_messages.is_forwarded(msg):
-                        forwarded_header = [">> FORWARDED MESSAGE", *diplomacy_messages.forwarded_attribution(msg, nation_data)]
-
-                    display_thread.append({
-                        "content": sub_text,
-                        "is_player": is_player,
-                        "is_system": is_system,
-                        "system_author": diplomacy_messages.message_author_name(msg, nation_data) if is_system else None,
-                        "is_draft": False,
-                        "is_diplo": msg.get("type") == "DIPLOMACY",
-                        "date": "" if forwarded_header else show_date,
-                        "forwarded_header": forwarded_header,
-                        "forward_source": msg if idx == 0 and not is_player and not is_system else None,
-                    })
-
-                # --- WHAT THIS TRADE ACTUALLY ASKED FOR ---
-                # The offer travels as prose only -- the AI's covering line, or
-                # the sender's own -- so without this a player was asked to
-                # accept terms they could not see, and after accepting had no
-                # record of what they had agreed to. The numbers ride on the
-                # message now, so they stay put once the offer is resolved and
-                # its pending entry cleared.
-                for line in deal.describe(msg.get("parameters"), nation_data=nation_data):
-                    archived_terms = True
-                    display_thread.append({
-                        "content": line, "is_player": is_player, "is_draft": False,
-                        "is_diplo": True, "date": "", "forwarded_header": [],
-                        "forward_source": None,
-                    })
-
-                # Under the message's last bubble, its terms included. A match
-                # by request ID beats one by action alone; newer beats older.
-                if not is_player and display_thread:
-                    for offer in offers:
-                        rank = self._made_offer(offer, msg)
-                        if rank and rank >= offer["rank"]:
-                            offer["at"], offer["rank"] = len(display_thread) - 1, rank
-
-        # A message trimmed from a long inbox takes its terms with it. The sender's
-        # pending entry still has them.
-        their_offer = diplomacy_messages.get_pending(
-            self.map_screen.world.nation_data, self.selected_recipient, self.map_screen.session.player_country)
-        if (not archived_terms and their_offer.get("action") == "TRADE"
-                and their_offer.get("turns", 0) > 0):
-            offer_lines = deal.describe(their_offer.get("parameters"), nation_data=nation_data)
-            for line in offer_lines:
-                display_thread.append({
-                    "content": line, "is_player": False, "is_draft": False,
-                    "is_diplo": True, "date": "", "forwarded_header": [],
-                    "forward_source": None,
-                })
-            if offer_lines:
-                for offer in offers:
-                    if offer["action"] == "TRADE":
-                        offer["at"] = len(display_thread) - 1
-
-        # An offer whose message is gone (trimmed from a long inbox, or lost)
-        # still gets a bubble to answer it under, in its usual words.
-        for offer in offers:
-            if offer["at"] is None:
-                display_thread.append({
-                    "content": offer["fallback"], "is_player": False, "is_draft": False,
-                    "is_diplo": True, "date": "", "forwarded_header": [],
-                    "is_system": offer.get("is_system", False),
-                    "forward_source": None,
-                })
-                offer["at"] = len(display_thread) - 1
-            display_thread[offer["at"]].setdefault("offers", []).append(offer)
-            self.offer_buttons.extend(offer["buttons"])
-
-        # Check if there is an active diplomatic action pending for this target
-        pending = diplomacy_messages.get_pending(self.map_screen.world.nation_data, self.map_screen.session.player_country, self.selected_recipient)
-        act_str = pending.get("action", "")
-        is_diplo_action = bool(act_str) and not act_str.startswith("MSG:")
-        forward_queued = diplomacy_messages.has_queued_forward(pending)
-
-        # --- INJECT PENDING FORMAL ACTIONS AS VISUAL DRAFTS SO THEY CAN BE CANCELED ---
-        if self.has_active_recipient and (forward_queued or (is_diplo_action and pending.get("turns", 0) == 0)):
-            if forward_queued:
-                content_str = f"Pending Forward Message: {pending['forwarded_message']['content']}"
-                d_idx = f"FORMAL_{diplomacy_messages.FORWARD_ACTION}"
-            elif act_str == "TRADE":
-                content_str = pending.get("message", "Proposed Trade")
-                d_idx = "TRADE_OFFER"
-            elif act_str == "WAR_DECLARATION":
-                war_goal = pending.get("message", "Declare War")
-                content_str = f"War Declaration ({c.WARGOAL_LABELS.get(war_goal, war_goal)})"
-                d_idx = "WAR_DECLARATION"
-            else:
-                act_lbl = action_display_name(act_str)
-                msg_param = pending.get("message", "")
-                content_str = f"Pending {act_lbl}: {msg_param}" if msg_param else f"Pending {act_lbl}"
-                d_idx = f"FORMAL_{act_str}"
-
-            display_thread.append({
-                "content": content_str,
-                "is_player": True,
-                "is_draft": True,
-                "draft_idx": d_idx,
-                "is_diplo": True,
-                "date": "",
-                "forwarded_header": [],
-                "forward_source": None,
-            })
-
-        # --- INJECT TEXT DRAFTS AS VISUAL DRAFTS SO THEY CAN BE CANCELED ---
-        for idx, draft_text in enumerate(self.drafts if self.has_active_recipient else ()):
-            display_thread.append({
-                "content": draft_text,
-                "is_player": True,
-                "is_draft": True,
-                "draft_idx": idx,
-                "is_diplo": False,
-                "date": "",
-                "forwarded_header": [],
-                "forward_source": None,
-            })
-        
-        font_small = fonts.get("normal")
-        font_tiny = fonts.get("tiny")
-        max_width = int(self.thread_rect.width * MSG_BUBBLE_MAX_WIDTH_RATIO)
-        system_max_width = max(1, self.thread_rect.width - 2 * (MSG_MARGIN + MSG_BUBBLE_TEXT_PAD))
-        line_height = max(20, font_small.get_height())
-        total_h = 20
         # A bubble slides in once, when it first appears in this conversation. Numbering
         # equal bubbles from the oldest keeps an older bubble's key when a newer one arrives.
         now = time.monotonic()
         if self.settle_new_bubbles:
             now -= MSG_BUBBLE_ANIM_SECONDS
         counts = {}
-        for msg in display_thread:
-            is_system = msg.get("is_system", False)
-            same = (msg["is_player"], is_system, msg["is_draft"], msg["content"])
+        for msg in bubbles:
+            same = (msg["is_player"], msg["is_system"], msg["is_draft"], msg["content"])
             counts[same] = counts.get(same, -1) + 1
             msg["anim_start"] = self.bubble_starts.setdefault(same + (counts[same],), now)
-        for msg in reversed(display_thread):
-            is_system = msg.get("is_system", False)
-            if is_system:
-                lines = text_utils.wrap_text_compact(msg["content"], font_small, system_max_width)
-            else:
-                lines = text_utils.wrap_text(msg["content"], font_small, max_width)
-            headers = []
-            for index, header in enumerate(msg["forwarded_header"]):
-                color = c.COLOR_GOLD_HIGHLIGHT if index == 0 else (170, 180, 195)
-                headers.extend((line, color) for line in text_utils.wrap_text(header, font_tiny, max_width))
-            if is_system:
-                label = msg.get("system_author", diplomacy_messages.SYSTEM_NOTICE_AUTHOR)
-                if msg["date"]:
-                    label = f"{label} · {msg['date']}"
-                headers = [(label, (151, 163, 181))]
-            elif not headers and msg["date"]:
-                headers = [(msg["date"], (151, 163, 181))]
-            width = max([font_small.size(line)[0] for line in lines]
-                        + [font_tiny.size(line)[0] for line, _color in headers] + [100]) + 2 * MSG_BUBBLE_TEXT_PAD
-            header_h = len(headers) * 20 + (5 if headers else 0)
-            bubble_h = 20 + len(lines) * line_height
-            height = header_h + bubble_h
-            cached = pygame.Surface((width, height), pygame.SRCALPHA)
-            for index, (line, color) in enumerate(headers):
-                rendered = font_tiny.render(line, True, color)
-                x = width - rendered.get_width() if msg["is_player"] else 0
-                if is_system:
-                    x = (width - rendered.get_width()) // 2
-                cached.blit(rendered, (x, index * 20))
-            color = MSG_BUBBLE_PLAYER if msg["is_player"] else MSG_BUBBLE_AI
-            if is_system:
-                color = MSG_BUBBLE_SYSTEM
-            elif msg["forwarded_header"]:
-                color = MSG_BUBBLE_FORWARDED
-            border = c.COLOR_GOLD_HIGHLIGHT if msg["is_draft"] or msg["forwarded_header"] else MSG_PANEL_BORDER
-            bubble = pygame.Rect(0, header_h, width, bubble_h)
-            if msg["is_draft"]:
-                color = (*color, round(255 * MSG_QUEUED_BUBBLE_OPACITY))
-            ui_elements.draw_pixel_panel(cached, bubble, color, border,
-                                         gradient_strength=MSG_BUBBLE_GRADIENT_STRENGTH)
-            if msg["is_diplo"]:
-                pygame.draw.rect(cached, MSG_DIPLO_ACCENT, (2, header_h + 2, 3, bubble_h - 4))
-            for index, line in enumerate(lines):
-                rendered = font_small.render(line, True, (242, 245, 250))
-                x = (width - rendered.get_width()) // 2 if is_system else MSG_BUBBLE_TEXT_PAD
-                cached.blit(rendered, (x, header_h + 10 + index * line_height))
-            forward = None
-            if msg["forward_source"] and not self.map_screen.session.tactical_mode:
-                forward = Button(0, 0, MSG_FORWARD_BUTTON_SIZE, "grey", "Forward", lambda: None, font_preset="tiny")
-            offer_rows = [row for offer in msg.get("offers", ()) for row in offer.get("rows", (offer["buttons"],))]
-            box_height = height + len(offer_rows) * MSG_OFFER_ROW_H
-            self.processed_messages.append({"msg_data": msg, "surface": cached, "anim_start": msg["anim_start"],
-                                            "box_height": box_height, "box_width": width,
-                                            "header_h": header_h, "bubble_h": bubble_h,
-                                            "forward_button": forward, "offer_rows": offer_rows})
-            total_h += box_height + 15
+        self.processed_messages = [self._prepare_bubble(msg) for msg in reversed(bubbles)]
+        total_h = 20 + sum(prepared["box_height"] + 15 for prepared in self.processed_messages)
         self.max_msg_scroll = max(0, total_h - self.thread_rect.height + 20)
         self.thread_scroll.value = max(0, min(self.thread_scroll.value, self.max_msg_scroll))
+
+    def _history_bubbles(self, offers):
+        """Return the bubbles of this conversation's inbox messages, oldest first.
+
+        Each offer learns the index of the bubble that it belongs under.
+        """
+        nation_data = self.map_screen.world.nation_data
+        player_data = nation_data.get(self.map_screen.session.player_country, {})
+        bubbles = []
+        seen_notices = set()
+        archived_terms = False
+        for msg in reversed(player_data.get("inbox", [])):
+            if msg.get("sender") not in (self.selected_recipient, f"To: {self.selected_recipient}"):
+                continue
+            is_player = msg["sender"].startswith("To: ")
+            is_system = diplomacy_messages.is_system_notice(msg)
+            key = diplomacy_messages.system_notice_id(msg)
+            if key:
+                if key in seen_notices:
+                    continue
+                seen_notices.add(key)
+
+            content = msg.get("content", "")
+            diagnostic = diplomacy_messages.llm_reply_diagnostic(player_data, msg)
+            if diagnostic:
+                content += f"\nAI reply fallback. {diagnostic}"
+            # Each line gets its own bubble. Only the first one has the date and the forward details.
+            for index, line in enumerate(text for text in content.split("\n") if text.strip()):
+                bubble = _bubble(line, is_player=is_player, is_system=is_system, is_diplo=msg.get("type") == "DIPLOMACY")
+                if is_system:
+                    bubble["system_author"] = diplomacy_messages.message_author_name(msg, nation_data)
+                if index == 0:
+                    if diplomacy_messages.is_forwarded(msg):
+                        bubble["forwarded_header"] = [">> FORWARDED MESSAGE", *diplomacy_messages.forwarded_attribution(msg, nation_data)]
+                    else:
+                        bubble["date"] = msg.get("date", "")
+                    if not is_player and not is_system:
+                        bubble["forward_source"] = msg
+                bubbles.append(bubble)
+
+            # The message carries the numbers of its offer, so they stay visible
+            # after the offer is resolved and its pending entry is cleared.
+            terms = deal.describe(msg.get("parameters"), nation_data=nation_data)
+            archived_terms = archived_terms or bool(terms)
+            bubbles.extend(_bubble(line, is_player=is_player, is_diplo=True) for line in terms)
+
+            # Under the message's last bubble, its terms included. A match
+            # by request ID beats one by action alone; newer beats older.
+            if not is_player and bubbles:
+                for offer in offers:
+                    rank = self._made_offer(offer, msg)
+                    if rank and rank >= offer["rank"]:
+                        offer["at"], offer["rank"] = len(bubbles) - 1, rank
+
+        # A message trimmed from a long inbox takes its terms with it. The sender's
+        # pending entry still has them.
+        their_offer = diplomacy_messages.get_pending(nation_data, self.selected_recipient, self.map_screen.session.player_country)
+        if not archived_terms and their_offer.get("action") == "TRADE" and their_offer.get("turns", 0) > 0:
+            terms = deal.describe(their_offer.get("parameters"), nation_data=nation_data)
+            bubbles.extend(_bubble(line, is_diplo=True) for line in terms)
+            for offer in offers if terms else ():
+                if offer["action"] == "TRADE":
+                    offer["at"] = len(bubbles) - 1
+        return bubbles
+
+    def _attach_offers(self, bubbles, offers):
+        """Put each offer's reply buttons under its bubble.
+
+        An offer whose message is gone (trimmed from a long inbox, or lost) gets a new bubble in its usual words.
+        """
+        for offer in offers:
+            if offer["at"] is None:
+                offer["at"] = len(bubbles)
+                bubbles.append(_bubble(offer["fallback"], is_diplo=True, is_system=offer.get("is_system", False)))
+            bubbles[offer["at"]].setdefault("offers", []).append(offer)
+            self.offer_buttons.extend(offer["buttons"])
+
+    def _draft_bubbles(self):
+        """Return the action and the messages that wait for the next turn. The player can cancel each one."""
+        pending = diplomacy_messages.get_pending(
+            self.map_screen.world.nation_data, self.map_screen.session.player_country, self.selected_recipient)
+        action = pending.get("action", "")
+        message = pending.get("message", "")
+        drafts = []
+        if diplomacy_messages.has_queued_forward(pending):
+            drafts.append((f"Pending Forward Message: {pending['forwarded_message']['content']}",
+                           f"FORMAL_{diplomacy_messages.FORWARD_ACTION}"))
+        elif action and not action.startswith("MSG:") and pending.get("turns", 0) == 0:
+            if action == "TRADE":
+                drafts.append((pending.get("message", "Proposed Trade"), "TRADE_OFFER"))
+            elif action == "WAR_DECLARATION":
+                war_goal = pending.get("message", "Declare War")
+                drafts.append((f"War Declaration ({c.WARGOAL_LABELS.get(war_goal, war_goal)})", "WAR_DECLARATION"))
+            else:
+                label = f"Pending {action_display_name(action)}"
+                drafts.append((f"{label}: {message}" if message else label, f"FORMAL_{action}"))
+        return ([_bubble(text, is_player=True, is_draft=True, is_diplo=True, draft_idx=index) for text, index in drafts]
+                + [_bubble(text, is_player=True, is_draft=True, draft_idx=index) for index, text in enumerate(self.drafts)])
+
+    def _prepare_bubble(self, msg):
+        """Draw one bubble, and make its forward button and offer rows."""
+        is_system = msg["is_system"]
+        font_small = fonts.get("normal")
+        font_tiny = fonts.get("tiny")
+        line_height = max(20, font_small.get_height())
+        max_width = int(self.thread_rect.width * MSG_BUBBLE_MAX_WIDTH_RATIO)
+        if is_system:
+            system_max_width = max(1, self.thread_rect.width - 2 * (MSG_MARGIN + MSG_BUBBLE_TEXT_PAD))
+            lines = text_utils.wrap_text_compact(msg["content"], font_small, system_max_width)
+        else:
+            lines = text_utils.wrap_text(msg["content"], font_small, max_width)
+        headers = []
+        for index, header in enumerate(msg["forwarded_header"]):
+            color = c.COLOR_GOLD_HIGHLIGHT if index == 0 else (170, 180, 195)
+            headers.extend((line, color) for line in text_utils.wrap_text(header, font_tiny, max_width))
+        if is_system:
+            label = msg["system_author"]
+            if msg["date"]:
+                label = f"{label} · {msg['date']}"
+            headers = [(label, (151, 163, 181))]
+        elif not headers and msg["date"]:
+            headers = [(msg["date"], (151, 163, 181))]
+        width = max([font_small.size(line)[0] for line in lines]
+                    + [font_tiny.size(line)[0] for line, _color in headers] + [100]) + 2 * MSG_BUBBLE_TEXT_PAD
+        header_h = len(headers) * 20 + (5 if headers else 0)
+        bubble_h = 20 + len(lines) * line_height
+        height = header_h + bubble_h
+        cached = pygame.Surface((width, height), pygame.SRCALPHA)
+        for index, (line, color) in enumerate(headers):
+            rendered = font_tiny.render(line, True, color)
+            x = width - rendered.get_width() if msg["is_player"] else 0
+            if is_system:
+                x = (width - rendered.get_width()) // 2
+            cached.blit(rendered, (x, index * 20))
+        color = MSG_BUBBLE_PLAYER if msg["is_player"] else MSG_BUBBLE_AI
+        if is_system:
+            color = MSG_BUBBLE_SYSTEM
+        elif msg["forwarded_header"]:
+            color = MSG_BUBBLE_FORWARDED
+        border = c.COLOR_GOLD_HIGHLIGHT if msg["is_draft"] or msg["forwarded_header"] else MSG_PANEL_BORDER
+        bubble = pygame.Rect(0, header_h, width, bubble_h)
+        if msg["is_draft"]:
+            color = (*color, round(255 * MSG_QUEUED_BUBBLE_OPACITY))
+        ui_elements.draw_pixel_panel(cached, bubble, color, border,
+                                     gradient_strength=MSG_BUBBLE_GRADIENT_STRENGTH)
+        if msg["is_diplo"]:
+            pygame.draw.rect(cached, MSG_DIPLO_ACCENT, (2, header_h + 2, 3, bubble_h - 4))
+        for index, line in enumerate(lines):
+            rendered = font_small.render(line, True, (242, 245, 250))
+            x = (width - rendered.get_width()) // 2 if is_system else MSG_BUBBLE_TEXT_PAD
+            cached.blit(rendered, (x, header_h + 10 + index * line_height))
+        forward = None
+        if msg["forward_source"] and not self.map_screen.session.tactical_mode:
+            forward = Button(0, 0, MSG_FORWARD_BUTTON_SIZE, "grey", "Forward", lambda: None, font_preset="tiny")
+        offer_rows = [row for offer in msg.get("offers", ()) for row in offer.get("rows", (offer["buttons"],))]
+        box_height = height + len(offer_rows) * MSG_OFFER_ROW_H
+        return {"msg_data": msg, "surface": cached, "anim_start": msg["anim_start"],
+                "box_height": box_height, "box_width": width,
+                "header_h": header_h, "bubble_h": bubble_h,
+                "forward_button": forward, "offer_rows": offer_rows}
 
     def _prepare_composer(self):
         """Place the compose bar, and let the player type in it if the other country can get a message."""
@@ -1271,7 +1258,7 @@ class Messages_Screen(Screen):
                 current_y -= prepared["box_height"]
                 msg = prepared["msg_data"]
                 if current_y + prepared["box_height"] >= rect.top and current_y < rect.bottom:
-                    is_system = msg.get("is_system", False)
+                    is_system = msg["is_system"]
                     x = rect.right - prepared["box_width"] - 30 if msg["is_player"] else rect.left + 30
                     # Letters use their sender's side. System notices use the left edge.
                     edge_x = rect.right if msg["is_player"] else rect.left - prepared["box_width"]
