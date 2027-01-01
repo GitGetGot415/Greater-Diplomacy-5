@@ -6,8 +6,9 @@ import data.constants as c
 from map_logic.ai import ai_tuning
 from data import queries
 from map_logic.actions import unit_actions
-from map_logic.ai import ai_order_workers, ai_retreat, ai_tech_eval, ai_unit_eval, ai_unit_maintenance, ai_world
+from map_logic.ai import ai_movement_paths, ai_order_workers, ai_retreat, ai_tech_eval, ai_unit_eval, ai_unit_maintenance, ai_world
 from map_logic.diplomacy import global_rules, restrictions
+from map_logic.system32 import combat_forecast
 
 
 # ============================================================================ #
@@ -386,20 +387,20 @@ def _disband_worst_unit_if_deficit(context, data, my_provs, ai_name, deficits,
                               {"type": "DISBAND"}, authority="ai")
 
 
-def _panic_unit(context, ai_name, prov, candidates, unit_library):
-    """The best land unit `prov` can raise in one turn, or None.
+def _panic_unit(context, ai_name, prov, candidates, unit_library, turns=1):
+    """The best land unit `prov` can raise in `turns` turns, or None.
 
     Chosen from data, not by name. It used to be the best tier of the Militia
     family whatever the rules said: with militia set to two turns no panic
     build ever happened, and a unit made to build in one turn never counted.
-    Now every buildable land unit whose production time is one turn under the
+    Now every buildable land unit whose production time is `turns` under the
     active rules qualifies, if production_actions would accept it in this
     province, and the highest score from the purchase loop's own valuation
     (ai_unit_eval) wins. Ties go to the name, so the choice is reproducible.
     """
     best = None
     for value in candidates.values():
-        if value.role not in ai_unit_eval.LAND_ROLES or value.stats.get("production_time", 1) != 1:
+        if value.role not in ai_unit_eval.LAND_ROLES or value.stats.get("production_time", 1) != turns:
             continue
         try:
             production_actions.prepare_production(
@@ -412,11 +413,143 @@ def _panic_unit(context, ai_name, prov, candidates, unit_library):
     return best.name if best else None
 
 
+def _invaders(context, ai_name, prov):
+    """The visible enemy units next door that can enter `prov` next turn, as they fight on land.
+
+    A unit in a fight on its own tile cannot advance, so it does not count.
+    """
+    world_state = world_for(context)
+    world = ai_world.for_screen(context)
+    invaders = []
+    for n_id in prov.get("neighbors", []):
+        n_prov = world_state.id_to_province.get(n_id)
+        if not n_prov:
+            continue
+        for unit in world.visible_hostile_units(ai_name, n_prov):
+            if (queries.is_nation_in_combat_here(queries.get_unit_combat_owner(unit), n_prov, world_state.nation_data)
+                    or not queries.can_unit_move_step(unit, n_prov, prov, world_state.nation_data, context=context)):
+                continue
+            # A convoy unloads when it lands, so it fights as the unit it carries.
+            ashore = unit.copy()
+            queries.revert_transport(ashore, context=context)
+            if ai_movement_paths.holds_land(context, ashore):
+                invaders.append(ashore)
+    return invaders
+
+
+def _defense_result(context, ai_name, prov, invaders, unit_library, order=None):
+    """How well the units on `prov` defend it, with the unit that `order` spawns. A better result compares higher.
+
+    The first number is positive when the shared battle forecast has the
+    defenders win, negative when the invaders win, and zero when neither does.
+    The second makes a faster victory better than a slower one.
+    """
+    nation_data = world_for(context).nation_data
+    friendly_nations = queries.get_all_friendly_nations(ai_name, nation_data)
+    defenders = [unit for unit in prov.get("units", []) if queries.get_unit_combat_owner(unit) in friendly_nations]
+    if order is not None:
+        defenders.append(queries.create_trained_unit(order, ai_name, unit_library, nation_data))
+    outcome = combat_forecast.estimated_combat_outcome([defenders, invaders], nation_data, province=prov)
+    return {0: 1, 1: -1}.get(outcome["winner_side"], 0), -outcome["turns"] if outcome["winner_side"] == 0 else 0
+
+
+def _rushed_order(context, ai_name, prov, order, roles):
+    """A copy of `order`, rushed, if it is a land unit that a rush brings out next turn. Otherwise None."""
+    if roles.get(order.get("unit_type")) not in ai_unit_eval.LAND_ROLES or production_actions.is_rushed(order) or not production_actions.can_toggle_rush(order):
+        return None
+    rushed = production_actions.with_rush_toggled(context, ai_name, prov, order)
+    return rushed if rushed["turns_remaining"] <= 1 else None
+
+
+def _train_for_emergency(context, ai_name, data, prov, unit_library, state, roles, candidates):
+    """Get the best defender for a threatened core out next turn.
+
+    An order in training stays when the units on the tile win without help. An
+    order that a rush brings out next turn is rushed if that keeps the tile and
+    a new one-turn unit (_panic_unit) would do no better. Otherwise the one-turn
+    unit replaces the queue. When no one-turn unit can be had, a new two-turn
+    unit is rushed at once if that keeps the tile.
+    """
+    queue = prov.get("unit_queue", [])
+    invaders = _invaders(context, ai_name, prov)
+
+    def defense(order=None):
+        return _defense_result(context, ai_name, prov, invaders, unit_library, order)
+
+    if queue:
+        first_item = queue[0]
+        u_type = first_item.get("unit_type", "")
+        is_naval = queries.is_naval_unit(u_type, context=context) if u_type else False
+        if not is_naval and first_item.get("turns_remaining", 999) <= 1:
+            return  # Let the ground unit finish!
+        if defense()[0] > 0:
+            return
+
+    # Cancelling refunds the queue, and a queue is only worth
+    # cancelling for a unit the nation can then pay for.
+    funds = {res: data.get(res, 0) + sum(item.get("refund", {}).get(f"cost_{res}", 0) for item in queue)
+             for res in c.ECON_RESOURCE_KEYS}
+
+    def recruit(turns):
+        if restrictions.recruitment_block_reason(context, ai_name):
+            return None  # not allowed to recruit; not even in a panic
+        name = _panic_unit(context, ai_name, prov, candidates, unit_library, turns)
+        return name if name and queries.can_afford(funds, unit_library.get(name, {})) else None
+
+    def new_order(name):
+        return production_actions.prepare_production(
+            context, ai_name, prov, "unit_queue", {"unit_type": name}, unit_library=unit_library).order
+
+    # Only units that build in one turn are candidates, so the
+    # production-time test the Militia branch used to make here is
+    # part of the choice itself.
+    panic_name = recruit(1)
+
+    rushed = _rushed_order(context, ai_name, prov, queue[0], roles) if queue else None
+    if rushed is not None:
+        result = defense(rushed)
+        if result[0] >= 0 and (panic_name is None or result >= defense(new_order(panic_name))):
+            production_actions.toggle_rush(context, ai_name, prov, 0, authority="ai")
+            return
+
+    rush_new = panic_name is None
+    if rush_new:
+        # A rush skips one turn.
+        panic_name = recruit(2)
+        rushed = _rushed_order(context, ai_name, prov, new_order(panic_name), roles) if panic_name else None
+        if rushed is None or defense(rushed)[0] < 0:
+            return
+
+    panic_family = queries.get_base_unit_name(panic_name, context=context)
+    if queue and queries.get_base_unit_name(queue[0].get("unit_type", ""), context=context) == panic_family:
+        return
+
+    # Cancel existing queue
+    while queue:
+        production_actions.cancel_production(
+            context, ai_name, prov, "unit_queue", 0,
+            authority="ai", recorded_refund_only=True)
+
+    # Queue the panic unit. The caller's tally counts it with
+    # everything else on order.
+    production_actions.submit_production(
+        context, ai_name, prov, "unit_queue", {"unit_type": panic_name},
+        authority="ai", unit_library=unit_library)
+    if rush_new:
+        production_actions.toggle_rush(context, ai_name, prov, 0, authority="ai")
+
+    # Adjust upkeep tracking
+    panic_upkeep = queries.get_unit_upkeep(unit_library.get(panic_name, {}), world_for(context).nation_data, ai_name)
+    state["upk_man"] += panic_upkeep["manpower"]
+    state["upk_mat"] += panic_upkeep["materials"]
+    state["upk_fuel"] += panic_upkeep["fuel"]
+
+
 def _panic_build_and_tally_forces(context, ai_name, data, my_provs, unit_library, state, roles,
                                   weights=None, panic_candidates=None):
     """Section: per-province pass that clears losing tiles' build queues,
-    panic-queues a one-turn unit (_panic_unit) on any core threatened by an
-    adjacent enemy that can enter it, and tallies current + queued forces (by
+    gets a defender out next turn (_train_for_emergency) on any core threatened
+    by an adjacent enemy that can enter it, and tallies current + queued forces (by
     role) and land/sea border counts.
 
     `weights` is how much of its role each unit type fills (one when absent);
@@ -468,54 +601,7 @@ def _panic_build_and_tally_forces(context, ai_name, data, my_provs, unit_library
                 if enemy_adjacent: break
 
             if enemy_adjacent:
-                queue = prov.get("unit_queue", [])
-                safe_to_panic = True
-
-                if queue:
-                    first_item = queue[0]
-                    u_type = first_item.get("unit_type", "")
-                    is_naval = queries.is_naval_unit(u_type, context=context) if u_type else False
-                    turns = first_item.get("turns_remaining", 999)
-
-                    if not is_naval and turns <= 1:
-                        safe_to_panic = False # Let the ground unit finish!
-
-                # Only units that build in one turn are candidates, so the
-                # production-time test the Militia branch used to make here is
-                # part of the choice itself.
-                panic_name = _panic_unit(context, ai_name, prov, panic_candidates, unit_library)
-                panic_stats = unit_library.get(panic_name, {})
-                panic_family = (queries.get_base_unit_name(panic_name, context=context)
-                                if panic_name else None)
-
-                if restrictions.recruitment_block_reason(context, ai_name):
-                    safe_to_panic = False  # not allowed to recruit; not even in a panic
-
-                # Cancelling refunds the queue, and a queue is only worth
-                # cancelling for a unit the nation can then pay for.
-                funds = {res: data.get(res, 0) + sum(item.get("refund", {}).get(f"cost_{res}", 0) for item in queue)
-                         for res in c.ECON_RESOURCE_KEYS}
-                if not queries.can_afford(funds, panic_stats):
-                    safe_to_panic = False
-
-                if panic_name and safe_to_panic and (not queue or queries.get_base_unit_name(queue[0].get("unit_type", ""), context=context) != panic_family):
-                    # Cancel existing queue
-                    while queue:
-                        production_actions.cancel_production(
-                            context, ai_name, prov, "unit_queue", 0,
-                            authority="ai", recorded_refund_only=True)
-
-                    # Queue the panic unit. The tally below counts it with
-                    # everything else on order.
-                    production_actions.submit_production(
-                        context, ai_name, prov, "unit_queue", {"unit_type": panic_name},
-                        authority="ai", unit_library=unit_library)
-
-                    # Adjust upkeep tracking
-                    panic_upkeep = queries.get_unit_upkeep(panic_stats, world_state.nation_data, ai_name)
-                    state["upk_man"] += panic_upkeep["manpower"]
-                    state["upk_mat"] += panic_upkeep["materials"]
-                    state["upk_fuel"] += panic_upkeep["fuel"]
+                _train_for_emergency(context, ai_name, data, prov, unit_library, state, roles, panic_candidates)
 
         # Count what we have and what is already on order, together --
         # the two loops applied the same rule and differed only in which

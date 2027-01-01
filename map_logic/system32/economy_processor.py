@@ -207,10 +207,7 @@ def process_queues(context):
             
             if item["turns_remaining"] <= 0:
                 unit_type = item["unit_type"]
-                new_unit_data = queries.create_unit_dict(unit_type, current_owner, unit_library, world_state.nation_data)
-                health_fraction = queries.get_rushed_health_fraction(item)
-                if health_fraction < 1.0:
-                    new_unit_data["health"] = max(1, new_unit_data["max_health"] * health_fraction)
+                new_unit_data = queries.create_trained_unit(item, current_owner, unit_library, world_state.nation_data)
                 
                 # Apply dynamic custom name for standard unit recruitment
                 new_unit_data["custom_name"] = queries.generate_unit_custom_name(new_unit_data, active_unit_counters, context=context)

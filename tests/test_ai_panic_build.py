@@ -14,6 +14,7 @@ import unittest
 from unittest.mock import patch
 
 from data import queries
+import data.constants as c
 from map_logic.actions import production_actions
 from map_logic.ai import ai_construction, ai_unit_eval
 from tests.stub_map_screen import MapDouble, fill_state_defaults
@@ -151,6 +152,86 @@ def fighter(owner, attack, health):
     """A unit read entirely from its own fields; no library entry backs it."""
     return {"type": "Fixture Rifles", "owner": owner, "attack": attack, "defense": 0,
             "health": health, "max_health": health, "speed": 1}
+
+
+class RushTests(unittest.TestCase):
+    """A rush against a new one-turn unit, judged by the shared battle forecast.
+
+    One enemy of 1000 health stands next door. Attack decides each fixture
+    fight, so the results do not depend on unit tuning.
+    """
+
+    LIBRARY = {name: {"attack": attack, "defense": 0, "health": health, "speed": 1, "production_time": turns,
+                      "cost_materials": 10, "cost_manpower": 10, "cost_fuel": 0}
+               for name, attack, health, turns in (
+                   ("Quick", 1, 10, 1),          # loses to the enemy
+                   ("Quick Strong", 10000, 10000, 1),
+                   ("Slow", 1, 10, 2),           # loses to the enemy
+                   ("Slow Strong", 1000000, 1000000, 2),
+                   ("Long Strong", 1000000, 1000000, 6))}
+
+    def setUp(self):
+        self.screen = Screen()
+        self.home = self.screen.world.id_to_province[1]
+        self.screen.world.id_to_province[2]["units"] = [fighter("Borland", attack=1000, health=1000)]
+        self.enterContext(patch.object(c, "RUSHED_TRAINING_HEALTH_PENALTY", 0.5))
+        self.enterContext(patch.object(queries, "get_unit_library", return_value=self.LIBRARY))
+        self.enterContext(patch.object(queries, "is_unit_unlocked", return_value=True))
+        self.enterContext(patch.object(production_actions, "recruitment_site_error", return_value=None))
+
+    def train(self, unit_type, turns_remaining, **fields):
+        self.home["unit_queue"] = [{"unit_type": unit_type, "turns_remaining": turns_remaining, "refund": {}, **fields}]
+
+    def run_pass(self, *names):
+        """Runs the pass with these units on offer and returns the queue as (unit, turns left, rushed)."""
+        candidates = {name: ai_unit_eval.UnitValue(
+            name=name, role=ai_unit_eval.ROLE_LINE, score=1.0, combat=1.0, offense=0.5, durability=1.0, soak=100,
+            pain=1.0, stats=self.LIBRARY[name], naval=False) for name in names}
+        ai_construction._panic_build_and_tally_forces(
+            self.screen, "Avaria", self.screen.world.nation_data["Avaria"], [self.home], self.LIBRARY,
+            {"upk_man": 0, "upk_mat": 0, "upk_fuel": 0}, dict.fromkeys(self.LIBRARY, ai_unit_eval.ROLE_LINE),
+            panic_candidates=candidates)
+        return [(item["unit_type"], item["turns_remaining"], production_actions.is_rushed(item))
+                for item in self.home["unit_queue"]]
+
+    def test_a_unit_is_rushed_when_it_saves_the_tile_and_a_new_unit_would_not(self):
+        self.train("Long Strong", 2)
+        self.assertEqual(self.run_pass("Quick"), [("Long Strong", 1, True)])
+
+    def test_an_equal_result_keeps_the_unit_in_training(self):
+        self.train("Slow Strong", 2)
+        self.assertEqual(self.run_pass("Quick Strong"), [("Slow Strong", 1, True)])
+
+    def test_a_new_unit_replaces_one_that_a_rush_leaves_too_weak(self):
+        self.train("Slow", 2)
+        self.assertEqual(self.run_pass("Quick Strong"), [("Quick Strong", 1, False)])
+
+    def test_the_rush_penalty_decides_too(self):
+        self.train("Slow Strong", 2)
+        with patch.object(c, "RUSHED_TRAINING_HEALTH_PENALTY", 1):  # Arrives with almost no health.
+            self.assertEqual(self.run_pass("Quick Strong"), [("Quick Strong", 1, False)])
+
+    def test_a_rush_that_is_too_late_is_not_made(self):
+        self.train("Long Strong", 3)
+        self.assertEqual(self.run_pass("Quick Strong"), [("Quick Strong", 1, False)])
+
+    def test_a_tile_that_holds_keeps_normal_training(self):
+        self.home["units"] = [fighter("Avaria", attack=1000000, health=1000000)]
+        for turns in (2, 3):
+            with self.subTest(turns=turns):
+                self.train("Long Strong", turns)
+                self.assertEqual(self.run_pass("Quick Strong"), [("Long Strong", turns, False)])
+
+    def test_an_earlier_rush_is_never_taken_back(self):
+        self.train("Long Strong", 2, normal_turns=6)
+        self.assertEqual(self.run_pass(), [("Long Strong", 2, True)])
+
+    def test_without_a_one_turn_unit_a_new_two_turn_unit_is_rushed(self):
+        self.assertEqual(self.run_pass("Slow Strong", "Long Strong"), [("Slow Strong", 1, True)])
+
+    def test_a_new_two_turn_unit_that_would_lose_is_not_bought(self):
+        self.train("Long Strong", 5)
+        self.assertEqual(self.run_pass("Slow"), [("Long Strong", 5, False)])
 
 
 class QueueClearingTests(unittest.TestCase):

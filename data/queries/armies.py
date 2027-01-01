@@ -47,6 +47,15 @@ def create_unit_dict(unit_type, owner, unit_library, nation_data=None):
     }
 
 
+def create_trained_unit(order, owner, unit_library, nation_data):
+    """Return the unit that a completed unit order spawns. A rushed order gives a weaker unit."""
+    unit = create_unit_dict(order["unit_type"], owner, unit_library, nation_data)
+    health_fraction = queries.get_rushed_health_fraction(order)
+    if health_fraction < 1.0:
+        unit["health"] = max(1, unit["max_health"] * health_fraction)
+    return unit
+
+
 def ensure_unit_ids(map_data, nation_data=None):
     """Give every live unit one unique persistent ID and return the IDs added.
 
