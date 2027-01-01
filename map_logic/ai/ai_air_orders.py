@@ -64,8 +64,9 @@ def legal_air_candidates(context, unit, base, *, range_cache=None, missions=None
                 continue
             if kind == "AIR_DROP" and not queries.air_drop_target_is_legal(unit, target, world_state.nation_data):
                 continue
-            candidates.append(queries.canonical_air_order(context, unit, base,
-                {"type": kind, "target_id": target_id}))
+            # The launch, range and target checks above are those of canonical_air_order,
+            # which checks the chosen order again when it is applied.
+            candidates.append({"type": kind, "base_id": base["id"], "target_id": target_id})
     return candidates
 
 
@@ -425,7 +426,7 @@ def assign_air_orders(context, country, units_info, *, factories=None, known_sup
         return strike_scores[key]
 
     def protection(wings, target_id):
-        key = (tuple(id(unit) for unit in wings), target_id)
+        key = (wing_key(wings), target_id)
         if key not in protection_scores:
             protection_scores[key] = _patrol_protection_value(
                 context, country, wings, patrol_threats[target_id],

@@ -463,10 +463,9 @@ class AIWorld:
                 queries.is_air_unit(unit, context=self.context) for unit in province.get("units", ()))]
         visible = self.visible_provinces(nation)
         known = {id(forecast.unit): forecast for forecast in self.predicted_orders(nation)}
-        protected = {province["id"] for province in self.all_provinces
-                     if province.get("owner") == nation or any(
-                         queries.get_unit_combat_owner(unit) == nation and unit.get("health", 0) > 0
-                         for unit in province.get("units", ()))}
+        protected = {province["id"] for province in self.provs_by_owner.get(nation, ())}
+        protected.update(province["id"] for unit, province in self.units_by_side.get(nation, ())
+                         if unit.get("health", 0) > 0)
         friends = queries.get_all_friendly_nations(nation, self.nation_data) - {nation} if allies else ()
         guarded = {}  # {enemy: the tiles to guard against it}; it cannot strike an ally it is not at war with
         seen = set()
