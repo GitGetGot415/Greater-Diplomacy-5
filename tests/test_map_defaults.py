@@ -186,9 +186,10 @@ class MapEditorUnitDefaultsTests(unittest.TestCase):
     def test_saving_deletes_units_of_disabled_families_and_back_keeps_them(self):
         game, family = self.map_screen()
         screen = self.open_editor(game)
-        with mock.patch("ui.dialogs.ask_yes_no", side_effect=lambda _t, _m, cb: cb(True)):
+        with mock.patch("ui.dialogs.ask_yes_no", side_effect=lambda _t, _m, cb, **_labels: cb(True)):
             screen.toggle_disabled("unit", family)
-        screen.handle_back_key()
+            # Back asks before it discards the draft.
+            screen.handle_back_key()
         self.assertEqual(len(game.world.id_to_province[7]["units"]), 2)
         self.assertNotIn("map_defaults", game.world.scenario_settings)
         screen = self.open_editor(game)

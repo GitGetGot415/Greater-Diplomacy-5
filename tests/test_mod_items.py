@@ -594,8 +594,10 @@ class ProductionTests(unittest.TestCase):
         turn_on("My Mod")
         mod_changes.reload_content(game)
         self.addCleanup(mod_changes.reload_content, game)
+        # Other tests can leave another country's province selected on the shared map.
+        province = next(p for p in game.world.map_data.values() if p["owner"] == game.session.player_country)
         with mock.patch.dict(research, {"probe_tank": 1, "probe_mill": 1}):
-            production.start_with_province(game.selected_province, game)
+            production.start_with_province(province, game)
             production.draw(surface)
             texts = {getattr(element, "text", None) for element in production.elements}
         # A row shows the full name, or the short name when the full name does not fit.

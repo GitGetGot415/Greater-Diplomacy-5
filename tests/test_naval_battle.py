@@ -1002,7 +1002,7 @@ class NavalSetupTests(unittest.TestCase):
     def setUpClass(cls):
         pygame.init()
         pygame.display.set_mode((c.SCREEN_WIDTH, c.SCREEN_HEIGHT))
-        fonts.init_fonts()
+        fonts.init_fonts(c.FONT_PATH_DEFAULT)
 
     def setUp(self):
         self.library = fixture_library()
