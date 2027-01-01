@@ -99,7 +99,7 @@ SETTINGS_FIELDS = (
     _field("map_navigation_mode"),
     # Per-keybind "change screen with this keybind" toggle next to the Orders/
     # Production rows on the Keybinds screen -- independent of
-    # map_navigation_mode, see screens.game.map_input.handle_view_mode_keybind.
+    # map_navigation_mode, see screens.game.map_input.MapViewKeys.
     # Keybinds' "Reset Keybinds" restores their configured starting values.
     _field("orders_key_changes_screen"),
     _field("economy_key_changes_screen"),

@@ -836,7 +836,7 @@ def navigate_view_mode(map_screen, mode, origin=None):
 
     This is for the view-mode row's own buttons (and a plain tile click) only.
     The Orders/Production keybinds jump independently of Classic/Preemptive --
-    see handle_view_mode_keybind.
+    see MapViewKeys.
     """
     origin = origin or map_screen
     map_screen.set_view_mode(mode)
@@ -846,41 +846,54 @@ def navigate_view_mode(map_screen, mode, origin=None):
     _jump_to_view_mode_screen(map_screen, mode, origin)
 
 
-def handle_view_mode_keybind(map_screen, mode, action, origin=None):
-    """E/R. Always sets the view mode; also jumps straight to the screen it
-    implies (Orders for UNITS, Production for ECONOMY) when the
-    Keybinds screen's "change screen with this keybind" toggle for `action`
-    ("ORDERS" or "ECONOMY") is on -- see queries.get_keybind_changes_screen.
+# The view modes that have a screen, and the keybind action that opens it.
+VIEW_MODE_SCREEN_ACTIONS = {"UNITS": "ORDERS", "ECONOMY": "ECONOMY"}
 
-    Deliberately independent of Classic/Preemptive map navigation
-    (navigate_view_mode): a Classic player can still want E/R to jump, and a
-    Preemptive one can still want them not to, without changing how a click or
-    the view-mode row's own buttons behave. Plays the same sound as those buttons.
+
+class MapViewKeys:
+    """The map keys of the map and of the screens that it draws under.
+
+    Each key does the same as a click on the button that it stands for, with
+    the same sound.
     """
-    origin = origin or map_screen
-    sound_effects.play_ui_sound("select_view")
-    map_screen.set_view_mode(mode)
-    _resync_view_mode_row(origin)
-    if queries.get_keybind_changes_screen(action):
-        _jump_to_view_mode_screen(map_screen, mode, origin)
 
+    def _map_of_view_keys(self):
+        return getattr(self, "map_screen", self)
 
-def handle_map_layer_keybind(map_screen, layer_name):
-    """Switch the base map layer with the same sound as the green mode buttons."""
-    sound_effects.play_ui_sound("select_mode")
-    map_screen.set_map_layer(layer_name)
+    def view_mode_key_works(self, mode):
+        """Whether this screen accepts the key of a view mode now."""
+        return True
 
+    def handle_view_mode_key(self, mode):
+        """Set the view mode. The Units and Economy keys can also open a screen.
 
-def handle_view_toggle_keybind(map_screen, mode, origin=None):
-    """Switch to Resources/Blank using the same path and sound as the buttons."""
-    sound_effects.play_ui_sound("select_view")
-    navigate_view_mode(map_screen, mode, origin=origin)
+        The Units key opens Orders and the Economy key opens Production when the
+        Keybinds screen's "change screen with this keybind" toggle is on for that
+        key -- see queries.get_keybind_changes_screen. This does not depend on
+        Classic or Preemptive map navigation (navigate_view_mode): a Classic
+        player can want E and R to jump, and a Preemptive player can want them
+        not to, and a click on a button stays the same.
+        """
+        if not self.view_mode_key_works(mode):
+            return
+        map_screen = self._map_of_view_keys()
+        sound_effects.play_ui_sound("select_view")
+        action = VIEW_MODE_SCREEN_ACTIONS.get(mode)
+        if action is None:
+            navigate_view_mode(map_screen, mode, origin=self)
+            return
+        map_screen.set_view_mode(mode)
+        _resync_view_mode_row(self)
+        if queries.get_keybind_changes_screen(action):
+            _jump_to_view_mode_screen(map_screen, mode, self)
 
+    def handle_map_layer_key(self, layer_name):
+        sound_effects.play_ui_sound("select_mode")
+        self._map_of_view_keys().set_map_layer(layer_name)
 
-def handle_toggle_names_keybind(map_screen):
-    """Toggle country names with the same sound as the Names button."""
-    sound_effects.play_ui_sound("click")
-    map_screen.toggle_country_names()
+    def handle_toggle_names_key(self):
+        sound_effects.play_ui_sound("click")
+        self._map_of_view_keys().toggle_country_names()
 
 
 def _resync_view_mode_row(origin):
@@ -902,7 +915,7 @@ def _resync_view_mode_row(origin):
 
 def _jump_to_view_mode_screen(map_screen, mode, origin=None):
     """Shared by navigate_view_mode's Preemptive branch and by
-    handle_view_mode_keybind: jumps to whatever screen `mode` implies for the
+    MapViewKeys.handle_view_mode_key: jumps to whatever screen `mode` implies for the
     selected province.
 
     `origin` is whichever screen the click/keypress came from: the Map itself

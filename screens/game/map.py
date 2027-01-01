@@ -91,7 +91,7 @@ CLICKED_UNIT_MAX_ZOOM = 5.0
 UNIT_VIEW_ANIMATION_MS = 100
 
 
-class Map(StateAccess, Screen):
+class Map(StateAccess, map_input.MapViewKeys, Screen):
     _popup_presentation_revision = None
     _resource_hud_economy_key = None
 
@@ -1498,53 +1498,11 @@ class Map(StateAccess, Screen):
             sound_effects.play_ui_sound("back")
             self.deselect_province()
 
-    def handle_orders_key(self):
-        """E. Sets the view mode to Units, same as clicking that button; also
-        jumps straight into Orders or Battle for the selected tile when the
-        Keybinds screen's "change screen with this keybind" toggle is on for
-        this key -- independent of Classic/Preemptive map navigation, see
-        screens.game.map_input.handle_view_mode_keybind.
-
-        Not gated on owning anything here: both screens read a province you have
-        no units in, and refuse to edit units you do not command.
-        """
-        if self.session.selection_mode or self.session.player_country == c.TOURNAMENT_SPECTATOR:
-            return
-        map_input.handle_view_mode_keybind(self, "UNITS", "ORDERS")
-
-    def handle_economy_key(self):
-        """R. Sets the view mode to Economy, same as clicking that button;
-        also jumps straight into Production for the selected tile when the
-        Keybinds screen's "change screen with this keybind" toggle is on for
-        this key -- see handle_orders_key.
-        """
-        if self.session.selection_mode or self.session.player_country == c.TOURNAMENT_SPECTATOR:
-            return
-        map_input.handle_view_mode_keybind(self, "ECONOMY", "ECONOMY")
-
-    def handle_terrain_key(self):
-        map_input.handle_map_layer_keybind(self, "TERRAIN")
-
-    def handle_political_key(self):
-        map_input.handle_map_layer_keybind(self, "POLITICAL")
-
-    def handle_relations_key(self):
-        map_input.handle_map_layer_keybind(self, "RELATIONS")
-
-    def handle_cores_key(self):
-        map_input.handle_map_layer_keybind(self, "CORES")
-
-    def handle_factions_key(self):
-        map_input.handle_map_layer_keybind(self, "FACTIONS")
-
-    def handle_resources_key(self):
-        map_input.handle_view_toggle_keybind(self, "RESOURCES")
-
-    def handle_blank_key(self):
-        map_input.handle_view_toggle_keybind(self, "BLANK")
-
-    def handle_toggle_names_key(self):
-        map_input.handle_toggle_names_keybind(self)
+    def view_mode_key_works(self, mode):
+        """Not gated on owning anything in the selected tile: Orders, Battle, and Production
+        read a province you have nothing in, and refuse to edit what you do not command."""
+        return mode not in map_input.VIEW_MODE_SCREEN_ACTIONS or not (
+            self.session.selection_mode or self.session.player_country == c.TOURNAMENT_SPECTATOR)
 
     def draw_background(self, surface):
         # Recomputed here (not just in update()) so callers that draw this

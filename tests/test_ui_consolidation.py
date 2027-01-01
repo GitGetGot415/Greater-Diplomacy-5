@@ -1468,13 +1468,47 @@ class KeybindSoundTests(SharedUiTestCase):
         from screens.game import map_input
         from ui import sound_effects
 
-        for mode, action in (("UNITS", "ORDERS"), ("ECONOMY", "ECONOMY")):
+        for mode, action in map_input.VIEW_MODE_SCREEN_ACTIONS.items():
             with self.subTest(action=action), mock.patch.object(sound_effects, "play_ui_sound") as sound, \
                     mock.patch.object(map_input.queries, "get_keybind_changes_screen", return_value=False):
-                map_screen = mock.Mock()
-                map_input.handle_view_mode_keybind(map_screen, mode, action)
+                screen = self.orders_screen()
+                screen.refresh_ui = mock.Mock()
+                map_screen = screen.map_screen = mock.Mock()
+                screen.handle_view_mode_key(mode)
                 sound.assert_called_once_with("select_view")
                 map_screen.set_view_mode.assert_called_once_with(mode)
+
+    def test_every_map_key_reaches_a_handler_of_the_map_and_its_screens(self):
+        from data.io import keybind_io
+        from screens.game.map import Map
+        from screens.game.orders import Orders_Screen
+        from screens.game.production import Production_Screen
+        from ui.navigation import screen as screen_module
+
+        keys = {"MAP_TERRAIN", "MAP_POLITICAL", "MAP_RELATIONS", "MAP_CORES", "MAP_FACTIONS", "VIEW_RESOURCES",
+                "VIEW_BLANK", "TOGGLE_NAMES", "ORDERS", "ECONOMY"}
+        for screen_class in (Map, Orders_Screen, Production_Screen):
+            for action, handler, *arguments in screen_module.KEYBIND_ACTION_HANDLERS:
+                if action not in keys:
+                    continue
+                with self.subTest(screen=screen_class.__name__, action=action), \
+                        mock.patch.object(screen_module, "keyboard_input_is_captured", return_value=False), \
+                        mock.patch.object(screen_class, handler) as handle:
+                    screen = object.__new__(screen_class)
+                    screen_module.dispatch_global_keys(
+                        screen, pygame.event.Event(pygame.KEYDOWN, key=keybind_io.default_keybind(action)))
+                    handle.assert_called_once_with(*arguments)
+
+    def test_production_does_not_change_the_view_mode_in_tactical_mode(self):
+        from screens.game.production import Production_Screen
+        from ui import sound_effects
+
+        screen = object.__new__(Production_Screen)
+        for mode in ("UNITS", "ECONOMY", "RESOURCES", "BLANK"):
+            with self.subTest(mode=mode), mock.patch.object(sound_effects, "play_ui_sound") as sound:
+                screen.map_screen = mock_map(tactical_mode=True)
+                screen.handle_view_mode_key(mode)
+                sound.assert_not_called()
 
     def orders_screen(self):
         from screens.game.orders import Orders_Screen

@@ -359,7 +359,7 @@ def get_keybind_changes_screen(action):
     """Whether the ORDERS/ECONOMY keybind also jumps straight to the screen
     its view mode implies -- the small toggle beside that row on the Keybinds
     screen. Independent of Settings' Classic/Preemptive map-navigation toggle
-    (see screens.game.map_input.navigate_view_mode / handle_view_mode_keybind).
+    (see screens.game.map_input.navigate_view_mode / MapViewKeys).
     Reads saved settings, same as get_keybind, since most screens have no
     controller reference. Missing values use the configured starting default.
     """

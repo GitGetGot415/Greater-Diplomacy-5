@@ -28,15 +28,19 @@ KEYBIND_MOUSE_BUTTONS = {
     "MOUSE_RIGHT_CLICK": 3,
 }
 
-# Rebindable map and unit-command actions routed to optional screen handlers.
+# Rebindable actions, the optional screen handler of each, and the handler's arguments.
+# When two actions share a key, the first one here takes it.
 KEYBIND_ACTION_HANDLERS = (
-    ("MAP_TERRAIN", "handle_terrain_key"),
-    ("MAP_POLITICAL", "handle_political_key"),
-    ("MAP_RELATIONS", "handle_relations_key"),
-    ("MAP_CORES", "handle_cores_key"),
-    ("MAP_FACTIONS", "handle_factions_key"),
-    ("VIEW_RESOURCES", "handle_resources_key"),
-    ("VIEW_BLANK", "handle_blank_key"),
+    ("ORDERS", "handle_view_mode_key", "UNITS"),
+    ("ECONOMY", "handle_view_mode_key", "ECONOMY"),
+    ("CLEAR_ORDERS", "handle_clear_orders_key"),
+    ("MAP_TERRAIN", "handle_map_layer_key", "TERRAIN"),
+    ("MAP_POLITICAL", "handle_map_layer_key", "POLITICAL"),
+    ("MAP_RELATIONS", "handle_map_layer_key", "RELATIONS"),
+    ("MAP_CORES", "handle_map_layer_key", "CORES"),
+    ("MAP_FACTIONS", "handle_map_layer_key", "FACTIONS"),
+    ("VIEW_RESOURCES", "handle_view_mode_key", "RESOURCES"),
+    ("VIEW_BLANK", "handle_view_mode_key", "BLANK"),
     ("TOGGLE_NAMES", "handle_toggle_names_key"),
     ("UNIT_CONVERT", "handle_unit_convert_key"),
     ("UNIT_REPAIR", "handle_unit_repair_key"),
@@ -164,21 +168,12 @@ def dispatch_global_keys(state, event):
         return
     if event.key == back_key:
         state.handle_back_key()
-    elif event.key == resolve_keybind("ORDERS", keybind_io.default_keybind("ORDERS")):
-        if hasattr(state, "handle_orders_key"):
-            state.handle_orders_key()
-    elif event.key == resolve_keybind("ECONOMY", keybind_io.default_keybind("ECONOMY")):
-        if hasattr(state, "handle_economy_key"):
-            state.handle_economy_key()
-    elif event.key == resolve_keybind("CLEAR_ORDERS", keybind_io.default_keybind("CLEAR_ORDERS")):
-        if hasattr(state, "handle_clear_orders_key"):
-            state.handle_clear_orders_key()
     else:
-        for action, handler_name in KEYBIND_ACTION_HANDLERS:
+        for action, handler_name, *arguments in KEYBIND_ACTION_HANDLERS:
             if event.key == resolve_keybind(action, keybind_io.default_keybind(action)):
                 handler = getattr(state, handler_name, None)
                 if handler is not None:
-                    handler()
+                    handler(*arguments)
                 break
 
 class ScreenLayer:
