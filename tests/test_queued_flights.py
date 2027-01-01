@@ -88,6 +88,16 @@ class QueuedFlightRuleTests(QueuedFlightFixture, unittest.TestCase):
         self.assertEqual(queries.find_flight_route(self.game, self.wing, self.base, self.stops[1]), [2, 3])
         self.assertNotIn(detour["id"], queries.find_flight_route(self.game, self.wing, self.base, self.stops[2]))
 
+    def test_the_route_crosses_the_seam_of_a_looping_map(self):
+        world = self.game.world
+        world.map_w = self.game.id_map.get_width()
+        first, last = tile(self.game, 5, world.map_w - 60), tile(self.game, 6, world.map_w - 130)
+        queries.build_air_geometry(self.game)
+        self.assertIsNone(queries.find_flight_route(self.game, self.wing, self.base, last))
+        world.loop_map = True
+        queries.build_air_geometry(self.game)
+        self.assertEqual(queries.find_flight_route(self.game, self.wing, self.base, last), [first["id"], last["id"]])
+
     def test_the_route_avoids_land_where_the_aircraft_cannot_stop(self):
         other = tile(self.game, 5, 70)
         queries.build_air_geometry(self.game)

@@ -80,6 +80,43 @@ class RangeTests(unittest.TestCase):
             queries.canonical_air_order(self.game, self.plane, self.base,
                 {"type": "AIR_ATTACK", "target_id": 2})
 
+    def test_range_crosses_the_seam_only_on_a_looping_map(self):
+        self.game.world.map_w = self.game.id_map.get_width()
+        # The base center is 10 pixels from the left edge, so these tiles are at the radius and outside it.
+        edge = int(self.game.world.map_w + 10 - self.radius)
+        near = tile(self.game, 2, edge - 4, owner="B")
+        far = tile(self.game, 3, edge - 9, owner="B")
+        for loop_map in (False, True):
+            with self.subTest(loop_map=loop_map):
+                self.game.world.loop_map = loop_map
+                queries.build_air_geometry(self.game)
+                for kind in ("AIR_ATTACK", "AIR_PATROL"):
+                    targets = queries.get_air_targets(self.game, self.plane, self.base, kind)
+                    self.assertEqual(near["id"] in targets, loop_map)
+                    self.assertNotIn(far["id"], targets)
+                self.assertEqual(queries.air_target_in_range(self.game, self.plane, self.base, "AIR_ATTACK", near["id"]), loop_map)
+        # The other direction has the same distance.
+        self.assertEqual(queries.air_distance_squared(self.game, near, self.base["id"]), self.radius ** 2)
+
+    def test_range_outline_crosses_the_seam_only_on_a_looping_map(self):
+        game = self.game
+        game.world.map_w, game.world.map_h = 300, 200
+        game.camera = SimpleNamespace(pos=pygame.Vector2(150, 0), zoom=1, tilt_factor=1)
+        game.top_ui_height = game.total_ui_h = 0
+        base = {"center": (290, 100)}
+        screen = Orders_Screen()
+        screen.map_screen = game
+        color = (0, 255, 0)
+        for loop_map in (False, True):
+            with self.subTest(loop_map=loop_map):
+                game.world.loop_map = loop_map
+                surface = pygame.Surface((300, 200))
+                screen.draw_air_range(surface, base, 50, color)
+                columns = {x for x in range(300) for y in range(200) if surface.get_at((x, y))[:3] == color}
+                self.assertEqual(max(columns) >= 150, loop_map)
+                # Only a real map edge closes the circle with a line through its middle.
+                self.assertEqual(any(surface.get_at((x, 100))[:3] == color for x in range(145, 155)), not loop_map)
+
     def test_camera_and_viewport_never_change_radius(self):
         tile(self.game, 2, 30, owner="B")
         before = queries.get_air_targets(self.game, self.plane, self.base, "AIR_ATTACK")

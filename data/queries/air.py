@@ -525,6 +525,15 @@ def build_air_geometry(context, id_surface=None):
     context._air_distances = {}
 
 
+def _air_x_gap(context, x, left, right):
+    """Horizontal distance from x to the span, the shorter way around on a looping map."""
+    gap = np.maximum(np.maximum(left - x, x - right), 0)
+    world_state = world_for(context)
+    if world_state.loop_map:
+        gap = np.minimum(gap, np.minimum(left + world_state.map_w - x, x + world_state.map_w - right))
+    return gap
+
+
 def air_distance_squared(context, base, target_id):
     """Exact tile-intersection distance, cached per base/geometry pair."""
     # Lightweight/headless maps can provide geometry directly. Missing geometry
@@ -541,7 +550,7 @@ def air_distance_squared(context, base, target_id):
     if runs is None or not len(runs):
         return float("inf")
     x, y = base["center"]
-    dx = np.maximum(np.maximum(runs[:, 0] - x, x - runs[:, 1]), 0)
+    dx = _air_x_gap(context, x, runs[:, 0], runs[:, 1])
     dy = np.maximum(np.maximum(runs[:, 2] - y, y - runs[:, 2] - 1), 0)
     distance = float(np.min(dx * dx + dy * dy))
     context._air_distances[key] = distance
@@ -619,7 +628,7 @@ def get_air_targets(context, unit, base, kind, *, cache=None, candidate_ids=None
     if bounds is not None and isfinite(radius_squared):
         ids, (left, right, bottom, top) = bounds
         x, y = base["center"]
-        dx = np.maximum(np.maximum(left - x, x - right), 0)
+        dx = _air_x_gap(context, x, left, right)
         dy = np.maximum(np.maximum(bottom - y, y - top), 0)
         nearby = {ids[index] for index in np.flatnonzero(dx * dx + dy * dy <= radius_squared)}
         targets = ((pid, target) for pid, target in targets if pid in nearby)
@@ -679,13 +688,13 @@ def find_flight_route(context, unit, start, destination):
             sources = np.arange(len(frontier))
             if pid in boxes:
                 left, right, bottom, top = boxes[pid]
-                dx = np.maximum(np.maximum(left - x, x - right), 0)
+                dx = _air_x_gap(context, x, left, right)
                 dy = np.maximum(np.maximum(bottom - y, y - top), 0)
                 sources = np.flatnonzero(dx * dx + dy * dy <= radius_squared)
             if not len(sources):
                 return None
             center_x, center_y = province["center"]
-            total = flown[sources] + np.hypot(x[sources] - center_x, y[sources] - center_y)
+            total = flown[sources] + np.hypot(_air_x_gap(context, x[sources], center_x, center_x), y[sources] - center_y)
             for index in np.argsort(total, kind="stable"):
                 source, _flown, stops = frontier[sources[index]]
                 if queries.air_distance_squared(context, source, pid) <= radius_squared:

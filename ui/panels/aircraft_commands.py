@@ -1,7 +1,7 @@
 """Aircraft commands of a command panel: the mission menu, transport, targeting, and range outlines."""
 
 import pygame
-from math import sqrt
+from math import inf, sqrt
 import data.constants as c
 from ui.widgets.ui_elements import make_info_button
 from data import queries
@@ -374,20 +374,24 @@ class AircraftCommandControls:
     def draw_air_range(self, surface, base, radius, color):
         """Draw one range boundary onto the shared aircraft overlay.
 
-        Tilt changes the displayed shape, never gameplay reach. Clip to each
-        map copy so the outline cannot imply flight across the wrapping seam.
-        Close clipped arcs along map edges: on small maps the circle itself
-        can lie entirely outside the image even though the whole map is covered.
+        Tilt changes the displayed shape, never gameplay reach. Close clipped
+        arcs along map edges: on small maps the circle itself can lie entirely
+        outside the image even though the whole map is covered. A looping map
+        has no side edges, so the outline continues across the seam.
         """
         map_ref = self.map_screen
         camera = map_ref.camera
         previous_clip = surface.get_clip()
         radius_x = radius * camera.zoom
         radius_y = radius_x * camera.tilt_factor
-        offsets = (0, -map_ref.world.map_w, map_ref.world.map_w) if map_ref.world.loop_map else (0,)
+        map_w = map_ref.world.map_w
+        # The view starts in the first map copy and shows at most two. A circle
+        # around a base in the copy on either side can reach into them.
+        offsets, shown_w = ((-map_w, 0, map_w, 2 * map_w), 2 * map_w) if map_ref.world.loop_map else ((0,), map_w)
+        west, east = (-inf, inf) if map_ref.world.loop_map else (0, map_w)
         cx, cy = base["center"]
         edges = []
-        for x in (0, map_ref.world.map_w):
+        for x in (west, east):
             remaining = radius * radius - (x - cx) ** 2
             if remaining >= 0:
                 span = sqrt(remaining)
@@ -398,20 +402,20 @@ class AircraftCommandControls:
             remaining = radius * radius - (y - cy) ** 2
             if remaining >= 0:
                 span = sqrt(remaining)
-                low, high = max(0, cx - span), min(map_ref.world.map_w, cx + span)
+                low, high = max(west, cx - span), min(east, cx + span)
                 if low <= high:
                     edges.append(((low, y), (high, y)))
+        left, top = queries.world_to_screen((0, 0), map_ref)
+        right, bottom = queries.world_to_screen((shown_w, map_ref.world.map_h), map_ref)
+        map_rect = pygame.Rect(round(left), round(top), round(right - left), round(bottom - top))
+        clip = previous_clip.clip(map_rect).clip(pygame.Rect(
+            0, map_ref.top_ui_height, surface.get_width(), surface.get_height() - map_ref.total_ui_h))
+        surface.set_clip(clip)
         for offset in offsets:
             sx, sy = queries.world_to_screen(base["center"], map_ref, offset)
             rect = pygame.Rect(round(sx - radius_x), round(sy - radius_y),
                                max(1, round(2 * radius_x)), max(1, round(2 * radius_y)))
-            left, top = queries.world_to_screen((0, 0), map_ref, offset)
-            right, bottom = queries.world_to_screen((map_ref.world.map_w, map_ref.world.map_h), map_ref, offset)
-            map_rect = pygame.Rect(round(left), round(top), round(right - left), round(bottom - top))
-            clip = previous_clip.clip(map_rect).clip(pygame.Rect(
-                0, map_ref.top_ui_height, surface.get_width(), surface.get_height() - map_ref.total_ui_h))
             if rect.colliderect(clip):
-                surface.set_clip(clip)
                 pygame.draw.ellipse(surface, color, rect, AIR_RANGE_THICKNESS)
                 for start, end in edges:
                     # The bottom/right world edges fall just outside pygame's
