@@ -14,6 +14,11 @@ MACOS_BUILD_DIR = "build/macos"
 WEB_DIST_DIR = "dist/web"
 WEB_CONTENT_DIR = WEB_DIST_DIR + "/package"
 WEB_SOURCE_FILES = SOURCE_FILES + ("libdragoman.so",)
+# Standard library files that Pygbag omits and the game needs. The web build puts them beside main.py.
+# Keep them out of the repository root, where they would replace desktop Python's own modules.
+# Copy them from the Python version in ANDROID_RUNTIME_PYTHON, because they use its internal C modules.
+WEB_STDLIB_DIR = "compilation_scripts/web_stdlib"
+WEB_STDLIB_FILES = ("symtable.py",)
 # Android runs the web distribution. Keep its native wrapper out of desktop/web archives.
 ANDROID_PROJECT_DIR = "compilation_scripts/android"
 ANDROID_PROJECT_FILES = (
@@ -58,6 +63,18 @@ ANDROID_RUNTIME_FILES = {
     "vt/xterm.css": "832f3f2c603b43ad4351ff04970150cc7a873014276db126a6065c6dd81e4872",
     "vt/xterm-addon-image.js": "a4795cf0998c595de120f79a69c6e522db5fff28dba7c50c1e872ea81a89fd81",
 }
+# Standard library modules that the Pygbag runtime above omits. A top-level import of one stops the web and Android
+# games at startup, but not the desktop game. Review this list when ANDROID_RUNTIME_FILES changes.
+WEB_MISSING_STDLIB = frozenset((
+    "aifc", "antigravity", "bdb", "cProfile", "cgi", "cgitb", "chunk", "cmd", "crypt", "dbm", "doctest", "ensurepip",
+    "fcntl", "fileinput", "ftplib", "graphlib", "grp", "idlelib", "imaplib", "imghdr", "lib2to3", "mailbox", "mailcap",
+    "modulefinder", "msilib", "msvcrt", "netrc", "nis", "nntplib", "nt", "nturl2path", "ossaudiodev", "pdb",
+    "pickletools", "pipes", "poplib", "profile", "pstats", "pty", "pwd", "pyclbr", "pydoc_data", "resource",
+    "rlcompleter", "sched", "shelve", "smtplib", "sndhdr", "socketserver", "spwd", "sre_compile", "sre_constants",
+    "sre_parse", "statistics", "sunau", "symtable", "syslog", "tabnanny", "telnetlib", "termios", "this", "timeit",
+    "tkinter", "tracemalloc", "turtle", "turtledemo", "uu", "venv", "wave", "winreg", "winsound", "wsgiref", "xdrlib",
+    "xmlrpc", "zipapp",
+))
 DATA_DIRS = (ASSETS_ROOT_DIR, "base_maps", "scenarios")
 EMPTY_DIRS = ("saves", "tournament_saves", "mods", EXPORTS_DIR)
 WEB_EXCLUDED_SUBPACKAGES = ()

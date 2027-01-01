@@ -4,7 +4,7 @@ military_attaches and volunteers own what is legal. This module owns
 what the AI wants: whom to help, which units go, and when the help ends.
 """
 
-from statistics import median
+import numpy as np
 
 import data.constants as c
 from data import queries
@@ -140,7 +140,7 @@ def rank_volunteers(context, donor, host):
     guarded = {tile for border in world.quiet_borders(donor) for tile in border.tiles}
     host_lacks_fuel = ai_candidates.resource_surplus(world, host, "fuel") < 0
     units = volunteers.available_units(context, donor)
-    usual = median(queries.calculate_unit_strength(unit) for _, unit in units) if units else 0
+    usual = np.median([queries.calculate_unit_strength(unit) for _, unit in units]) if units else 0
 
     def fit(province, unit):
         return (queries.unit_health_fraction(unit) >= ai_tuning.AI_REPAIR_ON_SITE_FRACTION

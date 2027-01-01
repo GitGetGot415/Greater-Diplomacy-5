@@ -90,6 +90,9 @@ def distributed_files(root, platform):
         sources = tuple(name for name in sources if name != "main.py") + ("mac64-libsoloud.dylib",)
     for name in sources:
         yield root / name, Path(name)
+    if platform == "web":
+        for name in manifest.WEB_STDLIB_FILES:
+            yield root / manifest.WEB_STDLIB_DIR / name, Path(name)
     for directory in manifest.SOURCE_PACKAGES + manifest.DATA_DIRS:
         ignore_check = None
         if directory == manifest.ASSETS_ROOT_DIR:

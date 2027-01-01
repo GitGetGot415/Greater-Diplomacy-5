@@ -41,6 +41,19 @@ def _sub_screen_opener_module_paths(tree):
     return paths
 
 
+def startup_imports(tree):
+    """Yield (line, top-level module name) for each import that runs when the module loads."""
+    pending = [tree]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, ast.Import):
+            yield from ((node.lineno, alias.name.split(".")[0]) for alias in node.names)
+        elif isinstance(node, ast.ImportFrom) and not node.level:
+            yield node.lineno, node.module.split(".")[0]
+        elif not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            pending.extend(ast.iter_child_nodes(node))
+
+
 def top_level_modules():
     return {f for f in os.listdir(ROOT)
             if f.endswith(".py") and os.path.isfile(os.path.join(ROOT, f))
@@ -68,6 +81,20 @@ class BuildManifestTests(unittest.TestCase):
         packages = first_party_packages()
         self.assertFalse(packages - set(manifest.RUNTIME_PACKAGES) - DEV_ONLY_PACKAGES)
         self.assertFalse({p.split(".")[0] for p in packages} - set(manifest.SOURCE_PACKAGES))
+
+    def test_web_startup_needs_no_module_that_the_browser_runtime_omits(self):
+        sample = ast.parse("import wave\ntry:\n    from wave import open\nexcept ImportError:\n    pass\ndef later():\n    import wave\n")
+        self.assertEqual(sorted(startup_imports(sample)), [(1, "wave"), (3, "wave")])
+        supplied = {Path(name).stem for name in manifest.WEB_STDLIB_FILES}
+        self.assertLessEqual(supplied, manifest.WEB_MISSING_STDLIB)
+        paths = [Path(ROOT, name) for name in manifest.WEB_SOURCE_FILES if name.endswith(".py")]
+        paths += [Path(ROOT, manifest.WEB_STDLIB_DIR, name) for name in manifest.WEB_STDLIB_FILES]
+        for package in manifest.SOURCE_PACKAGES:
+            paths += [path for path, _ in game_files.package_files(ROOT, package) if path.suffix == ".py"]
+        found = [f"{path.relative_to(ROOT).as_posix()}:{line} imports {module}" for path in paths
+                 for line, module in startup_imports(ast.parse(path.read_text(encoding="utf-8-sig")))
+                 if module in manifest.WEB_MISSING_STDLIB - supplied]
+        self.assertEqual(found, [], "The web and Android games cannot start with these imports")
 
     def test_dynamic_screens_have_explicit_hidden_imports(self):
         tree = ast.parse(Path(ROOT, "screens/game/map_buttons.py").read_text(encoding="utf-8"))
@@ -178,6 +205,10 @@ class BuildManifestTests(unittest.TestCase):
                 target = source / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text("fixture")
+            for name in manifest.WEB_STDLIB_FILES:
+                target = source / manifest.WEB_STDLIB_DIR / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text("fixture")
             files = {
                 "data/json/settings_config.json": '{"private": true}',
                 "data/json/shuffle_disabled_tracks.json": '["local"]',
@@ -217,6 +248,9 @@ class BuildManifestTests(unittest.TestCase):
                     support.stage_release(source, destination, platform)
                 for directory in manifest.EMPTY_DIRS:
                     self.assertEqual(list((destination / directory).iterdir()), [])
+                for name in manifest.WEB_STDLIB_FILES:
+                    # A desktop copy would replace Python's own module.
+                    self.assertEqual((destination / name).is_file(), platform == "web")
                 self.assertFalse((destination / "scenarios/map_editor/scratch.json").exists())
                 self.assertTrue((destination / "scenarios/historical/map.json").exists())
                 self.assertFalse((destination / "data/__pycache__/runtime.pyc").exists())
