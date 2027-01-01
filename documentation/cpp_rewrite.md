@@ -109,12 +109,7 @@ Keep the library behind the existing Python function. The callers then do not ch
 
     AI or UI code -> existing Python function -> ctypes -> shared library
 
-The C++ side uses plain C names and number arrays:
-
-    extern "C" __declspec(dllexport) int32_t gd5_tiles_in_reach(
-        int32_t tile_count, const int32_t* first, const int32_t* links,
-        const uint8_t* can_enter, int32_t start, int32_t limit,
-        int32_t* out_tiles, int32_t* out_steps);
+The C++ side uses plain C names and number arrays. See [Example code](#example-code) for a complete version.
 
 Prefer `ctypes` to `pybind11` or Cython. Those normally need a different file for each Python version, and the desktop and web builds use different versions. One `ctypes` library for each platform works with all of them.
 
@@ -159,6 +154,107 @@ People who change the C++ code need a compiler. People who only run the game fro
 - A Python error gives a message and a traceback. A C++ memory error can close the game with no message, and the player can lose unsaved progress.
 - Check all array sizes in Python before each call.
 - Contributors must know both languages, and debugging across them is harder.
+
+## Example code
+
+This is the test version of `tiles_in_reach` that gave the times in [When C++ is slower](#when-c-is-slower). It was built and run on Windows only. It is an example, not finished game code.
+
+### C++: `gd5_native.cpp`
+
+The map is two arrays. `links` holds the neighbors of all tiles, one tile after the other. `first` tells where each tile's neighbors start.
+
+```cpp
+#include <cstdint>
+#include <vector>
+
+#if defined(_WIN32)
+#define GD5_API extern "C" __declspec(dllexport)
+#else
+#define GD5_API extern "C" __attribute__((visibility("default")))
+#endif
+
+GD5_API int32_t gd5_abi_version() { return 1; }
+
+// Tile i has the neighbors links[first[i]] to links[first[i + 1] - 1].
+// Writes the reached tiles and their steps, nearest first. Returns how many.
+GD5_API int32_t gd5_tiles_in_reach(int32_t tile_count, const int32_t* first, const int32_t* links,
+                                   const uint8_t* can_enter, int32_t start, int32_t limit,
+                                   int32_t* out_tiles, int32_t* out_steps) {
+    std::vector<uint8_t> seen(tile_count, 0);
+    int32_t count = 0;
+    seen[start] = 1;
+    out_tiles[count] = start;
+    out_steps[count++] = 0;
+    for (int32_t at = 0; at < count; ++at) {
+        if (limit >= 0 && out_steps[at] >= limit) break;
+        for (int32_t link = first[out_tiles[at]]; link < first[out_tiles[at] + 1]; ++link) {
+            const int32_t tile = links[link];
+            if (seen[tile] || !can_enter[tile]) continue;
+            seen[tile] = 1;
+            out_tiles[count] = tile;
+            out_steps[count++] = out_steps[at] + 1;
+        }
+    }
+    return count;
+}
+```
+
+### Python: `native.py`
+
+`TileGraph` changes the map into arrays once. `mask` makes the list of open tiles. `tiles_in_reach` calls C++ and changes the result back into a dictionary.
+
+```python
+import ctypes, os
+import numpy as np
+_library = ctypes.CDLL(os.path.join(os.path.dirname(os.path.abspath(__file__)), "win64-gd5native.dll"))
+assert _library.gd5_abi_version() == 1
+_ints = np.ctypeslib.ndpointer(np.int32, flags="C_CONTIGUOUS")
+_bytes = np.ctypeslib.ndpointer(np.uint8, flags="C_CONTIGUOUS")
+_search = _library.gd5_tiles_in_reach
+_search.argtypes = (ctypes.c_int32, _ints, _ints, _bytes, ctypes.c_int32, ctypes.c_int32, _ints, _ints)
+_search.restype = ctypes.c_int32
+
+class TileGraph:
+    """The map's neighbor lists as flat arrays. Build it once for each map."""
+    def __init__(self, neighbor_ids):
+        self.ids = list(neighbor_ids)
+        self.places = {tile: place for place, tile in enumerate(self.ids)}
+        links = [[self.places[near] for near in neighbor_ids[tile] if near in self.places] for tile in self.ids]
+        self.first = np.cumsum([0, *map(len, links)], dtype=np.int32)
+        self.links = np.array([near for row in links for near in row], dtype=np.int32)
+        self.tiles, self.steps = (np.empty(len(self.ids), dtype=np.int32) for _ in range(2))
+    def mask(self, allowed):
+        return np.array([tile in allowed for tile in self.ids], dtype=np.uint8)
+    def tiles_in_reach(self, start, mask, limit=None):
+        count = _search(len(self.ids), self.first, self.links, mask, self.places[start],
+                        -1 if limit is None else limit, self.tiles, self.steps)
+        ids = self.ids
+        return {ids[place]: steps for place, steps in zip(self.tiles[:count].tolist(), self.steps[:count].tolist())}
+```
+
+### Build on Windows
+
+Run this in the Visual Studio "x64 Native Tools" command prompt. `/MT` puts the C++ runtime inside the DLL, so players do not have to install it.
+
+```bat
+cl /nologo /O2 /EHsc /MT /LD /std:c++17 gd5_native.cpp /Fe:win64-gd5native.dll
+```
+
+### Use
+
+```python
+graph = TileGraph({1: [2], 2: [1, 3], 3: [2]})  # {tile ID: neighbor IDs}
+mask = graph.mask({1, 2, 3})                    # tiles that the unit can enter
+graph.tiles_in_reach(1, mask)                   # {1: 0, 2: 1, 3: 2}, tile ID to steps
+```
+
+### Limits of this example
+
+- It starts from one tile. The Python function accepts several.
+- It returns a full dictionary. The Python function gives one tile at a time, so its callers can stop early.
+- The output arrays are reused for each call, so two threads cannot use the same `TileGraph` at once.
+- C++ does not check the inputs. A wrong array size can close the game.
+- It loads only the Windows file and has no error message for a missing library.
 
 ## Steps before any C++ work
 
