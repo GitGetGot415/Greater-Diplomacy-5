@@ -276,10 +276,10 @@ async def execute_ai_tasks(context, ai_tasks, active_nations_list):
 
 def _llm_reply_batch_reason(outcome):
     reason = outcome.reason if outcome else ""
-    return {"skipped": "Model batch was skipped.",
-            "budget": "Model batch reached its time limit.",
-            "unaffordable": "Too little time remained to start another model request."
-            }.get(reason, "Model task failed before producing a reply.")
+    return {"skipped": "LLM batch was skipped.",
+            "budget": "LLM batch reached its time limit.",
+            "unaffordable": "Too little time remained to start another LLM request."
+            }.get(reason, "LLM task failed before producing a reply.")
 
 
 @dataclass

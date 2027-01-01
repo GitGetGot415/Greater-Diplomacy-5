@@ -16,7 +16,7 @@ from ui.rendering.font_manager import fonts
 
 
 class CheckboxItem:
-    """One toggleable row. `note` is right-aligned status text (e.g. [SUBMITTED])."""
+    """One toggleable row. `note` is right-aligned status text (e.g. Submitted)."""
     def __init__(self, key, label, checked=False, note="", note_color=c.UI_TEXT_LIGHT):
         self.key = key
         self.label = label

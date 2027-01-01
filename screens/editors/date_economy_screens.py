@@ -184,7 +184,7 @@ class Editor_Interesting_Countries_Screen(EditorOverlayScreen):
             self.entries.append({"country": country, "rank": rank, "description": ""})
             self.refresh_ui()
 
-        pickers.open_listbox_selector(self, f"Add {self.RANK_LABELS[rank]} Country", "Choose a country:", items, chosen)
+        pickers.open_listbox_selector(self, f"Add {self.RANK_LABELS[rank]} Country", "Select a country:", items, chosen)
 
     def update_country(self, country, **changes):
         entry = next(entry for entry in self.entries if entry["country"] == country)

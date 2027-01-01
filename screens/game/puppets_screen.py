@@ -142,7 +142,7 @@ class Puppets_Screen(Screen):
         if master:
             font = fonts.get("normal")
             name = queries.get_country_display_name(master, self.map_screen.world.nation_data)
-            text = f"{player_data.get('puppet_type', c.PUPPET_TYPE_AUTONOMOUS)} subject of: {name}"
+            text = f"{player_data.get('puppet_type', c.PUPPET_TYPE_AUTONOMOUS)} puppet of: {name}"
             self.master_label = font.render(fit_text(text, font, p.width - 2 * self.PADDING),
                                             True, c.UI_TEXT_MUTED)
 
@@ -195,7 +195,7 @@ class Puppets_Screen(Screen):
         subject = self.selected_subject
         font = fonts.get("normal")
         if subject is None:
-            text = font.render("You currently control no subjects.", True, c.UI_TEXT_MUTED)
+            text = font.render("You currently control no puppets.", True, c.UI_TEXT_MUTED)
             self.detail_surface.blit(text, (0, 0))
             return
 
@@ -215,7 +215,7 @@ class Puppets_Screen(Screen):
             self.detail_surface.blit(heading.render(line, True, c.UI_TEXT_BRIGHT), (name_x, index * line_height))
 
         subject_count = len(data.get("puppets", []))
-        info = f"{data.get('puppet_type', c.PUPPET_TYPE_AUTONOMOUS)} | Subjects: {subject_count}"
+        info = f"{data.get('puppet_type', c.PUPPET_TYPE_AUTONOMOUS)} | Puppets: {subject_count}"
         self.detail_surface.blit(font.render(info, True, c.COLOR_GOLD_HIGHLIGHT if integrated else c.UI_TEXT_LIGHT),
                                  (0, self.NAME_HEIGHT))
         pending, turns = queries.get_diplomatic_status(self.player, subject, self.map_screen.world.nation_data)
@@ -931,7 +931,7 @@ class Puppet_Divisions_Screen(MapOverlayScreen):
         font = fonts.get("normal")
         surface.blit(font.render(fit_text(self.title, font, c.SCREEN_WIDTH - 560), True, c.UI_TEXT_LIGHT), (124, 12))
         if pending_ids:
-            surface.blit(font.render(f"Pending divisions: {len(pending_ids)}", True, c.UI_TEXT_LIGHT), (16, c.SCREEN_HEIGHT - 35))
+            surface.blit(font.render(f"Pending Divisions: {len(pending_ids)}", True, c.UI_TEXT_LIGHT), (16, c.SCREEN_HEIGHT - 35))
         if self.panel_rect:
             ui_bars.draw_translucent_panel(surface, self.panel_rect, (28, 32, 42, 235))
             self.draw_list_scrollbar(surface, self.panel_rect.right - self.SCROLLBAR_WIDTH,
@@ -1040,7 +1040,7 @@ class Puppet_Territory_Screen(MapOverlayScreen):
         font = fonts.get("normal")
         surface.blit(font.render(fit_text(self.title, font, c.SCREEN_WIDTH - 560), True, c.UI_TEXT_LIGHT), (124, 12))
         if pending_ids:
-            surface.blit(font.render(f"Pending provinces: {len(pending_ids)}", True, c.UI_TEXT_LIGHT), (16, c.SCREEN_HEIGHT - 35))
+            surface.blit(font.render(f"Pending Provinces: {len(pending_ids)}", True, c.UI_TEXT_LIGHT), (16, c.SCREEN_HEIGHT - 35))
 
 
 def open_puppets_menu(map_screen):
@@ -1055,7 +1055,7 @@ def open_puppets_menu(map_screen):
                 _run_pygame_sub_screen(map_screen, Create_Puppet_Screen(map_screen, country_id))
 
         countries = sorted(queries.get_living_nations(map_screen.world.map_data))
-        pickers.open_listbox_selector(map_screen, "Create Country", "Choose the country to create a new country from:",
+        pickers.open_listbox_selector(map_screen, "Create Country", "Select the country to create a new country from:",
                                       queries.country_picker_items(countries, map_screen.world.nation_data), selected,
                                       close_on_select=False)
         return

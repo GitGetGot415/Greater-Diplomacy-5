@@ -11,10 +11,10 @@ import data.constants as c
 
 _RECORDER = ContextVar("unit_event_recorder", default=None)
 EVENT_LABELS = {
-    "DAMAGE_RECEIVED": "Damage received", "DAMAGE_DEALT": "Damage dealt",
+    "DAMAGE_RECEIVED": "Damage Received", "DAMAGE_DEALT": "Damage Dealt",
     "DESTROYED": "Destroyed", "DISBANDED": "Disbanded", "DEPLOYED": "Deployed",
     "MOVED": "Moved", "REPAIRED": "Repaired", "CONVERTED": "Converted",
-    "UPGRADED": "Upgraded", "EXPENDED": "Weapon expended",
+    "UPGRADED": "Upgraded", "EXPENDED": "Weapon Expended",
 }
 HIDDEN_TILE = "???"
 # The report phases in which only an aircraft's attack damages the units below it.
@@ -121,7 +121,7 @@ def hidden_raiders(context):
     reads there. An air mission also reports the fire a country's own aircraft
     took over their target, so the caller keeps only the tiles the enemy came to.
     """
-    hidden = f" (tile {HIDDEN_TILE})"
+    hidden = f" (province {HIDDEN_TILE})"
     raiders = {}
     for row in saved_log(context)["events"]:
         if row["event"] == "DAMAGE_RECEIVED" and row["details"].startswith(AIR_PHASES):
@@ -215,7 +215,7 @@ class _TurnRecorder:
             if (province is None or visible is not None and tile not in visible
                     or not queries.is_unit_visible_to(unit, viewer, province, self.context.world.nation_data)):
                 tile = HIDDEN_TILE
-        return {"text": f"{unit_name(unit)} (tile {tile})", "owner": unit["owner"]}
+        return {"text": f"{unit_name(unit)} (province {tile})", "owner": unit["owner"]}
 
     def damage_details(self, viewer, units):
         parts = [{"text": f"{self.phase}: "}]
@@ -256,7 +256,7 @@ class _TurnRecorder:
                          details=self.loss_phases.get(identity, self.phase) if event == "DESTROYED" else self.phase)
                 continue
             if after[1] != tile:
-                self.add(unit, "MOVED", after[1], details=f"{self.phase}: from tile {tile}")
+                self.add(unit, "MOVED", after[1], details=f"{self.phase}: from province {tile}")
             if after[2] != old_type:
                 event = "UPGRADED" if self.phase == "Upgrades" else "CONVERTED"
                 self.add(unit, event, after[1], details=f"{old_type} -> {after[2]}")

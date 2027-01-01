@@ -49,7 +49,7 @@ def handle_declare_war(context):
     if target is None:
         return
 
-    # This is also the peace button -- map_buttons.py relabels it "Ceasefire / Peace"
+    # This is also the peace button -- map_buttons.py relabels it "Offer Peace"
     # against a nation we are already fighting, without changing the callback.
     # So the war gates below have to come *after* that hand-off, not before it:
     # a puppet clicking Ceasefire used to be told it "can only declare war on
@@ -432,7 +432,7 @@ def handle_send_volunteers(context):
         context.show_feedback(msg)
 
     pickers.open_checkbox_list(
-        context, "Send Volunteers", f"Choose up to {capacity} land divisions for {host}.",
+        context, "Send Volunteers", f"Select up to {capacity} land divisions for {host}.",
         rows, send, confirm_label="Send Volunteers", show_select_all=False,
         footnote="Volunteer divisions are unavailable while this offer and its travel are pending.")
 

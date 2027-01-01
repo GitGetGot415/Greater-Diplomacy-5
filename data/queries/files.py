@@ -106,7 +106,7 @@ def validated_scenario_name(name, label="Scenario Name"):
     if name.endswith(".") or ILLEGAL_FILE_NAME_CHARS.search(name):
         raise ValueError(f'{label} cannot contain <>:"/\\|?*, control characters, or end with a period.')
     if is_reserved_file_name(name):
-        raise ValueError(f"{label} is reserved by the operating system. Choose another name.")
+        raise ValueError(f"{label} is reserved by the operating system. Enter another name.")
     return name
 
 

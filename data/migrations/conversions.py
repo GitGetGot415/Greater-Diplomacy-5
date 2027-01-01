@@ -51,6 +51,10 @@ RELEASED_CATEGORY_SETTINGS = {
 }
 
 
+#: A province in the text of an older unit event report: "Infantry (tile 12)", or "Movement: from tile 12".
+LEGACY_EVENT_PROVINCE = re.compile(r"(?<=\()tile (?=(?:\d+|\?\?\?)\))|(?<=: from )tile (?=\d+$)")
+
+
 #: Flag and portrait fields, with the fixed size of their older raw-pixel text.
 IMAGE_FIELDS = {"flag_data": c.FLAG_SIZE, "portrait_data": c.PORTRAIT_SIZE}
 
@@ -153,10 +157,23 @@ def convert_save(save_meta, map_data):
     _convert_diplomatic_terms(nation_data)
     _convert_legacy_notices(nation_data)
     _recover_integrated_release_sources(nation_data, map_data, save_meta.get("provinces", {}))
+    _convert_unit_event_report(save_meta.get("unit_event_log"))
     # Completed real-time saves made before offline_view open as spectator replays.
     realtime_match = save_meta.get("realtime_match")
     if isinstance(realtime_match, dict) and realtime_match.get("format") == "gd5-realtime-v1":
         realtime_match.setdefault("offline_view", "spectator")
+
+
+def _convert_unit_event_report(report):
+    """Say "province" in the details of an older report. unit_events.hidden_raiders reads this text."""
+    for row in (report.get("events") if isinstance(report, dict) and isinstance(report.get("events"), list) else ()):
+        if not isinstance(row, dict):
+            continue
+        parts = row.get("detail_parts")
+        entries = [(row, "details"), *((part, "text") for part in (parts if isinstance(parts, list) else ()) if isinstance(part, dict))]
+        for entry, key in entries:
+            if isinstance(entry.get(key), str):
+                entry[key] = LEGACY_EVENT_PROVINCE.sub("province ", entry[key])
 
 
 def convert_history_turn(snapshot, map_data):

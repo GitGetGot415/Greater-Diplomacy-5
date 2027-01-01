@@ -212,7 +212,7 @@ class _RealtimeLobby(_RealtimeScreen):
         x, y = self.PLAYER_LINES_POS
         for index, player in enumerate(list(players.values())[:self.PLAYER_LINES_MAX]):
             country = (queries.get_country_display_name(player.country_id, nation_data)
-                       if player.country_id else "No country")
+                       if player.country_id else "No Country")
             text = (f"{player.name} — {_ping_label(player, host_id)} — "
                     f"{country} — {'READY' if player.ready else 'waiting'}")
             surface.blit(font.render(text, True, (230, 230, 230)), (x, y + index * self.PLAYER_LINE_HEIGHT))

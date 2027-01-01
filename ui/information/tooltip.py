@@ -189,7 +189,7 @@ def _province_tooltip_lines(map_screen, prov):
                 if conversion:
                     for key, title, fields in (
                         ("conscription", "Conscription", (("manpower", "Manpower"), ("materials", "Materials"))),
-                        ("conversion", "Fuel conversion", (("materials", "Materials"), ("fuel", "Fuel"))),
+                        ("conversion", "Fuel Conversion", (("materials", "Materials"), ("fuel", "Fuel"))),
                     ):
                         entry = conversion.get(key, {})
                         amounts = []

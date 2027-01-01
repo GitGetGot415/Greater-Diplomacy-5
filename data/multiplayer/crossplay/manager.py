@@ -189,7 +189,7 @@ class Crossplay:
         if not available():
             return "The cross-play library is not installed."
         if not od_install_root(self.od_dir):
-            return "Choose the Open Doctrines folder first. It is the one that holds data/STDmaps."
+            return "Select the Open Doctrines folder first. It is the one that holds data/STDmaps."
         if self._worker and self._worker.is_alive():
             return "Preparing is still running. Wait for it to finish."
         wanted = self._marker_wanted()

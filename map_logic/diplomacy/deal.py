@@ -1074,7 +1074,7 @@ def describe(deal, viewer=None, nation_data=None):
         if len(members) > 1:
             display_members = [queries.get_country_display_name(n, nation_data)
                                for n in members]
-            lines.append(f"{label}: {roster(display_members, tail='and {n} others')}.")
+            lines.append(f"{label}: {roster(display_members, tail='and {n} more')}.")
 
     return lines
 
@@ -1086,7 +1086,7 @@ def roster(members, limit=c.DEAL_NAMES_SHOWN, tail="+{n} more"):
     read in two places -- the builder's status line and the treaty viewer's
     prose -- and the two disagreeing about how many names is too many is how a
     roster ends up fitting one screen and running off the other. `tail` is the
-    only thing that differs: a status line has no room for "and eleven others".
+    only thing that differs: a status line has no room for "and eleven more".
     """
     members = list(members)
     if len(members) <= limit:

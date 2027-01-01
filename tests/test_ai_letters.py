@@ -655,7 +655,7 @@ class AgreementLetterTests(LetterTestCase):
                          "agreements": ["JOIN_FACTION_REQ"]}})
         self.run_letters()
         prompt = next(user for writer, user in self.prompts if writer == "A")
-        self.assertIn("B (your overlord; already your ally in Pact)", prompt)
+        self.assertIn("B (your master; already your ally in Pact)", prompt)
         self.assertEqual([m["content"] for m in self.letters_to("B")], [coordination])
 
     def test_a_member_without_occupied_homeland_does_not_offer_separate_peace(self):

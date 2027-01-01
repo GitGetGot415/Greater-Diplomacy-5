@@ -14,7 +14,7 @@ class Translation_Menu(ButtonMenuScreen):
     back_state = "MENU"
     title = "Translate Maps"
     bg_color = (20, 45, 55)
-    caption = "Choose the map format you want to translate."
+    caption = "Select the map format you want to translate."
 
     def menu_buttons(self):
         return [
@@ -115,7 +115,7 @@ class Greater_Diplomacy_4_Translation(SaveTranslationScreen):
     translator = gd4_translation
     translation_error = gd4_translation.GD4TranslationError
     background_color = (35, 35, 55)
-    initial_status = "Choose a GD4 save file to create a new GD5 save."
+    initial_status = "Select a GD4 save file to create a new GD5 save."
     browser_title = "Select Greater Diplomacy 4 Save"
     extensions = (".txt",)
     button_color = "light_blue"
@@ -132,7 +132,7 @@ class Greater_Diplomacy_Hex_Translation(SaveTranslationScreen):
     translator = gdhex_translation
     translation_error = gdhex_translation.GDHEXTranslationError
     background_color = (45, 35, 45)
-    initial_status = "Choose a Hex Edition save to create a new GD5 save."
+    initial_status = "Select a Hex Edition save to create a new GD5 save."
     browser_title = "Select Greater Diplomacy Hex Edition Save"
     extensions = (".txt",)
     button_color = "orange"

@@ -1015,7 +1015,7 @@ class ConversationInteractionTests(unittest.TestCase):
                 screen.map_screen.world.nation_data["P"]["pending_ratification"] = request
                 screen.refresh_ui()
                 buttons = {button.text: button for button in screen.offer_buttons}
-                undo_label = "Ratified (undo)" if verdict == ratification.RATIFY else "Refused (undo)"
+                undo_label = "Ratified (Undo)" if verdict == ratification.RATIFY else "Refused (Undo)"
                 opposite_label = "Refuse & Leave Faction" if verdict == ratification.RATIFY else "Ratify Treaty"
                 self.assertFalse(buttons[undo_label].disabled)
                 self.assertTrue(buttons[opposite_label].disabled)

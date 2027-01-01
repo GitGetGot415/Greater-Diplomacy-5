@@ -15,9 +15,9 @@ UNREAD_BUTTON_SIZE = (120, 30)
 UNREAD_BUTTON_MARGIN = 20
 FILTER_BUTTON_SIZE = (160, UNREAD_BUTTON_SIZE[1])
 BUTTON_GAP = 10
-COLUMN_SHARES = (("unit_name", "Unit", .20), ("tile_id", "Tile", .08),
-                 ("event_label", "Event", .17), ("amount", "Health", .09),
-                 ("details", "Details (click row)", .46))
+COLUMN_SHARES = (("unit_name", "Unit", .20), ("tile_id", "Province", .08),
+                 ("event_label", "Event", .17), ("amount", "HP", .09),
+                 ("details", "Details (Click Row)", .46))
 
 
 class UnitEventsScreen(TableScreen):
@@ -65,7 +65,7 @@ class UnitEventsScreen(TableScreen):
             UNREAD_BUTTON_MARGIN, UNREAD_BUTTON_SIZE, "yellow", "Mark All Unread",
             self.mark_all_unread, font_preset="button_small")
         self.btn_mark_all_unread.apply_state(enabled=bool(self.all_rows))
-        label = unit_events.EVENT_LABELS[self.event_filter] if self.event_filter else "Filter events"
+        label = unit_events.EVENT_LABELS[self.event_filter] if self.event_filter else "Filter Events"
         self.btn_filter_events = Button(
             self.btn_mark_all_unread.rect.left - BUTTON_GAP - FILTER_BUTTON_SIZE[0],
             UNREAD_BUTTON_MARGIN, FILTER_BUTTON_SIZE, "orange" if self.event_filter else "blue",
@@ -81,8 +81,8 @@ class UnitEventsScreen(TableScreen):
                 else "No unit events from the last turn.")
 
     def choose_event_filter(self):
-        items = [("No filter", None)] + [(label, event) for event, label in unit_events.EVENT_LABELS.items()]
-        pickers.open_listbox_selector(self, "Filter unit events", "Select an event type or No filter.",
+        items = [("No Filter", None)] + [(label, event) for event, label in unit_events.EVENT_LABELS.items()]
+        pickers.open_listbox_selector(self, "Filter Unit Events", "Select an event type or No Filter.",
                                       items, self.set_event_filter, is_enabled=self.filter_choice_enabled)
 
     def filter_choice_enabled(self, item):
@@ -104,11 +104,11 @@ class UnitEventsScreen(TableScreen):
         self.map_screen.btn_unit_events.notification_count = self.map_screen._unit_event_unread
 
     def show_event(self, row):
-        amount = f"\nHealth: {row['amount']:.2f}" if row["amount"] else ""
+        amount = f"\nHP: {row['amount']:.2f}" if row["amount"] else ""
         dialogs.show_info(row["event_label"],
-            f"{row['unit_name']}\nTile: {row['tile_id']}{amount}\n{row['details']}",
+            f"{row['unit_name']}\nProvince: {row['tile_id']}{amount}\n{row['details']}",
             inline_parts=[(row["unit_name"], self.flags[row["owner"]]),
-                          (f"\nTile: {row['tile_id']}{amount}\n", None)] + self.detail_inline_parts(row))
+                          (f"\nProvince: {row['tile_id']}{amount}\n", None)] + self.detail_inline_parts(row))
 
     def detail_inline_parts(self, row):
         parts = row.get("detail_parts", [{"text": row["details"]}])

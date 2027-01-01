@@ -81,7 +81,7 @@ class Crossplay_Join(Screen):
         else:
             self.elements.append(Button("centered-190", self.ACTION_Y[0], "medium",
                                         "purple" if folder_ok else "grey",
-                                        "Prepare Data" if folder_ok else "Choose Folder First",
+                                        "Prepare Data" if folder_ok else "Select Folder First",
                                         self.prepare))
         if cp.phase == manager.STARTING:
             self.elements.append(Button("centered-190", self.ACTION_Y[1], "medium", "red", "Stop", self.stop))
@@ -197,8 +197,8 @@ class Crossplay_Join(Screen):
         cp = self.crossplay
         small = fonts.get("small")
         value_x = c.SCREEN_WIDTH // 2 + 20
-        for y, text, empty in ((self.ROW_Y[0], cp.od_dir, "Not chosen"),
-                               (self.ROW_Y[1], cp.host, "Not entered"),
+        for y, text, empty in ((self.ROW_Y[0], cp.od_dir, "Not Selected"),
+                               (self.ROW_Y[1], cp.host, "Not Entered"),
                                (self.ROW_Y[2], "", "")):
             if y == self.ROW_Y[2]:
                 text, empty = ("Kept until you quit the game" if cp.token else ""), "Optional"
@@ -209,7 +209,7 @@ class Crossplay_Join(Screen):
         if not status and cp.is_prepared():
             status = "Cross-play data is ready."
         if not status and not manager.od_install_root(cp.od_dir):
-            status = "Choose the Open Doctrines folder to begin."
+            status = "Select the Open Doctrines folder to begin."
         if status:
             color = PHASE_COLORS.get(cp.phase, READY_COLOR)
             y = self.STATUS_Y

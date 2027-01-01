@@ -918,7 +918,7 @@ class UnitViewControlTests(unittest.TestCase):
             with patch.object(pygame.mouse, "get_pos", return_value=position):
                 map_renderer.draw_map_screen(game, surface)
 
-        self.assertTrue(any(call.args[0].startswith("Fuel conversion") for call in font.render.call_args_list))
+        self.assertTrue(any(call.args[0].startswith("Fuel Conversion") for call in font.render.call_args_list))
 
     def _help_topic_with_inline_icons(self, popup):
         """Return the index and text of the shipped Help text that shows inline icons."""

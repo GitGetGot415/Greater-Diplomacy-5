@@ -69,11 +69,11 @@ STATS_EDITOR_ROW_Y = 675
 # scenario rule: adding a row here gives it a toggle, an info button and a
 # reset entry. rule_rows places every rule row in the two columns.
 TOGGLE_ROWS = [
-    ("casus_belli_required", c.DEFAULT_CASUS_BELLI, "Casus Belli Required",
-     "Requires a valid justification (casus belli) before a country can declare war on another."),
+    ("casus_belli_required", c.DEFAULT_CASUS_BELLI, "War Goal Required",
+     "Requires a war goal before a country can declare war on another."),
     ("free_repairs", c.DEFAULT_FREE_REPAIRS, "Free Repairs",
      "When enabled, repairing a damaged unit costs nothing. When disabled, repair "
-     "costs materials, manpower, and fuel proportional to missing health."),
+     "costs materials, manpower, and fuel proportional to missing HP."),
     ("surprise_attack", c.DEFAULT_SURPRISE_ATTACK, "Surprise Attack",
      "Lets armies attack on the same turn as a war declaration instead of making them wait until the other side receives it, catching the enemy by surprise."),
     ("disable_factions", c.DEFAULT_DISABLE_FACTIONS, "Disable Factions",
@@ -103,21 +103,21 @@ DAYS_PER_TURN_TOOLTIP = "Sets how many in-game days pass with each turn you take
 
 TRUCE_LABEL = "Truce After Peace"
 TRUCE_TOOLTIP = (
-    "Sets how many turns a non-aggression truce lasts after a peace deal is "
+    "Sets how many turns a non-aggression truce lasts after a peace treaty is "
     "signed. Set it to 0 to allow war declarations immediately.")
 
 DAMAGE_FLOOR_TOOLTIP = (
-    "How much damage a unit still deals at 0% health, as a share of its full "
+    "How much damage a unit still deals at 0% HP, as a share of its full "
     "attack, in melee combat and bombardment alike. A wounded unit's damage "
-    "scales down linearly between this floor and 100% as its health drops. "
-    "0% means a dying unit deals no damage at all; 100% means health has no "
+    "scales down linearly between this floor and 100% as its HP drops. "
+    "0% means a dying unit deals no damage at all; 100% means HP has no "
     "effect on damage.")
 
 DEFENSE_FLOOR_TOOLTIP = (
-    "How much defense a unit still offers at 0% health, as a share of its "
+    "How much defense a unit still offers at 0% HP, as a share of its "
     "full defense. A wounded unit's defense scales down linearly between "
-    "this floor and 100% as its health drops. 0% means a dying unit blocks "
-    "no damage at all; 100% means health has no effect on defense.")
+    "this floor and 100% as its HP drops. 0% means a dying unit blocks "
+    "no damage at all; 100% means HP has no effect on defense.")
 
 FOG_TOOLTIP = ("Hides territory and units you can't currently see. Off turns it off; "
                "Lite, Normal, and Extreme set how strong the effect is.")
@@ -132,11 +132,11 @@ MAX_TURNS_BEFORE_WAR = 100.0
 
 AI_TOGGLE_TOOLTIP = ("Turns AI-controlled countries on or off. With AI off, "
                      "other countries take no actions on their turns.")
-AI_NAIVE_TOOLTIP = ("AI-controlled countries accept every trade and peace deal offered to them, "
+AI_NAIVE_TOOLTIP = ("AI-controlled countries accept every trade and peace treaty offered to them, "
                     "whatever its terms, even from countries they are at war with.")
 AI_PREDICTIVE_TOOLTIP = ("AI-controlled countries see the unit orders players gave this turn before "
                          "they choose their own moves, and use them to counter. They see an order when "
-                         "the unit starts on, or moves onto, a tile they can see.")
+                         "the unit starts on, or moves onto, a province they can see.")
 AI_TURNS_TOOLTIP = ("Minimum number of turns from the start of the game the AI "
                     "will wait before it's allowed to declare war.")
 AI_CHANCE_TOOLTIP = "Chance each turn that an AI meeting the conditions for war actually declares it."
@@ -200,11 +200,11 @@ def saved_scenario_settings_text(settings):
     effective = queries.effective_scenario_settings(settings)
     for category, label in unit_stats_editor.UnitStatsEditorScreen.CATEGORIES:
         if queries.uses_map_defaults(settings, category):
-            source = "Map defaults"
+            source = "Map Defaults"
         elif any(effective.get(key) for key in queries.EDITOR_CATEGORY_SETTINGS[category]):
-            source = "Custom overrides"
+            source = "Custom Overrides"
         else:
-            source = "Library defaults"
+            source = "Library Defaults"
         lines.append(f"{label}: {source}")
     return "\n".join(lines)
 

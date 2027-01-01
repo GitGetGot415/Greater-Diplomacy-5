@@ -600,10 +600,10 @@ class Orders_Screen(UnitCommandControls, Screen):
             if len(eligible) == 1:
                 self.open_air_transport(*eligible[0])
             elif eligible:
-                items = [(f"{unit.get('custom_name') or queries.get_unit_display_name(unit['type'], context=self.map_screen)} (tile {base['id']})", (unit, base))
+                items = [(f"{unit.get('custom_name') or queries.get_unit_display_name(unit['type'], context=self.map_screen)} (province {base['id']})", (unit, base))
                          for unit, base in eligible]
                 screen_runner._run_pygame_sub_screen(self.map_screen, ListSelectScreen(
-                    self.map_screen, "Select transport aircraft", "Choose an aircraft", items,
+                    self.map_screen, "Select Transport Aircraft", "Select an aircraft:", items,
                     lambda record: self.open_air_transport(*record)))
             return
         if mission in queries.AIR_TARGET_MISSION_TYPES:
@@ -630,7 +630,7 @@ class Orders_Screen(UnitCommandControls, Screen):
             count += 1
         self._play_order_sound("cancel_orders", cancelled_orders)
         self.cancel_bombard_targeting(refresh=False)
-        self._finish_batch_command("Air mission", count)
+        self._finish_batch_command("Air Mission", count)
         if not count:
             self.refresh_ui()
 
@@ -886,7 +886,7 @@ class Orders_Screen(UnitCommandControls, Screen):
                 mission_button.apply_state(enabled=bool(mission_count))
                 mission_button.help_text = self._with_keybind_hint(
                     "UNIT_BOMBARD_MISSION",
-                    "Choose a mission for selected aircraft. No mission cancels their orders.")
+                    "Select a mission for the selected aircraft. No Mission cancels their orders.")
                 self.elements.append(mission_button)
 
         tiny_font = fonts.get("tiny")

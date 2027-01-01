@@ -538,7 +538,7 @@ class PlayerActions:
             puppet_data = self.world.nation_data.get(puppet)
             if (puppet not in controlled or not isinstance(puppet_data, dict)
                     or puppet_data.get("puppet_type") != c.PUPPET_TYPE_INTEGRATED):
-                raise PlayerActionError("You may only change your integrated subjects.")
+                raise PlayerActionError("You may only change your Integrated puppets.")
             canonical_siphons[puppet] = self._canonical_siphon_rates(values)
         # Older moves do not carry the starting rates. Keep the host's rates then.
         new_puppet_siphons = ({"new_puppet_siphons": self._canonical_siphon_rates(command["new_puppet_siphons"])}
@@ -548,7 +548,7 @@ class PlayerActions:
             puppet_data = self.world.nation_data.get(puppet)
             if (puppet not in controlled or not isinstance(puppet_data, dict)
                     or puppet_data.get("puppet_type") != c.PUPPET_TYPE_INTEGRATED):
-                raise PlayerActionError("You may only edit an integrated subject.")
+                raise PlayerActionError("You may only edit an Integrated puppet.")
             canonical_appearances[puppet] = self._canonical_appearance(appearance)
         try:
             canonical_releases = canonical_puppet_release_queue(

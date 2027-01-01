@@ -586,7 +586,7 @@ class UnitStatsEditorScreen(ModalScreen):
         header_y = self.list_top - self.HEADER_ABOVE_LIST
         category = self.active_category
         if category == "range":
-            self.label(surface, "Bombardment uses tiles. Aircraft use map pixels. Range = start + (level - 1) x increase.",
+            self.label(surface, "Bombardment uses provinces. Aircraft use map pixels. Range = start + (level - 1) x increase.",
                        (p.x + self.PAD, p.y + self.NOTE_Y_OFF))
             for text, x in (("Unit Family", p.x + self.PAD),
                             ("Range / Start", p.right - self.START_RIGHT_OFF - self.FIELD_WIDTH),
@@ -654,7 +654,7 @@ class UnitStatsEditorScreen(ModalScreen):
             surface.blit(font.render(name, True, c.UI_TEXT_LIGHT), (label_x, y + 4))
             default = self.defaults[name]
             if key == "bombard_range":
-                hint = f"Bombardment (tiles); default: {default[key]:g}"
+                hint = f"Bombardment (provinces); default: {default[key]:g}"
             else:
                 hint = (f"Flight (map px); default: {default[key]:g}"
                         f" + {default['air_range_per_level']:g} per level")

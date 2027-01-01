@@ -833,7 +833,7 @@ class Research_Screen(Screen):
 
     def _render_research_breakdown(self, breakdown):
         font = fonts.get("normal")
-        title = font.render("Research per slot per turn", True, c.UI_TEXT_BRIGHT)
+        title = font.render("Research per Slot per Turn", True, c.UI_TEXT_BRIGHT)
         rows = []
         for key, points in breakdown.items():
             if not points and key not in {"base", "funding"}:
@@ -1020,9 +1020,9 @@ class Research_Screen(Screen):
                 self._close_research_screen()
 
         dialogs.ask_yes_no("Save Research Changes",
-                                  "Save applies all research edits. Don't save discards all edits and exits. "
-                                  "Go back keeps your draft open on the research screen.",
-                                  finish_exit, yes_label="Save", no_label="Don't save", back_label="Go back")
+                                  "Save applies all research edits. Don't Save discards all edits and exits. "
+                                  "Go Back keeps your draft open on the research screen.",
+                                  finish_exit, yes_label="Save", no_label="Don't Save", back_label="Go Back")
 
     def _close_research_screen(self):
         """Clear the draft and leave after the exit choice is resolved."""

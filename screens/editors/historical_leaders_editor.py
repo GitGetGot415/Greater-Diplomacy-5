@@ -157,7 +157,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
             self.refresh_ui()
 
         pickers.open_listbox_selector(
-            self, "Add Country", "Choose a country to track:",
+            self, "Add Country", "Select a country to track:",
             queries.country_picker_items(available, country_data), on_pick)
 
     def remove_country(self, country):
@@ -486,7 +486,7 @@ class Historical_Leaders_Editor(ScrollPanes, Screen):
             Button(self.roster_rect.x, self.roster_rect.y - 40, "editor_ui", "green",
                   "+ Add Country", self.add_country, sound_kind=None),
             Button(700, c.SCREEN_HEIGHT - 60, "small", "blue", "Export", self.export_timeline),
-            Button(810, c.SCREEN_HEIGHT - 60, "small", "purple", "Import", self.import_timeline),
+            Button(810, c.SCREEN_HEIGHT - 60, "small", "green", "Import", self.import_timeline),
             Button(920, c.SCREEN_HEIGHT - 60, "small", "red", "Reset", self.reset_timeline),
             Button(c.SCREEN_WIDTH - 240, c.SCREEN_HEIGHT - 60, "medium", "green",
                   "Save Timeline", self.save),

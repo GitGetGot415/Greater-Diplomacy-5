@@ -720,7 +720,7 @@ class Messages_Screen(Screen):
                                                MSG_LEFT_PANE_W - 2 * MSG_MARGIN - 14,
                                                c.SCREEN_HEIGHT - MSG_CONTACT_LIST_TOP_Y - MSG_MARGIN)
         if self.show_all_contacts:
-            self.elements.append(Button(132, MSG_CONTACT_TOOLBAR_Y, (132, MSG_HEADER_BUTTON_H), "grey", "Cancel", self.toggle_add_contact,
+            self.elements.append(Button(132, MSG_CONTACT_TOOLBAR_Y, (132, MSG_HEADER_BUTTON_H), "red", "Cancel", self.toggle_add_contact,
                                         font_preset="button_small"))
             contacts = playable - history_contacts
         else:
@@ -840,7 +840,7 @@ class Messages_Screen(Screen):
                 selected = choice.get("selected") == proposer
                 rows.append([
                     self._offer_button("yellow", f"View {label}", lambda p=proposer, d=deal: self.view_peace_treaty(p, d)),
-                    self._offer_button("green", f"{label} Selected" if selected else f"Choose {label}",
+                    self._offer_button("green", f"{label} Selected" if selected else f"Select {label}",
                                        lambda p=proposer: self.choose_peace_offer(target, choice["round_id"], p),
                                        editable and not selected),
                 ])
@@ -857,10 +857,10 @@ class Messages_Screen(Screen):
                 "action": ratification.ACTION, "request_id": None,
                 "fallback": ratification.ask_text(target, asked.get("opponent", "")),
                 "buttons": [
-                    self._offer_button("green", "Ratified (undo)" if ratified else "Ratify Treaty",
+                    self._offer_button("green", "Ratified (Undo)" if ratified else "Ratify Treaty",
                                        self.clear_ratification if ratified else lambda: self.answer_ratification(True),
                                        editable and not refused),
-                    self._offer_button("red", "Refused (undo)" if refused else "Refuse & Leave Faction",
+                    self._offer_button("red", "Refused (Undo)" if refused else "Refuse & Leave Faction",
                                        self.clear_ratification if refused else lambda: self.answer_ratification(False),
                                        editable and not ratified),
                     self._offer_button("yellow", "View Treaty", lambda: self.view_peace_treaty(target, asked.get("deal"))),
@@ -1085,7 +1085,8 @@ class Messages_Screen(Screen):
                 content_str = pending.get("message", "Proposed Trade")
                 d_idx = "TRADE_OFFER"
             elif act_str == "WAR_DECLARATION":
-                content_str = f"War Declaration ({pending.get('message', 'Declare War')})"
+                war_goal = pending.get("message", "Declare War")
+                content_str = f"War Declaration ({c.WARGOAL_LABELS.get(war_goal, war_goal)})"
                 d_idx = "WAR_DECLARATION"
             else:
                 act_lbl = action_display_name(act_str)

@@ -447,9 +447,9 @@ def announce(context, deal, dropped=()):
     b = ", ".join(sides.get("b", [])) or "?"
 
     if deal_mod.is_white_peace(deal):
-        log_global_event(world_state.nation_data, f"PEACE: {a} and {b} have agreed a white peace.")
+        log_global_event(world_state.nation_data, f"PEACE: {a} and {b} have agreed to a white peace.")
     else:
-        log_global_event(world_state.nation_data, f"PEACE: {a} and {b} have signed a settlement.")
+        log_global_event(world_state.nation_data, f"PEACE: {a} and {b} have signed a peace treaty.")
 
     for note in dropped:
         log_global_event(world_state.nation_data, f"Treaty note: {note}")

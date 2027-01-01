@@ -12,6 +12,7 @@ from unittest.mock import patch
 import pygame
 import data.constants as c
 from data import queries
+from data.migrations import conversions
 from data.multiplayer.tournament import files as tournament_files
 from data.multiplayer.realtime.session import apply_authoritative_snapshot, collect_map_commands
 from map_logic.system32 import combat_processor, combat_rules, unit_events, turn_processor
@@ -163,8 +164,8 @@ class UnitEventRulesTests(unittest.TestCase):
             combat_processor.apply_group_damage(1, [target], sources=[(source, 1)], tile=1)
         projected = queries.player_snapshot_projection(game, queries.build_save_dict(game), "A")
         self.assertEqual(len(projected["unit_event_log"]["events"]), 1)
-        self.assertIn("Secret weapon (tile ???)", json.dumps(projected["unit_event_log"]))
-        self.assertNotIn("tile 2", json.dumps(projected["unit_event_log"]))
+        self.assertIn("Secret weapon (province ???)", json.dumps(projected["unit_event_log"]))
+        self.assertNotIn("province 2", json.dumps(projected["unit_event_log"]))
         parts = projected["unit_event_log"]["events"][0]["detail_parts"]
         self.assertEqual([part["owner"] for part in parts if "owner" in part], ["B"])
         loaded = fixture()
@@ -210,8 +211,8 @@ class UnitEventRulesTests(unittest.TestCase):
         view = visibility.call_args_list[0].args[0]
         self.assertTrue(view.session.tactical_mode)
         self.assertIs(view.session.player_unit, game.session.player_unit)
-        self.assertIn("Hidden source (tile ???)", unit_events.entries_for(game)[0]["details"])
-        self.assertNotIn("tile 2", json.dumps(unit_events.entries_for(game)))
+        self.assertIn("Hidden source (province ???)", unit_events.entries_for(game)[0]["details"])
+        self.assertNotIn("province 2", json.dumps(unit_events.entries_for(game)))
 
     def test_visible_attacker_positions_and_hidden_unit_positions_follow_shared_visibility(self):
         for fog, visible, unit_visible, expected in (
@@ -227,7 +228,7 @@ class UnitEventRulesTests(unittest.TestCase):
                     with unit_events.record_turn(game):
                         combat_processor.apply_group_damage(1, [victim], sources=[(attacker, 1)], tile=1)
                 entry = unit_events.entries_for(game)[0]
-                self.assertIn(f"Attacker (tile {expected})", entry["details"])
+                self.assertIn(f"Attacker (province {expected})", entry["details"])
                 self.assertEqual(entry["tile_id"], 1)
 
     def test_hidden_targets_are_identified_in_damage_dealt_reports_without_their_positions(self):
@@ -241,12 +242,12 @@ class UnitEventRulesTests(unittest.TestCase):
         game.session.player_country = "B"
         entry = unit_events.entries_for(game)[0]
         self.assertEqual(entry["event"], "DAMAGE_DEALT")
-        self.assertIn("Hidden target (tile ???)", entry["details"])
+        self.assertIn("Hidden target (province ???)", entry["details"])
         self.assertNotIn("Unknown unit", json.dumps(game.world.unit_event_log))
         self.assertEqual([part["owner"] for part in entry["detail_parts"] if "owner" in part], ["A"])
         projected = queries.player_snapshot_projection(game, queries.build_save_dict(game), "B")
-        self.assertIn("Hidden target (tile ???)", json.dumps(projected["unit_event_log"]))
-        self.assertNotIn("tile 1", json.dumps(projected["unit_event_log"]))
+        self.assertIn("Hidden target (province ???)", json.dumps(projected["unit_event_log"]))
+        self.assertNotIn("province 1", json.dumps(projected["unit_event_log"]))
 
     def test_air_strikes_record_incident_tile_and_expended_weapon(self):
         from tests.air_fixtures import tile, wing, world
@@ -381,7 +382,7 @@ class UnitEventRulesTests(unittest.TestCase):
             with unit_events.record_turn(game):
                 unit_events.run_step(game, "Air missions", air_processor.process_air_orders)
         received = next(entry for entry in unit_events.entries_for(game) if entry["event"] == "DAMAGE_RECEIVED")
-        self.assertIn(f"{unit_events.unit_name(attacker)} (tile ???)", received["details"])
+        self.assertIn(f"{unit_events.unit_name(attacker)} (province ???)", received["details"])
         self.assertNotIn(f"tile {base['id']}", json.dumps(received))
         self.assertEqual(received["tile_id"], target["id"])
         self.assertEqual([part["owner"] for part in received["detail_parts"] if "owner" in part], [attacker["owner"]])
@@ -433,6 +434,23 @@ class UnitEventPersistenceTests(unittest.TestCase):
             with self.subTest(parts=parts):
                 unit_events.restore(game, {"unit_event_log": {"turn": 1, "events": [entry | {"detail_parts": parts}]}})
                 self.assertEqual(game.world.unit_event_log["events"], [entry])
+
+    def test_an_older_report_still_shows_the_ai_its_hidden_raiders(self):
+        game = fixture()
+        parts = [{"text": "Interception: "}, {"text": "Bomber at tile 9 (tile ???)", "owner": "B"}]
+        entry = row(event="DAMAGE_RECEIVED") | {"details": "".join(part["text"] for part in parts), "detail_parts": parts}
+        saved = {"unit_event_log": {"turn": 1, "events": [entry, row(event="MOVED") | {"details": "Movement: from tile 12"}]}}
+        conversions.convert_save(saved, {})
+        current = copy.deepcopy(saved)
+        conversions.convert_save(current, {})
+        self.assertEqual(current["unit_event_log"], saved["unit_event_log"])
+        unit_events.restore(game, saved)
+        # The name of the unit keeps its own words.
+        self.assertEqual(unit_events.hidden_raiders(game), {"A": {1: {("B", "Bomber at tile 9")}}})
+        self.assertEqual(game.world.unit_event_log["events"][1]["details"], "Movement: from province 12")
+        for report in (None, [], {"events": None}, {"events": [None, {"details": 3, "detail_parts": [None, {"text": []}]}]}):
+            with self.subTest(report=report):
+                conversions.convert_save({"unit_event_log": report}, {})
 
     def test_stale_and_malformed_reports_are_discarded(self):
         game = fixture()
@@ -614,8 +632,8 @@ class UnitEventScreenTests(unittest.TestCase):
         from ui.widgets import flag_icons, text_utils
         from ui.navigation import modal_stack
         game = self.game
-        parts = [{"text": "Ground combat: "}, {"text": "Same name (tile 1)", "owner": "B"},
-                 {"text": "; "}, {"text": "Same name (tile 2)", "owner": "C"},
+        parts = [{"text": "Ground combat: "}, {"text": "Same name (province 1)", "owner": "B"},
+                 {"text": "; "}, {"text": "Same name (province 2)", "owner": "C"},
                  {"text": "; Unknown unit"}]
         entry = game.world.unit_event_log["events"][0]
         entry.update(details="".join(part["text"] for part in parts), detail_parts=parts)
@@ -644,7 +662,7 @@ class UnitEventScreenTests(unittest.TestCase):
         game = self.game
         parts = [{"text": "Ground combat: "}]
         for index in range(30):
-            parts.append({"text": "LongUnitName" * 10 + f" (tile {index})", "owner": "B"})
+            parts.append({"text": "LongUnitName" * 10 + f" (province {index})", "owner": "B"})
             parts.append({"text": "; "})
         entry = game.world.unit_event_log["events"][0]
         entry.update(details="".join(part["text"] for part in parts), detail_parts=parts)

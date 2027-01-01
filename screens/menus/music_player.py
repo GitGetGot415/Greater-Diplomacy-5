@@ -662,7 +662,7 @@ class Music_Player(ScrollPanes, Screen):
             "Dynamic changes the displayed song length with the pitch. Higher "
             "pitch shortens the displayed duration and lower pitch lengthens it.\n\n"
             "The S beside a song sets whether Skip / Random Song can pick it. "
-            "A green S means the song can be picked. A grey S means the song "
+            "A green S means the song can be picked. A gray S means the song "
             "is skipped; click it again to put the song back in the random queue.",
         )
 
@@ -763,7 +763,7 @@ class Music_Player(ScrollPanes, Screen):
         if self.preview:
             return
         dialogs.ask_yes_no(
-            "Delete Song", f"Delete {os.path.basename(track_path)}? This cannot be undone.",
+            "Delete Song", f"Delete '{os.path.basename(track_path)}'? This cannot be undone.",
             lambda confirmed, p=track_path: self.delete_song(p) if confirmed else None)
 
     def delete_song(self, track_path):
@@ -807,7 +807,7 @@ class Music_Player(ScrollPanes, Screen):
         if self.preview:
             return
         dialogs.ask_yes_no(
-            "Delete Album", f"Delete {album} and every file in it? This cannot be undone.",
+            "Delete Album", f"Delete '{album}' and every file in it? This cannot be undone.",
             lambda confirmed, a=album: self.delete_album(a) if confirmed else None)
 
     def delete_album(self, album):

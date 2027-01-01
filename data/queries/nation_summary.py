@@ -136,7 +136,7 @@ def get_country_summary(context, country_id):
 
     nation_data = world_state.nation_data
     if country_id not in nation_data or country_id in c.UNPLAYABLE_NATIONS:
-        raise ValueError("Choose a country to view its summary.")
+        raise ValueError("Select a country to view its summary.")
     country = nation_data[country_id]
     viewer = get_viewing_country(context)
     networked = session_state.is_networked

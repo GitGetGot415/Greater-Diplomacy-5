@@ -35,14 +35,14 @@ class ProvincePickerScreen(MapOverlayScreen):
         self.selected_ids = list(initial_ids) if multiple else list(initial_ids)[:1]
         self.result = None
         self._pick_pressed = False
-        self.PANEL_TITLE = "Pick Provinces" if multiple else "Pick Province"
+        self.PANEL_TITLE = "Select Provinces" if multiple else "Select Province"
         self.confirm_button = Button(panel.left + 24, panel.bottom - 44,
                                      (c.SIZES["medium"][0], c.SIZES["small"][1]), "green", "Confirm",
                                      self.confirm, font_preset="normal")
         self.clear_button = Button(panel.centerx - 25, panel.bottom - 44, "small", "orange", "Clear",
                                    self.clear_selection, font_preset="normal")
         self.elements = [self.confirm_button, self.clear_button,
-                         Button(panel.right - 136, panel.bottom - 44, "small", "grey", "Cancel", self.exit_screen,
+                         Button(panel.right - 136, panel.bottom - 44, "small", "red", "Cancel", self.exit_screen,
                                 font_preset="normal", sound_kind="back")]
         self.refresh_selection()
 

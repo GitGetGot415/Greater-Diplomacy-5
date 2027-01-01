@@ -40,7 +40,7 @@ from map_logic.diplomacy import deal as deal_mod, diplomacy_lifecycle as lifecyc
 
 PEACE_ACTIONS = frozenset(("PEACE_TREATY", "CEASEFIRE"))
 CHOICE_ACTION = "PEACE_CHOICE"
-CHOICE_PROMPT = "You both accepted different peace terms. Choose one treaty to put into effect."
+CHOICE_PROMPT = "You both accepted different peace terms. Select one treaty to put into effect."
 
 #: This nation speaks for its whole bloc; the deal binds every member.
 BLOC_LEADER = "BLOC_LEADER"
@@ -357,7 +357,7 @@ def choose_offer(nation_data, country, opponent, round_id, proposer):
 
 def offer_block_reason(sender, target, nation_data, *, responses=None, send_turn=None):
     if pending_choice(nation_data, sender, target):
-        return "Choose between the accepted peace offers first."
+        return "Select one of the accepted peace offers first."
     reverse = nation_data[target].get("pending_diplomacy", {}).get(sender, {})
     if (isinstance(reverse, dict) and reverse.get("action") in PEACE_ACTIONS
             and reverse.get("turns", 0) > 0

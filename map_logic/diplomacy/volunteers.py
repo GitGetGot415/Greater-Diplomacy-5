@@ -50,7 +50,7 @@ def public_missions(nation_data, donor):
 
 def is_eligible(donor, host, nation_data):
     if donor == host or donor not in nation_data or host not in nation_data:
-        return False, "Choose another playable country."
+        return False, "Select another playable country."
     if queries.are_at_war(donor, host, nation_data):
         return False, "You cannot send volunteers to an enemy."
     if queries.get_enemies(donor, nation_data):

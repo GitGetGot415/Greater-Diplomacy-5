@@ -115,7 +115,7 @@ def open_file_browser(game_state, title, start_dir=None, mode="open_file", exten
             # There's no native browser equivalent of "pick a folder on my
             # real disk" (a browser sandbox has no notion of an arbitrary
             # host path) -- not supported on web.
-            dialogs.show_error("Not Available", "Choosing a destination folder isn't supported in the browser build.")
+            dialogs.show_error("Not Available", "Selecting a destination folder isn't supported in the browser build.")
             _on_result(None)
             return
         pick_upload_file(_on_result, extensions=extensions, multiple=(mode == "open_files"))

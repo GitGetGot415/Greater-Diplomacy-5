@@ -11,7 +11,7 @@ INPUT_HINT = "Type here..."
 CARET_BLINK_MS = 500
 CARET_WIDTH = 2
 # Clear's (color, hover color), keyed by whether there is text to clear.
-CLEAR_COLORS = {True: ((135, 45, 45), (180, 65, 65)), False: ((85, 85, 85), (115, 115, 115))}
+CLEAR_COLORS = {True: ((160, 95, 20), (200, 125, 35)), False: ((85, 85, 85), (115, 115, 115))}
 
 
 class _DialogField(TextField):

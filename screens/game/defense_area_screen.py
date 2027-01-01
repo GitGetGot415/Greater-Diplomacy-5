@@ -45,7 +45,7 @@ class DefenseAreaScreen(MapOverlayScreen):
                    self.confirm, font_preset="normal"),
             Button(panel.centerx - 25, panel.bottom - 44, "small", "orange", "Clear",
                    self.clear_selection, font_preset="normal"),
-            Button(panel.right - 136, panel.bottom - 44, "small", "grey", "Cancel",
+            Button(panel.right - 136, panel.bottom - 44, "small", "red", "Cancel",
                    self.exit_screen, font_preset="normal", sound_kind="back"),
         ]
 
@@ -108,7 +108,7 @@ class DefenseAreaScreen(MapOverlayScreen):
         army = self._army()
         army_name = army.get("name", "Army") if army else "Army"
         instructions = (
-            f"Select target tiles for {army_name}. Confirming gives its units orders now."
+            f"Select target provinces for {army_name}. Confirming gives its units orders now."
         )
         count = f"{count_label(len(self.selected_ids), 'province')} selected"
         surface.blit(text_font.render(instructions, True, c.UI_TEXT_LIGHT),

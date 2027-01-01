@@ -53,7 +53,7 @@ def import_song(music, path, *, starting=False):
     with open(path, "rb") as source:
         data = base64.b64encode(source.read()).decode("ascii")
     if not data:
-        raise ValueError("Choose a song file that is not empty.")
+        raise ValueError("Select a song file that is not empty.")
     existing = next((song for song in music["songs"] if song["name"] == name and song["data"] == data), None)
     if existing is None:
         names = {song["name"].casefold() for song in music["songs"]}
@@ -71,7 +71,7 @@ def import_icon(music, path):
     with open(path, "rb") as source:
         png = source.read()
     if not png.startswith(queries.PNG_SIGNATURE):
-        raise ValueError("Choose a real PNG image for icon.png.")
+        raise ValueError("Select a real PNG image for icon.png.")
     text = base64.b64encode(png).decode("ascii")
     queries.load_png_b64(text)
     return dict(normalized_music(music), icon=text)
@@ -111,7 +111,7 @@ def album_name(music, scenario_name):
     if not name:
         raise ValueError("Set an album name before exporting custom music.")
     if name.casefold() in {album.casefold() for album in c.UNDELETABLE_ALBUMS}:
-        raise ValueError("Choose a custom album name different from the base GD5 albums.")
+        raise ValueError("Enter a custom album name different from the base GD5 albums.")
     return name
 
 

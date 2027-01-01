@@ -44,7 +44,7 @@ def plan_unit_move_orders(context, records, destination, append=False):
         is_aircraft = queries.is_air_unit(unit, context=context)
         air_mission = queries.air_unit_mission(unit) if is_aircraft else None
         if air_mission in queries.AIR_INTERCEPTION_PRIORITIES:
-            raise ValueError("Choose Move or Strike, or cancel the aircraft's defense mission, before moving.")
+            raise ValueError("Select Move or Strike, or cancel the aircraft's defense mission, before moving.")
         order = unit.get("order", {})
         if isinstance(order, dict) and order.get("type") in c.ORDERS_BLOCKING_MOVEMENT:
             raise ValueError("Cannot move units with a blocking order.")
@@ -391,7 +391,7 @@ def air_move_order(context, unit, base, destination, mission=None, *, planned=()
                 unit, destination, world_state.nation_data) else
             "STRIKE" if air_move_is_strike(context, unit, destination) else "MOVE")
     if mission not in AIR_TARGET_MISSION_TYPES:
-        raise ValueError("Choose Move, Carrier, Strike, Air Drop, or Supply Drop before selecting an air target.")
+        raise ValueError("Select Move, Carrier, Strike, Air Drop, or Supply Drop before selecting an air target.")
     if mission not in available_air_missions(context, unit, base):
         raise ValueError("Air missions require a carrier or a land base outside ground combat.")
     if mission == "STRIKE" and not air_move_is_strike(context, unit, destination):

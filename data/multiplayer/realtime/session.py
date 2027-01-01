@@ -579,7 +579,7 @@ class RealtimeSession:
             self._require_lobby()
             player = self._player(player_id)
             if ready and not player.country_id:
-                raise RealtimeError("Choose a country before marking ready.")
+                raise RealtimeError("Select a country before marking ready.")
             player.ready = bool(ready)
             self._broadcast()
 
@@ -588,7 +588,7 @@ class RealtimeSession:
             return False, "No players are connected."
         assigned = [p.country_id for p in self.players.values()]
         if any(not country for country in assigned):
-            return False, "Every player must choose a country."
+            return False, "Every player must select a country."
         if len(set(assigned)) != len(assigned):
             return False, "Country assignments must be unique."
         if not all(p.connected and p.ready for p in self.players.values()):
@@ -1055,7 +1055,7 @@ class RealtimeServer:
         except OSError as exc:
             listener.close()
             if exc.errno == errno.EADDRINUSE:
-                raise RealtimeError(f"Port {port} is in use. Close the other game or choose another port.") from exc
+                raise RealtimeError(f"Port {port} is in use. Close the other game or use another port.") from exc
             raise
         # Keep the listening socket plain TCP and perform TLS handshakes in
         # per-client workers.  A port scanner or diagnostic ``nc`` probe must

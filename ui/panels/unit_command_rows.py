@@ -109,7 +109,7 @@ class UnitCommandRows:
         if queries.unit_is_air_drop_recovering(unit):
             return f"{queries.air_drop_recovery_turns(unit)}t recovery", c.UI_TEXT_MUTED
         if self.bombarding_unit_index == unit_index:
-            return f"Choose {self.targeting_label} target", BOMBARD_TARGET_COLOR
+            return f"Select {self.targeting_label} target", BOMBARD_TARGET_COLOR
 
         order = unit.get("order", {})
         if not self._has_active_order(order):
@@ -135,7 +135,7 @@ class UnitCommandRows:
             target_labels = {"AIR_ATTACK": "Strike", "AIR_REPOSITION": "Reposition", "AIR_DROP": "Air Drop", "SUPPLY_DROP": "Supply Drop"}
             if order.get("carrier_id"):
                 target_labels["AIR_REPOSITION"] = "Land on carrier"
-            label = (f"Defend area: {order.get('priority', queries.AIR_DEFAULT_PRIORITY).lower()} first"
+            label = (f"Defend Area: {order.get('priority', queries.AIR_DEFAULT_PRIORITY).title()} First"
                      if order_type == "AIR_PATROL" else
                      f"{target_labels[order_type]}: P{(order.get('route') or [order.get('target_id', '?')])[-1]}")
             if order.get("route"):

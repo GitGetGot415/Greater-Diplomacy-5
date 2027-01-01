@@ -485,7 +485,7 @@ class _GlobalRulesScreen(_ModalScreen):
         names_target = self.rule_type not in global_rules.COUNTRY_RULES
         target = self.target if names_target else ""
         if not self.country or (names_target and not target):
-            dialogs.show_error("Global Rules", "Choose both countries." if names_target else "Choose a country.")
+            dialogs.show_error("Global Rules", "Select both countries." if names_target else "Select a country.")
             return None
         if self.country == target:
             dialogs.show_error("Global Rules", "A rule needs two different countries.")
@@ -827,7 +827,7 @@ class _EventEditScreen(_ModalScreen):
         for row in (*self.conds, *self.acts):
             try:
                 if row.rule is None:
-                    raise ValueError("Choose a type for every row.")
+                    raise ValueError("Select a type for every row.")
                 scenario_options.validate_parameters(row.rule, row.parameters)
             except ValueError as error:
                 dialogs.show_error("Event Options", str(error))

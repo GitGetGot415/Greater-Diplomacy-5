@@ -24,7 +24,7 @@ def _ping_text(player, host_id):
 
 
 # (row key, column label, column width)
-MATCH_DETAIL_COLUMNS = (("player", "Player", 190), ("country", "Country", 220), ("turn", "Turn status", 220),
+MATCH_DETAIL_COLUMNS = (("player", "Player", 190), ("country", "Country", 220), ("turn", "Turn Status", 220),
                         ("connection", "Connection", 140), ("ping", "Ping", 110))
 MATCH_DETAIL_CONNECTED_COLOR = (240, 240, 245)
 MATCH_DETAIL_DISCONNECTED_COLOR = (185, 150, 150)
@@ -52,12 +52,12 @@ class _MatchDetails(TableScreen):
             return []
         values = []
         for player in session.players.values():
-            turn = "Eliminated / spectating" if player.eliminated else (
+            turn = "Eliminated (Spectating)" if player.eliminated else (
                 "Submitted" if player.submitted else "Not Submitted")
             values.append({
                 "player": str(player.name),
                 "country": (queries.get_country_display_name(player.country_id, map_screen.world.nation_data)
-                            if player.country_id else "No country"),
+                            if player.country_id else "No Country"),
                 "turn": turn,
                 "connection": "Connected" if player.connected else "Disconnected",
                 "ping": _ping_text(player, session.host_id),
@@ -122,7 +122,7 @@ def draw(map_screen, surface):
     elif session.phase == "PROCESSING":
         state = "Processing Turn..."
     elif player.eliminated:
-        state = "Eliminated — Spectating"
+        state = "Eliminated (Spectating)"
     else:
         state = "Submitted" if player.submitted else "Not Submitted"
     lines = [f"Turn {session.turn_number} / {session.config.max_turns}  •  {remaining} remaining",
@@ -153,7 +153,7 @@ def draw(map_screen, surface):
             standings.append((provinces, units, item.name, item.country_id))
         for index, (provinces, units, name, country) in enumerate(sorted(standings, reverse=True)):
             country_name = (queries.get_country_display_name(country, map_screen.world.nation_data)
-                            if country else "No country")
+                            if country else "No Country")
             row = f"{index + 1}. {name} ({country_name}) — {provinces} provinces, {units} units"
             surface.blit(font.render(row, True, (240, 240, 245)), (overlay.x + 20, overlay.y + 62 + index * 21))
         note = fonts.get("tiny").render("Save to keep the result, or Exit to Multiplayer.", True, (190, 200, 220))

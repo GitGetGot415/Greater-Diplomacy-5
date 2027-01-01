@@ -160,7 +160,7 @@ class Claims_Screen(MapOverlayScreen):
                     self.toggle_claim(dest)
                 else:
                     self.map_screen.show_feedback(
-                        "Pick territory held by " + queries.get_country_display_name(
+                        "Select territory held by " + queries.get_country_display_name(
                             self.target_nation, self.map_screen.world.nation_data) + ".")
             elif self.view_mode == "YOURS" and dest.get("owner") != self.player:
                 self.toggle_claim(dest)

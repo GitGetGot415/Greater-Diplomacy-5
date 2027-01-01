@@ -100,7 +100,7 @@ class ModalScreen(ScrollPanes, Screen):
 
         options = list(options)
         if not options:
-            dialogs.show_warning("Nothing to pick", f"There are no {title.lower()} to choose from.")
+            dialogs.show_warning("Nothing to Select", f"There are no {title.lower()} to select.")
             return
         pickers.open_listbox_selector(self.map_screen, title, f"Select {title}:", options, on_pick,
                                       is_enabled=is_enabled)

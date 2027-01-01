@@ -271,7 +271,7 @@ def _active_card(map_screen, province, queue, order, width, paused):
             x = inner.x + round(inner.width * turn / total)
             pygame.draw.line(face, PROGRESS_SEGMENT_COLOR, (x, inner.top), (x, inner.bottom - 1))
 
-    text = "Paused (combat)" if paused else f"{count_label(remaining, 'turn')} left"
+    text = "Paused (Combat)" if paused else f"{count_label(remaining, 'turn')} left"
     font = fonts.get("normal")
     outline, label = font.render(text, True, c.COLOR_BLACK), font.render(text, True, c.COLOR_WHITE)
     label_rect = label.get_rect(center=bar.center)

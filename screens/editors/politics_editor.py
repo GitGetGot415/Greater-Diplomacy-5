@@ -27,7 +27,7 @@ COMPASSES = ((politics.ECONOMIC, politics.POLITICAL), (politics.STRATEGY, politi
 
 class Politics_Edit_Screen(EditorSliderScreen):
     PANEL_STYLE = EDITOR_PANEL_STYLES["politics"]
-    RESET_LABEL = "Reset to Centre"
+    RESET_LABEL = "Reset to Center"
 
     PANEL_SIZE = (780, 500)
     # One compass per group, beside that group's two sliders.

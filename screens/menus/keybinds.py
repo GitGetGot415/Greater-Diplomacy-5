@@ -38,7 +38,7 @@ KEYBINDS_INFO_Y_NUDGE = (KEYBINDS_BUTTON_SIZE[1] - c.SIZES["scenario_setting_inf
 
 TOGGLE_INFO_TEXT = (
     "When on, pressing this key also jumps straight to the screen its view "
-    "mode implies -- Orders (or Battle, if the tile is fighting) for the "
+    "mode implies -- Orders (or Battle, if the province is fighting) for the "
     "Orders key, Production for the Production key -- instead of only "
     "switching the map's view mode. Works independently of the Map "
     "Navigation setting (Classic/Preemptive) in Settings: it jumps whenever "
@@ -275,7 +275,7 @@ class Keybinds(Screen):
         if not conflicts:
             return
         warning_font = fonts.get("tiny")
-        heading = font.render("Keybind warning", True, (255, 195, 85))
+        heading = font.render("Keybind Warning", True, (255, 195, 85))
         surface.blit(heading, (KEYBINDS_WARNING_SIDE_MARGIN, KEYBINDS_WARNING_TOP_Y))
         y = KEYBINDS_WARNING_TOP_Y + heading.get_height() + 3
         max_width = c.SCREEN_WIDTH - (2 * KEYBINDS_WARNING_SIDE_MARGIN)

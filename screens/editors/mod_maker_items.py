@@ -253,7 +253,7 @@ def _move_changes(changes, names):
 
 def start_delete_item(maker, name):
     word = KINDS[maker.category][0]
-    dialogs.ask_yes_no(f"Delete {word}", f"Delete {name}? Save deletes it from the mod.",
+    dialogs.ask_yes_no(f"Delete {word}", f"Delete '{name}'? Save deletes it from the mod.",
                        lambda confirmed: delete_item(maker, name) if confirmed else None, destructive=True)
 
 

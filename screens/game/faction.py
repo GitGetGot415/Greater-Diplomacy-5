@@ -241,8 +241,8 @@ class Faction_Screen(Screen):
             # Everyone in the faction sees a claim: a handover changes who negotiates for the bloc.
             # A member below the bar now loses its count at the next turn, so it has no claim to show.
             remaining = claim["needed"] - claim["held"]
-            parts.append(f"Can claim in {count_label(remaining, 'turn')}" if remaining > 0
-                         else "Can claim now")
+            parts.append(f"Can Claim in {count_label(remaining, 'turn')}" if remaining > 0
+                         else "Can Claim Now")
         return " | ".join(parts)
 
     def select_member(self, nation):
@@ -281,9 +281,9 @@ class Faction_Screen(Screen):
         y = DETAIL_TABLE_Y
         table_row(y, "", ("You", "Them"), c.UI_TEXT_MUTED)
         for label, read, color in (
-                ("Army strength", lambda power: power["military"]["total"], None),
-                ("Income value", lambda power: power["economy_power"], None),
-                ("Total strength", lambda power: power["total"], STRENGTH_TOTAL_COLOR)):
+                ("Army Strength", lambda power: power["military"]["total"], None),
+                ("Income Value", lambda power: power["economy_power"], None),
+                ("Total Strength", lambda power: power["total"], STRENGTH_TOTAL_COLOR)):
             y += DETAIL_ROW_HEIGHT
             table_row(y, label, (f"{read(mine):,.1f}", f"{read(theirs):,.1f}"), color or c.UI_TEXT_LIGHT)
         y += DETAIL_ROW_HEIGHT + PANEL_PADDING
@@ -378,14 +378,14 @@ class Faction_Screen(Screen):
             row("Units", lambda p: p["military"]["units"], fmt="{:,}"),
             row("Attack", lambda p: p["military"]["attack"]),
             row("Defense", lambda p: p["military"]["defense"]),
-            row(f"Health / {army['health_divisor']:g}", lambda p: p["military"]["health_value"]),
-            row("Army strength", lambda p: p["military"]["total"], STRENGTH_SUBTOTAL_COLOR, True),
-            row(f"Manpower income x {economy['manpower_weight']:g}", lambda p: p["economy"]["manpower_value"]),
-            row(f"Materials income x {economy['materials_weight']:g}", lambda p: p["economy"]["materials_value"]),
-            row(f"Fuel income x {economy['fuel_weight']:g}", lambda p: p["economy"]["fuel_value"]),
-            row(f"Income value / {mine['economy_divisor']:g}", lambda p: p["economy_power"],
+            row(f"HP / {army['health_divisor']:g}", lambda p: p["military"]["health_value"]),
+            row("Army Strength", lambda p: p["military"]["total"], STRENGTH_SUBTOTAL_COLOR, True),
+            row(f"Manpower Income x {economy['manpower_weight']:g}", lambda p: p["economy"]["manpower_value"]),
+            row(f"Materials Income x {economy['materials_weight']:g}", lambda p: p["economy"]["materials_value"]),
+            row(f"Fuel Income x {economy['fuel_weight']:g}", lambda p: p["economy"]["fuel_value"]),
+            row(f"Income Value / {mine['economy_divisor']:g}", lambda p: p["economy_power"],
                 STRENGTH_SUBTOTAL_COLOR, True),
-            row("Total strength", lambda p: p["total"], STRENGTH_TOTAL_COLOR, True),
+            row("Total Strength", lambda p: p["total"], STRENGTH_TOTAL_COLOR, True),
         ]
 
     def _claim_button(self, pending_action):

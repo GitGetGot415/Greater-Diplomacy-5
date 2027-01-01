@@ -809,9 +809,9 @@ class FileBrowserScreen(ModalScreen):
             groups.insert(0, self.extensions)
         options = []
         for group in groups:
-            name = f"{group[0]} files" if len(group) == 1 else "Supported files"
+            name = f"{group[0]} Files" if len(group) == 1 else "Supported Files"
             options.append((f"{name} ({' '.join('*' + e for e in group)})", group))
-        return options + [("All files (*.*)", None)]
+        return options + [("All Files (*.*)", None)]
 
     # ------------------------------------------------------------------ #
     #                              CONFIRM                               #
@@ -915,7 +915,7 @@ class FileBrowserScreen(ModalScreen):
         elif self.mode == "save_folder" and os.path.lexists(result) and not os.path.isdir(result):
             self.status = "A file already uses this folder name."
         elif self.mode == "save_folder" and _is_root(result):
-            self.status = "Choose a save folder inside this drive."
+            self.status = "Select a save folder inside this drive."
         elif self.mode == "save_file" and os.path.isdir(result):
             self.status = "A folder already uses this file name."
         else:
@@ -1153,7 +1153,7 @@ class FileBrowserScreen(ModalScreen):
 
         toggle_x = self.panel_rect.right - self.PAD - self.HIDDEN_TOGGLE_W
         self.elements.append(self.toggle(toggle_x, type_y + self.FORM_ROW_STEP, self.HIDDEN_TOGGLE_W,
-                                         self.show_hidden, "Show hidden files", self._toggle_hidden))
+                                         self.show_hidden, "Show Hidden Files", self._toggle_hidden))
 
     def _add_type_menu(self, y):
         font = fonts.get("button_small")
@@ -1218,10 +1218,10 @@ class FileBrowserScreen(ModalScreen):
         ui_elements.draw_pixel_panel(surface, self.sidebar_rect, PANE_BG, recessed=True, border_width=self.PANE_BORDER)
         ui_elements.draw_pixel_panel(surface, self.list_rect, PANE_BG, recessed=True, border_width=self.PANE_BORDER)
 
-        name_label = "Folder name:" if self.mode in ("select_folder", "save_folder") else "File name:"
+        name_label = "Folder Name:" if self.mode in ("select_folder", "save_folder") else "File Name:"
         self._draw_form_label(surface, name_label, self.form_y)
         if self.extensions and self.mode != "select_folder":
-            self._draw_form_label(surface, "Files of type:", self.form_y + self.FORM_ROW_STEP)
+            self._draw_form_label(surface, "Files of Type:", self.form_y + self.FORM_ROW_STEP)
 
         status_y = self.form_y + 2 * self.FORM_ROW_STEP + self.FORM_ROW_H // 2
         surface.blit(self._status_line, self._status_line.get_rect(midleft=(self.form_label_x, status_y)))

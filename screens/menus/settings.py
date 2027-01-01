@@ -166,13 +166,13 @@ SETTINGS_INFO = {
      "Mobile supports tap to select, hold and release for a right-click action, drag to pan, and pinch to zoom. "
      "Desktop uses the existing mouse and keyboard controls. Changing controls cancels unfinished touch gestures."),
     "map_navigation_mode": ("Map Navigation",
-     "Classic: clicking a tile always opens the plain province menu, and the "
+     "Classic: clicking a province always opens the plain province menu, and the "
      "Resources/Blank/Units/Economy ui view buttons only switch "
      "the map's view mode. Orders and Production are reached only through "
      "their own buttons; Battle is opened from Orders. \n"
      "Preemptive: a click jumps "
      "straight into the screen the current view mode implies (Orders for "
-     "Units, including a fighting tile). "
+     "Units, including a province with a battle). "
      "Click to switch between them."),
     "battle_display_mode": ("Battle Display",
      "Compact hides units that are currently fighting beneath an opaque combat "

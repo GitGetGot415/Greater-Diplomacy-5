@@ -131,9 +131,9 @@ def _send_justify_wargoal(send):
     world.nation_data[send.country]["claims"] = list(set(new_claims))
 
     world.nation_data[send.country].setdefault("wargoals", {})[send.target] = {"type": c.WARGOAL_TAKE_CLAIMS}
-    log_global_event(world.nation_data, f"{send.country} has justified a wargoal against {send.target}.")
+    log_global_event(world.nation_data, f"{send.country} has justified a war goal against {send.target}.")
     if send.country == send.session.player_country:
-        send.context.show_feedback(f"Wargoal justified against {queries.get_country_display_name(send.target, world.nation_data)}.")
+        send.context.show_feedback(f"War goal justified against {queries.get_country_display_name(send.target, world.nation_data)}.")
     return True
 
 
@@ -153,7 +153,7 @@ def _send_war_declaration(send):
     # canned table alike, so at ABSOLUTE every war in the game
     # was declared in exactly the same words.
     words = send.info.get("prose") or "We have declared war!"
-    goal = f" Goal: {send.custom_msg}" if send.custom_msg else ""
+    goal = f" ({c.WARGOAL_LABELS.get(send.custom_msg, send.custom_msg)})" if send.custom_msg else ""
     declaration_message = send_message(
         send.context, send.country, send.target, f"{words}{goal}",
         "DIPLOMACY", extra={"action": send.action}, llm=send.wrote_it)

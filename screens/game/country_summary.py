@@ -94,7 +94,7 @@ class CountrySummaryScreen(Screen):
             [("Faction Leader: ", None)] + self._country_parts(
                 [diplomacy['faction_leader']] if diplomacy['faction_leader'] else []),
             [("Faction Members: ", None)] + self._country_parts(diplomacy['faction_members']),
-            [("Overlord: ", None)] + self._country_parts([diplomacy['master']] if diplomacy['master'] else []),
+            [("Master: ", None)] + self._country_parts([diplomacy['master']] if diplomacy['master'] else []),
             [(f"Puppets ({len(diplomacy['puppets'])}): ", None)] + self._country_parts(diplomacy['puppets']),
             [("At War With: ", None)] + self._country_parts(diplomacy['enemies']),
         ]

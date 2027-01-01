@@ -100,7 +100,7 @@ class OutputBonusTests(unittest.TestCase):
         def hover(tile):
             screen.hovered_province = tile
             tooltip.prepare_building_yields(screen)
-            return [line for line in tooltip._province_tooltip_lines(screen, tile) if line.startswith("Fuel conversion")]
+            return [line for line in tooltip._province_tooltip_lines(screen, tile) if line.startswith("Fuel Conversion")]
 
         with (patch.object(c, "COUNTRY_BASE_YIELDS", dict.fromkeys(c.ECON_RESOURCE_KEYS, 0)),
               patch.object(c, "FUEL_CONVERSION_RATIO", 0.2),

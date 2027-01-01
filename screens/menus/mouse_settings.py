@@ -100,7 +100,7 @@ class Mouse_Settings(Screen):
             card = self._card_rect(index)
             for row, (action, label, _help) in enumerate(c.MOUSE_CONTROL_ACTIONS):
                 enabled = actions[button][action]
-                pan_label = "Pan outside Orders" if (
+                pan_label = "Pan Outside Orders" if (
                     action == PAN_ACTION and actions[button][EXCLUDE_ORDERS_ACTION]) else label
                 action_x = card.centerx - MOUSE_ACTION_BUTTON_SIZE[0] // 2
                 option_x = (action_x + MOUSE_PAN_INDENT_X if action == PAN_ACTION
@@ -170,7 +170,7 @@ class Mouse_Settings(Screen):
 
         warnings = mouse_control_warnings(actions)
         if warnings:
-            heading = label_font.render("Control warning", True, (255, 195, 85))
+            heading = label_font.render("Control Warning", True, (255, 195, 85))
             surface.blit(heading, (CARD_MARGIN_X, WARNING_TOP_Y))
             for index, warning in enumerate(warnings):
                 line = body_font.render(warning, True, (255, 220, 155))

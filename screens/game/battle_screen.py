@@ -334,7 +334,7 @@ class Battle_Screen(ModalScreen):
             return
 
         if not self.view.battle.lanes:
-            self.label(surface, "No lanes here -- nobody on this tile is fighting anybody.",
+            self.label(surface, "No lanes here -- nobody in this province is fighting anybody.",
                        (p.x + self.PAD, self.list_top), preset="normal")
             return
 

@@ -143,7 +143,7 @@ class Unit_Transfer_Screen(_ProvinceUnitChecklistScreen):
             self.map_screen.show_feedback(f"Transferred {count} {noun} to {name}" if count else "No units changed.")
             self.done = True
 
-        pickers.open_listbox_selector(self.map_screen, "Transfer Units", "Choose the new owner:",
+        pickers.open_listbox_selector(self.map_screen, "Transfer Units", "Select the new owner:",
                                       queries.editor_unit_owner_choices(self.map_screen), picked)
 
 # ==========================================
@@ -175,7 +175,7 @@ class Resource_Brush_Screen(EditorOverlayScreen):
 
     def pick_resource(self):
         pickers.open_attribute_picker(self, "selected_resource", "Select Resource Type",
-                                      "Choose a resource type:", self.RESOURCE_TYPES)
+                                      "Select a resource type:", self.RESOURCE_TYPES)
 
     def confirm(self):
         try:
@@ -260,7 +260,7 @@ class Bulk_Edit_Screen(EditorOverlayScreen):
 
     def pick_buildings(self):
         items = [(label, group) for group, label in queries.EDITOR_BUILDING_GROUPS.items()]
-        self._open_step_picker("Set All Buildings", "Choose the building type to change:", items, self.pick_building_level)
+        self._open_step_picker("Set All Buildings", "Select the building type to change:", items, self.pick_building_level)
 
     def pick_building_level(self, group, group_picker):
         label = queries.EDITOR_BUILDING_GROUPS[group]
@@ -273,11 +273,11 @@ class Bulk_Edit_Screen(EditorOverlayScreen):
         def selected(target, level_picker):
             self.confirm_change(
                 f"Set all existing {label.lower()} to {target}?\n"
-                f"Only tiles with existing {label.lower()} are changed.\n"
+                f"Only provinces with existing {label.lower()} are changed.\n"
                 "Other buildings stay unchanged. Map Undo can reverse this change.",
                 lambda: f"Updated {queries.set_editor_buildings(self.map_screen, group, target)} {label.lower()}.",
                 close_steps=(level_picker, group_picker))
-        self._open_step_picker(f"Set All {label}", "Choose the target building level:", targets, selected)
+        self._open_step_picker(f"Set All {label}", "Select the target building level:", targets, selected)
 
     def pick_recruitment_buildings(self):
         levels = queries.editor_recruitment_building_levels(self.map_screen)
@@ -302,12 +302,12 @@ class Bulk_Edit_Screen(EditorOverlayScreen):
         def selected(mode, mode_picker):
             if mode == "fixed":
                 items = [(f"Level {level}", level) for level in sorted(levels)]
-                self._open_step_picker("Fixed Recruitment Level", "Choose a level:", items,
+                self._open_step_picker("Fixed Recruitment Level", "Select a level:", items,
                                        lambda level, picker: confirm(mode, f"Fixed Level {level}", (picker, mode_picker), level))
             else:
                 confirm(mode, modes[mode], (mode_picker,))
 
-        self._open_step_picker("Add Recruitment Buildings", "Choose how to set the level:",
+        self._open_step_picker("Add Recruitment Buildings", "Select how to set the level:",
                                [(label, mode) for mode, label in modes.items()], selected)
 
     def pick_units(self):
@@ -329,7 +329,7 @@ class Bulk_Edit_Screen(EditorOverlayScreen):
 
             self.confirm_change(
                 f"Set all placed army, naval, and air units to research year {value}?\n"
-                "Unit families and health percentages stay unchanged.\n"
+                "Unit families and HP percentages stay unchanged.\n"
                 "Orders on changed units are cleared. Map Undo can reverse this change.", apply,
                 on_decline=return_to_year)
 
@@ -417,19 +417,19 @@ class Clear_Map_Screen(EditorOverlayScreen):
             self.elements.append(btn)
 
     def pick_option(self):
-        pickers.open_attribute_picker(self, "selected_option", "Select What to Clear", "Choose an option:", self.OPTIONS)
+        pickers.open_attribute_picker(self, "selected_option", "Select What to Clear", "Select an option:", self.OPTIONS)
 
     def pick_country(self):
-        pickers.open_attribute_picker(self, "selected_country", "Select Country", "Choose a country:",
+        pickers.open_attribute_picker(self, "selected_country", "Select Country", "Select a country:",
                                       queries.country_picker_items(self.available_countries,
                                                                    self.map_screen.world.nation_data))
 
     def pick_unit_type(self):
-        pickers.open_attribute_picker(self, "selected_unit_type", "Select Unit Type", "Choose a unit type:",
+        pickers.open_attribute_picker(self, "selected_unit_type", "Select Unit Type", "Select a unit type:",
                                       queries.unit_picker_items(self.available_unit_types, context=self.map_screen))
 
     def pick_resource_type(self):
-        pickers.open_attribute_picker(self, "selected_resource_type", "Select Resource", "Choose a resource:",
+        pickers.open_attribute_picker(self, "selected_resource_type", "Select Resource", "Select a resource:",
                                       self.RESOURCE_TYPES)
 
     def confirm_clear(self):

@@ -992,7 +992,7 @@ class NewItemEditorTests(ModMakerScreenTestCase):
             has_own = "bombard_attack" in library[levels[0]]
             found.add(has_own)
             with self.subTest(family=family):
-                self.assertEqual(row.game_text, None if has_own else "Same as normal ATK")
+                self.assertEqual(row.game_text, None if has_own else f"Same as normal {mod_changes.FIELD_LABELS['attack']}")
                 if not has_own:
                     self.assertEqual(row.values, [library[name]["attack"] for name in levels])
         self.assertEqual(found, {True, False})

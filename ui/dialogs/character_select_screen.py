@@ -156,7 +156,7 @@ class CharacterSelectScreen(ImageSelectScreen):
     EMPTY_TEXT = "No character portraits found."
 
     def __init__(self, game_state, current_path, on_confirm):
-        super().__init__(game_state, "Choose a Portrait", CHARACTERS_DIR, discover_character_images(), on_confirm,
+        super().__init__(game_state, "Select a Portrait", CHARACTERS_DIR, discover_character_images(), on_confirm,
                          current_path=current_path, leading_tile=self._add_tile)
 
     def add_custom_portrait(self):

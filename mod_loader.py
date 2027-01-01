@@ -399,7 +399,7 @@ def name_error(name, mod_id=None):
     if name != name.strip() or name.startswith(".") or name.endswith(".") or ILLEGAL_FILE_NAME_CHARS.search(name):
         return 'Mod Name cannot contain <>:"/\\|?*, control characters, or start or end with a period.'
     if is_reserved_file_name(name):
-        return "Mod Name is reserved by the operating system. Choose another name."
+        return "Mod Name is reserved by the operating system. Enter another name."
     used = os.listdir(MODS_DIR) if os.path.isdir(MODS_DIR) else []
     if any(other != mod_id and other.casefold() == name.casefold() for other in used):
         return f"A mod named {name} already exists."

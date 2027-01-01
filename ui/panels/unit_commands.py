@@ -514,7 +514,7 @@ class UnitCommandControls(AircraftCommandControls, UnitCommandRows):
             targeting = any(current is unit for current, _base in self._air_target_records)
             if targeting and not unit.get("air_cargo"):
                 mission = self._air_target_mission
-            air_help = ("Choose a map target; click to change mission" if targeting
+            air_help = ("Select a map target; click to change mission" if targeting
                         else "Select air mission: move, strike, transport, defend area, or no mission")
             add(ACTION_COL_BOMBARD, "orange" if targeting else "yellow",
                 self._with_keybind_hint("UNIT_BOMBARD_MISSION", air_help),
@@ -533,11 +533,11 @@ class UnitCommandControls(AircraftCommandControls, UnitCommandRows):
                 lambda: None, "Bombardment Arrows", enabled=False)
         elif self.bombarding_unit_index == row_key:
             add(ACTION_COL_BOMBARD, "orange",
-                self._with_keybind_hint("UNIT_BOMBARD_MISSION", "Choose target (click to cancel)"),
+                self._with_keybind_hint("UNIT_BOMBARD_MISSION", "Select target (click to cancel)"),
                 self.cancel_bombard_targeting, "Bombardment Arrows")
         else:
             add(ACTION_COL_BOMBARD, "yellow",
-                self._with_keybind_hint("UNIT_BOMBARD_MISSION", "Choose bombardment target"),
+                self._with_keybind_hint("UNIT_BOMBARD_MISSION", "Select bombardment target"),
                 lambda idx=index, p=province, key=row_key: self.start_bombard_targeting(idx, p, key),
                 "Bombardment Arrows", sound_kind="bombardment_selected")
 

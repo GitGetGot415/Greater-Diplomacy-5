@@ -16,7 +16,7 @@ import contextvars
 import threading
 import time
 
-WAITING = "Waiting for model"
+WAITING = "Waiting for LLM"
 WRITING = "Writing"
 DONE = "Done"
 FAILED = "Failed"

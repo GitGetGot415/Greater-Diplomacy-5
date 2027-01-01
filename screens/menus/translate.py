@@ -258,7 +258,7 @@ class Translate(Screen):
         """The browser's file picker, which is the only way a .odmap can reach
         a tab. Nothing is returned here -- see _collect_upload()."""
         if odtl.ask_for_upload():
-            self.status = "Choose a .odmap file..."
+            self.status = "Select a .odmap file..."
             self.status_ok = True
             self.notes = []
             self.refresh_ui()
@@ -273,7 +273,7 @@ class Translate(Screen):
             self.scroll.cancel()
             self.scroll.value = 0
         self.direction = "FROM_ODMAP"
-        self.status = "Added " + os.path.basename(landed) + " -- pick it below to convert it."
+        self.status = "Added " + os.path.basename(landed) + " -- select it below to convert it."
         self.status_ok = True
         self.notes = []
         self._refresh_maps()
@@ -358,7 +358,7 @@ class Translate(Screen):
                            "Find Open Doctrines", self._find_od, font_preset="small"))
                 self.elements.append(
                     Button(c.SCREEN_WIDTH - 450, 25, "medium", "grey",
-                           "Choose Folder...", self.choose_od_folder, font_preset="small"))
+                           "Select Folder...", self.choose_od_folder, font_preset="small"))
             elif self.open_doctrines:
                 self.elements.append(
                     Button(c.SCREEN_WIDTH - 230, 25, "medium",
@@ -367,7 +367,7 @@ class Translate(Screen):
                            self.toggle_destination, font_preset="small"))
                 self.elements.append(
                     Button(c.SCREEN_WIDTH - 450, 25, "medium", "grey",
-                           "Choose Folder...", self.choose_od_folder, font_preset="small"))
+                           "Select Folder...", self.choose_od_folder, font_preset="small"))
             else:
                 # Searched, and either found nothing or lost what it found.
                 # The manual pick matters most here: a search that came back
@@ -378,7 +378,7 @@ class Translate(Screen):
                            "Search Again", self._find_od, font_preset="small"))
                 self.elements.append(
                     Button(c.SCREEN_WIDTH - 450, 25, "medium", "grey",
-                           "Choose Folder...", self.choose_od_folder, font_preset="small"))
+                           "Select Folder...", self.choose_od_folder, font_preset="small"))
 
         panel_top = second_row_top + direction_height + self.LIST_MARGIN
         panel_bottom = c.SCREEN_HEIGHT - self.LIST_BOTTOM_MARGIN

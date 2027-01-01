@@ -254,10 +254,10 @@ class Edit_Country_Screen(Screen):
         """Opens a native color picker to select the country's map color."""
         def on_confirm(color):
             self.new_map_color = list(color)
-        pickers.open_color_picker(self, "Choose Map Color", tuple(self.new_map_color), on_confirm)
+        pickers.open_color_picker(self, "Select Map Color", tuple(self.new_map_color), on_confirm)
 
     def pick_custom_brush_color(self):
-        pickers.open_color_picker(self, "Choose Brush Color", self.active_color, self.set_color, allow_alpha=True)
+        pickers.open_color_picker(self, "Select Brush Color", self.active_color, self.set_color, allow_alpha=True)
 
     def export_flag(self):
         file_exchange.export_png(self.flag_surf, self.country_name, "Flag", suffix="_flag", game_state=self)
@@ -355,7 +355,7 @@ class Edit_Country_Screen(Screen):
             self.map_screen.show_feedback("Appearance copied from " + queries.get_country_display_name(
                 chosen_country, self.map_screen.world.nation_data) + "!")
         pickers.open_listbox_selector(
-            self, "Switch Appearance Profile", "Select Target Country look:",
+            self, "Switch Appearance Profile", "Select Target Country Look:",
             queries.country_picker_items(items, self.map_screen.world.nation_data), cb)
 
     @property
@@ -379,7 +379,7 @@ class Edit_Country_Screen(Screen):
             subject = self.map_screen.world.nation_data.get(self.editing_country, {})
             if (self.editing_country not in controller.get("puppets", [])
                     or subject.get("puppet_type") != c.PUPPET_TYPE_INTEGRATED):
-                self.map_screen.show_feedback("Only your integrated subjects may be edited in real-time multiplayer.")
+                self.map_screen.show_feedback("Only your Integrated puppets may be edited in real-time multiplayer.")
                 return
         p_data = self.map_screen.world.nation_data[self.editing_country]
         queries.apply_country_appearance(self.map_screen.world.nation_data, self.editing_country, {

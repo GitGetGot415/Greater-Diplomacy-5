@@ -236,7 +236,7 @@ class ArmyEditor(_CanvasScreen):
         self.elements += [
             _small_button(rect.right - 30, rect.y + 10, (18, 18), "red", "X", self.handle_back_key, sound_kind=None),
             _small_button(footer_x, footer_y, FOOTER_BUTTON_SIZE, "green", "Save", self.save),
-            _small_button(footer_x + FOOTER_BUTTON_SIZE[0] + FOOTER_BUTTON_GAP, footer_y, FOOTER_BUTTON_SIZE, "grey", "Cancel",
+            _small_button(footer_x + FOOTER_BUTTON_SIZE[0] + FOOTER_BUTTON_GAP, footer_y, FOOTER_BUTTON_SIZE, "red", "Cancel",
                           self.handle_back_key, sound_kind=None),
         ]
         if self.active_tab == "General":
@@ -331,7 +331,7 @@ class ArmyEditor(_CanvasScreen):
         self.refresh_ui()
 
     def _pick_color(self):
-        pickers.open_color_picker(self, "Choose Brush Color", self.active_color, self._set_color, allow_alpha=True)
+        pickers.open_color_picker(self, "Select Brush Color", self.active_color, self._set_color, allow_alpha=True)
 
     def _choose_portrait(self):
         pickers.open_asset_image_picker(self, "Set Portrait", c.PORTRAITS_DIR, self.load_portrait)
@@ -462,7 +462,7 @@ class ArmyEditor(_CanvasScreen):
 
     def _draw_army(self, surface):
         rect, sample = self.panel_rect, self.sample_rect
-        for text, position in (("Name", (rect.x + 20, rect.y + 66)), ("Map emblem", (rect.x + 20, rect.y + 98)),
+        for text, position in (("Name", (rect.x + 20, rect.y + 66)), ("Map Emblem", (rect.x + 20, rect.y + 98)),
                                ("Rotation", (sample.right + 12, sample.y + 15))):
             self.label(surface, text, position, preset="tiny")
         style = ARMY_EDITOR_STYLES["emblem_preview"]
@@ -528,10 +528,10 @@ class CustomEmblemEditor(_CanvasScreen):
             *(_small_button(x, rect.y + 114 + index * 43, (EMBLEM_SIDE_BUTTON_WIDTH, 32), button_color, name,
                             lambda value=color: self._assign("brush_color", value), selected=color == self.brush_color)
               for index, (name, _pixel, color, button_color) in enumerate(EMBLEM_BRUSHES)),
-            _small_button(x, rect.y + 268, (EMBLEM_SIDE_BUTTON_WIDTH, 30), "grey", "Clear", self._clear),
+            _small_button(x, rect.y + 268, (EMBLEM_SIDE_BUTTON_WIDTH, 30), "orange", "Clear", self._clear),
             *pixel_art.history_buttons(x, rect.y + 312, CANVAS_TOOL_STEP, self.undo, self.redo),
             _small_button(rect.right - 224, rect.bottom - 42, (94, 26), "green", "Done", self._finish),
-            _small_button(rect.right - 120, rect.bottom - 42, (94, 26), "grey", "Cancel", self.go_back, sound_kind=None),
+            _small_button(rect.right - 120, rect.bottom - 42, (94, 26), "red", "Cancel", self.go_back, sound_kind=None),
         ]
 
     def paint(self, position, is_click):

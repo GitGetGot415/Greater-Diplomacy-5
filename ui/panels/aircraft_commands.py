@@ -37,7 +37,7 @@ class _AirMissionSelectScreen(ModalScreen):
     CANCEL_BOTTOM = 46
 
     def __init__(self, orders, choices, on_select, *, enabled_missions=None):
-        super().__init__(orders.map_screen, "Select air mission")
+        super().__init__(orders.map_screen, "Select Air Mission")
         self.choices = choices
         self.enabled_missions = ({mission for mission, _label, _icon in choices}
                                  if enabled_missions is None else set(enabled_missions))
@@ -223,7 +223,7 @@ class AircraftCommandControls:
         if mission == "NONE":
             return {"type": "MOVE", "path": []}
         if mission not in queries.AIR_INTERCEPTION_PRIORITIES:
-            raise ValueError("Choose No mission or a Defend area priority.")
+            raise ValueError("Select No Mission or a Defend Area priority.")
         order = {"type": "AIR_PATROL", "priority": mission}
         return queries.canonical_air_order(self.map_screen, unit, province, order)
 
@@ -277,11 +277,11 @@ class AircraftCommandControls:
                 return
             if self.change_air_transport(plane, province, *choice):
                 popup.prompt = (f"Cargo: {len(plane.get('air_cargo', []))} / {capacity}. "
-                                "Choose a unit to load or release.")
+                                "Select a unit to load or release.")
                 popup.set_items(picker_items())
 
-        popup = ListSelectScreen(self.map_screen, "Air transport",
-            f"Cargo: {len(plane.get('air_cargo', []))} / {capacity}. Choose a unit to load or release.",
+        popup = ListSelectScreen(self.map_screen, "Air Transport",
+            f"Cargo: {len(plane.get('air_cargo', []))} / {capacity}. Select a unit to load or release.",
             picker_items(), select_cargo,
             is_enabled=lambda item: item[1][0] != "LOAD" or len(plane.get('air_cargo', [])) < capacity,
             close_on_select=False)
@@ -380,7 +380,7 @@ class AircraftCommandControls:
         for unit, base, order in planned:
             unit_actions.apply_action(self.map_screen, self.map_screen.session.player_country, base, unit, order)
         self.cancel_bombard_targeting(refresh=False)
-        self._finish_batch_command("Air mission", len(planned))
+        self._finish_batch_command("Air Mission", len(planned))
 
     def draw_air_range(self, surface, base, radius, color, dashed=False):
         """Draw one range boundary onto the shared aircraft overlay.

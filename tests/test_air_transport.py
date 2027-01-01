@@ -639,7 +639,7 @@ class TransportTests(TransportFixture, unittest.TestCase):
             self.assertFalse(popup.done)
             self.assertIn(unit, self.plane["air_cargo"])
 
-        self.assertEqual(popup.prompt, "Cargo: 2 / 2. Choose a unit to load or release.")
+        self.assertEqual(popup.prompt, "Cargo: 2 / 2. Select a unit to load or release.")
         self.assertFalse(any(item[1][0] == "LOAD" for item in popup.items))
         self.assertEqual({item[1][1] for item in popup.items if item[1][0] == "RELEASE"},
                          {self.cargo["unit_id"], second["unit_id"]})

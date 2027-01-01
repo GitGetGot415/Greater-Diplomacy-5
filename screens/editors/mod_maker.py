@@ -1085,7 +1085,7 @@ class ModMakerScreen(ModalScreen):
         def image(y):
             reset = self.button(right - self.RESET_W, y, self.RESET_W, "red", "Reset", lambda: self.set_image(None), preset="tiny_square")
             reset.disabled = mod_maker_items.image_name(self.category, self.item) not in self.files
-            return [self.button(x, y, self.FIELD_W, "light_blue", "Choose", self.choose_image, preset="tiny_square"), reset]
+            return [self.button(x, y, self.FIELD_W, "light_blue", "Select", self.choose_image, preset="tiny_square"), reset]
 
         icon = self.content.symbol(next(iter(item.entries)), 1)
         if icon:
@@ -1124,7 +1124,7 @@ class ModMakerScreen(ModalScreen):
 
         def picked(path):
             if path:
-                mod_maker_pages.load_image("Choose Image", path, lambda: symbol_loader.get_native_size(original, style="classic"), self.set_image)
+                mod_maker_pages.load_image("Select Image", path, lambda: symbol_loader.get_native_size(original, style="classic"), self.set_image)
 
         pickers.open_file_browser(self, "Select File", downloads_dir(), extensions=list(mod_maker_pages.ArtPage.EXTENSIONS), on_result=picked)
 

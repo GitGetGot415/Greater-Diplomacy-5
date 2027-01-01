@@ -576,7 +576,7 @@ def plan_puppet_release(map_data, nation_data, master, core_nation, release_type
         plan.reason = f"{name} still exists."
     elif release_type != c.PUPPET_RELEASE_INDEPENDENT and would_create_puppet_cycle(master, core_nation, nation_data):
         plan.blocked_action = RELEASE_RESTORE
-        plan.reason = "Restoring this country as a subject would create a subject cycle."
+        plan.reason = "Restoring this country as a puppet would create a puppet cycle."
     else:
         plan.action, plan.country = RELEASE_RESTORE, core_nation
 
@@ -733,7 +733,7 @@ def apply_puppet_release(map_data, nation_data, master, core_nation, context, re
     name = queries.get_country_display_name(country, nation_data)
     event = {
         RELEASE_RESTORE: f"{master_name} has restored {name}.",
-        RELEASE_ADD_LAND: f"{master_name} has transferred territory to its subject {name}.",
+        RELEASE_ADD_LAND: f"{master_name} has transferred territory to its puppet {name}.",
         RELEASE_RETURN_LAND: f"{master_name} has returned territory to {name}.",
         RELEASE_CREATE: f"{master_name} has formed {name}.",
     }

@@ -16,7 +16,7 @@ from tests.temp_mods import turn_on, use_temp_mods, write_mod_file
 import data.constants as c
 import mod_loader
 import modding
-from data import mod_compare, queries
+from data import mod_changes, mod_compare, queries
 from data.map import load_map, save_map, save_mods
 from screens.menus.load_game import Load_Game
 from ui import dialogs
@@ -272,7 +272,7 @@ class PopupTests(SaveModCase):
         turn_on("Rules")
         self.open()
         self.choices["Details"].callback()
-        self.assertIn("Truck ATK", self.shown[0][1])
+        self.assertIn(mod_changes.RULES["TRUCK_ATK"].label, self.shown[0][1])
 
     def test_a_save_without_copies_offers_only_to_load(self):
         self.make("Rules")
@@ -323,7 +323,7 @@ class CompareTests(unittest.TestCase):
         self.assertIn(f"{stats['time']} → {stats['time'] + 3}", found["Buildings"][0])
         self.assertIn("New Tank: new", found["Units"])
         self.assertTrue(any("Research Cost" in line for line in found["Research"]))
-        self.assertIn("Truck ATK", found["Rules: Combat"][0])
+        self.assertIn(mod_changes.RULES["TRUCK_ATK"].label, found["Rules: Combat"][0])
         self.assertIn("New Tank: removed", mod_compare.differences([new], [])["Units"])
         self.assertEqual(mod_compare.differences([new], [new]), {})
 

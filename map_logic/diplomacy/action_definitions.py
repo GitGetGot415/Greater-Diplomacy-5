@@ -63,7 +63,7 @@ def _check_existing(context, sender, target, action_type, nation_data, sender_da
 
 def _check_subject_control(context, sender, target, action_type, nation_data, sender_data, target_data):
     if target_data.get("master") != sender:
-        return False, "You can only issue this action for your own subject."
+        return False, "You can only issue this action for your own puppet."
     return True, ""
 
 
@@ -365,9 +365,9 @@ ACTION_DEFINITIONS = {
         proposal_notice="{sender} is requesting to join YOUR faction.",
     ),
     "CEASEFIRE": ActionDefinition(
-        "bilateral", "reply", _check_ceasefire, message_category="PEACE",
+        "bilateral", "reply", _check_ceasefire, message_category="PEACE", display_name="White Peace", offer_name="white peace offer",
         send_handler="_send_offer", acceptance_effect="_accept_peace", retaliation_handler="_retaliate_ceasefire",
-        announcement="We offer terms for a ceasefire.",
+        announcement="We offer a white peace.",
         cancelled_by_war=True,
         proactive_context="offering a ceasefire because our nations cannot physically reach each other",
         proposal_notice="{sender} has proposed terms to end the war. Terms: {terms}",

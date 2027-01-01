@@ -49,7 +49,7 @@ def queue_label(orders, paused, unit_library, width):
     current = orders[0]
     name = (queries.get_unit_display_name(current["unit_type"], unit_library) if "unit_type" in current
             else current["item_name"])
-    ready = "Paused (combat)" if paused else count_label(current["turns_remaining"], "turn")
+    ready = "Paused (Combat)" if paused else count_label(current["turns_remaining"], "turn")
     waiting = f", +{len(orders) - 1} more" if len(orders) > 1 else ""
     status = f" - {ready}{waiting}"
     font = fonts.get("small")
@@ -61,7 +61,7 @@ class Factories_Screen(TableScreen):
         self.press_position = None
         super().__init__(map_screen, "Factories", [
             TableColumn("name", "Factory", FACTORY_WIDTH, align="left", sort_key=lambda row: row["level"]),
-            TableColumn("tile", "Tile", TILE_WIDTH),
+            TableColumn("tile", "Province", TILE_WIDTH),
             *(TableColumn(queue, label, width, align="left", sort_key=lambda row, queue=queue: row[f"{queue}_sort"])
               for queue, label, width in QUEUE_COLUMNS),
         ], factory_table_rows(map_screen), empty_message="You have no factories.", on_row_click=self.show_tile)

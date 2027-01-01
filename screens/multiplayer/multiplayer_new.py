@@ -74,7 +74,7 @@ class Multiplayer_New(MenuListScreen):
                 if tournament_files.is_reserved_tournament_key(master_key):
                     dialogs.show_error(
                         "Reserved Key",
-                        "'Spectator' is reserved for tournament spectator access. Choose a different Master Key.")
+                        "'Spectator' is reserved for tournament spectator access. Enter a different Master Key.")
                     ask_master_key(safe_tour_name, tournament_dir)
                     return
 

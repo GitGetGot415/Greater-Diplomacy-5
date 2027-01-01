@@ -31,7 +31,7 @@ def different_mods_text(different_mods):
         mods = sorted(mods, key=lambda mod: mod["note"] is None)
         lines = [f"- {mod_loader.mod_names([mod])}" + (f" ({mod['note']})" if mod["note"] else "") for mod in mods[:MAX_LISTED_MODS]]
         if len(mods) > MAX_LISTED_MODS:
-            lines.append(f"- and {len(mods) - MAX_LISTED_MODS} more")
+            lines.append(f"...and {len(mods) - MAX_LISTED_MODS} more")
         return "\n".join(lines or ["- None"])
 
     return (f"Mods in this save:\n{listed(different_mods.saved)}\n\nMods that are on now:\n{listed(different_mods.active)}\n\n"
@@ -48,7 +48,7 @@ def changes_text(mods):
     if not lines:
         return "No numbers are different."
     if len(lines) > MAX_CHANGE_LINES:
-        lines = [*lines[:MAX_CHANGE_LINES], "", f"and {len(lines) - MAX_CHANGE_LINES} more lines"]
+        lines = [*lines[:MAX_CHANGE_LINES], "", f"...and {len(lines) - MAX_CHANGE_LINES} more lines"]
     return "\n".join(["Each line shows the value with the mods of this save, and then the value now. Scenario settings can still change these values.", *lines])
 
 

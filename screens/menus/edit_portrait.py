@@ -134,7 +134,7 @@ class Edit_Portrait(Screen):
         dithering_button.disabled = not (enabled and stepped)
         self.elements = [
             make_back_button(self.exit_screen),
-            Button(CONTROLS_X, CONTROLS_Y, "medium", "purple", "Choose Portrait", self.open_picker),
+            Button(CONTROLS_X, CONTROLS_Y, "medium", "purple", "Select Portrait", self.open_picker),
             make_toggle_button(CONTROLS_X, gradient_y, "medium", "Gradient", enabled, self.toggle_gradient),
             stepped_button,
             dithering_button,

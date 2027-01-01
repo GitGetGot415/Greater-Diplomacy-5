@@ -66,7 +66,7 @@ class FactionScreenTests(unittest.TestCase):
         game.set_income(member, materials=1000 * c.FACTION_CHALLENGE_MARGIN * 2, fuel=0, manpower=0)
         screen.start_faction(game)
         self.assertFalse(screen._claim_button("").disabled)
-        self.assertIn("Can claim now", screen._member_status(screen._member(member)))
+        self.assertIn("Can Claim Now", screen._member_status(screen._member(member)))
 
     def open_rename(self, screen):
         with patch("ui.dialogs.ask_string") as ask:

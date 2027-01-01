@@ -120,13 +120,13 @@ class Standalone_Export_Screen(Screen):
         self.labels.append(("Menu & Selection Background", (left_x, BACKGROUND_TOP + 24), "midleft"))
         color_y = CONTENT_TOP
         self.labels.append(("Background Color", (left_x, color_y + height // 2), "midleft"))
-        setting_button(control_x, color_y, "blue", "Choose Color", self.choose_color)
+        setting_button(control_x, color_y, "blue", "Select Color", self.choose_color)
         self.swatches.append((pygame.Rect((control_x + width + BUTTON_GAP, color_y), SWATCH_SIZE), settings["background_color"]))
 
         image_y = color_y + ROW_GAP
         self.labels.append(("Image", (left_x, image_y + height // 2), "midleft"))
-        setting_button(control_x, image_y, "blue", "Choose Image", self.choose_image)
-        setting_button(control_x + width + BUTTON_GAP, image_y, "red", "Clear", lambda: self.change_setting("background_image", ""), enabled=bool(settings["background_image"]), size=CLEAR_BUTTON_SIZE)
+        setting_button(control_x, image_y, "blue", "Select Image", self.choose_image)
+        setting_button(control_x + width + BUTTON_GAP, image_y, "orange", "Clear", lambda: self.change_setting("background_image", ""), enabled=bool(settings["background_image"]), size=CLEAR_BUTTON_SIZE)
         image_text_x = control_x + width + 2 * BUTTON_GAP + CLEAR_BUTTON_SIZE[0]
         self.labels.append((self.image_size_text(settings), (image_text_x, image_y + height // 2), "midleft"))
 
@@ -151,12 +151,12 @@ class Standalone_Export_Screen(Screen):
         music_x = self.music_panel.x + PANEL_PADDING
         self.labels.append(("Album & Music", (music_x, BACKGROUND_TOP + 24), "midleft"))
         self.music_labels.extend([("Starting Song", (music_x, MUSIC_STARTING_Y)), (text_utils.fit_text(music["starting_song"] or "None", fonts.get("small"), MUSIC_PANEL_WIDTH - 2 * PANEL_PADDING), (music_x, MUSIC_STARTING_Y + 65)), (f"Other Songs: {len(music['songs']) - bool(music['starting_song'])}", (music_x, MUSIC_SONGS_Y)), ("Album Icon", (music_x, MUSIC_ICON_Y)), ("Album Name", (music_x, MUSIC_NAME_Y)), ("Include Base GD5 Albums", (music_x, MUSIC_BASE_Y))])
-        setting_button(music_x, MUSIC_STARTING_Y + 26, "blue", "Choose Song", self.choose_starting_song, size=MUSIC_BUTTON_SIZE)
-        setting_button(music_x + MUSIC_BUTTON_SIZE[0] + BUTTON_GAP, MUSIC_STARTING_Y + 26, "red", "Clear", lambda: self.change_music(starting_song=""), enabled=bool(music["starting_song"]), size=MUSIC_CLEAR_SIZE)
+        setting_button(music_x, MUSIC_STARTING_Y + 26, "blue", "Select Song", self.choose_starting_song, size=MUSIC_BUTTON_SIZE)
+        setting_button(music_x + MUSIC_BUTTON_SIZE[0] + BUTTON_GAP, MUSIC_STARTING_Y + 26, "orange", "Clear", lambda: self.change_music(starting_song=""), enabled=bool(music["starting_song"]), size=MUSIC_CLEAR_SIZE)
         setting_button(music_x, MUSIC_SONGS_Y + 26, "blue", "Add Songs", self.choose_other_songs, size=MUSIC_BUTTON_SIZE)
         setting_button(music_x + MUSIC_BUTTON_SIZE[0] + BUTTON_GAP, MUSIC_SONGS_Y + 26, "red", "Remove Song", self.remove_music_song, enabled=any(song["name"] != music["starting_song"] for song in music["songs"]), size=MUSIC_BUTTON_SIZE)
-        setting_button(music_x, MUSIC_ICON_Y + 26, "blue", "Choose icon.png", self.choose_album_icon, size=MUSIC_BUTTON_SIZE)
-        setting_button(music_x + MUSIC_BUTTON_SIZE[0] + BUTTON_GAP, MUSIC_ICON_Y + 26, "red", "Clear", lambda: self.change_music(icon=""), enabled=bool(music["icon"]), size=MUSIC_CLEAR_SIZE)
+        setting_button(music_x, MUSIC_ICON_Y + 26, "blue", "Select icon.png", self.choose_album_icon, size=MUSIC_BUTTON_SIZE)
+        setting_button(music_x + MUSIC_BUTTON_SIZE[0] + BUTTON_GAP, MUSIC_ICON_Y + 26, "orange", "Clear", lambda: self.change_music(icon=""), enabled=bool(music["icon"]), size=MUSIC_CLEAR_SIZE)
         if music["icon"]:
             if self._music_icon_text != music["icon"]:
                 self._music_icon_text = music["icon"]
@@ -209,7 +209,7 @@ class Standalone_Export_Screen(Screen):
                     self.import_starting_song()
                 else:
                     self.change_music(starting_song=name)
-            pickers.open_listbox_selector(self, "Starting Song", "Choose a song:", [song["name"] for song in music["songs"]] + ["Import Song..."], chosen)
+            pickers.open_listbox_selector(self, "Starting Song", "Select a song:", [song["name"] for song in music["songs"]] + ["Import Song..."], chosen)
         else:
             self.import_starting_song()
 
@@ -222,7 +222,7 @@ class Standalone_Export_Screen(Screen):
     def remove_music_song(self):
         music = self.settings()["music"]
         names = [song["name"] for song in music["songs"] if song["name"] != music["starting_song"]]
-        pickers.open_listbox_selector(self, "Remove Song", "Choose a song:", names, lambda name: self.change_music(songs=[song for song in music["songs"] if song["name"] != name]))
+        pickers.open_listbox_selector(self, "Remove Song", "Select a song:", names, lambda name: self.change_music(songs=[song for song in music["songs"] if song["name"] != name]))
 
     def choose_album_icon(self):
         def picked(path):

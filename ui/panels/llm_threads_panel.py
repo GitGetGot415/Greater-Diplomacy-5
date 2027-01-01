@@ -126,10 +126,10 @@ def _draw_panel(map_screen, surface):
     small, tiny = fonts.get("small"), fonts.get("tiny")
     ui_elements.draw_pixel_panel(surface, PANEL_RECT, PANEL_COLOR, PANEL_BORDER)
 
-    surface.blit(small.render("Model Threads", True, TITLE_COLOR),
+    surface.blit(small.render("LLM Threads", True, TITLE_COLOR),
                  (_INNER_X, PANEL_RECT.y + PADDING))
     if batch is None:
-        summary = "No model requests yet this turn."
+        summary = "No LLM requests yet this turn."
     else:
         running, waiting, finished, skipped = batch.counts()
         summary = f"{batch.phase}: {running} running, {waiting} waiting, {finished} finished"

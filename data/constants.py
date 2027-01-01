@@ -580,8 +580,10 @@ WARGOAL_TAKE_CLAIMS = "Take Claims"
 WARGOAL_NO_CB = "No Casus Belli"
 WARGOAL_INDEPENDENCE = "Independence"
 WARGOAL_PREEMPTIVE = "Preemptive"
+# Player-facing names of war goals whose stored value is different.
+WARGOAL_LABELS = {WARGOAL_NO_CB: "No War Goal"}
 
-PEACE_WHITE_PEACE = "Ceasefire"
+PEACE_WHITE_PEACE = "White Peace"
 DEFAULT_TRUCE_TURNS = get_starting_value("scenario_settings.json", "truce_turns")
 MIN_TRUCE_TURNS = 0
 MAX_TRUCE_TURNS = 12
@@ -841,16 +843,16 @@ MAX_CAMERA_ZOOM = 10.0
 MIN_COMPACT_UNIT_MARKER_ZOOM = 0.1
 MAX_COMPACT_UNIT_MARKER_ZOOM = MAX_CAMERA_ZOOM - 0.1
 AIR_MISSION_CHOICES = (
-    ("NONE", "No mission", "No Mission"),
+    ("NONE", "No Mission", "No Mission"),
     ("MOVE", "Move (select a destination)", "Air Move"),
     ("CARRIER", "Carrier (land on one, or unload in port)", "Naval"),
     ("STRIKE", "Strike (select a target)", "Strike Selected"),
     ("TRANSPORT", "Transport (load or release ground units)", "Air Transport"),
     ("AIR_DROP", "Air Drop (select enemy land)", "Air Drop"),
     ("SUPPLY_DROP", "Supply Drop (send this province's output)", "Supply Drop"),
-    ("WEAKEST", "Defend area (weakest enemy missions targeted first)", "Weakest First"),
-    ("STRONGEST", "Defend area (strongest enemy missions targeted first)", "Strongest First"),
-    ("RANDOM", "Defend area (random enemy mission targeted first)", "Random First"),
+    ("WEAKEST", "Defend Area (weakest enemy missions targeted first)", "Weakest First"),
+    ("STRONGEST", "Defend Area (strongest enemy missions targeted first)", "Strongest First"),
+    ("RANDOM", "Defend Area (random enemy mission targeted first)", "Random First"),
 )
 AIR_MISSION_ICONS = {mission: icon for mission, _label, icon in AIR_MISSION_CHOICES}
 _DEFEND_AREA_HELP = (
@@ -886,7 +888,7 @@ AIR_MISSION_HELP = {
         "Loads your ground units from the aircraft's own province, or releases units that are aboard. "
         "Loading and releasing happen immediately, but only on land outside ground combat.\n\n"
         "After you load units, use Move to carry them to other friendly land, or Air Drop to land them on enemy land.\n\n"
-        "Units aboard lose the same share of health as the aircraft. If the aircraft is destroyed, they are lost."),
+        "Units aboard lose the same share of HP as the aircraft. If the aircraft is destroyed, they are lost."),
     "AIR_DROP": ("Air Drop",
         "Lands the troops aboard a transport on enemy land. Load the troops with the Transport mission first.\n\n"
         "The range is half of the Move range, because the aircraft returns to its base. "
@@ -911,7 +913,7 @@ AIR_MISSION_HELP = {
         "Your aircraft take less damage early, but strong missions meet them after those fights."),
     "STRONGEST": ("Defend Area: Strongest First",
         _DEFEND_AREA_HELP + "Strongest First fights the strongest enemy mission in range before the others, "
-        "while your aircraft still have the most health."),
+        "while your aircraft still have the most HP."),
     "RANDOM": ("Defend Area: Random First",
         _DEFEND_AREA_HELP + "Random First fights the enemy missions in range in a random order, so the enemy cannot predict it."),
 }
@@ -1363,10 +1365,10 @@ HISTORY_GZIP_LEVEL = 6
 MOUSE_BUTTONS = ((1, "left", "Left"), (2, "middle", "Middle"),
                  (3, "right", "Right"))
 MOUSE_CONTROL_ACTIONS = (
-    ("select_units", "Select unit stacks", "Click a visible stack to select it."),
-    ("box_select_units", "Box-select unit stacks", "Hold and drag to select multiple stacks."),
-    ("pan_map", "Pan the map", "Hold and drag to pan in every map workspace."),
-    ("issue_orders", "Give move orders", "Click a destination for selected units."),
+    ("select_units", "Select Unit Stacks", "Click a visible stack to select it."),
+    ("box_select_units", "Box-Select Unit Stacks", "Hold and drag to select multiple stacks."),
+    ("pan_map", "Pan the Map", "Hold and drag to pan in every map workspace."),
+    ("issue_orders", "Give Move Orders", "Click a destination for selected units."),
 )
 
 

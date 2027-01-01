@@ -775,7 +775,7 @@ class CodePage(Page):
 
     def start_delete_item(self, name):
         is_folder = name in self.maker.code.folders
-        text = f"Delete {name} and everything in it?" if is_folder else f"Delete {name}?"
+        text = f"Delete '{name}' and everything in it?" if is_folder else f"Delete '{name}'?"
         dialogs.ask_yes_no("Delete Folder" if is_folder else "Delete File", f"{text} Save deletes it from the mod.",
                            lambda confirmed: self.delete_item(name) if confirmed else None, destructive=True)
 

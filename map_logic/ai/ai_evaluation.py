@@ -332,7 +332,7 @@ def relationship(nation_data, nation, other):
     data, theirs = nation_data.get(nation, {}), nation_data.get(other, {})
     parts = []
     if data.get("master") == other:
-        parts.append("your overlord")
+        parts.append("your master")
     if theirs.get("master") == nation:
         parts.append("your puppet state")
     if queries.are_in_same_faction(nation, other, nation_data):
@@ -554,7 +554,7 @@ def evaluate_verdict(nation_data, map_data, ai_nation, sender_nation, action_typ
         # call and nothing to overrule.
         if not (queries.can_negotiate_peace(ai_nation, sender_nation, nation_data)
                 and queries.can_negotiate_peace(sender_nation, ai_nation, nation_data)):
-            return Verdict(False, 1.0, "a subject state cannot settle a war on its own authority")
+            return Verdict(False, 1.0, "a puppet cannot settle a war on its own authority")
 
         # One brain, always. The no-world path used to fall through to
         # queries.will_ai_accept_peace, which refused any demand for claims

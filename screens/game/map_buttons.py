@@ -624,7 +624,7 @@ def _build_province_buttons(map_screen):
     # only one of the buttons sharing a row is shown for a given selection.
     spectator_buttons = (
         ("btn_force_war", 0, "red", "Force War", "force_war_menu"),
-        ("btn_force_peace", 1, "green", "Force Ceasefire", "force_peace_menu"),
+        ("btn_force_peace", 1, "green", "Force Peace", "force_peace_menu"),
         ("btn_spec_create_fac", 2, "blue", "Create Faction", "spec_create_faction"),
         ("btn_spec_join_fac", 3, "yellow", "Join Faction", "spec_join_faction"),
         ("btn_spec_invite_fac", 2, "blue", "Invite to Faction", "spec_invite_faction"),
@@ -651,7 +651,7 @@ def _open_selected_country_politics(map_screen):
 def _build_general_buttons(map_screen):
     """The tournament host strip and the remaining fixed controls."""
     map_screen.btn_spec_mp_manage = Button(MP_HOST_MANAGE_X, MP_HOST_BTN_Y, MP_HOST_MANAGE_SIZE, "blue", "Manage Players", lambda: manage_players_panel(map_screen))
-    map_screen.btn_spec_mp_export = Button(MP_HOST_EXPORT_X, MP_HOST_BTN_Y, MP_HOST_EXPORT_SIZE, "green", "Export Turn", lambda: export_next_turn(map_screen))
+    map_screen.btn_spec_mp_export = Button(MP_HOST_EXPORT_X, MP_HOST_BTN_Y, MP_HOST_EXPORT_SIZE, "purple", "Export Turn", lambda: export_next_turn(map_screen))
     map_screen.btn_spec_mp_keys = Button(MP_HOST_KEYS_X, MP_HOST_BTN_Y, "keys", "purple", "Keys", lambda: manage_keys_panel(map_screen))
 
     def start_spectator_action():
@@ -1186,7 +1186,7 @@ def _update_spectator_province_buttons(map_screen, owner):
         can_remove_country = queries.can_use_spectator_country_actions(map_screen)
         for btn, available, text, color in (
             (map_screen.btn_force_war, True, "Force War", "red"),
-            (map_screen.btn_force_peace, True, "Force Ceasefire", "green"),
+            (map_screen.btn_force_peace, True, "Force Peace", "green"),
             (map_screen.btn_spec_annex, can_remove_country, "Annex", "orange"),
             (map_screen.btn_spec_delete, can_remove_country, "Delete", "red"),
         ):
@@ -1247,7 +1247,7 @@ def _update_war_button(map_screen, owner, pending_action, pending_turns, at_war)
                     dw_text = "Battle Royale (No Peace)"
                     block_reason = "Countries cannot make peace in Battle Royale."
                 else:
-                    dw_text = "Ceasefire / Peace"
+                    dw_text = "Offer Peace"
             elif my_master == owner:
                 dw_text = "Independence War"
             elif t_master == map_screen.session.player_country:

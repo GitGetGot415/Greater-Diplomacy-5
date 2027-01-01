@@ -42,7 +42,7 @@ def editor_save_path(name):
     """Resolve a scenario folder inside the configured custom scenario directory."""
     name = queries.validated_scenario_name(name)
     if not name:
-        raise ValueError("Choose a scenario name before resolving its folder.")
+        raise ValueError("Enter a scenario name before resolving its folder.")
     root = os.path.realpath(c.SCENARIOS_CUSTOM_DIR)
     path = os.path.join(root, name)
     if os.path.commonpath((root, os.path.realpath(path))) != root:

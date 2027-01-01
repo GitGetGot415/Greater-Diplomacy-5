@@ -312,7 +312,7 @@ def _remove_resources(context, country_id, resource, quantity, percentage=False)
 def _send_diplomacy(context, actor, request, country, message):
     world = context.world
     if country == actor or country not in queries.get_politically_active_nations(world.map_data, world.nation_data):
-        return "Choose another active country."
+        return "Select another active country."
     if request == "WAR_DECLARATION":
         country = authored_war_target(actor, country, world.nation_data)
     return diplomacy_processor.send_diplomacy_action(context, actor, country, request, custom_msg=message)

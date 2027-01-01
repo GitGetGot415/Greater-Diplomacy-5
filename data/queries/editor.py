@@ -168,7 +168,7 @@ def set_standalone_background_image(context, png):
     try:
         load_png_b64(text)
     except (ValueError, pygame.error) as error:
-        raise ValueError("Choose a PNG image.") from error
+        raise ValueError("Select a PNG image.") from error
     set_standalone_export_setting(context, "background_image", text)
 
 

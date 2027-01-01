@@ -68,7 +68,7 @@ EFFECT_DISPLAY = {
     "damage": ("Damage", None, True),
     "tile_manpower": ("Province Manpower", None, True),
     "unit_upkeep": ("Unit Upkeep", None, False),
-    "max_health": ("Max Health", None, True),
+    "max_health": ("Max HP", None, True),
     "research_year_months": ("Research Timing", "months", True),
     "aircraft_range": ("Aircraft Range", None, True),
     "core_territory_damage": ("Core Damage", None, True),
@@ -378,7 +378,7 @@ class Politics_Screen(Screen):
         research = politics.research_multiplier(nation_data, self.player)
         if (damage != politics.axis_effect(nation_data, self.player, "damage")
                 or research != politics.axis_effect(nation_data, self.player, "research")):
-            draw_line(f"Current with policies  Damage ×{damage:.2f}  Base research ×{research:.2f}",
+            draw_line(f"Current with policies  Damage ×{damage:.2f}  Base Research ×{research:.2f}",
                       TACTICAL_NOTICE_Y + POSITION_LINE_GAP, c.UI_TEXT_DIM, center_x=COMPASS_CENTER_X, font="tiny")
         return details
 

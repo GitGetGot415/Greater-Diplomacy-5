@@ -300,7 +300,7 @@ class SubjectTests(unittest.TestCase):
         draft = self.screen.spectator_draft
         self.screen.exit_screen()
         modal = modal_stack.active()
-        self.assertEqual(modal.screen.back_label, "Go back")
+        self.assertEqual(modal.screen.back_label, "Go Back")
         back = modal.screen.back_rect.center
         modal.handle_events([pygame.event.Event(pygame.MOUSEBUTTONDOWN, button=1, pos=back),
                              pygame.event.Event(pygame.MOUSEBUTTONUP, button=1, pos=back)])

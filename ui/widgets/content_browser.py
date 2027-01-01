@@ -69,7 +69,7 @@ class ContentBrowserScreen(ScrollPanes, RefreshingMenuListScreen, FolderListStat
     PREVIEW_HEIGHT = 180
     show_map_preview = True
     content_label = "items"
-    list_caption = "Name / Last modified"
+    list_caption = "Name / Last Modified"
     category_caption = ""
     SORTS = (("recent", "Modified"), ("name", "A-Z"), ("reverse_name", "Z-A"))
     # A screen sets this to (label, callback) to start its list with an action row.
@@ -215,7 +215,7 @@ class ContentBrowserScreen(ScrollPanes, RefreshingMenuListScreen, FolderListStat
         sort_button.fit_text = True
         sort_button.fit_single_line = True
         self.elements.extend([
-            Button(clear_x, y, (self.CLEAR_BUTTON_WIDTH, self.CONTROL_HEIGHT), "red", "Clear",
+            Button(clear_x, y, (self.CLEAR_BUTTON_WIDTH, self.CONTROL_HEIGHT), "orange", "Clear",
                    self.clear_search, font_preset="small"),
             sort_button,
         ])

@@ -33,7 +33,7 @@ def preselect_player_country(map_screen, country):
         return
     if country not in queries.playable_start_countries(map_screen.world.map_data, map_screen.world.nation_data):
         name = queries.get_country_display_name(country, map_screen.world.nation_data)
-        map_screen.show_feedback(f"{name} cannot be played. Pick a country.")
+        map_screen.show_feedback(f"{name} cannot be played. Select a country.")
         return
     _stage_player_country(map_screen, country, None)
 
@@ -142,7 +142,7 @@ def confirm_player_country(map_screen):
         map_screen.hover_glow_surf = None
         
         if len(map_screen.session.active_players) < map_screen.session.num_players:
-            map_screen.show_feedback(f"Player {len(map_screen.session.active_players) + 1}, pick a country.")
+            map_screen.show_feedback(f"Player {len(map_screen.session.active_players) + 1}, select a country.")
             map_screen.pending_selection = None
             map_screen.pending_unit = None
         else:

@@ -16,7 +16,7 @@ def show_move_rejection(map_ref, rejection, on_result=None):
     country = queries.get_country_display_name(cid, map_ref.world.nation_data) if cid else "Unknown country"
     message = f"Rejected {file_name}\nCountry: {country}\n\n{rejection['reason']}"
     dialogs.show_message(
-        "Tournament move rejected", message, kind="warning", on_result=on_result,
+        "Tournament Move Rejected", message, kind="warning", on_result=on_result,
         inline_parts=[(message, None)])
 
 
@@ -102,7 +102,7 @@ def load_multiplayer_moves(map_ref, on_result):
                                 return
                             retry_message = f"{file_name}\n\n{again['reason']}"
                             dialogs.show_message(
-                                "Move still rejected",
+                                "Move Still Rejected",
                                 retry_message, kind="warning", on_result=review_next,
                                 inline_parts=[(retry_message, None)])
                             return
@@ -185,7 +185,7 @@ def manage_players_panel(map_ref):
             has_move = cid in map_ref.session.submitted_moves
             rows.append(CheckboxItem(cid, labels[cid],
                                      checked=cid in map_ref.session.multiplayer_protected_countries,
-                                     note="[SUBMITTED]" if has_move else "[WAITING]",
+                                     note="Submitted" if has_move else "Waiting",
                                      note_color=(120, 230, 120) if has_move else (190, 190, 190)))
         return rows
 

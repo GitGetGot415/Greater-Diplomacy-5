@@ -1,5 +1,6 @@
 import pygame
 import data.constants as c
+from data import mod_changes
 from data import queries
 from map_logic.diplomacy import guarantees
 from map_logic.diplomacy import military_attaches
@@ -30,33 +31,40 @@ RELATION_BG = (40, 30, 40)
 RELATION_HOVER_BG = (63, 49, 74)
 RELATION_BORDER = (150, 100, 250)
 RELATION_NEGATIVE = (255, 145, 145)
-RELATION_LABELS = ("Their opinion", "Your opinion")
+RELATION_LABELS = ("Their Opinion", "Your Opinion")
+
+
+def _rule_label(name):
+    """The Mod Maker and this popup show the same name for a relation rule."""
+    return mod_changes.RULES[name].label
+
+
 RELATION_FACTORS = {
-    "war": "At war",
-    "faction": "Same faction",
-    "shared_enemy": "Shared enemy",
-    "political_affinity": "Political affinity",
-    "economic_affinity": "Economic affinity",
-    "political_reputation": "Political reputation",
-    "overlord": "Overlord's view of subject",
-    "subject": "Subject's view of overlord",
+    "war": _rule_label("REL_MOD_AT_WAR"),
+    "faction": _rule_label("REL_MOD_IN_FACTION"),
+    "shared_enemy": _rule_label("REL_MOD_COMMON_ENEMY"),
+    "political_affinity": "Political Affinity",
+    "economic_affinity": "Economic Affinity",
+    "political_reputation": "Political Reputation",
+    "overlord": _rule_label("REL_MOD_MASTER_OF"),
+    "subject": _rule_label("REL_MOD_PUPPET_OF"),
 }
 TEMPORARY_RELATION_FACTORS = {
-    "recent_war": "Recent war",
-    "recent_faction": "Recent faction departure",
-    "recent_trade": "Recent trade",
-    "deposed": "Deposed as faction leader",
-    "removed_cores": "Removed cores",
-    "general": "General opinion",
+    "recent_war": _rule_label("REL_MOD_RECENT_WAR"),
+    "recent_faction": _rule_label("REL_MOD_RECENT_FACTION"),
+    "recent_trade": _rule_label("REL_MOD_TRADE_GAIN"),
+    "deposed": _rule_label("REL_MOD_DEPOSED"),
+    "removed_cores": "Removed Cores",
+    "general": "General Opinion",
 }
 
 
 def _relation_factor_text(kind, detail):
     if kind == "claims":
-        return f"Disputed provinces ({detail})"
+        return f"Claims ({detail})"
     if kind == "temporary":
         name, entry = detail
-        label = TEMPORARY_RELATION_FACTORS.get(name, "Other opinion modifier")
+        label = TEMPORARY_RELATION_FACTORS.get(name, "Other Opinion Modifier")
         decay, turns = queries.modifier_decay(entry), queries.modifier_turns(entry)
         timing = []
         if decay:

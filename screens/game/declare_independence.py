@@ -59,7 +59,7 @@ class Declare_Independence_Screen(MapOverlayScreen):
         panel_x, panel_y = self.panel_rect.topleft
 
         self.elements.append(Button(self.centered_x("medium"), panel_y + 350, "medium", "green", "Confirm", self.confirm_independence))
-        self.elements.append(Button(panel_x + 80, panel_y + self.input_y + 150, "small", "orange", "Pick Color", self.pick_color))
+        self.elements.append(Button(panel_x + 80, panel_y + self.input_y + 150, "small", "orange", "Select Color", self.pick_color))
         
         btn_x = panel_x + 450
         btn_y = panel_y + 80
@@ -78,7 +78,7 @@ class Declare_Independence_Screen(MapOverlayScreen):
         def on_confirm(color):
             self.new_country_color = list(color)
             self.refresh_ui()
-        pickers.open_color_picker(self, "Choose Country Color", tuple(self.new_country_color), on_confirm)
+        pickers.open_color_picker(self, "Select Country Color", tuple(self.new_country_color), on_confirm)
 
     def confirm_independence(self):
         # Multiplayer identities are fixed: real-time sessions bind a player

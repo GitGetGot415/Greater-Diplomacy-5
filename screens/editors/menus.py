@@ -342,7 +342,7 @@ def open_spectator_messages(map_screen):
 
         marks = [row.get("date", ""), row.get("type", "")]
         if not row.get("system_notice"):
-            marks.append("written by the model" if row.get("llm") else "standard response")
+            marks.append("written by the LLM" if row.get("llm") else "standard response")
         if row.get("forwarded"):
             body = "\n".join((">> AUTHENTIC FORWARDED MESSAGE", *row["forwarded_attribution"], "", body))
             marks.append(f"forwarded by {row.get('forwarded_by', 'Unknown')}")

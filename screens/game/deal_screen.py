@@ -639,7 +639,7 @@ class Deal_Screen(MapOverlayScreen):
         if not self.can_pick(prov, self.picking):
             allowed = self.their_side if self.picking == TAKE else self.my_side
             self.map_screen.show_feedback(
-                f"Pick a province belonging to "
+                f"Select a province belonging to "
                 f"{' or '.join(queries.get_country_display_name(n, self.map_screen.world.nation_data) for n in allowed)}.")
             return
 
@@ -769,7 +769,7 @@ class Deal_Screen(MapOverlayScreen):
                 lambda s=side: self.open_recipient_list(s), font_preset="small"))
             self.elements.append(make_choice_button(
                 self._col_x(side) + self.LABEL_W, self.panel_rect.y + self.Y_PROVINCES,
-                "small", f"Pick ({len(picks)})", self.picking == side,
+                "small", f"Select ({len(picks)})", self.picking == side,
                 lambda s=side: self.set_picking(s), font_preset="small"))
 
         occupied = self.occupied_of_theirs()
@@ -777,7 +777,7 @@ class Deal_Screen(MapOverlayScreen):
             taken_all = occupied <= set(self.take_ids)
             self.elements.append(make_choice_button(
                 self.panel_rect.x + self.PAD, self.panel_rect.y + self.Y_NOTICE,
-                "diplomatic", f"Demand all {len(occupied)} I hold", taken_all,
+                "diplomatic", f"Demand All {len(occupied)} I Hold", taken_all,
                 self.take_everything_occupied, font_preset="small"))
 
         self._build_clause_toggles()
@@ -825,7 +825,7 @@ class Deal_Screen(MapOverlayScreen):
         my_data = self.map_screen.world.nation_data.get(self.player, {})
         can_vassalize = not (their_data.get("master") or my_data.get("master"))
 
-        toggles = [("Vassalize Them", "vassalize", can_vassalize)]
+        toggles = [("Make Them a Puppet", "vassalize", can_vassalize)]
         if self.is_peace:
             toggles.append(("Demilitarize Them", "demilitarize", True))
         # A restored draft can hold a term that the rules refuse now, so it can still be turned off.
@@ -1230,7 +1230,7 @@ class Deal_Screen(MapOverlayScreen):
             self._line(surface, text, notice_x, notice_y, color, width=notice_w)
 
         # --- the note that travels with the offer ---
-        self._line(surface, "Note to them:", left, self.panel_rect.y + self.Y_NOTE + 4,
+        self._line(surface, "Note to Them:", left, self.panel_rect.y + self.Y_NOTE + 4,
                    c.UI_TEXT_LIGHT)
 
         # --- the verdict ---

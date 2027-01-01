@@ -165,7 +165,7 @@ def set_air_cargo(context, country_id, plane, base, cargo_ids):
         cargo = available.get(uid)
         if (cargo is None or queries.unit_command_country(cargo, world_state.nation_data) != country_id
                 or not air_cargo_is_eligible(plane, cargo, context=context)):
-            raise ValueError("Cargo must be your ground unit on the aircraft's tile.")
+            raise ValueError("Cargo must be your ground unit on the aircraft's province.")
         if is_tactical_player_unit(context, cargo):
             raise ValueError("The tactical player's division cannot be loaded by another unit.")
         selected.append(cargo)
@@ -451,8 +451,8 @@ def get_air_unit_traits(unit_type, *, context=None):
                 f"Air Drop and Supply Drop range: {queries.air_order_radius(unit, 'AIR_DROP', context=context):g} map pixels; returns to base.",
                 f"Transport capacity: {air_transport_capacity(unit, context=context)} ground units.",
                 "Move, Transport, Air Drop, and Supply Drop missions; no strikes or area defense.",
-                "Load and release your ground units on the same tile.",
-                "Cargo shares the carrier's proportional health loss.",
+                "Load and release your ground units in the same province.",
+                "Cargo shares the carrier's proportional HP loss.",
                 "Destroyed immediately when caught in ground combat."]
     strike = queries.air_order_radius(unit, "AIR_ATTACK", context=context)
     if stats.get("air_consumable"):

@@ -219,7 +219,7 @@ class ContentBrowserTests(unittest.TestCase):
             self.assertIn("Free Repairs: ON", text)
             self.assertIn("Fog of War: Extreme", text)
             self.assertIn("Days Per Turn: 13", text)
-            self.assertIn("Units: Custom overrides", text)
+            self.assertIn("Units: Custom Overrides", text)
 
             self.click(screen, button_named(screen, "Other"))
             self.click(screen, button_named(screen, "Scenario Settings"))

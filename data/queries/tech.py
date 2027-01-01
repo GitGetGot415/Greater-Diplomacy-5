@@ -130,7 +130,7 @@ def get_tech_unlocks(tech_key, level, *, context=None, unit_unlocks=None):
         
     if tech_key == "general_recruitment":
         bonus = c.GENERAL_RECRUITMENT_BONUS
-        unlocks.append(f"+{bonus} Base Manpower/Tile")
+        unlocks.append(f"+{bonus} Base Manpower/Province")
 
     if tech_key == "resource_refining":
         mult = 1.0 + level * c.RESOURCE_REFINING_BONUS_PER_LVL
@@ -386,7 +386,7 @@ def edited_research_levels(research, tech_key, level, researched, tech_tree=None
     if not isinstance(tech_key, str) or tech_key not in tree:
         raise ValueError("This technology is not available in this map.")
     if isinstance(level, bool) or not isinstance(level, int) or not 1 <= level <= tree[tech_key]["max_lvl"]:
-        raise ValueError("Choose a technology level within this map's research tree.")
+        raise ValueError("Select a technology level within this map's research tree.")
     if researched is None:
         researched = research.get(tech_key, 0) < level
     result = dict(research)

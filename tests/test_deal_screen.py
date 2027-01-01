@@ -667,9 +667,9 @@ class IncomingTradeButtonTests(DealScreenTestCase):
                 self.assertEqual(review.call_args.args[1].deal, offers[player]["deal"])
                 buttons["View Their Terms"].callback()
                 self.assertEqual(review.call_args.args[1].deal, offers[enemy]["deal"])
-            buttons["Choose Your Terms"].callback()
+            buttons["Select Your Terms"].callback()
             self.assertEqual(round_["selected"], player)
-            next(button for button in messages.offer_buttons if button.text == "Choose Their Terms").callback()
+            next(button for button in messages.offer_buttons if button.text == "Select Their Terms").callback()
             self.assertEqual(round_["selected"], enemy)
 
 
