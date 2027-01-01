@@ -53,7 +53,7 @@ UI_STATE = {
     "multi_turn_abort_btn_rect": None, "confirm_rect": None, "cancel_rect": None,
     "map_mode": "POLITICAL", "secondary_mode": "BLANK",
     "hide_top_info": False, "unit_view_bar_offset": 0, "btn_setup_ironman_mode": None,
-    "_relation_indicator_cache": None, "_tooltip_tile_yields": None, "_tooltip_tile_is_core": True,
+    "_relation_indicator_cache": None, "_volunteer_list_cache": None, "_tooltip_tile_yields": None, "_tooltip_tile_is_core": True,
     "_tooltip_building_stamp": None, "country_economy_summaries": {}, "navigation_intro_popup": None,
     "_tooltip_building_yields": (), "_tooltip_output_multiplier": 1.0, "hovered_province": None,
     "unit_selection_drag": None, "unassigned_army_card": None, "unassigned_army_country": None,

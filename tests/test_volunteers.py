@@ -14,6 +14,7 @@ from map_logic.ai import ai_evaluation, ai_movement, ai_order_workers, ai_prompt
 from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, volunteers
 from map_logic.system32 import combat_forecast, combat_processor, combat_rules
 from screens.game.battle_view import BattleView
+from ui.information import ui_info_popup
 from tests.test_ai_orders import GridScreen, fixture_unit
 
 
@@ -287,6 +288,37 @@ class VolunteerTests(unittest.TestCase):
         self.assertEqual(volunteers.remaining_capacity(game, "A"), 1)
         self.assertFalse(volunteers.mission_state(game.world.nation_data, "A", "B"))
         self.assertTrue(volunteers.available_units(game, "A"))
+
+    def volunteer_lists(self, game, country, viewer, visible):
+        game.session.player_country = viewer
+        game.visible_provinces = visible
+        return ui_info_popup._volunteer_lists(game, country)
+
+    def test_diplomatic_info_lists_volunteers_without_hidden_information(self):
+        game = self.game()
+        game._presentation_cache_revision = 0
+        host_home = game.home_of("B")
+        mission = {"state": volunteers.AWAITING, "held_units": [{"unit": division("A")}, {"unit": division("A")}]}
+        game.world.nation_data["A"]["volunteer_missions"] = {"B": mission}
+        self.assertEqual(self.volunteer_lists(game, "A", "C", None), ([], [], {}))
+
+        mission["state"] = volunteers.OUTBOUND
+        game._presentation_cache_revision += 1
+        self.assertEqual(self.volunteer_lists(game, "A", "C", set()), (["B"], [], {}))
+        self.assertEqual(self.volunteer_lists(game, "B", "C", set()), ([], ["A"], {}))
+        self.assertEqual(self.volunteer_lists(game, "B", "B", set()), ([], ["A"], {"A": "2 units"}))
+
+        mission.update(state=volunteers.DEPLOYED, held_units=[])
+        host_home["units"] = [dict(division("A"), volunteer_host="B"), division("B")]
+        game._presentation_cache_revision += 1
+        self.assertEqual(self.volunteer_lists(game, "B", "C", set()), ([], ["A"], {}))
+        self.assertEqual(self.volunteer_lists(game, "B", "C", {host_home["id"]}), ([], ["A"], {"A": "1 visible unit"}))
+        self.assertEqual(self.volunteer_lists(game, "B", "A", set()), ([], ["A"], {"A": "1 unit"}))
+
+        host_home["units"] = []
+        game._presentation_cache_revision += 1
+        self.assertEqual(self.volunteer_lists(game, "A", "A", set()), ([], [], {}))
+        self.assertEqual(self.volunteer_lists(game, "A", "C", set()), (["B"], [], {}))
 
     def test_volunteer_battle_is_donor_controlled_and_gets_an_outlook(self):
         game = self.game()

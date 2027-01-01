@@ -29,6 +29,39 @@ def missions(nation_data, donor, writable=False):
     return data.get("volunteer_missions", {})
 
 
+def hosts_for(donor, nation_data):
+    """Countries that the donor's volunteers fight for or travel to. An unanswered offer is private."""
+    return [host for host, mission in missions(nation_data, donor).items()
+            if isinstance(mission, dict) and mission.get("state") in (OUTBOUND, DEPLOYED)]
+
+
+def volunteers_from(host, nation_data):
+    """Countries whose volunteers fight for ``host`` or travel to it."""
+    return [donor for donor in nation_data if host in hosts_for(donor, nation_data)]
+
+
+def known_unit_count(context, donor, host, visible_provinces):
+    """(count, exact) of the donor's volunteers for this host that the viewer knows about.
+
+    The count is exact without fog and for a viewer of the donor's complete army.
+    The offer tells the host how many units travel. Otherwise, the count has only
+    the units that the viewer sees on the map.
+    """
+    world_state = world_for(context)
+    nation_data = world_state.nation_data
+    viewer = queries.get_viewing_country(context)
+    exact = visible_provinces is None or queries.can_view_complete_army(context, donor)
+    mission = missions(nation_data, donor)[host]
+    if mission["state"] == OUTBOUND:
+        exact = exact or viewer == host
+        return (_held_count(mission) if exact else 0), exact
+    count = sum(1 for province in world_state.map_data.values()
+                for unit in queries.units_with_air_cargo(province.get("units", []))
+                if unit.get("owner") == donor and unit.get("volunteer_host") == host
+                and (exact or queries.is_unit_visible_on_map(unit, viewer, province, nation_data, visible_provinces)))
+    return count, exact
+
+
 def is_eligible(donor, host, nation_data):
     if donor == host or donor not in nation_data or host not in nation_data:
         return False, "Choose another playable country."
@@ -387,8 +420,7 @@ def send_home_by_host(context, host, donor):
 
 def schedule_conflict_send_homes_for_ai_hosts(nation_data, human_hosts=()):
     """Schedule AI hosts to return volunteers of donors that aid their enemies or are on their side."""
-    supports = [(donor, host) for donor in nation_data for host, mission in missions(nation_data, donor).items()
-                if isinstance(mission, dict) and mission.get("state") in (OUTBOUND, DEPLOYED)]
+    supports = [(donor, host) for donor in nation_data for host in hosts_for(donor, nation_data)]
     return military_attaches.schedule_conflict_ends(nation_data, PENDING_SEND_HOME_KEY, supports, human_hosts)
 
 
