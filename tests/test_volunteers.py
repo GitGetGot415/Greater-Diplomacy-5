@@ -11,7 +11,7 @@ from data import queries
 import data.constants as c
 from map_logic.actions import unit_actions
 from map_logic.ai import ai_evaluation, ai_movement, ai_order_workers, ai_prompts
-from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, volunteers
+from map_logic.diplomacy import diplomacy_messages, diplomacy_processor, military_attaches, volunteers
 from map_logic.system32 import combat_forecast, combat_processor, combat_rules
 from screens.game.battle_view import BattleView
 from tests.test_ai_orders import GridScreen, fixture_unit
@@ -309,6 +309,19 @@ class VolunteerTests(unittest.TestCase):
             self.assertEqual(volunteers.hosts_for("A", game.world.nation_data), ["B"] if state in public else [])
             self.assertEqual(volunteers.volunteers_from("B", game.world.nation_data), ["A"] if state in public else [])
             self.assertEqual(len(record["held_units"]), 0 if state == volunteers.DEPLOYED else len(held))
+
+    def test_multiplayer_views_hide_scheduled_ends_of_support(self):
+        game = self.game()
+        for province in game.world.map_data.values():
+            province["json_key"] = str(province["id"])
+        keys = (volunteers.PENDING_SEND_HOME_KEY, military_attaches.PENDING_REVOKE_KEY)
+        game.world.nation_data["B"].update({key: ["A"] for key in keys})
+        for viewer in ("A", "B", "C", c.TOURNAMENT_SPECTATOR):
+            view = queries.player_snapshot_projection(game, {"nation_data": game.world.nation_data}, viewer)
+            for key in keys:
+                with self.subTest(viewer=viewer, key=key):
+                    self.assertEqual(view["nation_data"]["B"].get(key), ["A"] if viewer == "B" else None)
+                    self.assertEqual(game.world.nation_data["B"][key], ["A"])
 
     def test_volunteer_battle_is_donor_controlled_and_gets_an_outlook(self):
         game = self.game()
