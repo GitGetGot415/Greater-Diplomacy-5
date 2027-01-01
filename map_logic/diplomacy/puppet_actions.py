@@ -16,7 +16,7 @@ from data.world_nations import WorldNations
 from map_logic.territory import ownership
 from data import queries
 from map_logic.diplomacy.diplomacy_events import log_global_event
-from map_logic.diplomacy.war_actions import sever_military_access, link_war, remove_enemy, finalize_neutral
+from map_logic.diplomacy.war_actions import finalize_neutral, link_war, remove_enemy, save_own_pre_war_map, sever_military_access
 import data.constants as c
 
 from data.io import country_io
@@ -184,6 +184,8 @@ def pull_master_into_war(puppet, target, map_data, nation_data):
         if master == target or queries.are_in_same_faction(master, target, nation_data):
             return
 
+        if not queries.get_country_faction(master, nation_data):
+            save_own_pre_war_map(map_data, nation_data, master)
         link_war(nation_data, master, target)
 
         # Recursively pull the master's OTHER puppets into the war too!
@@ -257,8 +259,22 @@ def pull_puppets_into_war(master, target, map_data, nation_data):
     def _add_war(p):
         if p == target or queries.are_in_same_faction(p, target, nation_data):
             return
+        if not queries.get_country_faction(p, nation_data):
+            save_own_pre_war_map(map_data, nation_data, p)
         link_war(nation_data, p, target)
     apply_to_puppets_recursively(master, nation_data, _add_war)
+
+def join_master_wars(nation_data, puppet):
+    """Put a puppet that holds land again into every war of its master."""
+    master = nation_data[puppet]["master"]
+    joined = [enemy for enemy in queries.get_enemies(master, nation_data)
+              if enemy != puppet and not queries.are_at_war(puppet, enemy, nation_data)
+              and not queries.are_in_same_faction(puppet, enemy, nation_data)]
+    for enemy in joined:
+        link_war(nation_data, puppet, enemy)
+    if joined:
+        guarantees.reconcile(nation_data)
+        military_attaches.reconcile(nation_data)
 
 def pull_puppets_into_peace(master, target, nation_data):
     """A master's peace settles its puppets' half of the same war.

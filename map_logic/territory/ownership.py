@@ -117,12 +117,32 @@ def conquer_province(context, province, new_owner, *, refresh_visuals=True, chec
         # Flag this for an update later rather than doing the heavy math instantly
         context.centers_need_update = True
 
+        # --- A puppet that had no land shares its master's wars again ---
+        if (old_owner != new_owner and not session_state.is_editor
+                and world_state.nation_data.get(new_owner, {}).get("master")
+                and not any(p is not province and p.get("owner") == new_owner for p in world_state.map_data.values())):
+            # Local import: puppet_actions imports this module.
+            from map_logic.diplomacy.puppet_actions import join_master_wars
+            join_master_wars(world_state.nation_data, new_owner)
+
         # --- A nation that just lost its last province leaves the world stage ---
         if check_landless and old_owner != new_owner and old_owner in world_state.nation_data:
             landless = not any(p.get("owner") == old_owner
                                for p in world_state.map_data.values())
             if landless:
-                retire_landless_nation(context, old_owner)
+                retire_landless_nation(context, old_owner, new_owner=new_owner)
+
+
+def transfer_units(context, successors):
+    """Give every unit of each country to its successor. `successors` is {country: successor}."""
+    for province in world_for(context).map_data.values():
+        for unit in province.get("units", []):
+            successor = successors.get(unit.get("owner"))
+            if successor:
+                for member in queries.units_with_air_cargo([unit]):
+                    member.pop("volunteer_host", None)
+                    member.pop("volunteer_origin_id", None)
+                queries.set_unit_owner(unit, successor, context=context)
 
 
 def transfer_scenario_province(context, province, recipient, *, settlement=False, expected_owner=None, required_controller=None):
@@ -167,10 +187,11 @@ def retire_exhausted_factions(context):
     return dissolved
 
 
-def retire_landless_nation(context, nation, *, force=False):
+def retire_landless_nation(context, nation, *, force=False, new_owner=None):
     """Retires a landless nation unless its faction sustains it in exile.
 
-    force=True permits annexation to end a faction-backed exile.
+    force=True permits annexation to end a faction-backed exile. `new_owner` is
+    the country that took the last province.
 
     Two jobs used to be one, behind a gate that only opened for a puppet the
     player had created or a rebellion put down mid-war. Everything else -- an
@@ -185,7 +206,8 @@ def retire_landless_nation(context, nation, *, force=False):
     stays behind the original gate for non-faction countries. That is the
     distinction the two kinds of integrated puppet are meant to have: one the
     scenario authored keeps its cores when you annex it, one you created and
-    re-annexed does not.
+    re-annexed does not. One that another country conquered keeps them while its
+    master has land, so that a peace can restore it.
     """
     world_state = world_for(context)
     data = world_state.nation_data.get(nation)
@@ -263,6 +285,14 @@ def retire_landless_nation(context, nation, *, force=False):
     # --- Only for a puppet the player created, or a rebellion put down while
     # the war was still running: erase the cores and the nation with them. ---
     should_delete = bool(data.get("is_created_integrated_puppet", False))
+    master = data.get("master")
+    if (should_delete and not force and not session_for(context).is_editor
+            and master in queries.get_politically_active_nations(world_state.map_data, world_state.nation_data)):
+        if new_owner == master:
+            # process_dead_nations cannot find the master of a deleted country.
+            transfer_units(context, {nation: master})
+        else:
+            should_delete = False
     if data.get("is_rebellion", False) and data.get("at_war_with", []):
         should_delete = True
     if not should_delete:

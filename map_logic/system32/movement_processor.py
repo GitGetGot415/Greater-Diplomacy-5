@@ -14,7 +14,10 @@ from map_logic.diplomacy.diplomacy_events import log_global_event
 
 
 def process_dead_nations(context):
-    """Removes defunct units, wars, and access grants, preserving faction exiles."""
+    """Removes defunct units, wars, and access grants, preserving faction exiles.
+
+    The units of a defeated puppet go to the nearest master that still exists.
+    """
     world_state = world_for(context)
     # A government in exile survives only while another member still has land
     # from which it could restore the defeated country. Do this before deriving
@@ -25,6 +28,15 @@ def process_dead_nations(context):
 
     active_nations = queries.get_politically_active_nations(
         world_state.map_data, world_state.nation_data)
+
+    successors = {}
+    for nation in world_state.nation_data:
+        if nation not in active_nations:
+            master = next((master for master in queries.iter_masters(nation, world_state.nation_data) if master in active_nations), None)
+            if master:
+                successors[nation] = master
+    if successors:
+        ownership.transfer_units(context, successors)
 
     # 1. Disband units whose owners are genuinely defunct.
     for province in world_state.map_data.values():

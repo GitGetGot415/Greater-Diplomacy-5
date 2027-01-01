@@ -182,21 +182,26 @@ def save_own_pre_war_map(map_data, nation_data, nation):
     Written once, at the start of the first war, and left alone until the last
     one ends: taking a fresh snapshot per war would quietly ratify every
     conquest made in the previous one.
+
+    A defeated puppet has no wars and no land. It keeps the record of the war
+    that its master is still fighting.
     """
     if queries.get_enemies(nation, nation_data):
         return
-    maps = nation_data.setdefault("WAR_PRE_MAPS", {})
-    maps[nation] = {str(prov["id"]): nation for prov in map_data.values()
-                    if prov.get("owner") == nation}
+    borders = {str(prov["id"]): nation for prov in map_data.values() if prov.get("owner") == nation}
+    if borders:
+        nation_data.setdefault("WAR_PRE_MAPS", {})[nation] = borders
 
 
 def clear_own_pre_war_map_if_peace(nation_data, nation):
-    """Drops the snapshot once this nation has no wars left to measure against."""
+    """Drops the snapshots of this nation and its puppets once they have no wars left to measure against."""
     if queries.get_enemies(nation, nation_data):
         return
     maps = nation_data.get("WAR_PRE_MAPS")
     if isinstance(maps, dict):
-        maps.pop(nation, None)
+        for country in (nation, *queries.iter_puppet_descendants(nation, nation_data)):
+            if not queries.get_enemies(country, nation_data):
+                maps.pop(country, None)
 
 
 def finalize_war(map_data, nation_data, a, b, activate_guarantees=True):

@@ -80,11 +80,11 @@ def with_defeated_puppets(side, fighters, nation_data):
 
     A puppet outside a faction loses its wars with its last province, but its
     land is still to be settled while a master above it is fighting. A puppet
-    that holds land and has no war is at peace. Faction members in exile keep
-    their wars. Country records without a world have no map to read this from.
+    that holds land and is not in this war stays out of it. Faction members in
+    exile keep their wars. Country records without a world have no map to read this from.
     """
     fallen = {n for n in side
-              if n not in fighters and not queries.get_enemies(n, nation_data)
+              if n not in fighters
               and any(master in fighters for master in queries.iter_masters(n, nation_data))}
     if fallen:
         fallen = fallen - queries.get_living_nations(nation_data.world.map_data) if isinstance(nation_data, WorldNations) else set()

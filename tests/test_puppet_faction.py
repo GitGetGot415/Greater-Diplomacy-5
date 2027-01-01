@@ -707,6 +707,104 @@ class DefeatedPuppetTests(unittest.TestCase):
         war_actions.finalize_war(self.map_data, self.nations, "ENEMY", "MASTER")
         self.assertTrue(queries.are_at_war("ENEMY", "PUPPET", self.nations))
 
+    def _army(self, country, **fields):
+        unit = {"unit_id": f"{country}-{fields}", "owner": "PUPPET", "type": "Infantry", "health": 100, **fields}
+        self.game.home_of(country).setdefault("units", []).append(unit)
+        return unit
+
+    def _release_as_integrated(self):
+        self.nations["PUPPET"].update(puppet_type=c.PUPPET_TYPE_INTEGRATED, is_created_integrated_puppet=True,
+                                      spawned_territories=[self.home["id"]])
+
+    def test_its_units_go_to_its_master(self):
+        for created in (False, True):
+            with self.subTest(created=created):
+                self.setUp()
+                if created:
+                    self._release_as_integrated()
+                units = [self._army("MASTER"), self._army("ENEMY", volunteer_host="ENEMY")]
+                self._defeat()
+                self.assertEqual([unit["owner"] for unit in units], ["MASTER", "MASTER"])
+                self.assertNotIn("volunteer_host", units[1])
+                self.assertIn(units[0], self.game.home_of("MASTER")["units"])
+
+    def test_its_units_go_to_the_nearest_master_that_still_has_land(self):
+        self.game._add_nation("LOW")
+        puppet_actions.assign_puppet(self.map_data, self.nations, "PUPPET", "LOW")
+        unit = self._army("MASTER")
+        unit["owner"] = "LOW"
+        own.conquer_province(self.game, self.game.home_of("LOW"), "ENEMY")
+        self._defeat()
+        self.assertEqual(unit["owner"], "MASTER")
+
+    def test_its_units_disband_when_no_master_has_land(self):
+        self._army("ENEMY")
+        own.conquer_province(self.game, self.game.home_of("MASTER"), "ENEMY")
+        self._defeat()
+        self.assertFalse(any(unit["owner"] != "ENEMY" for tile in self.map_data.values() for unit in tile.get("units", [])))
+
+    def test_an_enemy_does_not_erase_a_released_integrated_puppet(self):
+        self._release_as_integrated()
+        self._defeat()
+        self.assertEqual(self.home["cores"], ["PUPPET"])
+        deal_effects.execute(self.game, peace_scope.offered_peace("ENEMY", "MASTER", "CEASEFIRE", None, self.nations))
+        self.assertEqual(self.home["owner"], "PUPPET")
+        self.assertEqual(self.nations["PUPPET"]["master"], "MASTER")
+
+    def test_a_released_country_gets_its_land_back_whoever_was_attacked(self):
+        for target in ("MASTER", "RELEASED"):
+            with self.subTest(target=target):
+                game = StubMapScreen(["MASTER", "CORE", "ENEMY", "SECOND"], human_players=())
+                nations, tiles = game.world.nation_data, game.world.map_data
+                game.add_province("MASTER")
+                land = next(tile for tile in tiles.values() if tile["owner"] == "MASTER" and tile is not game.home_of("MASTER"))
+                land["cores"] = ["CORE"]
+                plan = puppet_actions.plan_puppet_release(tiles, nations, "MASTER", "CORE", c.PUPPET_TYPE_INTEGRATED, True,
+                                                          destination={"action": puppet_actions.RELEASE_CREATE, "country": None})
+                released = puppet_actions.apply_puppet_release(tiles, nations, "MASTER", "CORE", game, c.PUPPET_TYPE_INTEGRATED, plan)
+                self.assertEqual(land["owner"], released)
+                war_actions.finalize_war(tiles, nations, "ENEMY", "MASTER" if target == "MASTER" else released)
+                own.conquer_province(game, land, "ENEMY")
+                movement_processor.process_dead_nations(game)
+                # A later war of the master must not replace the record of this one.
+                war_actions.finalize_war(tiles, nations, "SECOND", "MASTER")
+                deal_effects.execute(game, peace_scope.offered_peace("ENEMY", "MASTER", "CEASEFIRE", None, nations))
+                self.assertEqual(land["owner"], released)
+                war_actions.finalize_neutral(nations, "SECOND", "MASTER")
+                self.assertFalse(nations.get("WAR_PRE_MAPS"))
+
+    def test_its_border_record_ends_with_the_war_that_took_its_land(self):
+        self._defeat()
+        mine, theirs = peace_scope.deal_sides("ENEMY", "MASTER", self.nations)
+        deal_effects.execute(self.game, deal.new(deal.KIND_PEACE, mine, theirs, [deal.tiles_clause("PUPPET", "ENEMY", [self.home["id"]])]))
+        self.assertNotIn("PUPPET", self.nations.get("WAR_PRE_MAPS", {}))
+
+    def test_its_master_still_erases_it_and_gets_its_units(self):
+        self._release_as_integrated()
+        unit = self._army("MASTER")
+        own.conquer_province(self.game, self.home, "MASTER")
+        movement_processor.process_dead_nations(self.game)
+        self.assertNotIn("PUPPET", self.nations)
+        self.assertEqual(unit["owner"], "MASTER")
+
+    def test_a_restored_puppet_joins_the_wars_that_its_master_still_fights(self):
+        self.game._add_nation("SECOND")
+        war_actions.finalize_war(self.map_data, self.nations, "SECOND", "MASTER")
+        self._defeat()
+        self.assertEqual(self.nations["SECOND"]["at_war_with"], ["MASTER"])
+        deal_effects.execute(self.game, peace_scope.offered_peace("ENEMY", "MASTER", "CEASEFIRE", None, self.nations))
+        self.assertEqual(self.nations["PUPPET"]["at_war_with"], ["SECOND"])
+        self.assertEqual(self.nations["SECOND"]["at_war_with"], ["MASTER", "PUPPET"])
+        self.assertEqual(self.nations["ENEMY"]["at_war_with"], [])
+
+    def test_a_living_puppet_at_peace_does_not_join_when_it_gains_land(self):
+        for country in self.nations:
+            if isinstance(self.nations[country], dict) and "at_war_with" in self.nations[country]:
+                self.nations[country]["at_war_with"] = []
+        self.game.set_war("MASTER", "ENEMY")
+        own.conquer_province(self.game, self.game.home_of("MASTER"), "PUPPET")
+        self.assertEqual(self.nations["PUPPET"]["at_war_with"], [])
+
     def _defeat(self):
         own.conquer_province(self.game, self.home, "ENEMY")
         self.home["cores"] = ["PUPPET"]
