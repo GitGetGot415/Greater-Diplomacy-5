@@ -117,6 +117,8 @@ POLICY_EFFECT_DISPLAY = {
     "max_health": ("Unit Max HP", c.ICON_HEALTH),
     "land_max_health": ("Land Max HP", c.ICON_HEALTH),
     "land_speed": ("Land Spd", ui_elements.ICON_SPEED),
+    "land_defense": ("Land Def", c.ICON_DEFENSE),
+    "land_unit_upkeep": ("Land Upkeep", "Truck"),
 }
 
 
@@ -471,7 +473,7 @@ class Politics_Screen(Screen):
             face.blit(label_surf, label_surf.get_rect(midleft=(label_x, y)))
             additive = effect == "land_speed"
             change = amount if additive else amount - 1.0
-            is_benefit = change < 0 if effect == "fort_cost" else change > 0
+            is_benefit = change < 0 if effect in ("fort_cost", "land_unit_upkeep") else change > 0
             color = c.COLOR_SUCCESS_GREEN if is_benefit else DECREASE_COLOR
             value = font.render(f"{change:+d}" if additive else f"{change:+.0%}", True, color)
             face.blit(value, value.get_rect(midright=(value_x, y)))

@@ -80,7 +80,7 @@ POLICY_REQUIREMENTS = {
     "min_strategy": (STRATEGY, ">"),
 }
 POLICY_REQUIREMENT_LABELS = {POLITICAL: "Politics", ECONOMIC: "Economics"}
-UNIT_STAT_POLICY_EFFECTS = {"max_health", "land_max_health", "land_speed"}
+UNIT_STAT_POLICY_EFFECTS = {"max_health", "land_max_health", "land_speed", "land_defense"}
 
 # In Politics panel display order.
 # Requirements are strict: e.g. max_politics=-2 means the country must be at
@@ -114,7 +114,7 @@ POLICIES = (
         "id": "total_mobilisation",
         "name": "Total Mobilisation",
         "min_politics": 2,
-        "effects": {"damage": 1.10, "manpower": 0.80, "materials": 0.80, "fuel": 0.80},
+        "effects": {"damage": 1.10, "manpower": 0.80, "materials": 0.90, "fuel": 0.90},
     },
     {
         "id": "siphon_military_funding",
@@ -132,7 +132,7 @@ POLICIES = (
         "id": "on_ne_passe_pas",
         "name": "On ne passe pas",
         "min_strategy": 2,
-        "effects": {"fort_cost": 0.90, "materials": 0.80, "defense": 1.10},
+        "effects": {"fort_cost": 0.80, "defense": 1.20, "materials": 0.90},
     },
     {
         "id": "endurance",
@@ -144,7 +144,7 @@ POLICIES = (
         "id": "bewegungskrieg",
         "name": "Bewegungskrieg",
         "min_quality": 2,
-        "effects": {"land_speed": 1, "land_max_health": 0.50},
+        "effects": {"land_speed": 1, "land_max_health": 0.80, "land_defense": 0.80, "land_unit_upkeep": 1.20},
     },
 
     # maybe more stuff related to conscription...
@@ -444,7 +444,7 @@ def effect_bonus(nation_data, nation, effect):
 
 
 def unit_stat_policies(nation_data, nation):
-    """Active policies that affect a unit record's maximum health or speed."""
+    """Active policies that affect a unit record's maximum health, speed, or defense."""
     return {current["id"] for current in active_policies(nation_data, nation)
             if UNIT_STAT_POLICY_EFFECTS.intersection(current["effects"])}
 
@@ -571,7 +571,7 @@ def at_limit(political_value):
 def tick(context):
     """Advance each axis and clear its direction when it reaches an end.
 
-    Return countries whose units need fresh health or speed stats.
+    Return countries whose units need fresh health, speed, or defense stats.
     """
     world_state = world_for(context)
     unit_stats_changed = set()

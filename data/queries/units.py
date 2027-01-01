@@ -327,9 +327,14 @@ def max_health_multiplier(nation_data, owner):
     return politics.axis_policy_multiplier(nation_data, owner, "max_health") if nation_data is not None else 1.0
 
 
+def is_land_unit_stats(stats):
+    """Whether these library or transport stats belong to a land unit, for land-only policy effects."""
+    return not (stats.get("naval_unit") or stats.get("air_role"))
+
+
 def country_unit_stats(stats, nation_data, owner, *, transport=False):
     """Derive effective record stats from trained library stats or a transport's own base stats."""
-    land = not (stats.get("naval_unit") or stats.get("air_role"))
+    land = is_land_unit_stats(stats)
     multiplier = (politics.effect_multiplier(nation_data, owner, "max_health") if transport
                   else max_health_multiplier(nation_data, owner))
     if land:
@@ -337,6 +342,7 @@ def country_unit_stats(stats, nation_data, owner, *, transport=False):
     values = library_unit_stats(stats, multiplier)
     if land:
         values["speed"] += politics.effect_bonus(nation_data, owner, "land_speed")
+        values["defense"] *= politics.effect_multiplier(nation_data, owner, "land_defense")
     return values
 
 

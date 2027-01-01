@@ -61,10 +61,12 @@ def _add_province_income(breakdown, province_breakdown):
 def get_unit_upkeep(stats, nation_data=None, owner=None, *, unit=None):
     """Calculates dynamically modified unit upkeep costs.
 
-    Pass ``nation_data`` and ``owner`` to apply that country's Quality upkeep
-    multiplier. Pass a live unit to scale upkeep by its remaining health.
+    Pass ``nation_data`` and ``owner`` to apply that country's Quality and land
+    policy upkeep multipliers. Pass a live unit to scale upkeep by its remaining health.
     """
     multiplier = politics.axis_effect(nation_data, owner, "unit_upkeep") if nation_data is not None else 1.0
+    if nation_data is not None and queries.is_land_unit_stats(stats):
+        multiplier *= politics.effect_multiplier(nation_data, owner, "land_unit_upkeep")
     if unit is not None:
         maximum = unit.get("max_health") or stats.get("health") or c.DEFAULT_UNIT_HP
         multiplier *= min(1.0, max(0.0, unit.get("health", maximum) / maximum))

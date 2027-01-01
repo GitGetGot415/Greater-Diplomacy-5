@@ -513,7 +513,8 @@ class PolicyTests(unittest.TestCase):
             {"id": "fuel_fixture", "max_quality": 3, "effects": {"fuel": 0.8}},
             {"id": "fort_fixture", "min_strategy": 2, "effects": {"fort_cost": 0.8, "materials": 0.7, "defense": 1.15}},
             {"id": "health_fixture", "min_strategy": 2, "effects": {"max_health": 1.3, "damage": 0.85}},
-            {"id": "land_stats_fixture", "min_quality": -2, "effects": {"land_speed": 1, "land_max_health": 0.6}},
+            {"id": "land_stats_fixture", "min_quality": -2, "effects": {"land_speed": 1, "land_max_health": 0.6, "land_defense": 0.7}},
+            {"id": "upkeep_fixture", "min_quality": -2, "effects": {"land_unit_upkeep": 1.3}},
         ))
 
     def screen_at(self, political_value=0, economic_value=0):
@@ -657,8 +658,10 @@ class PolicyTests(unittest.TestCase):
             self.assertEqual(member["max_health"], round(original_health * multiplier))
             self.assertAlmostEqual(member["health"] / member["max_health"], 0.4)
             self.assertEqual(member["speed"], base["speed"] + speed_bonus)
+            self.assertAlmostEqual(member["defense"], base["defense"] * (policy_effect("land_stats_fixture", "land_defense") if is_land else 1))
             new_unit = queries.create_unit_dict(name, "A", library, nation_data)
-            self.assertEqual((new_unit["max_health"], new_unit["speed"]), (member["max_health"], member["speed"]))
+            self.assertEqual([new_unit[stat] for stat in ("max_health", "speed", "defense")],
+                             [member[stat] for stat in ("max_health", "speed", "defense")])
         self.assertAlmostEqual(politics.damage_multiplier(nation_data, "A"),
                                politics.axis_effect(nation_data, "A", "damage") * policy_effect("health_fixture", "damage"))
 
@@ -667,6 +670,7 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(owners, {"A"})
         queries.refresh_unit_stats(screen.world.map_data, nation_data, library, owners=owners)
         self.assertEqual(units["Ground"]["speed"], base["speed"])
+        self.assertEqual(units["Ground"]["defense"], base["defense"])
         self.assertEqual(units["Ground"]["max_health"], round(original_health * health_multiplier))
         self.assertAlmostEqual(units["Ground"]["health"] / units["Ground"]["max_health"], 0.4)
 
@@ -756,6 +760,27 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual(cost["cost_materials"], round(300 * politics.effect_at("fort_cost", strategy)
                                                      * policy_effect(policy_id, "fort_cost")))
         self.assertEqual(queries.get_building_cost("Fixture Building", "A", {}, library, nation_data), baseline_building)
+
+    def test_land_upkeep_policy_changes_only_land_units_in_the_shared_economy(self):
+        policy_id = "upkeep_fixture"
+        screen = self.screen_at()
+        nation_data = screen.world.nation_data
+        politics.set_axis_value(nation_data, "A", politics.QUALITY, politics.policy(policy_id)["min_quality"] + 1)
+        base = {"health": 1000, **{f"cost_{resource}": 100 for resource in c.ECON_RESOURCE_KEYS}}
+        library = {"Ground": base, "Ship": {**base, "naval_unit": True}, "Plane": {**base, "air_role": "fighter"}}
+        maps = {name: {"p": {"id": 1, "owner": "A", "cores": ["A"], "resources": {}, "buildings": [],
+                             "units": [{"type": name, "owner": "A"}]}} for name in library}
+        with (patch.object(queries, "get_unit_library", return_value=library),
+              patch.object(c, "UPKEEP_MODIFIERS", dict.fromkeys(c.ECON_RESOURCE_KEYS, 1))):
+            before = {name: queries.calculate_all_economies(tiles, nation_data)["A"]["upkeep"] for name, tiles in maps.items()}
+            self.activate_and_finish(screen, policy_id)
+            after = {name: queries.calculate_all_economies(tiles, nation_data)["A"]["upkeep"] for name, tiles in maps.items()}
+        for name in library:
+            multiplier = policy_effect(policy_id, "land_unit_upkeep") if name == "Ground" else 1
+            for resource in c.ECON_RESOURCE_KEYS:
+                with self.subTest(unit=name, resource=resource):
+                    self.assertGreater(before[name][resource], 0)
+                    self.assertAlmostEqual(after[name][resource], before[name][resource] * multiplier)
 
     def test_policy_stacks_its_damage_bonus_on_the_axis_bonus(self):
         policy_id = "damage_fixture"
