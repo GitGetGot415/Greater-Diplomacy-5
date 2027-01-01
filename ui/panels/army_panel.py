@@ -99,8 +99,7 @@ def _refresh_presentation(map_screen):
 def _armies(map_screen, orders_screen=None):
     if not _visible(map_screen, orders_screen):
         return []
-    armies = queries.get_armies(map_screen.session.player_country, map_screen.world.nation_data,
-                               map_screen.world.map_data)
+    armies = queries.get_armies(map_screen.session.player_country, map_screen.world.nation_data)
     unassigned = map_screen.unassigned_army_card
     cache_country = map_screen.unassigned_army_country
     return ([unassigned] + armies

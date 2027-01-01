@@ -102,7 +102,7 @@ def _get_fallback_ai_result(task, nation_data=None, world=None, map_data=None,
     else:
         return ai_evaluation.canned_verdict_reply(
             nation_data or {}, map_data or {}, task.get("target"), task.get("sender"),
-            action, task.get("content", ""), world=world,
+            action, world=world,
             scenario_settings=scenario_settings)
 
     # The task's target answers its sender, so the target is the one who speaks.

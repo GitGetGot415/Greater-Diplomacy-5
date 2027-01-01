@@ -479,7 +479,7 @@ def _tiles_behind_advances(advances):
     return behind
 
 
-def _encirclement_losses(context, ai_name, ctx, advances, tiles):
+def _encirclement_losses(context, ctx, advances, tiles):
     """{tile: projected supply loss} that holding each tile inflicts on the advances.
 
     Measured where the advances end this turn, with the land they take on the
@@ -536,7 +536,7 @@ def reserve_predicted_encirclements(context, ai_name, units_info, ctx, reserved,
         return
     allowed = (set(ground_ids) - ctx["predicted_occupied"]) | earliest.keys()
     routes, available, protected = _predicted_routes(context, ai_name, units_info, ctx, reserved, earliest, allowed)
-    losses = _encirclement_losses(context, ai_name, ctx, advances, routes.keys())
+    losses = _encirclement_losses(context, ctx, advances, routes.keys())
     for tile in sorted((tile for tile in routes if losses.get(tile, 0) > 0), key=lambda tile: (-losses[tile], str(tile))):
         group = _safe_capture_group(context, ai_name, tile, routes[tile], reserved, ctx)
         if group is not None:

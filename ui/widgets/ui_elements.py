@@ -72,7 +72,7 @@ def _dither_squares(width, boundaries):
                 yield x, y, band, checker
 
 
-def _dithers(width, height, shade_count):
+def _dithers(height, shade_count):
     """Small buttons use bands without dithering."""
     return height >= shade_count * _BUTTON_PIXEL_SIZE * 3
 
@@ -102,7 +102,7 @@ def _button_background(size, color, pressed, border_width, gradient_strength=1.0
                                 boundaries[i + 1] - boundaries[i]))
 
     # Blend shade boundaries with the shared square pattern.
-    if gradient_strength and (force_dithering or _dithers(width, height, shade_count)):
+    if gradient_strength and (force_dithering or _dithers(height, shade_count)):
         for x, y, band, checker in _dither_squares(width, boundaries):
             background.fill(shades[band - 1 + checker],
                             (x, y, min(_BUTTON_PIXEL_SIZE, width - x), _BUTTON_PIXEL_SIZE))
@@ -144,7 +144,7 @@ def _gradient_overlay(size, gradient_strength, stepped, bands, dithering=True,
 
     for i, delta in enumerate(deltas):
         paint(delta, (0, boundaries[i], width, boundaries[i + 1] - boundaries[i]))
-    if stepped and dithering and gradient_strength and _dithers(width, height, shade_count):
+    if stepped and dithering and gradient_strength and _dithers(height, shade_count):
         for x, y, band, checker in _dither_squares(width, boundaries):
             paint(deltas[band - 1 + checker],
                   (x, y, min(_BUTTON_PIXEL_SIZE, width - x), _BUTTON_PIXEL_SIZE))
@@ -186,7 +186,7 @@ def draw_color_gradient(surface, rect, colors, *, stepped=True, bands=None, dith
         shades.append(shade)
         surface.fill(shade, (rect.x, rect.y + boundaries[band], rect.width,
                              boundaries[band + 1] - boundaries[band]))
-    if stepped and dithering and _dithers(rect.width, rect.height, count):
+    if stepped and dithering and _dithers(rect.height, count):
         for x, y, band, checker in _dither_squares(rect.width, boundaries):
             surface.fill(shades[band - 1 + checker],
                          (rect.x + x, rect.y + y,
@@ -613,7 +613,7 @@ BACK_BTN_STYLES = {
 }
 
 
-def make_back_button(on_click, style="menu", pos=None, label="Back", color="red"):
+def make_back_button(on_click, style="menu", pos=None):
     """The one way to build a screen's back button.
 
     There were ~40 of these written out by hand in four different position
@@ -625,7 +625,7 @@ def make_back_button(on_click, style="menu", pos=None, label="Back", color="red"
     Pass `pos` to place the button relative to a panel; it wins over `style`.
     """
     x, y = pos if pos is not None else BACK_BTN_STYLES.get(style, c.BACK_BTN_TOPLEFT)
-    return Button(x, y, "small", color, label, on_click, sound_kind="back")
+    return Button(x, y, "small", "red", "Back", on_click, sound_kind="back")
 
 
 def toggle_color(is_selected):
@@ -918,9 +918,8 @@ def draw_text_input_background(surface, rect, active=False, *, style_name=None,
 
 
 def draw_text_box(surface, rect, text, active=False, font=None, placeholder=None,
-                  pad_x=10, show_caret=True, *, bg_color=None, border_color=None,
-                  gradient_strength=None, text_color=c.COLOR_WHITE, wrap=False):
-    """Draw a text entry box with optional word wrapping.
+                  pad_x=10):
+    """Draw a one-line text entry box.
 
     Nine screens carried their own copy of these four steps, between them using
     six different fills and four different borders for the same widget. The
@@ -934,31 +933,21 @@ def draw_text_box(surface, rect, text, active=False, font=None, placeholder=None
     """
     font = font or fonts.get("normal")
 
-    draw_text_input_background(surface, rect, active, bg_color=bg_color,
-                               border_color=border_color, gradient_strength=gradient_strength)
+    draw_text_input_background(surface, rect, active)
 
+    text_color = c.COLOR_WHITE
     if not text and placeholder:
         text, text_color = placeholder, c.UI_TEXT_MUTED
-    elif active and show_caret:
+    elif active:
         text += "|"
 
     old_clip = surface.get_clip()
     inner = rect.inflate(-6, -4)
     surface.set_clip(inner.clip(old_clip) if old_clip else inner)
     # Keep the caret visible while typing and show the start when unfocused.
-    if wrap:
-        inset_y = 4
-        line_height = font.get_linesize()
-        visible_lines = max(1, (rect.height - 2 * inset_y) // line_height)
-        lines = wrap_text(text, font, max(1, rect.width - 2 * pad_x))
-        lines = lines[-visible_lines:] if active else lines[:visible_lines]
-        for row, line in enumerate(lines):
-            surface.blit(font.render(line, True, text_color),
-                         (rect.x + pad_x, rect.y + inset_y + row * line_height))
-    else:
-        text_surf = font.render(text, True, text_color)
-        text_x = _text_box_text_x(rect, inner, text_surf.get_width(), pad_x, active)
-        surface.blit(text_surf, text_surf.get_rect(midleft=(text_x, rect.centery)))
+    text_surf = font.render(text, True, text_color)
+    text_x = _text_box_text_x(rect, inner, text_surf.get_width(), pad_x, active)
+    surface.blit(text_surf, text_surf.get_rect(midleft=(text_x, rect.centery)))
     surface.set_clip(old_clip)
 
 
@@ -1499,8 +1488,12 @@ def process_text_input(event, current_text, max_length=None, validation_func=Non
 
         return current_text + char, "TYPING"
 
+# The space between an icon and its value.
+ICON_GAP = 4
+
+
 def draw_icon_row(surface, font, base_text, entries, x, y, color,
-                  icon_size=None, icon_gap=4, empty_text=None):
+                  icon_size=None, empty_text=None):
     """Draws "<label>  [icon] value  [icon] value ..." on one line.
 
     Every stat line in the game (costs, yields, combat, bombardment) is this
@@ -1525,7 +1518,7 @@ def draw_icon_row(surface, font, base_text, entries, x, y, color,
         icon_surf = scale_icon(icon_name, size)
         if icon_surf:
             surface.blit(icon_surf, (curr_x, y + 2))
-            curr_x += size + icon_gap
+            curr_x += size + ICON_GAP
 
         parts = ((display_text, color),) if isinstance(display_text, str) else display_text
         for index, (text, text_color) in enumerate(parts):
@@ -1542,7 +1535,7 @@ def draw_icon_row(surface, font, base_text, entries, x, y, color,
     return curr_x
 
 def draw_wrapped_icon_row(surface, font, entries, x, y, color, max_width,
-                          line_height=None, icon_size=None, icon_gap=4):
+                          line_height=None, icon_size=None):
     """Draws an icon/value row that wraps complete entries to new lines.
 
     Unlike character-wrapping text, an icon and its value always stay together.
@@ -1560,7 +1553,7 @@ def draw_wrapped_icon_row(surface, font, entries, x, y, color, max_width,
         value_surf = font.render(f"{display_text}   ", True, color)
         entry_width = value_surf.get_width()
         if icon_surf:
-            entry_width += size + icon_gap
+            entry_width += size + ICON_GAP
 
         if end_x > x and end_x + entry_width > line_end:
             end_x = x
@@ -1568,7 +1561,7 @@ def draw_wrapped_icon_row(surface, font, entries, x, y, color, max_width,
 
         if icon_surf:
             surface.blit(icon_surf, (end_x, end_y + 2))
-            end_x += size + icon_gap
+            end_x += size + ICON_GAP
         surface.blit(value_surf, (end_x, end_y))
         end_x += value_surf.get_width()
 
@@ -1606,38 +1599,26 @@ def get_bombardment_stat_entries(dmg, rng, labeled=True):
     return [(c.ICON_BOMBARDMENT, queries.format_number(dmg)),
             (ICON_BOMBARD_RANGE, queries.format_number(rng))]
 
-def draw_resource_string(surface, font, base_text, mat, man, fuel, x, y, color, is_yield=False,
-                         *, previous_values=None, previous_color=None):
-    """Resource row, optionally comparing previous and new values per resource.
-
-    Resources are omitted when both their previous and new values are zero.
-    """
+def draw_resource_string(surface, font, base_text, mat, man, fuel, x, y, color, is_yield=False):
+    """Resource row. It leaves out the resources with a value of zero."""
     entries = []
     for resource, val in (("materials", mat), ("manpower", man), ("fuel", fuel)):
         try:
             numeric = float(val)
         except (ValueError, TypeError):
             continue
-        previous = 0 if previous_values is None else previous_values[resource]
-        if numeric == 0 and previous == 0:
+        if numeric == 0:
             continue
 
-        values = (val,) if previous_values is None else (previous, val)
-        formatted = []
-        for value in values:
-            text = queries.format_number(value)
-            if is_yield and float(value) > 0 and not text.startswith("+"):
-                text = f"+{text}"
-            formatted.append(text)
-        display_val = formatted[0] if previous_values is None else (
-            (f"{formatted[0]} -> ", color if previous_color is None else previous_color),
-            (formatted[1], color))
-        entries.append((RESOURCE_ICONS[resource], display_val))
+        text = queries.format_number(val)
+        if is_yield and numeric > 0 and not text.startswith("+"):
+            text = f"+{text}"
+        entries.append((RESOURCE_ICONS[resource], text))
 
     # 16px icons and a 20px step, rather than the font-height sizing the stat
     # rows use, keeps the resource glyphs at their long-standing HUD size.
     return draw_icon_row(surface, font, base_text, entries, x, y, color,
-                          icon_size=16, icon_gap=4,
+                          icon_size=16,
                           empty_text="None" if is_yield else "Free")
 
 def draw_combat_stats(surface, font, base_text, atk, df, hp, spd, x, y, color,

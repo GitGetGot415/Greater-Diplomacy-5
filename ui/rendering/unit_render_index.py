@@ -138,7 +138,7 @@ class _UnitRenderIndex:
         if self._army_unit_object_ids is None:
             player = map_screen.session.player_country
             nation_data = map_screen.world.nation_data
-            unit_ids = {unit_id for army in queries.get_armies(player, nation_data, self._map_data)
+            unit_ids = {unit_id for army in queries.get_armies(player, nation_data)
                         for unit_id in army.get("unit_ids", []) if isinstance(unit_id, str)}
             self._army_unit_object_ids = frozenset(
                 id(unit) for unit, _province in self.records

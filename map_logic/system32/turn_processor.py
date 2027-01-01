@@ -99,7 +99,7 @@ async def _prepare_turn(context):
     # The turn's model time starts running here, once, and the three phases
     # below draw shares from the same clock. They used to ask for the budget
     # separately, each measuring it from its own start, so `45` bought 135.
-    ai_llm_runner.begin_turn(context)
+    ai_llm_runner.begin_turn()
 
     # --- NEW: Check if AI is turned off ---
     ai_disabled = queries.get_scenario_flag("ai_disabled", c.DEFAULT_AI_DISABLED, world_state.scenario_settings)

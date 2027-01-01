@@ -151,8 +151,7 @@ def _use_canned_reply(mode, immersion, is_ai_to_ai, has_custom_msg=True,
     return not (has_custom_msg and not is_ai_to_ai)
 
 
-def canned_verdict_reply(nation_data, map_data, ai_nation, sender_nation, action_type,
-                         custom_msg="", world=None, scenario_settings=None,
+def canned_verdict_reply(nation_data, map_data, ai_nation, sender_nation, action_type, world=None, scenario_settings=None,
                          verdict=None):
     """The rules' own answer, in canned words. Never touches the model.
 
@@ -625,7 +624,7 @@ async def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai
         # Force Skip, or the turn moved on while this was queued. Either way the
         # model is out of reach and the rules are not -- see canned_verdict_reply.
         reply = canned_verdict_reply(nation_data, map_data, ai_nation, sender_nation,
-                                     action_type, custom_msg, world=world,
+                                     action_type, world=world,
                                      scenario_settings=scenario_settings)
         reply["llm_diagnostic"] = "Model request was cancelled."
         return reply
@@ -650,7 +649,7 @@ async def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai
                          bool(custom_msg.strip()) or bool(note.strip()),
                          nation=ai_nation, world=world):
         return canned_verdict_reply(nation_data, map_data, ai_nation, sender_nation,
-                                    action_type, custom_msg, world=world,
+                                    action_type, world=world,
                                     scenario_settings=scenario_settings,
                                     verdict=verdict)
 
@@ -692,7 +691,7 @@ async def evaluate_diplomatic_proposal(nation_data, map_data, active_nations, ai
     # call used to answer "We accept" here even when the proposal was refused.
     def canned():
         return canned_verdict_reply(nation_data, map_data, ai_nation, sender_nation,
-                                    action_type, custom_msg, world=world,
+                                    action_type, world=world,
                                     scenario_settings=scenario_settings,
                                     verdict=verdict._replace(accepted=accepted))["message"]
 

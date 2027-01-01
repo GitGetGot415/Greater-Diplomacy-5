@@ -202,15 +202,12 @@ def get_neighboring_nations(nation, map_data, id_to_province):
     return neighbors
 
 
-def get_nearby_nations_across_water(map_data, id_to_province, max_water_tiles=None):
+def get_nearby_nations_across_water(map_data, id_to_province):
     """Map each nation to nearby nations and their reachable coastal province IDs.
 
     Only connected navigable water counts. The bounded search prevents a coast
     on a shared ocean from making every country on that ocean a war target.
     """
-    if max_water_tiles is None:
-        max_water_tiles = c.AI_NEARBY_SEA_TILES
-
     starting_waters = collections.defaultdict(set)
     for prov in map_data.values():
         owner = prov.get("owner")
@@ -228,7 +225,7 @@ def get_nearby_nations_across_water(map_data, id_to_province, max_water_tiles=No
     nearby = {}
     for owner, water_ids in starting_waters.items():
         targets = collections.defaultdict(set)
-        for water_id, _steps in tiles_in_reach(water_ids, neighbors_of, max_water_tiles - 1, is_ocean):
+        for water_id, _steps in tiles_in_reach(water_ids, neighbors_of, c.AI_NEARBY_SEA_TILES - 1, is_ocean):
             for neighbor_id in neighbors_of(water_id):
                 neighbor = id_to_province.get(neighbor_id)
                 if not neighbor or is_water_province(neighbor):
@@ -295,18 +292,15 @@ def puppet_release_candidates(master, map_data, nation_data):
             for core in _release_cores(province, nation_data) if core != master and core not in c.UNPLAYABLE_NATIONS}
 
 
-def get_puppet_release_provinces(master, core_nation, map_data, keep_cores=False, release_queue=(), *, nation_data=None):
-    """Return eligible land after earlier queued releases take their territory."""
+def get_puppet_release_provinces(master, core_nation, map_data, keep_cores=False, *, nation_data=None):
+    """Return the land that a master can release as this country."""
     if (core_nation == master or core_nation in c.UNPLAYABLE_NATIONS
             or master in c.UNPLAYABLE_NATIONS):
         return []
     return [province for province in map_data.values()
             if province.get("owner") == master and not is_water_province(province)
             and core_nation in _release_cores(province, nation_data or {})
-            and not (keep_cores and master in province.get("cores", []))
-            and not any(entry["core_nation"] in province.get("cores", [])
-                        and not (entry.get("keep_cores", False) and master in province.get("cores", []))
-                        for entry in release_queue)]
+            and not (keep_cores and master in province.get("cores", []))]
 
 
 def get_living_nations(map_data):

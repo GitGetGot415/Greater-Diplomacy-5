@@ -239,7 +239,7 @@ def fit_text(text, font, max_width, ellipsis=c.ELLIPSIS):
     return (text[:lo] + ellipsis) if lo > 0 else ellipsis
 
 
-def fit_path(text, font, max_width, ellipsis=c.ELLIPSIS):
+def fit_path(text, font, max_width):
     """Counterpart to fit_text that trims from the *left*, which keeps the
     deepest -- and most identifying -- part of a file path readable."""
     text = str(text)
@@ -249,8 +249,8 @@ def fit_path(text, font, max_width, ellipsis=c.ELLIPSIS):
     lo, hi = 0, len(text)
     while lo < hi:
         mid = (lo + hi + 1) // 2
-        if font.size(ellipsis + text[len(text) - mid:])[0] <= max_width:
+        if font.size(c.ELLIPSIS + text[len(text) - mid:])[0] <= max_width:
             lo = mid
         else:
             hi = mid - 1
-    return (ellipsis + text[len(text) - lo:]) if lo > 0 else ellipsis
+    return (c.ELLIPSIS + text[len(text) - lo:]) if lo > 0 else c.ELLIPSIS

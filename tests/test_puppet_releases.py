@@ -128,6 +128,15 @@ class PuppetDivisionCommandTests(unittest.TestCase):
         self.send()
         self.assertTrue(unit_actions.unit_permission(self.map, "Core", self.unit, authority="ai"))
 
+    def test_a_declaration_applies_after_the_master_loses_sight_of_the_division(self):
+        self.draft(puppet_actions.TAKE_DIVISION_COMMAND)
+        with mock.patch.object(puppet_actions.queries, "is_unit_visible_on_map", return_value=False):
+            self.send()
+            self.assertTrue(unit_actions.unit_permission(self.map, "Master", self.unit))
+            with self.assertRaises(ValueError):
+                puppet_actions.puppet_order_targets(self.map, "Master", "Core", puppet_actions.RETURN_DIVISION_COMMAND,
+                                                    {"unit_ids": ["division"]})
+
     def test_network_drafts_check_subject_and_division_authority(self):
         commands = [{"type": "country_diplomacy", "pending": {"Core": {
             "action": puppet_actions.TAKE_DIVISION_COMMAND, "parameters": {"unit_ids": ["division"]}}}}]
@@ -556,7 +565,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
                 self.assertEqual(world.map_data["4"]["owner"], second)
 
                 world.map_data["5"]["cores"].append("Core")
-                puppet_actions.finalize_release(world.map_data, world.nation_data, "Master", second, self.map)
+                puppet_actions.finalize_release(world.map_data, world.nation_data, "Master", second)
                 with self.assertRaises(ValueError):
                     self.canonical([order])
                 self.assertEqual(self.canonical([{"core_nation": "Core", "release_type": release_type}])[0]
@@ -584,7 +593,7 @@ class PuppetReleaseRuleTests(unittest.TestCase):
         self.release()
         world.map_data["4"]["owner"] = "Master"
         world.nation_data["Master"]["release_puppet_queue"] = self.canonical([{"core_nation": "Core"}])
-        puppet_actions.finalize_release(world.map_data, world.nation_data, "Master", "Core", self.map)
+        puppet_actions.finalize_release(world.map_data, world.nation_data, "Master", "Core")
         diplomacy_upkeep.process_claim_queues(self.map)
         self.assertEqual(world.map_data["4"]["owner"], "Master")
         notice, = world.nation_data["Master"]["inbox"]
@@ -688,7 +697,7 @@ class PuppetFlagInheritanceTests(unittest.TestCase):
                 self.assertEqual(world.world.nation_data[created]["flag_data"], self.expected_flag)
                 self.assertEqual(world.world.nation_data["Core"]["flag_data"], "DEFAULT")
                 if kind != c.PUPPET_RELEASE_INDEPENDENT:
-                    puppet_actions.finalize_release(world.world.map_data, world.world.nation_data, "Master", created, world)
+                    puppet_actions.finalize_release(world.world.map_data, world.world.nation_data, "Master", created)
                 self.assertEqual(world.world.nation_data[created]["flag_data"], self.expected_flag)
 
                 saved_map = sample_map_screen()

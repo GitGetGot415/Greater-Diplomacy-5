@@ -295,7 +295,7 @@ def share_slots(demands, slots):
     return alloc
 
 
-def _lane_membership(columns, coalition_groups, duels, can_fight):
+def _lane_membership(coalition_groups, duels, can_fight):
     """Which lanes each column fights in, and who it may shoot at there.
 
     Returns ({column: [duel_index, ...]}, {(column, duel): [opposing columns]}).
@@ -399,7 +399,7 @@ def _caps(coalition_groups, duels, lanes_of, available, slots, eager=()):
     return caps
 
 
-def _seat(columns, duels, lanes_of, foes, caps, available):
+def _seat(columns, lanes_of, foes, caps, available):
     """Which units hold which front slots. Returns {(column, duel): [units]}.
 
     Per nation, in priority order: honour a valid `lane_target` pin, then seat
@@ -629,7 +629,7 @@ def build_battle(sides, nation_data, width=None, full_rank_for=None, terrain=Non
     if width is None:
         width = combat_width_for_terrain(terrain)
     slots = 0 if air_combat else lane_slots(len(duels), width)
-    lanes_of, foes = _lane_membership(columns, groups, duels, can_fight)
+    lanes_of, foes = _lane_membership(groups, duels, can_fight)
     available = _availability(columns, profiles)
     flying = {i: [unit for unit in units if queries.is_air_unit(unit, context=nation_data)]
               for i, (side_index, _owner, units) in enumerate(columns)
@@ -649,7 +649,7 @@ def build_battle(sides, nation_data, width=None, full_rank_for=None, terrain=Non
     eager = ({i for i, col in enumerate(columns) if col[1] == full_rank_for}
              if full_rank_for else ())
     caps = _caps(groups, duels, lanes_of, available, slots, eager)
-    seats = _seat(columns, duels, lanes_of, foes, caps, available)
+    seats = _seat(columns, lanes_of, foes, caps, available)
     _topup(groups, duels, lanes_of, available, slots, seats)
     # Flying units share their volley across hostile lanes. None wait in reserve.
     for i, aircraft in flying.items():
@@ -792,7 +792,7 @@ def terrain_damage_multiplier(unit, province):
     return c.SUBMARINE_DAMAGE_BY_TERRAIN.get(province.get("terrain"), 1.0)
 
 
-def effective_damage_multiplier(unit, nation_data=None, *, scale_health=True, health_floor=None, province=None):
+def effective_damage_multiplier(unit, nation_data=None, *, health_floor=None, province=None):
     """Scale damage by health, politics, conscription, and terrain.
 
     Combat resolution and unit panels must use the same product.
@@ -801,9 +801,9 @@ def effective_damage_multiplier(unit, nation_data=None, *, scale_health=True, he
     Omit it when comparing raw unit types for production or research.
     Pass `province`, the tile the unit fights on, to add its terrain
     modifier and, with `nation_data`, Strategy's territory damage.
-    Health scaling still applies without country data, unless `scale_health`
-    is disabled. `health_floor` overrides the campaign's zero-health multiplier
-    for tactical sub-units. Other damage restrictions still apply.
+    Health scaling still applies without country data. `health_floor`
+    overrides the campaign's zero-health multiplier for tactical sub-units.
+    Other damage restrictions still apply.
     """
 
     if queries.unit_is_air_drop_recovering(unit):
@@ -812,7 +812,7 @@ def effective_damage_multiplier(unit, nation_data=None, *, scale_health=True, he
                 if nation_data else 1.0)
     if nation_data and province is not None:
         national *= politics.territory_damage_multiplier(nation_data, unit.get("owner"), province)
-    health = health_damage_multiplier(unit, nation_data, health_floor=health_floor) if scale_health else 1.0
+    health = health_damage_multiplier(unit, nation_data, health_floor=health_floor)
     terrain = terrain_damage_multiplier(unit, province) if province is not None else 1.0
     return health * national * terrain * queries.unit_supply_multiplier(unit)
 
@@ -863,7 +863,7 @@ def exchange(battle, nation_data=None, *, with_sources=False):
 
 
 def damage_shots(units, targets, shares=None, nation_data=None, attack_field="attack", profiles=None,
-                 air_to_air=False, *, with_sources=False, scale_health=True, health_floor=None, province=None):
+                 air_to_air=False, *, with_sources=False, health_floor=None, province=None):
     """Pool equally affected targets while preserving the shared damage divisor.
 
     Aircraft immunity and fighter bonuses require source/target attribution. A mixed
@@ -883,8 +883,7 @@ def damage_shots(units, targets, shares=None, nation_data=None, attack_field="at
                      (profiles or {}).get(id(unit), unit).get("attack", c.DEFAULT_UNIT_ATK))
                      / (shares or {}).get(id(unit), 1)
                      * effective_damage_multiplier((profiles or {}).get(id(unit), unit), nation_data,
-                                                   scale_health=scale_health, health_floor=health_floor,
-                                                   province=province) * multiplier)
+                                                   health_floor=health_floor, province=province) * multiplier)
                      for unit, multiplier in zip(units, multipliers)]
         attack = sum(contributions)
         shot = (group, attack * len(group) / len(targets))
@@ -933,7 +932,7 @@ def slots_held(battle, nation):
                if member.nation == nation)
 
 
-def nation_front_capacity(nation, province, nation_data, width=None):
+def nation_front_capacity(nation, province, nation_data):
     """How many front slots `nation` could fill on this tile.
 
     What the AI needs to answer "is this tile full for me?". A tile with no
@@ -950,8 +949,7 @@ def nation_front_capacity(nation, province, nation_data, width=None):
     width fairly against allies who are actually here; it only stops our own
     absence from being the thing that makes the tile look full.
     """
-    if width is None:
-        width = combat_width_for_terrain(province.get("terrain"))
+    width = combat_width_for_terrain(province.get("terrain"))
     battle = build_battle([list(province.get("units", ()))], nation_data, width,
                           full_rank_for=nation)
     typical_slots = lane_slots(1, width)

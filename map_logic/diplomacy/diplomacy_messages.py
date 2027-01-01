@@ -95,10 +95,8 @@ def clear_pending(nation_data, player_name, target_name, only_actions=None):
 RESPONSE_ACCEPT = "ACCEPT"
 RESPONSE_REJECT = "REJECT"
 
-def get_response_map(nation_data, player_name, writable=False):
-    """The player's whole queued-response dict. writable=True creates it."""
-    if writable:
-        return nation_data.setdefault(player_name, {}).setdefault("diplo_responses", {})
+def get_response_map(nation_data, player_name):
+    """The player's whole queued-response dict."""
     return nation_data.get(player_name, {}).get("diplo_responses", {})
 
 def get_response(nation_data, player_name, sender_name):

@@ -368,7 +368,7 @@ class AnnexedPuppetTests(unittest.TestCase):
         puppet_actions.finalize_annexation(self.map_data, self.nation_data, "Master", "Subject", self.screen)
 
     def release(self):
-        puppet_actions.finalize_release(self.map_data, self.nation_data, "Master", "Subject", self.screen)
+        puppet_actions.finalize_release(self.map_data, self.nation_data, "Master", "Subject")
 
     def assert_faction_forgot_the_subject(self):
         self.assertEqual(set(queries.get_faction_members("Pact", self.nation_data)), {"Master", "Ally"})
@@ -460,7 +460,7 @@ class RosterRepairTests(unittest.TestCase):
                          "5": province(5, "Madagascar")}
 
     def repair(self):
-        migrations.repair_faction_rosters(self.nation_data, self.map_data)
+        migrations.repair_faction_rosters(self.nation_data)
         return set(queries.get_faction_members("Axis", self.nation_data))
 
     def test_a_puppet_whose_master_is_not_in_the_faction_is_dropped(self):

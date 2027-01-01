@@ -64,8 +64,8 @@ ROW2_Y_OFFSET = 92
 # a scenario's live date.
 
 
-def _new_entry(year=c.START_YEAR):
-    return {"year": year, "month": 1, "day": 1,
+def _new_entry():
+    return {"year": c.START_YEAR, "month": 1, "day": 1,
             "name": "", "adjective": "", "leader_name": "", "leader_title": ""}
 
 

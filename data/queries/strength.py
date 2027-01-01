@@ -163,7 +163,7 @@ def get_group_attack_sum(units, count=None):
     return sum(u.get("attack", c.DEFAULT_UNIT_ATK) for u in get_top_attackers(units, count))
 
 
-def get_front_and_relief(units, count=None, terrain=None):
+def get_front_and_relief(units, terrain=None):
     """The front rank plus one relief wave: what a tile is worth reinforcing to.
 
     Measuring a tile by its front rank alone undercounts it, since
@@ -171,13 +171,11 @@ def get_front_and_relief(units, count=None, terrain=None):
     whole stack overcounts it, since everything past the relief wave will not
     reach a slot before the tile resolves.
     """
-    if count is None:
-        # Local import: avoids a circular import with map_logic.system32.combat_rules.
-        from map_logic.system32 import combat_rules
+    # Local import: avoids a circular import with map_logic.system32.combat_rules.
+    from map_logic.system32 import combat_rules
 
-        slots = combat_rules.lane_slots(
-            1, combat_rules.combat_width_for_terrain(terrain))
-        count = int(slots * c.AI_RESERVE_DEPTH)
+    slots = combat_rules.lane_slots(1, combat_rules.combat_width_for_terrain(terrain))
+    count = int(slots * c.AI_RESERVE_DEPTH)
     return sorted(units, key=calculate_unit_strength, reverse=True)[:count]
 
 

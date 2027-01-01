@@ -587,4 +587,4 @@ def draw_unit_icon(map_screen, surface, sx, sy, province, is_partial=False,
         # publishing a hidden stack here prevents fog-of-war leakage.
         if alpha == 255:
             unit_boxes.publish_unit_stack_hitbox(map_screen, surface, rect, province,
-                                                 owner_units, owner, display_scale)
+                                                 owner_units, display_scale)

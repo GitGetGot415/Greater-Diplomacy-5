@@ -1063,7 +1063,7 @@ class Orders_Screen(UnitCommandControls, Screen):
             return self._row_portrait_tooltips.get(self._roster_rows[index][0], ())
         return ()
 
-    def _draw_panel_header(self, surface, rows, player_units, read_only):
+    def _draw_panel_header(self, surface, player_units, read_only):
         title_font = fonts.get("heading2")
         tiny_font = fonts.get("tiny")
         portrait = self._panel_portrait
@@ -1148,7 +1148,7 @@ class Orders_Screen(UnitCommandControls, Screen):
         ui_elements.draw_pixel_panel(
             surface, self.panel_rect, style["color"], PANEL_BORDER_COLOR,
             gradient_strength=style["gradient_strength"])
-        self._draw_panel_header(surface, rows, player_units, read_only)
+        self._draw_panel_header(surface, player_units, read_only)
 
         content_rect = self.scroll.content_rect or pygame.Rect(
             self.PANEL_X + 2, self.panel_top,

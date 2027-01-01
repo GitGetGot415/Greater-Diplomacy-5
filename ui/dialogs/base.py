@@ -22,9 +22,9 @@ _STANDALONE_SIZE = (520, 320)
 _STANDALONE_CAPTION = "Confirm"
 
 
-def _lighten(color, amount=40):
+def _lighten(color):
     """Hover tint for a dialog action button."""
-    return tuple(min(255, channel + amount) for channel in color)
+    return tuple(min(255, channel + 40) for channel in color)
 
 
 class DialogScreen(ModalScreen):
@@ -90,7 +90,7 @@ class DialogScreen(ModalScreen):
 
     def is_cancel_key(self, key):
         """Escape, and the rebindable BACK key, cancel every dialog."""
-        return key in (pygame.K_ESCAPE, resolve_keybind(self, "BACK", keybind_io.default_keybind("BACK")))
+        return key in (pygame.K_ESCAPE, resolve_keybind("BACK", keybind_io.default_keybind("BACK")))
 
     def cancel(self):
         """What Escape and BACK do."""

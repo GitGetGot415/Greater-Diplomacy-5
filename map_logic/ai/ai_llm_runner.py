@@ -63,7 +63,7 @@ def make_progress_counter(context, phase, label=None):
     return count
 
 
-def begin_turn(context):
+def begin_turn():
     """Clear the previous turn's model request display."""
     ai_activity.clear()
 

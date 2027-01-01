@@ -209,9 +209,9 @@ def setting_info(key):
     return title, text
 
 
-def make_option_buttons(options, on_select, current, size="ai_opinion", color="blue", font_preset="small"):
+def make_option_buttons(options, on_select, current, size="ai_opinion", color="blue"):
     """Share selection styling and callback binding for provider and immersion choices."""
-    return [ui_elements.make_choice_button(x, y, size, label, value == current, lambda v=value: on_select(v), idle_color=color, font_preset=font_preset) for x, y, value, label in options]
+    return [ui_elements.make_choice_button(x, y, size, label, value == current, lambda v=value: on_select(v), idle_color=color, font_preset="small") for x, y, value, label in options]
 
 
 def ai_info_button(title, text, x, y, height):

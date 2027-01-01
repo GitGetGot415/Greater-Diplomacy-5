@@ -774,7 +774,7 @@ def _can_sustain(stats, unit_upkeep, data, income, upkeep, targets):
     return True
 
 
-def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree, state, *, surplus=False):
+def _run_purchase_loop(context, ai_name, data, my_provs, unit_library, state, *, surplus=False):
     """Spends this nation's budget on whatever is worth the most to it right now.
 
     Every purchase is the argmax of ai_unit_eval's marginal score over what the
@@ -1156,7 +1156,6 @@ def plan_country_economy(context, ai_name, economy_pass):
     world_state = world_for(context)
     unit_library = queries.get_unit_library(context)
     building_library = queries.get_building_library(context)
-    tech_tree = queries.get_tech_tree(context)
     # Border and coast counts, and the enemy stacks each nation is facing, all
     # come off this turn's snapshot rather than being re-derived per nation.
     world = ai_world.for_screen(context)
@@ -1235,7 +1234,7 @@ def plan_country_economy(context, ai_name, economy_pass):
                        if name in all_values and not all_values[name].naval))
 
     # Allow the AI to purchase multiple units per turn until its budget maxes out
-    recruitment_reserve = _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree, state)
+    recruitment_reserve = _run_purchase_loop(context, ai_name, data, my_provs, unit_library, state)
 
     # Count after panic orders can cancel construction. Use all owned
     # provinces for pricing, including those excluded as build sites.
@@ -1246,7 +1245,7 @@ def plan_country_economy(context, ai_name, economy_pass):
 
     # Past the upkeep targets only now, so a bigger army does not stop construction.
     if state.get("upkeep_limited") and recruitment_reserve is None:
-        recruitment_reserve = _run_purchase_loop(context, ai_name, data, my_provs, unit_library, tech_tree, state,
+        recruitment_reserve = _run_purchase_loop(context, ai_name, data, my_provs, unit_library, state,
                                                  surplus=True)
 
     # After the purchases, so it can see what was actually ordered.

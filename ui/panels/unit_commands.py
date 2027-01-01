@@ -221,7 +221,7 @@ class UnitCommandControls(AircraftCommandControls, UnitCommandRows):
 
     def _with_keybind_hint(self, action, text):
         """Append the bound key name to a command tooltip when assigned."""
-        key = resolve_keybind(self, action, keybind_io.default_keybind(action))
+        key = resolve_keybind(action, keybind_io.default_keybind(action))
         if key is None:
             return text
         return f"{text} [{pygame.key.name(key).upper()}]"
@@ -790,7 +790,7 @@ class UnitCommandControls(AircraftCommandControls, UnitCommandRows):
                 if event.key == pygame.K_RETURN:
                     self.save_unit_name(self.renaming_unit_actual_index,
                                         self.renaming_unit_province)
-                elif event.key == resolve_keybind(self, "BACK", keybind_io.default_keybind("BACK")):
+                elif event.key == resolve_keybind("BACK", keybind_io.default_keybind("BACK")):
                     self.renaming_unit_index = None
                     self.renaming_unit_province = None
                     self.renaming_unit_actual_index = None

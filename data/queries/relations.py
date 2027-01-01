@@ -322,7 +322,7 @@ def set_ai_diplo_cooldown(sender, target, action, nation_data, duration=None):
     target_cooldowns[action] = duration
 
 
-def get_valid_claim_targets(nation, target_nation, map_data):
+def get_valid_claim_targets(target_nation, map_data):
     """Returns a list of province dicts owned by target_nation that can be claimed."""
     targets = []
     for prov in map_data.values():

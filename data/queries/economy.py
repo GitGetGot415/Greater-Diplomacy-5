@@ -394,7 +394,7 @@ def get_remove_core_cost(nation, map_data, scenario_settings, nation_data):
     }
 
 
-def find_nearby_matching_core_tiles(origin_id, core_nation, current_owner, map_data, id_to_province, max_distance):
+def find_nearby_matching_core_tiles(origin_id, core_nation, current_owner, id_to_province, max_distance):
     """BFS from origin province to find tiles within max_distance that have core_nation as a core and are owned by current_owner."""
     candidates = []
     visited = {origin_id}
@@ -806,7 +806,7 @@ def basic_factory_stage(project, building_library):
     return int(max(0, min(stages - 1, elapsed // max(1, turns // stages))))
 
 
-def get_province_building_output(province, research, building_library=None, *, context=None, multipliers=None, modifiers=None, factory_multiplier=1.0,
+def get_province_building_output(province, research, building_library=None, *, context=None, modifiers=None, factory_multiplier=1.0,
                                  non_core_multiplier=None):
     """Apply building bonuses and territory penalties, including factory construction yields.
 
@@ -818,8 +818,7 @@ def get_province_building_output(province, research, building_library=None, *, c
         building_library = queries.get_building_library(context)
     if modifiers is None:
         modifiers = get_building_output_modifiers(research, building_library, context=context)
-    if multipliers is None:
-        multipliers = modifiers["multipliers"]
+    multipliers = modifiers["multipliers"]
     if non_core_multiplier is None:
         non_core_multiplier = politics.effect_at("non_core_building_output", c.POLITICS_START)
     territory_mult = 1.0 if queries.has_core(province.get("owner"), province) else non_core_multiplier

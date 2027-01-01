@@ -169,7 +169,7 @@ def compact_army_groups(map_screen, combat_unit_ids):
         return []
 
     player_country = map_screen.session.player_country
-    armies = queries.get_armies(player_country, map_screen.world.nation_data, map_screen.world.map_data)
+    armies = queries.get_armies(player_country, map_screen.world.nation_data)
     if not armies:
         return []
     unit_index = unit_render_index.index_for(map_screen)
@@ -555,5 +555,4 @@ def draw_compact_army_groups(map_screen, surface, groups):
             rect = icon.get_rect(center=(int(sx), int(sy)))
             surface.blit(icon, rect)
             unit_boxes.publish_unit_stack_hitbox(
-                map_screen, surface, rect, group["province"], group["units"],
-                map_screen.session.player_country, display_scale)
+                map_screen, surface, rect, group["province"], group["units"], display_scale)

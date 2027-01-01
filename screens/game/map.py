@@ -521,7 +521,7 @@ class Map(StateAccess, Screen):
         if forces is None:
             return
         if not forces[1]:
-            tactical_campaign.win_against_artillery(self.session.player_unit, province, self.world.nation_data, library)
+            tactical_campaign.win_against_artillery(self.session.player_unit, province, self.world.nation_data)
             player_setup.settle_tactical_tile(self, province)
             return
         self.tactical_battle_request = (province, *forces)
@@ -1400,7 +1400,7 @@ class Map(StateAccess, Screen):
         if army_id == c.UNASSIGNED_ARMY_ID:
             army = queries.get_unassigned_army(self.session.player_country, self.world.nation_data, self.world.map_data)
         else:
-            armies = queries.get_armies(self.session.player_country, self.world.nation_data, self.world.map_data)
+            armies = queries.get_armies(self.session.player_country, self.world.nation_data)
             army = next((item for item in armies if item.get("id") == army_id), None)
         if army is None:
             return False
@@ -1424,11 +1424,11 @@ class Map(StateAccess, Screen):
             self.change_state(map_input.orders_state(self))
         return True
 
-    def open_orders_for_unit_stack(self, province, units, return_to_province_menu=False):
+    def open_orders_for_unit_stack(self, province, units):
         """Open Orders around a clicked stack without losing map selection."""
         self.select_map_units(units)
         self.selected_province = province
-        self._orders_return_to_province_menu = return_to_province_menu
+        self._orders_return_to_province_menu = False
         self.change_state(map_input.orders_state(self))
 
     def sync_units_to_data(self):

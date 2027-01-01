@@ -678,7 +678,7 @@ def _seek_defensive_faction(bag, context, ai_name, pending, my_enemies, active_n
                 "neither of us has allies and we fight the same enemy"))
 
 
-def _call_faction_to_arms(bag, context, ai_name, my_faction, my_enemies, active_nations, world):
+def _call_faction_to_arms(bag, context, ai_name, my_faction, active_nations, world):
     """Section 2: asks a faction-mate to join a war of ours they aren't already in."""
     world_state = world_for(context)
     faction_members = queries.get_faction_members(my_faction, world_state.nation_data)
@@ -735,7 +735,7 @@ def _request_access_from_co_belligerents(bag, context, ai_name, my_enemies, acti
             context_target=enemy))
 
 
-def _join_faction_wars_proactively(bag, context, ai_name, my_faction, my_enemies,
+def _join_faction_wars_proactively(bag, context, ai_name, my_faction,
                                    active_nations, world):
     """Section 3: offers to join a faction-mate's war we aren't already in."""
     world_state = world_for(context)
@@ -908,7 +908,7 @@ def _drain_llm_requests(bag, context, ai_name, data, my_enemies, active_nations,
             context_target=target))
 
 
-def _invite_friends_to_faction(bag, context, ai_name, data, active_nations, world):
+def _invite_friends_to_faction(bag, context, ai_name, active_nations, world):
     """Section 6: a faction leader recruits nations it gets on with.
 
     New. FACTION_INVITE existed as an action a player could send and an AI could
@@ -1006,7 +1006,7 @@ def _offer_trades(bag, context, ai_name, active_nations, world):
             parameters=offer))
 
 
-def _claim_faction_leadership(bag, context, ai_name, world, scenario_settings=None):
+def _claim_faction_leadership(bag, context, ai_name, scenario_settings=None):
     """Section 8: takes the chair when it has outgrown the nation in it.
 
     Aimed at itself, like leaving or disbanding -- there is nobody to ask. The
@@ -1212,7 +1212,7 @@ def _fabricate_claims_on_weaker_neighbors(context, ai_name, data, my_master, my_
                     >= ai_tuning.AI_CLAIM_DESIRE_THRESHOLD):
                 if not queries.is_ai_diplo_on_cooldown(ai_name, neighbor, "FABRICATE_CLAIM", world_state.nation_data):
 
-                    valid_targets = queries.get_valid_claim_targets(ai_name, neighbor, world_state.map_data)
+                    valid_targets = queries.get_valid_claim_targets(neighbor, world_state.map_data)
                     if neighbor not in world.neighbors[ai_name]:
                         coastal_ids = world.sea_targets.get(ai_name, {}).get(neighbor, set())
                         valid_targets = [p for p in valid_targets if p["id"] in coastal_ids]
@@ -1302,7 +1302,7 @@ def _run_basic_proactive_ai(context):
             _seek_defensive_faction(bag, context, ai_name, pending, my_enemies, active_nations, world)
 
         if is_already_at_war and my_faction:
-            _call_faction_to_arms(bag, context, ai_name, my_faction, my_enemies, active_nations, world)
+            _call_faction_to_arms(bag, context, ai_name, my_faction, active_nations, world)
 
         if is_already_at_war:
             _request_access_from_co_belligerents(bag, context, ai_name, my_enemies, active_nations, world)
@@ -1311,19 +1311,19 @@ def _run_basic_proactive_ai(context):
             ai_foreign_support.manage_volunteers(bag, context, ai_name, active_nations, world)
 
         if my_faction:
-            _join_faction_wars_proactively(bag, context, ai_name, my_faction, my_enemies, active_nations, world)
+            _join_faction_wars_proactively(bag, context, ai_name, my_faction, active_nations, world)
 
         _declare_war_for_cores_and_claims(bag, context, ai_name, my_enemies, my_master, my_type, is_already_at_war, active_nations, world)
 
         _drain_llm_requests(bag, context, ai_name, data, my_enemies, active_nations, world)
 
         if not queries.get_scenario_flag("disable_factions", c.DEFAULT_DISABLE_FACTIONS, world_state.scenario_settings):
-            _invite_friends_to_faction(bag, context, ai_name, data, active_nations, world)
+            _invite_friends_to_faction(bag, context, ai_name, active_nations, world)
 
         _offer_trades(bag, context, ai_name, active_nations, world)
 
         if my_faction:
-            _claim_faction_leadership(bag, context, ai_name, world,
+            _claim_faction_leadership(bag, context, ai_name,
                                       world_state.scenario_settings)
 
         if _plans_for_itself(ai_name, world):

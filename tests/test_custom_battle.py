@@ -784,7 +784,7 @@ class BattleSimulationTests(unittest.TestCase):
         # Hostile artillery alone is an encounter with no enemy army: the player wins without a battle.
         lone = {"units": [our_gun, player, their_gun]}
         self.assertEqual(campaign.campaign_forces(player, lone, nations, self.library), ([player], []))
-        campaign.win_against_artillery(player, lone, nations, self.library)
+        campaign.win_against_artillery(player, lone, nations)
         self.assertEqual(lone["units"], [our_gun, player])
         self.assertEqual(their_gun["health"], 0)
         self.assertIsNone(campaign.campaign_forces(player, {"units": [player, our_gun]}, nations, self.library))

@@ -54,7 +54,7 @@ from map_logic.diplomacy.action_definitions import (
 from map_logic.diplomacy import deal as deal_mod, deal_effects
 
 
-def toggle_diplomacy_action(context, player_name, target_name, action_type, custom_msg="", timer=0, parameters=None):
+def toggle_diplomacy_action(context, player_name, target_name, action_type, custom_msg="", parameters=None):
     """Queues (or cancels) an OUTGOING proposal aimed at target_name.
 
     Answers to their proposals are a separate channel entirely -- see
@@ -76,13 +76,13 @@ def toggle_diplomacy_action(context, player_name, target_name, action_type, cust
         lifecycle.remove_request(pending, target_name)
         return f"Undo {action_display_name(action_type)}"
 
-    reason = draft_diplomacy_action(context, player_name, target_name, action_type, custom_msg, timer, parameters)
+    reason = draft_diplomacy_action(context, player_name, target_name, action_type, custom_msg, parameters=parameters)
     return reason or "Message drafted. Will send at end of turn."
 
 
-def draft_diplomacy_action(context, player_name, target_name, action_type, custom_msg="", timer=0, parameters=None):
+def draft_diplomacy_action(context, player_name, target_name, action_type, custom_msg="", parameters=None):
     """Queue an outgoing action. Return a reason if the draft cannot be created."""
-    return _submit_diplomacy_action(context, player_name, target_name, action_type, custom_msg, timer, parameters)
+    return _submit_diplomacy_action(context, player_name, target_name, action_type, custom_msg, parameters)
 
 
 def send_diplomacy_action(context, sender, target, action, custom_msg="", *, allow_member_disband=False):
@@ -91,7 +91,7 @@ def send_diplomacy_action(context, sender, target, action, custom_msg="", *, all
                                     allow_member_disband=allow_member_disband)
 
 
-def _submit_diplomacy_action(context, player_name, target_name, action_type, custom_msg, timer=0, parameters=None,
+def _submit_diplomacy_action(context, player_name, target_name, action_type, custom_msg, parameters=None,
                             *, send_now=False, allow_member_disband=False):
     nation_data = world_for(context).nation_data
     pending = nation_data[player_name].get("pending_diplomacy", {})
@@ -147,7 +147,7 @@ def _submit_diplomacy_action(context, player_name, target_name, action_type, cus
     if (send_now and action_type == peace_scope.PEACE_ACTION
             and not proposal_sending.prepare_peace_request(nation_data, player_name, target_name, request)):
         return ai_prompts.AI_FALLBACK_RESPONSES["PEACE_TERMS_CHANGED"]
-    entry = lifecycle.put_request(nation_data, player_name, target_name, request.pop("action"), timer=timer, **request)
+    entry = lifecycle.put_request(nation_data, player_name, target_name, request.pop("action"), **request)
     if send_now:
         # Focuses complete after the diplomacy passes. The next pass may
         # process replies to this delivery, but must never send it again.

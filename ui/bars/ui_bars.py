@@ -206,35 +206,29 @@ def draw_modal_box(surface, rect, bg_color=(40, 40, 50), border_color=(100, 150,
     ui_elements.draw_pixel_panel(surface, rect, bg_color, border_color,
                                  border_width=border_width, gradient_strength=gradient_strength)
 
-def draw_translucent_panel(surface, rect, rgba, border_color=None, border_width=2, radius=0):
+def draw_translucent_panel(surface, rect, rgba, border_color=None, border_width=2):
     """A panel with an alpha fill -- the map-layered HUD boxes.
 
     draw_modal_box takes the same 4-tuple path, but six panels were building the
-    SRCALPHA surface by hand because they also wanted a corner radius or no
-    border at all. This is that variant, kept separate so neither call site has
-    to pass arguments it doesn't use.
+    SRCALPHA surface by hand because they also wanted no border at all. This is
+    that variant, kept separate so neither call site has to pass arguments it
+    doesn't use.
     """
-    surface.blit(_translucent_panel_surface(rect.size, tuple(rgba), radius), rect.topleft)
+    surface.blit(_translucent_panel_surface(rect.size, tuple(rgba)), rect.topleft)
     if border_color:
-        pygame.draw.rect(surface, border_color, rect, border_width, border_radius=radius)
+        pygame.draw.rect(surface, border_color, rect, border_width)
 
 
 @lru_cache(maxsize=64)
-def _translucent_panel_surface(size, rgba, radius):
+def _translucent_panel_surface(size, rgba):
     panel_surf = pygame.Surface(size, pygame.SRCALPHA)
-    if radius:
-        pygame.draw.rect(panel_surf, rgba, panel_surf.get_rect(), border_radius=radius)
-    else:
-        panel_surf.fill(rgba)
+    panel_surf.fill(rgba)
     return panel_surf
 
 
 def draw_confirm_prompt(surface, box_rect, question, subtitle=None,
-                        yes_label="CONFIRM", no_label="CANCEL",
-                        yes_color=(0, 150, 0), no_color=(150, 0, 0),
                         overlay_alpha=180, hover=False,
-                        bg=(40, 40, 40), border=(200, 200, 200), border_width=2,
-                        gradient_strength=1.0, icon=None):
+                        bg=(40, 40, 40), gradient_strength=1.0, icon=None):
     """Draws a yes/no prompt in `box_rect` and returns its two button rects.
 
     For the confirmations the map draws as a render layer rather than as a
@@ -252,7 +246,7 @@ def draw_confirm_prompt(surface, box_rect, question, subtitle=None,
     """
 
     draw_fullscreen_overlay(surface, overlay_alpha)
-    draw_modal_box(surface, box_rect, bg_color=bg, border_color=border, border_width=border_width,
+    draw_modal_box(surface, box_rect, bg_color=bg, border_color=(200, 200, 200),
                    gradient_strength=gradient_strength)
 
     if icon is not None:
@@ -282,7 +276,7 @@ def draw_confirm_prompt(surface, box_rect, question, subtitle=None,
 
     mouse_pos = pygame.mouse.get_pos()
     btn_font = fonts.get("button")
-    for rect, label, color in ((yes_rect, yes_label, yes_color), (no_rect, no_label, no_color)):
+    for rect, label, color in ((yes_rect, "CONFIRM", (0, 150, 0)), (no_rect, "CANCEL", (150, 0, 0))):
         # `hover` dims the button until the cursor is on it, which is the
         # quit dialog's existing feedback; the picker had none.
         shade = tuple(max(0, ch - 50) for ch in color) if hover and not rect.collidepoint(mouse_pos) else color

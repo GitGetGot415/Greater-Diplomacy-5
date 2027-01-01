@@ -272,10 +272,10 @@ class Faction_Screen(Screen):
         surface.blit(small.render(fit_text(self._member_status(row), small, name_width), True, c.UI_TEXT_MUTED),
                      (name_x, PANEL_PADDING + heading.get_height()))
 
-        def table_row(y, label, values, color, value_color=None):
+        def table_row(y, label, values, color):
             surface.blit(normal.render(label, True, color), (PANEL_PADDING, y))
             for text, right in zip(values, DETAIL_VALUE_RIGHTS):
-                rendered = normal.render(text, True, value_color or color)
+                rendered = normal.render(text, True, color)
                 surface.blit(rendered, rendered.get_rect(topright=(right, y)))
 
         y = DETAIL_TABLE_Y

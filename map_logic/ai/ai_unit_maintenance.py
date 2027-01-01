@@ -56,7 +56,7 @@ def repair_docked_warships(context, ai_name, units_info):
             start_repair(context, ai_name, province, unit)
 
 
-def _may_leave_the_line(context, ai_name, unit, prov, ctx):
+def _may_leave_the_line(unit, prov, ctx):
     """Whether this wounded unit can be spared for the trip to a factory.
 
     The repair trip deliberately takes a unit away from the war, so it must
@@ -266,7 +266,7 @@ def assign_maintenance_orders(context, ai_name, units_info, ctx,
                 and trips < trip_cap
                 and queries.unit_health_fraction(unit) < trip_cutoff
                 and ((is_naval_combatant and curr_id in water_ids)
-                     or _may_leave_the_line(context, ai_name, unit, prov, ctx))):
+                     or _may_leave_the_line(unit, prov, ctx))):
             path = route(unit, curr_id, trip_targets, is_naval_combatant)
             if path and ai_movement_paths.order_move(context, ai_name, prov, unit, path[:speed]):
                 if supply:

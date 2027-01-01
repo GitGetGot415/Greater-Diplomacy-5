@@ -1257,12 +1257,11 @@ class Messages_Screen(Screen):
         self.offer_button_rects = []
         if self.exiting_thread:
             thread = self.exiting_thread
-            self._draw_thread(surface, thread["messages"], thread["rect"], thread["scroll_y"],
-                              thread["max_scroll"], exit_started=thread["started_at"])
+            self._draw_thread(surface, thread["messages"], thread["rect"], thread["scroll_y"], exit_started=thread["started_at"])
         else:
-            self._draw_thread(surface, self.processed_messages, self.thread_rect, self.thread_scroll.value, self.max_msg_scroll)
+            self._draw_thread(surface, self.processed_messages, self.thread_rect, self.thread_scroll.value)
 
-    def _draw_thread(self, surface, messages, rect, scroll_y, max_scroll, *, exit_started=None):
+    def _draw_thread(self, surface, messages, rect, scroll_y, *, exit_started=None):
         current_y = rect.bottom - 20 + scroll_y
         now = time.monotonic()
         interactive = self.selected_recipient is not None and exit_started is None

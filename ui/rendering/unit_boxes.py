@@ -91,7 +91,7 @@ def draw_aircraft_aboard(map_screen, surface, box_rect, planes, province, color,
         surface.blit(box, rect)
         draw_stack_badge(surface, rect, mission_icon(stack_keys[id(plane)]), alpha)
         if alpha == 255:
-            publish_unit_stack_hitbox(map_screen, surface, rect, province, [plane], owner, display_scale)
+            publish_unit_stack_hitbox(map_screen, surface, rect, province, [plane], display_scale)
         # Reverse queries.world_to_screen. A looped map can draw this box one map width away.
         map_x = queries.get_wrapped_x(province["center"][0], rect.centerx / cam.zoom + cam.pos.x,
                                       map_screen.world.map_w, map_screen.world.loop_map)
@@ -341,7 +341,7 @@ def unit_symbol_name(unit):
     return unit_type
 
 
-def publish_unit_stack_hitbox(map_screen, surface, rect, province, units, owner,
+def publish_unit_stack_hitbox(map_screen, surface, rect, province, units,
                               display_scale):
     """Publish and highlight one rendered unit stack or compact army marker."""
     hover_hitbox = {"rect": pygame.Rect(rect), "province": province,

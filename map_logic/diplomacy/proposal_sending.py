@@ -238,7 +238,7 @@ def _send_annex_puppet(send):
 
 
 def _send_release_puppet(send):
-    finalize_release(send.world.map_data, send.world.nation_data, send.country, send.target, send.context)
+    finalize_release(send.world.map_data, send.world.nation_data, send.country, send.target)
     return True
 
 

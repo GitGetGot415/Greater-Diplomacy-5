@@ -91,7 +91,7 @@ def validate_battle_choices(context, unit, stance, target):
         raise ValueError("Invalid battle lane target.")
 
 
-def apply_battle_orders(context, country_id, province, changes, *, authority="player"):
+def apply_battle_orders(context, country_id, province, changes):
     """Validate a group of lane/reserve choices before changing any unit.
 
     These are the existing saved choices also carried by tournament moves and
@@ -99,15 +99,14 @@ def apply_battle_orders(context, country_id, province, changes, *, authority="pl
     """
     world = world_for(context)
     session = session_for(context)
-    if authority == "player" and (
-            not queries.realtime_turn_open(context) or session.selection_mode
+    if (not queries.realtime_turn_open(context) or session.selection_mode
             or session.is_editor or session.ai_is_thinking or session.viewing_ai_moves):
         raise ValueError("Battle orders are unavailable right now.")
     if world.id_to_province.get(province["id"]) is not province:
         raise ValueError("This battle has changed. Reopen it before editing.")
     changes = list(changes)
     for unit, target, reserve in changes:
-        if not unit_permission(context, country_id, unit, authority=authority):
+        if not unit_permission(context, country_id, unit):
             raise ValueError("You cannot command that unit.")
         if not any(current is unit for current in province.get("units", [])):
             raise ValueError("The unit is no longer in that province.")
@@ -193,13 +192,13 @@ def apply_action(context, country_id, province, unit, order, *, authority="playe
     return result
 
 
-def cancel_action(context, country_id, province, unit, *, authority="player"):
-    return apply_action(context, country_id, province, unit, None, authority=authority)
+def cancel_action(context, country_id, province, unit):
+    return apply_action(context, country_id, province, unit, None)
 
 
-def apply_batch(context, country_id, choices, *, authority="player"):
+def apply_batch(context, country_id, choices):
     """Prepare all orders before settling their combined costs and refunds."""
-    prepared = [(unit, _prepare_present_action(context, country_id, province, unit, order, authority, "The selected unit moved."))
+    prepared = [(unit, _prepare_present_action(context, country_id, province, unit, order, "player", "The selected unit moved."))
                 for unit, province, order in choices]
     if not prepared:
         return []
@@ -211,13 +210,13 @@ def apply_batch(context, country_id, choices, *, authority="player"):
     return [result for _, result in prepared]
 
 
-def repair_costs(context, unit, unit_library=None):
+def repair_costs(context, unit):
     world = world_for(context)
     # The tactical division's repairs are free, and its host country does not pay for them.
     if (queries.get_scenario_flag("free_repairs", c.DEFAULT_FREE_REPAIRS, world.scenario_settings)
             or queries.is_tactical_player_unit(context, unit)):
         return dict.fromkeys(COST_KEYS, 0)
-    library = queries.get_unit_library(context) if unit_library is None else unit_library
+    library = queries.get_unit_library(context)
     stats = library.get(queries.get_base_unit_type(unit), {})
     maximum = unit.get("max_health", 1)
     missing = (maximum - unit.get("health", 0)) / max(1, maximum)

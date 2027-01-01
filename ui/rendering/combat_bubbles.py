@@ -76,14 +76,13 @@ def combat_outlook_color(sides, nation_data, province=None,
             if color is not None else COMBAT_BUBBLE_UNKNOWN_COLOR)
 
 
-def _combat_is_visible(map_screen, province_ids, *, own_unit=False):
+def _combat_is_visible(map_screen, province_ids):
     """One fog gate shared by predicted and persistent combat bubbles."""
     visible = map_screen.visible_provinces
     if visible is None:
         return True
     partial = map_screen.partial_visible_provinces or set()
-    return own_unit or any(province_id in visible or province_id in partial
-                           for province_id in province_ids)
+    return any(province_id in visible or province_id in partial for province_id in province_ids)
 
 
 def _combat_information_available(map_screen, province_id):

@@ -324,7 +324,7 @@ def _find_ffmpeg_exe():
     return imageio_ffmpeg.get_ffmpeg_exe()
 
 
-def _open_js_synth_context(beepbox_audio, song, synth_source):
+def _open_js_synth_context(beepbox_audio, synth_source):
     if beepbox_audio.is_available():
         stack = ExitStack()
         context, _ = stack.enter_context(beepbox_audio._native_js_context())
@@ -415,7 +415,7 @@ def render_win7_beepbox_music(dist_dir):
                 if ffmpeg_exe is None:
                     ffmpeg_exe = _find_ffmpeg_exe()
                 if fmt not in contexts:
-                    contexts[fmt] = _open_js_synth_context(beepbox_audio, song, beepbox_audio._synth_source(song))
+                    contexts[fmt] = _open_js_synth_context(beepbox_audio, beepbox_audio._synth_source(song))
                 _, context = contexts[fmt]
                 print(f"  [{index}/{len(song_paths)}] Rendering {os.path.basename(json_path)}...", flush=True)
                 pcm = _render_song_pcm(beepbox_audio, context, song)

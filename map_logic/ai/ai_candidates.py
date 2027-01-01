@@ -200,14 +200,14 @@ def stable_fraction(*parts):
     return int.from_bytes(digest[:4], "big") / float(1 << 32)
 
 
-def _haggle(nation, partner, turn, spread=ai_tuning.AI_TRADE_JITTER):
-    """A stable per-pair, per-turn wobble in 1±spread.
+def _haggle(nation, partner, turn):
+    """A stable per-pair, per-turn wobble in 1±AI_TRADE_JITTER.
 
     Without it every nation on the map sizes its offer with the same arithmetic
     and arrives at the same round number, which is what made the AI's proposals
     read as one copy-pasted message.
     """
-    return 1.0 + spread * (stable_fraction(nation, partner, turn) * 2.0 - 1.0)
+    return 1.0 + ai_tuning.AI_TRADE_JITTER * (stable_fraction(nation, partner, turn) * 2.0 - 1.0)
 
 
 def _negotiators_number(amount, ceiling=None):

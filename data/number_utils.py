@@ -25,12 +25,12 @@ def clamp_float(value, minimum, maximum, default):
         return default
 
 
-def to_int(value, default=0):
-    """Coerces a value to int, falling back when it is not a number."""
+def to_int(value):
+    """Coerces a value to int, or 0 when it is not a number."""
     try:
         return int(value)
     except (TypeError, ValueError):
-        return default
+        return 0
 
 
 def non_negative_int(value):

@@ -150,7 +150,7 @@ def finalize_create_faction(map_data, nation_data, creator):
     if queries.is_faction_at_war(fac, nation_data):
         queries.save_faction_pre_war_map(fac, map_data, nation_data)
 
-    pull_puppets_into_faction(leader, fac, map_data, nation_data)
+    pull_puppets_into_faction(leader, fac, nation_data)
     guarantees.reconcile(nation_data)
     military_attaches.reconcile(nation_data)
 
@@ -234,7 +234,7 @@ def finalize_faction_join(map_data, nation_data, host, joiner):
     if queries.is_faction_at_war(fac, nation_data):
         queries.add_member_to_pre_war_map(joiner, fac, map_data, nation_data)
 
-    pull_puppets_into_faction(joiner, fac, map_data, nation_data)
+    pull_puppets_into_faction(joiner, fac, nation_data)
     guarantees.reconcile(nation_data)
     military_attaches.reconcile(nation_data)
 

@@ -1416,7 +1416,7 @@ class UnassignedArmyPanelTests(unittest.TestCase):
             self.assertEqual([item["id"] for item in army_panel._armies(self.map)], [army["id"]])
         card, _army = army_panel._armies(self.map)
         self.assertEqual(card["unit_ids"], ["attached"])
-        self.assertEqual(queries.get_armies("P", nations, map_data), [])
+        self.assertEqual(queries.get_armies("P", nations), [])
         self.map.select_map_units = Mock()
         self.map.refresh_ui = Mock()
         self.map.focus_camera_on_army = Mock()
@@ -1428,11 +1428,11 @@ class UnassignedArmyPanelTests(unittest.TestCase):
         self.map.invalidate_map_presentation_cache = lambda **_: army_panel.prepare(self.map)
         self.assertTrue(Map.assign_selection_to_army(self.map, army["id"]))
         self.assertEqual(queries.army_for_unit(division, nations)["id"], army["id"])
-        self.assertEqual(army_panel._armies(self.map), queries.get_armies("A", nations, map_data))
+        self.assertEqual(army_panel._armies(self.map), queries.get_armies("A", nations))
 
         division.pop("puppet_commander")
         queries.normalize_armies(nations, map_data)
-        self.assertEqual(queries.get_armies("A", nations, map_data)[0]["unit_ids"], self.ids)
+        self.assertEqual(queries.get_armies("A", nations)[0]["unit_ids"], self.ids)
         self.assertEqual(queries.get_unassigned_army("P", nations, map_data)["unit_ids"], ["attached"])
 
     def test_virtual_card_has_no_editor_target_reorder_or_delete_controls(self):

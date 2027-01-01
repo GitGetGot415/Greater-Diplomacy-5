@@ -596,7 +596,7 @@ def homelands(map_data, nation_data):
     return index.homelands if index is not None else Homelands(_province_owners(map_data, prewar_index(nation_data)))
 
 
-def baseline_owners(deal, map_data, nation_data, prewar=None):
+def baseline_owners(deal, map_data, nation_data):
     """{province id: who owns it if this deal is signed with none of its tile terms}.
 
     The map a treaty is measured against. For a peace that is the pre-war map
@@ -619,7 +619,7 @@ def baseline_owners(deal, map_data, nation_data, prewar=None):
 
     Keyed by int province id, to match tile_transfers and the clause id lists.
     """
-    index = _active_land_index(map_data, nation_data) if prewar is None else None
+    index = _active_land_index(map_data, nation_data)
     live = index.current_owners.copy() if index is not None else {int(prov["id"]): prov.get("owner") for prov in map_data.values()}
     if not is_deal(deal) or not ends_war(deal):
         return live
@@ -628,8 +628,7 @@ def baseline_owners(deal, map_data, nation_data, prewar=None):
     b = set(deal["sides"].get("b") or [])
 
     if index is None:
-        if prewar is None:
-            prewar = prewar_index(nation_data)
+        prewar = prewar_index(nation_data)
         occupations = ((prov, holder, original_owner(prov, prewar)) for prov in map_data.values()
                        if (holder := prov.get("owner")) in a or holder in b)
     else:
@@ -641,7 +640,7 @@ def baseline_owners(deal, map_data, nation_data, prewar=None):
     return live
 
 
-def nation_total_value(nation, map_data, nation_data, prewar=None):
+def nation_total_value(nation, map_data, nation_data):
     """What a nation amounts to, for measuring how much of itself a deal costs it.
 
     Land only, and priced the way *losing* it would be priced -- core multiplier
@@ -669,14 +668,13 @@ def nation_total_value(nation, map_data, nation_data, prewar=None):
     Never zero: a nation reduced to one province still has to be able to say that
     giving up that province would be everything.
     """
-    index = _active_land_index(map_data, nation_data) if prewar is None else None
+    index = _active_land_index(map_data, nation_data)
     if index is not None:
         if nation in index.nation_values:
             return index.nation_values[nation]
         provinces = index.provinces_by_country.get(nation, ())
     else:
-        if prewar is None:
-            prewar = prewar_index(nation_data)
+        prewar = prewar_index(nation_data)
         provinces = (prov for prov in map_data.values()
                      if prov.get("owner") == nation or original_owner(prov, prewar) == nation)
     total = 0.0
@@ -720,26 +718,21 @@ def tile_moves(clause, map_data, nation_data, baseline=None):
         yield loser, receiver, prov
 
 
-def clause_value(clause, map_data, nation_data, perspective=RECEIVER, baseline=None):
+def clause_value(clause, map_data, nation_data, perspective=RECEIVER):
     """What this clause is worth, on `perspective`'s books.
 
     RECEIVER prices a gain, GIVER prices a loss. Only TILES actually differs
     between the two; everything else is worth the same to both.
 
-    `baseline` is baseline_owners() -- who holds each province if this deal is
-    signed with none of its tile terms. Given one, a TILES term is priced as the
-    difference it makes to *that* map rather than to the live one: a province
-    already going to the receiver anyway is worth nothing, and one that is not
-    costs whoever it is being taken from, whether or not their army is still
-    standing on it. Optional, and absent it falls back to the live map, so a
-    caller from before this argument existed gets the old answer.
+    A TILES term is priced against the live map. ledger prices a whole deal
+    against baseline_owners instead.
     """
     kind = clause.get("type")
 
     if kind == TILES:
         return sum(tile_value_between(prov, loser, taker, nation_data, perspective)
                    for loser, taker, prov
-                   in tile_moves(clause, map_data, nation_data, baseline))
+                   in tile_moves(clause, map_data, nation_data))
 
     if kind == RESOURCES:
         price = c.DEAL_VALUE_RESOURCE_PRICES.get(clause.get("resource"), 1.0)
@@ -946,14 +939,14 @@ def is_home_ground(nation, prov):
                for order in prov.get("building_queue", []) or [])
 
 
-def homeland_losses(deal, nation, map_data, nation_data, baseline=None):
+def homeland_losses(deal, nation, map_data, nation_data):
     """The provinces this deal takes off `nation` that are its own country.
 
     What a nation will not sell in peacetime, however good the price. A peace
     treaty is a different matter and does not ask this: losing core land is what
     losing a war means.
     """
-    return [prov for prov in losses(deal, nation, map_data, nation_data, baseline)
+    return [prov for prov in losses(deal, nation, map_data, nation_data)
             if is_home_ground(nation, prov)]
 
 

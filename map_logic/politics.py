@@ -262,13 +262,13 @@ def policy_state(nation_data, nation, policy_id=None):
     return next(iter(states.values()), None) if len(states) == 1 else None
 
 
-def requirements_met(nation_data, nation, policy_id, *, political_value=None):
-    """Whether a policy meets its requirement at the current or projected position."""
+def requirements_met(nation_data, nation, policy_id):
+    """Whether a policy meets its requirement at the country's current position."""
     definition = policy(policy_id)
     if definition is None:
         return False
     for axis, comparison, bound in _policy_requirements(definition):
-        position = political_value if axis == POLITICAL and political_value is not None else axis_value(nation_data, nation, axis)
+        position = axis_value(nation_data, nation, axis)
         meets_bound = position < bound if comparison == "<" else position > bound
         if not meets_bound:
             return False

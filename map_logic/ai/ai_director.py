@@ -194,7 +194,7 @@ def _declined(picks):
     return any(str(raw).strip() == ai_tuning.AI_DIRECTOR_NONE_CID for raw in picks)
 
 
-def messages_from(reply, nation=None, nation_data=None, candidates=()):
+def messages_from(reply):
     """Return all usable message text. Only validated picks are applied."""
     messages = reply.get("messages") if isinstance(reply, dict) else None
     if not isinstance(messages, dict):
@@ -211,4 +211,4 @@ def parse(raw_reply, candidates, limit, nation=None, nation_data=None):
         except (ValueError, TypeError):
             reply = None
     return (validate(reply, candidates, limit),
-            messages_from(reply, nation, nation_data, candidates))
+            messages_from(reply))

@@ -279,7 +279,7 @@ class AiClaimTests(Bloc):
         settings = {"ai_personality_overrides": {"Rival": {"ambition": ambition}}}
         self.game.world.nation_data["Rival"].pop("personality", None)
         bag = ai_candidates.Collector("Rival", {})
-        ai_diplomacy._claim_faction_leadership(bag, self.game, "Rival", None, settings)
+        ai_diplomacy._claim_faction_leadership(bag, self.game, "Rival", settings)
         return [candidate.action for candidate in bag.ranked()]
 
     def test_an_ambitious_member_takes_it(self):

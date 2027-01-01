@@ -372,7 +372,7 @@ class UnitQueueLimitTests(unittest.TestCase):
         state.update(at_war=False, target_man=0.8, target_mat=0.8, target_fuel=0.8, role_counts={},
                      unit_values=values, role_targets={ai_unit_eval.ROLE_LINE: 50.0})
         with patch.multiple(ai_tuning, AI_MAX_UNIT_QUEUE_TURNS=self.LIMIT, AI_MARGINAL_FLOOR=0.0, AI_SAVE_UP_TURNS=2, AI_SAVE_UP_THRESHOLD=0.5):
-            reserve = ai_construction._run_purchase_loop(screen, "Avaria", data, provinces, library, {}, state)
+            reserve = ai_construction._run_purchase_loop(screen, "Avaria", data, provinces, library, state)
         added = {prov["id"]: len(prov["unit_queue"]) - bool(queues[prov["id"]]) for prov in provinces}
         return added, materials - data["materials"], reserve
 
@@ -412,7 +412,7 @@ class MissileSiteTests(unittest.TestCase):
                      unit_values={"Missile": value}, role_targets={ai_unit_eval.ROLE_LINE: 5.0})
         with patch.object(ai_tuning, "AI_MISSILE_STAGING_TURNS", 3), \
                 patch.object(ai_world.AIWorld, "launch_distances", return_value=distances):
-            ai_construction._run_purchase_loop(screen, "Avaria", data, provinces, library, {}, state)
+            ai_construction._run_purchase_loop(screen, "Avaria", data, provinces, library, state)
         return [len(prov["unit_queue"]) for prov in provinces], data["materials"]
 
     def test_only_factories_within_the_staging_time_build_it(self):

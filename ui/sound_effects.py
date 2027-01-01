@@ -135,9 +135,9 @@ def read_volumes_file(path):
     return multipliers, offsets
 
 
-def load_sound_volumes(path=SOUND_VOLUMES_PATH):
+def load_sound_volumes():
     """Read per-file SFX volume multipliers and start offsets at startup."""
-    multipliers, offsets = read_volumes_file(path)
+    multipliers, offsets = read_volumes_file(SOUND_VOLUMES_PATH)
     sound_volume_multipliers.clear()
     sound_volume_multipliers.update(multipliers)
     sound_start_offsets.clear()

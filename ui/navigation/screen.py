@@ -52,7 +52,7 @@ FUNCTION_KEYS = frozenset(getattr(pygame, f"K_F{number}") for number in range(1,
 DEFAULT_BG_COLOR = c.DEFAULT_BG_COLOR
 
 
-def resolve_keybind(state, action, default):
+def resolve_keybind(action, default):
     """Resolves a rebindable action's pygame key code.
 
     Delegates to the persisted settings rather than state.controller -- most
@@ -156,7 +156,7 @@ def dispatch_global_keys(state, event):
     # rebound to that key. Lightweight non-Screen callers need no reservation.
     if event.key in getattr(state, "reserved_keys", ()):
         return
-    back_key = resolve_keybind(state, "BACK", keybind_io.default_keybind("BACK"))
+    back_key = resolve_keybind("BACK", keybind_io.default_keybind("BACK"))
     # Back remains available while editing so a field or screen can offer its
     # normal cancel behavior; the remaining rebindable actions stay reserved
     # for the text bar.
@@ -164,18 +164,18 @@ def dispatch_global_keys(state, event):
         return
     if event.key == back_key:
         state.handle_back_key()
-    elif event.key == resolve_keybind(state, "ORDERS", keybind_io.default_keybind("ORDERS")):
+    elif event.key == resolve_keybind("ORDERS", keybind_io.default_keybind("ORDERS")):
         if hasattr(state, "handle_orders_key"):
             state.handle_orders_key()
-    elif event.key == resolve_keybind(state, "ECONOMY", keybind_io.default_keybind("ECONOMY")):
+    elif event.key == resolve_keybind("ECONOMY", keybind_io.default_keybind("ECONOMY")):
         if hasattr(state, "handle_economy_key"):
             state.handle_economy_key()
-    elif event.key == resolve_keybind(state, "CLEAR_ORDERS", keybind_io.default_keybind("CLEAR_ORDERS")):
+    elif event.key == resolve_keybind("CLEAR_ORDERS", keybind_io.default_keybind("CLEAR_ORDERS")):
         if hasattr(state, "handle_clear_orders_key"):
             state.handle_clear_orders_key()
     else:
         for action, handler_name in KEYBIND_ACTION_HANDLERS:
-            if event.key == resolve_keybind(state, action, keybind_io.default_keybind(action)):
+            if event.key == resolve_keybind(action, keybind_io.default_keybind(action)):
                 handler = getattr(state, handler_name, None)
                 if handler is not None:
                     handler()
@@ -592,7 +592,7 @@ class Screen(ScrollPaneOwner, metaclass=_ScreenType):
             if y + row_h > cull_top and y < cull_bottom:
                 yield i, y
 
-    def add_list_row(self, element, scroll=None):
+    def add_list_row(self, element):
         """Registers an element built inside a layout_list_rows loop.
 
         Call this after layout_list_rows has published the pane's guard. The
@@ -600,7 +600,7 @@ class Screen(ScrollPaneOwner, metaclass=_ScreenType):
         cropped part does not fire.
         """
         element.is_scrollable = True
-        element.click_guard = (scroll or self.scroll).guard
+        element.click_guard = self.scroll.guard
         self.elements.append(element)
         return element
 
@@ -767,7 +767,7 @@ class Screen(ScrollPaneOwner, metaclass=_ScreenType):
         if self.map_screen:
             feedback_text.draw_feedback(self.map_screen, surface)
 
-    def queue_diplomacy_action(self, target, action, params=""):
+    def queue_diplomacy_action(self, target, action):
         """Toggles a queued diplomatic action and rebuilds this screen.
 
         Every "queue this for next turn" button on a map-layered screen does
@@ -775,8 +775,7 @@ class Screen(ScrollPaneOwner, metaclass=_ScreenType):
         and each one used to spell them out. They now use the same diplomacy owner.
         """
         msg = diplomacy_processor.toggle_diplomacy_action(
-            self.map_screen.world.nation_data, self.map_screen.session.player_country,
-            target, action, params)
+            self.map_screen, self.map_screen.session.player_country, target, action)
         self.map_screen.show_feedback(msg)
         self.refresh_ui()
 

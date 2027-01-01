@@ -92,11 +92,11 @@ def puppet_territory_targets(context, master, subject, terms):
     return provinces
 
 
-def puppet_order_targets(context, master, subject, action, terms, *, require_visible=True):
+def puppet_order_targets(context, master, subject, action, terms):
     """Check a declaration in PUPPET_ORDER_ACTIONS and return what it applies to."""
     if action == TAKE_PUPPET_TERRITORY:
         return puppet_territory_targets(context, master, subject, terms)
-    return division_command_targets(context, master, subject, action, terms, require_visible=require_visible)
+    return division_command_targets(context, master, subject, action, terms)
 
 
 def reconcile_division_command(map_data, nation_data):
@@ -237,7 +237,7 @@ def assign_puppet(map_data, nation_data, master, puppet, puppet_type=c.PUPPET_TY
     # Auto-pull puppet into master's faction
     master_fac = queries.get_country_faction(master, nation_data)
     if master_fac:
-        pull_puppets_into_faction(master, master_fac, map_data, nation_data)
+        pull_puppets_into_faction(master, master_fac, nation_data)
 
     # Auto-pull puppet into master's wars
     for enemy in m_data.get("at_war_with", []):
@@ -287,7 +287,7 @@ def pull_puppets_into_peace(master, target, nation_data):
     turns = queries.world_truce_turns(nation_data)
     apply_to_puppets_recursively(master, nation_data, lambda puppet: _settle_puppet_truce(nation_data, puppet, target, turns))
 
-def pull_puppets_into_faction(master, fac, map_data, nation_data):
+def pull_puppets_into_faction(master, fac, nation_data):
     # Local import: avoids a circular import with map_logic.diplomacy.faction_actions.
     from map_logic.diplomacy.faction_actions import settle_with_faction
 
@@ -471,7 +471,7 @@ def finalize_spectator_country_removal(context, country, annexer=None):
     context.centers_need_update = True
     return True
 
-def finalize_release(map_data, nation_data, master, puppet, context):
+def finalize_release(map_data, nation_data, master, puppet):
     break_puppet_link(nation_data, master, puppet, map_data=map_data)
 
     master_name = queries.get_country_display_name(master, nation_data)
@@ -492,7 +492,7 @@ def _leave_side_of_master(nation_data, master, puppet, keep_enemies=()):
 
 def finalize_neutral_release(map_data, nation_data, master, puppet, context):
     """Release a puppet and take it out of the wars and the faction that it shares with its master."""
-    finalize_release(map_data, nation_data, master, puppet, context)
+    finalize_release(map_data, nation_data, master, puppet)
     _leave_side_of_master(nation_data, master, puppet)
 
 def finalize_puppet_transfer(map_data, nation_data, master, puppet, new_master):

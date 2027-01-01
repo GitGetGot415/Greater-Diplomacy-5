@@ -64,7 +64,7 @@ def _remove_defeated_units(province, units):
     province["units"] = [unit for unit in province["units"] if unit.get("health", 0) > 0]
 
 
-def win_against_artillery(player_unit, province, nation_data, library):
+def win_against_artillery(player_unit, province, nation_data):
     """Hostile artillery alone cannot fight a tactical battle: the player wins at once and that artillery is destroyed."""
     _remove_defeated_units(province, campaign_sides(player_unit, province, nation_data)[1])
 

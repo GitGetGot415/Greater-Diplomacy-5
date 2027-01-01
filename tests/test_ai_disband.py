@@ -342,7 +342,7 @@ class FuelGuardTests(unittest.TestCase):
         }
 
         ai_construction._run_purchase_loop(
-            screen, "Avaria", data, provs, LIBRARY, {}, state)
+            screen, "Avaria", data, provs, LIBRARY, state)
         return [q["unit_type"] for q in provs[0]["unit_queue"]]
 
     def test_a_nation_within_its_fuel_budget_buys_the_unit_it_rates_best(self):
@@ -407,7 +407,7 @@ class SurplusPurchaseTests(unittest.TestCase):
             "unit_values": {name: value(name, 5.0) for name in names},
             "role_targets": {ai_unit_eval.ROLE_LINE: 50.0}, "role_counts": {},
         }
-        ai_construction._run_purchase_loop(screen, "Avaria", data, provs, LIBRARY, {}, state, surplus=surplus)
+        ai_construction._run_purchase_loop(screen, "Avaria", data, provs, LIBRARY, state, surplus=surplus)
         return {entry["unit_type"] for entry in provs[0]["unit_queue"]}, state.get("upkeep_limited", False)
 
     def test_only_the_surplus_pass_goes_past_the_target(self):

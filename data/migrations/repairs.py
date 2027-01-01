@@ -102,7 +102,7 @@ def repair_puppet_links(nation_data):
             log_global_event(nation_data, f"{name} is no longer a puppet: {master} cannot be its master.")
 
 
-def repair_faction_rosters(nation_data, map_data):
+def repair_faction_rosters(nation_data):
     """Drops from every faction roster the members who should never have been on it.
 
     Two states the engine now prevents but older saves are already in, because

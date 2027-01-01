@@ -425,15 +425,15 @@ class FileBrowserScreen(ModalScreen):
     MENU_ROW_H = 30
 
     def __init__(self, game_state, title, start_dir, on_confirm,
-                 mode="open_file", extensions=None, confirm_label=None, initial_name=""):
+                 mode="open_file", extensions=None, initial_name=""):
         super().__init__(game_state, title)
         self.on_confirm = on_confirm
         self.mode = mode
         self._save_name = initial_name
         self._name_confirmation_open = False
         self.extensions = tuple(e.lower() for e in extensions) if extensions else None
-        self.confirm_label = confirm_label or ("Save" if mode.startswith("save_") else
-                                               "Select Folder" if mode == "select_folder" else "Open")
+        self.confirm_label = ("Save" if mode.startswith("save_") else
+                              "Select Folder" if mode == "select_folder" else "Open")
 
         # Picked files. They survive navigation in "open_files", so a multi-select can span folders.
         self.selected = set()
@@ -1030,9 +1030,9 @@ class FileBrowserScreen(ModalScreen):
             return self._icon(folder_icon_name(self._full_path(entry.name)))
         return self._icon(file_icon_name(entry.name))
 
-    def _chrome_button(self, x, y, size, text, callback, font_preset="button_small"):
+    def _chrome_button(self, x, y, size, text, callback):
         """A column header or breadcrumb: quieter than the action buttons around it."""
-        button = Button(x, y, size, "grey", text, callback, font_preset=font_preset)
+        button = Button(x, y, size, "grey", text, callback, font_preset="button_small")
         button.set_colors(CHROME_COLOR, CHROME_HOVER_COLOR)
         return button
 
@@ -1248,8 +1248,7 @@ class FileBrowserScreen(ModalScreen):
 #                            BLOCKING ENTRY POINT                        #
 # ---------------------------------------------------------------------- #
 
-def run_file_browser(title, start_dir=None, mode="open_file", extensions=None,
-                     confirm_label=None, game_state=None, on_result=None, initial_name=""):
+def run_file_browser(title, start_dir=None, mode="open_file", extensions=None, game_state=None, on_result=None, initial_name=""):
     """Answers on_result(path) -- or (list of paths), or None if cancelled.
 
     Usable from the game (a display is already up, so this hands off to the
@@ -1262,6 +1261,6 @@ def run_file_browser(title, start_dir=None, mode="open_file", extensions=None,
     screen_runner.run_screen(lambda: FileBrowserScreen(game_state, title, start_dir,
                                          lambda picked: result.setdefault("picked", picked),
                                          mode=mode, extensions=extensions,
-                                         confirm_label=confirm_label, initial_name=initial_name),
+                                         initial_name=initial_name),
                on_done=lambda screen: on_result(result.get("picked")) if on_result else None,
                caption=title)

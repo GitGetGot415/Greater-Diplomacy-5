@@ -64,11 +64,8 @@ def _launch_editor_screen(map_screen, class_name, *args, needs_countries=False):
     _launch(map_screen, getattr(editor_screens, class_name)(map_screen, *args))
 
 
-def _launch_table(map_screen, title, columns, rows, empty_message="Nothing to show.",
-                  needs_countries=False, on_row_click=None, row_tint=None):
+def _launch_table(map_screen, title, columns, rows, empty_message="Nothing to show.", on_row_click=None, row_tint=None):
     """Opens a full-screen sortable table over `rows`."""
-    if needs_countries and not _has_active_countries(map_screen):
-        return
     _launch(map_screen, TableScreen(map_screen, title, columns, rows,
                                     empty_message=empty_message,
                                     on_row_click=on_row_click,

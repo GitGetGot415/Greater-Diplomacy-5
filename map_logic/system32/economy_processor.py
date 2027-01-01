@@ -162,9 +162,8 @@ def process_queues(context):
                     # --- SECONDARY/TERTIARY REBELLIONS (nearby tiles with matching cores) ---
                     if primary_core:
                         spread_candidates = queries.find_nearby_matching_core_tiles(
-                            province["id"], primary_core, current_owner,
-                            world_state.map_data, world_state.id_to_province, c.REBELLION_MAX_SPREAD_DISTANCE
-                        )
+                            province["id"], primary_core, current_owner, world_state.id_to_province,
+                            c.REBELLION_MAX_SPREAD_DISTANCE)
                         
                         # Secondary rebellion
                         if len(spread_candidates) >= 1:

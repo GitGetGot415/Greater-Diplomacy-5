@@ -189,7 +189,7 @@ def promote(context, faction, world=None):
     return heir
 
 
-def repair_leaderless_factions(context, world=None):
+def repair_leaderless_factions(context):
     """Give every surviving faction exactly one leader.
 
     A normal turn calls :func:`tick`, which repairs an orphaned chair before it
@@ -208,7 +208,7 @@ def repair_leaderless_factions(context, world=None):
     repaired = []
     for faction in factions:
         if not queries.get_faction_leader(faction, nation_data):
-            promote(context, faction, world)
+            promote(context, faction)
             repaired.append(faction)
     return repaired
 

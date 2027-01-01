@@ -591,7 +591,7 @@ def _repair_factions(context, save_meta):
         faction_records.restore(context, {})
     else:
         # Preserve the established repair order before converting old country fields.
-        migrations.repair_faction_rosters(dict(world_state.nation_data), world_state.map_data)
+        migrations.repair_faction_rosters(dict(world_state.nation_data))
         faction_records.restore(context)
 
     # A saved game can be written immediately after the last territorial
@@ -778,9 +778,9 @@ def _load_map_asset_steps(context, load_path, scenario_settings=None, *, load_pr
 
 
 def load_backend_state(load_path, *, is_scenario=False, scenario_settings=None, history_turn=None,
-                       skip_initial_income=False, feedback=None):
+                       skip_initial_income=False):
     """Load the same world rules without surfaces, widgets, or a map screen."""
-    context = BackendState(feedback=feedback)
+    context = BackendState()
     context.load_path = load_path
     context.history_turn = history_turn
     context.session.selection_mode = is_scenario
