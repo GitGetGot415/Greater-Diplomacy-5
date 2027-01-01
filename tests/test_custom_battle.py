@@ -14,7 +14,7 @@ import data.constants as c
 from data import queries
 from map_logic import custom_battle as combat
 from map_logic import tactical_campaign as campaign, tactical_rules as rules, tactical_units
-from map_logic import battle_terrain
+from map_logic import battle_terrain, naval_battle as naval
 from screens.game import custom_battle as battle_screen
 from screens.game import custom_battle_layout as battle_layout
 from ui.rendering.font_manager import fonts
@@ -506,7 +506,7 @@ class BattleSimulationTests(unittest.TestCase):
                     speed_seconds, turn_degrees, turn_seconds = rules.MOBILITY[shape]
                     self.assertLessEqual(abs(player.turn_rate), math.radians(turn_degrees))
                     simulation.advance(180 / turn_degrees + 8 * turn_seconds + speed_seconds)
-                    self.assertAlmostEqual(rules.wrap_angle(player.angle - heading), 0, places=2)
+                    self.assertAlmostEqual(naval.wrap_angle(player.angle - heading), 0, places=2)
                     self.assertAlmostEqual(player.speed, player.max_speed, places=2)
                     x, y = player.x, player.y
                     simulation.advance(rules.FIXED_STEP)
@@ -619,7 +619,7 @@ class BattleSimulationTests(unittest.TestCase):
             if simulation.projectiles:
                 break
         shot, = simulation.projectiles
-        self.assertLessEqual(abs(rules.wrap_angle(math.atan2(shot.vy, shot.vx) - math.pi / 2)),
+        self.assertLessEqual(abs(naval.wrap_angle(math.atan2(shot.vy, shot.vx) - math.pi / 2)),
                              rules.AIM_TOLERANCE + RIFLE_SPREAD)
 
     def test_controlled_index_must_refer_to_a_friendly_entry(self):

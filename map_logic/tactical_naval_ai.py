@@ -79,7 +79,7 @@ class NavalBehavior:
         dx, dy = target.x - fighter.x, target.y - fighter.y
         self._sidestep(fighter, ally.x, ally.y, dx, dy, 0.0)
         toward = math.atan2(dy, dx)
-        side = 1 if rules.wrap_angle(fighter.dodge_heading - toward) > 0 else -1
+        side = 1 if naval.wrap_angle(fighter.dodge_heading - toward) > 0 else -1
         for heading in (toward + side * naval.TORPEDO_CLEARING_ANGLE, toward - side * naval.TORPEDO_CLEARING_ANGLE):
             course = fighter.pace, heading
             if self._naval_maneuver_score(fighter, course, []) is not None:
@@ -149,11 +149,11 @@ class NavalBehavior:
             if broadside and distance <= fighter.weapon_range:
                 # Close in at an angle, so the nearer broadside bears on the way.
                 offsets = (naval.BROADSIDE_APPROACH_ANGLE, -naval.BROADSIDE_APPROACH_ANGLE)
-                return fighter.pace, min((toward + offset for offset in offsets), key=lambda angle: abs(rules.wrap_angle(angle - fighter.angle)))
+                return fighter.pace, min((toward + offset for offset in offsets), key=lambda angle: abs(naval.wrap_angle(angle - fighter.angle)))
             return fighter.pace, toward
         if broadside:
             # Present the nearer broadside instead of pointing the bow at the enemy.
-            heading = min((toward + math.pi / 2, toward - math.pi / 2), key=lambda angle: abs(rules.wrap_angle(angle - fighter.angle)))
+            heading = min((toward + math.pi / 2, toward - math.pi / 2), key=lambda angle: abs(naval.wrap_angle(angle - fighter.angle)))
             return 0.0, heading
         return (-fighter.pace if distance < preferred * rules.SKIRMISH_BACK_OFF else 0.0), toward
 
@@ -278,8 +278,8 @@ class NavalBehavior:
                 poses.append((segment, trial.x, trial.y, trial.angle))
             # Bound every fixed-tick departure from the sampled straight/rotating sweep.
             # Padding makes the cheaper sampled collision checks conservative, never narrower.
-            turn_angle = rules.wrap_angle(trial.angle - angle)
-            padding = max(math.dist((x, y), (initial[0] + (trial.x - initial[0]) * time / dt, initial[1] + (trial.y - initial[1]) * time / dt)) + trial.radius * abs(rules.wrap_angle(heading - angle - turn_angle * time / dt)) for time, x, y, heading in poses)
+            turn_angle = naval.wrap_angle(trial.angle - angle)
+            padding = max(math.dist((x, y), (initial[0] + (trial.x - initial[0]) * time / dt, initial[1] + (trial.y - initial[1]) * time / dt)) + trial.radius * abs(naval.wrap_angle(heading - angle - turn_angle * time / dt)) for time, x, y, heading in poses)
             for ally in allies:
                 # Allies keep their current motion; the planner never runs another unit's AI.
                 center = ally.x + ally.vx * elapsed, ally.y + ally.vy * elapsed
@@ -308,7 +308,7 @@ class NavalBehavior:
             elapsed += dt
             if hit_at != math.inf:
                 break
-        return hit_at, clearance, -abs(rules.wrap_angle(course[1] - unit.angle)), -abs(course[0] - unit.speed / unit.max_speed)
+        return hit_at, clearance, -abs(naval.wrap_angle(course[1] - unit.angle)), -abs(course[0] - unit.speed / unit.max_speed)
 
     def _naval_threats(self, unit):
         """Torpedoes and falling shells, from either side, that could reach this hull wherever it steers.
@@ -370,7 +370,7 @@ class NavalBehavior:
             if score is not None and (best_score is None or score > best_score):
                 best, best_score = course, score
             # A straight escape with comfortable clearance avoids an unnecessary hull swing.
-            if best_score is not None and best_score[0] == math.inf and best_score[1] >= naval.EVASION_CLEARANCE and abs(rules.wrap_angle(best[1] - unit.angle)) < 1e-9:
+            if best_score is not None and best_score[0] == math.inf and best_score[1] >= naval.EVASION_CLEARANCE and abs(naval.wrap_angle(best[1] - unit.angle)) < 1e-9:
                 break
         unit.evasion_course = best
         unit.ram_committed = False
@@ -388,7 +388,7 @@ class NavalBehavior:
             # A projectile expiring partway through a tick sees that same share of ship motion.
             movement = (target.x - initial[0]) * flight / dt, (target.y - initial[1]) * flight / dt
             initial_angle = target.angle if start_angles is None else start_angles[target.index]
-            fraction = naval.projectile_contact(shot, target, flight, initial, movement=movement, start_angle=initial_angle, end_angle=initial_angle + rules.wrap_angle(target.angle - initial_angle) * flight / dt)
+            fraction = naval.projectile_contact(shot, target, flight, initial, movement=movement, start_angle=initial_angle, end_angle=initial_angle + naval.wrap_angle(target.angle - initial_angle) * flight / dt)
             if fraction is not None:
                 collisions.append((fraction, target.index, target))
         hit = min(collisions, default=None, key=lambda item: (item[0], item[1]))

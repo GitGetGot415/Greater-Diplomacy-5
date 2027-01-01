@@ -484,11 +484,6 @@ def division_attack(unit, library, terrain=None):
     return unit["attack"] * multiplier * count / SUBUNIT_COUNTS[shape]
 
 
-def wrap_angle(angle):
-    """The same angle between -pi and pi."""
-    return (angle + math.pi) % math.tau - math.pi
-
-
 def step_toward(value, goal, step):
     return min(goal, value + step) if value < goal else max(goal, value - step)
 

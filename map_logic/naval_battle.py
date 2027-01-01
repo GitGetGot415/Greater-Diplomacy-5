@@ -77,7 +77,8 @@ def mounts(shape):
     return CONVOY_GUN if shape == "convoy" else TURRETS
 
 
-def wrap(angle):
+def wrap_angle(angle):
+    """The same angle between -pi and pi."""
     return (angle + math.pi) % math.tau - math.pi
 
 
@@ -88,7 +89,7 @@ def sector(fighter, slot):
 
 def aim_allowed(fighter, slot, angle):
     bearing, arc = sector(fighter, slot)
-    return abs(wrap(angle - bearing)) <= arc / 2 + 1e-9
+    return abs(wrap_angle(angle - bearing)) <= arc / 2 + 1e-9
 
 
 def can_fire(fighter, slot, point, tolerance):
@@ -97,13 +98,13 @@ def can_fire(fighter, slot, point, tolerance):
     start = mount_position(fighter, slot)
     desired = math.atan2(point[1] - start[1], point[0] - start[0])
     return (math.dist(start, point) <= fighter.weapon(slot)["range"] and aim_allowed(fighter, slot, desired)
-            and abs(wrap(desired - fighter.weapon_aim(slot))) <= tolerance)
+            and abs(wrap_angle(desired - fighter.weapon_aim(slot))) <= tolerance)
 
 
 def slew(fighter, slot, desired, dt):
     bearing, arc = sector(fighter, slot)
-    current = max(-arc / 2, min(arc / 2, wrap(fighter.weapon_aim(slot) - bearing)))
-    goal = max(-arc / 2, min(arc / 2, wrap(desired - bearing)))
+    current = max(-arc / 2, min(arc / 2, wrap_angle(fighter.weapon_aim(slot) - bearing)))
+    goal = max(-arc / 2, min(arc / 2, wrap_angle(desired - bearing)))
     step = math.radians(AIM_SPEED) * dt
     return (bearing + current + max(-step, min(step, goal - current))) % math.tau
 
@@ -140,7 +141,7 @@ def time_to_leave_map(start, angle, speed, size):
 
 def clamp_launch_angle(fighter, slot, angle):
     bearing, arc = sector(fighter, slot)
-    return bearing + max(-arc / 2, min(arc / 2, wrap(angle - bearing)))
+    return bearing + max(-arc / 2, min(arc / 2, wrap_angle(angle - bearing)))
 
 
 def torpedo_corridor_contact(shot, target, duration, spread, clearance):
@@ -188,7 +189,7 @@ def swept_hull_interval(start, end, fighter, start_position, end_position, start
     Each small angular segment uses its middle orientation with conservative
     corner padding, so no part of a rotating hull can slip between samples.
     """
-    turn = wrap(end_angle - start_angle)
+    turn = wrap_angle(end_angle - start_angle)
     relative = tuple((start[index] - start_position[index], end[index] - end_position[index]) for index in (0, 1))
     reach = fighter.radius + padding
     if any(min(a, b) > reach or max(a, b) < -reach for a, b in relative):
@@ -217,7 +218,7 @@ def hull_clearance(point, fighter, position, angle):
 
 def body_contact(first, second, velocity, other_velocity, dt, *, first_position=None, second_position=None, start_angle=None, padding=0.0):
     """Swept separating-axis hull contact, including ships crossing between ticks."""
-    turn = 0.0 if start_angle is None else wrap(first.angle - start_angle)
+    turn = 0.0 if start_angle is None else wrap_angle(first.angle - start_angle)
     angles = (first.angle - turn / 2, second.angle)
     axes = [(math.cos(angle), math.sin(angle)) for angle in angles]
     axes += [(-axis[1], axis[0]) for axis in axes[:]]

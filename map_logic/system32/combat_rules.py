@@ -222,7 +222,7 @@ def lane_slots(num_lanes, width=None):
     return max(c.MIN_LANE_SLOTS_PER_SIDE, width // (2 * num_lanes))
 
 
-def _duels(columns, coalition_groups, hostile, across_only):
+def _duels(coalition_groups, can_fight):
     """Pairs of coalition-group indices to fight as lanes, in a stable order.
 
     One lane per pair of hostile coalitions, and that is the whole rule. An
@@ -236,10 +236,6 @@ def _duels(columns, coalition_groups, hostile, across_only):
     member of the other. Which of them may then shoot which is settled per
     member, in _targets_for -- an ally standing here does not inherit the war.
     """
-    def can_fight(i, j):
-        return ((not across_only or columns[i][0] != columns[j][0])
-                and hostile(columns[i][1], columns[j][1]))
-
     duels = []
     for gi in range(len(coalition_groups)):
         for gj in range(gi + 1, len(coalition_groups)):
@@ -326,12 +322,9 @@ def rotation_reserves(battle, nation, units):
         return []
     spare = max(0, len(units) - slots)
 
-    def health_fraction(unit):
-        return unit.get("health", 0) / max(1.0, unit.get("max_health", 1))
-
     wounded = sorted((unit for unit in units
-                      if health_fraction(unit) < c.AI_ROTATE_HEALTH_FRACTION),
-                     key=health_fraction)
+                      if queries.unit_health_fraction(unit) < c.AI_ROTATE_HEALTH_FRACTION),
+                     key=queries.unit_health_fraction)
     return wounded[:spare]
 
 
@@ -625,7 +618,7 @@ def build_battle(sides, nation_data, width=None, full_rank_for=None, terrain=Non
                 and hostile(columns[i][1], columns[j][1]))
 
     groups = _coalition_groups(columns, nation_data)
-    duels = _duels(columns, groups, hostile, across_only)
+    duels = _duels(groups, can_fight)
     if width is None:
         width = combat_width_for_terrain(terrain)
     slots = 0 if air_combat else lane_slots(len(duels), width)
