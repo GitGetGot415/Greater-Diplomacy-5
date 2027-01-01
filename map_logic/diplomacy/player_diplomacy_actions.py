@@ -376,14 +376,11 @@ def handle_send_volunteers(context):
     host = _selected_diplomacy_target(context)
     if host is None:
         return
-    legal, reason = volunteers.can_offer(context, donor, host)
-    if not legal:
+    reason = volunteers.send_block_reason(context, donor, host)
+    if reason:
         context.show_feedback(reason)
         return
     capacity = volunteers.remaining_capacity(context, donor)
-    if capacity <= 0:
-        context.show_feedback("Your volunteer division limit is already in use.")
-        return
 
     refs, rows = {}, []
     for number, (province, unit) in enumerate(volunteers.available_units(context, donor), 1):

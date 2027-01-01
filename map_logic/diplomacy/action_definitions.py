@@ -163,7 +163,7 @@ def _check_faction_invite(context, sender, target, action_type, nation_data, sen
     if not queries.can_choose_own_faction(target, nation_data):
         return (False, "a puppet follows its master's faction")
     if queries.get_country_faction(target, nation_data):
-        return (False, 'the target is already in a faction')
+        return (False, f"{queries.get_country_display_name(target, nation_data)} is already in a faction")
     reason = restrictions.faction_rejoin_block_reason(sender, target, nation_data)
     return not reason, reason
 
@@ -177,7 +177,9 @@ def _check_join_faction_req(context, sender, target, action_type, nation_data, s
     if not queries.can_choose_own_faction(sender, nation_data):
         return (False, "a puppet follows its master's faction")
     if queries.get_country_faction(sender, nation_data):
-        return (False, 'the sender is already in a faction')
+        return (False, f"{queries.get_country_display_name(sender, nation_data)} is already in a faction")
+    if not queries.get_country_faction(target, nation_data):
+        return (False, f"{queries.get_country_display_name(target, nation_data)} is not in a faction")
     leadership_error = queries.faction_request_leadership_error(sender, target, action_type, nation_data)
     if leadership_error:
         return (False, leadership_error)
@@ -194,7 +196,7 @@ def _check_create_faction(context, sender, target, action_type, nation_data, sen
     if not queries.can_choose_own_faction(sender, nation_data) or not queries.can_choose_own_faction(target, nation_data):
         return (False, 'puppets cannot found factions independently')
     if queries.get_country_faction(sender, nation_data) or queries.get_country_faction(target, nation_data):
-        return (False, 'both founders must be outside factions')
+        return (False, 'only two countries without a faction can found one')
     return True, ""
 
 def _check_guarantee(context, sender, target, action_type, nation_data, sender_data, target_data):

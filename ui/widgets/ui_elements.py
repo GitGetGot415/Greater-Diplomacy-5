@@ -526,6 +526,8 @@ class Button:
                 # Centre the label in the space left of the indicator, rather
                 # than underneath the image or across the button as a whole.
                 text_right = right_image_rect.left - 4
+                if fit_width is not None:
+                    fit_width = text_right - self.rect.left - _BUTTON_LABEL_MARGIN
                 self.draw_label(surface, self.text, fit_width,
                                 center=((self.rect.left + text_right) // 2,
                                         self.rect.centery))

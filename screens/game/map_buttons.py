@@ -568,6 +568,7 @@ def _add_country_action_button(map_screen, attr, x, row, color, label, action, *
     button = Button(x, base_y, "diplomatic", color, label, action, **appearance)
     button.country_action_base_y = base_y
     button.right_image_tooltip = ""
+    button.fit_text = button.fit_single_line = True
     setattr(map_screen, attr, button)
     map_screen.country_action_buttons.append(button)
     return button
@@ -857,10 +858,23 @@ def cached_bilateral_response_forecast(map_screen, target, action):
 
 def set_bilateral_response_indicator(map_screen, button, target, action,
                                     applicable=True):
-    """Set the response image and its reason together."""
+    """Mark a button with the answer that its offer would get, or clear the mark."""
     response, reason = cached_bilateral_response_forecast(map_screen, target, action) if applicable else (None, "")
+    _set_mark(map_screen, button, response, reason)
+
+
+def _set_mark(map_screen, button, response, reason):
+    """Set the image at a button's right edge and the reason that it shows under the mouse, as a sentence."""
+    if reason:
+        reason = reason[0].upper() + reason[1:] + ("" if reason[-1] in ".!?" else ".")
     button.right_image = map_screen.ai_response_images.get(response)
     button.right_image_tooltip = reason
+
+
+def set_country_action(map_screen, button, block_reason, text, color):
+    """Show a country action. A `block_reason` greys it out, and its NO mark tells the player that reason."""
+    set_btn(button, True, not block_reason, text, color)
+    _set_mark(map_screen, button, "NO" if block_reason else None, block_reason)
 
 
 @lru_cache(maxsize=32)
@@ -1212,14 +1226,14 @@ def _update_war_button(map_screen, owner, pending_action, pending_turns, at_war)
     # This button is also the peace button, and handle_ceasefire explains a refused peace.
     # Otherwise it declares war, so it is enabled only when the shared war rule allows that.
     if at_war or faction_peace_active:
-        dw_enabled = True
+        block_reason = ""
     else:
-        dw_enabled = availability(map_screen, map_screen.session.player_country, owner, "WAR_DECLARATION").allowed
+        block_reason = availability(map_screen, map_screen.session.player_country, owner, "WAR_DECLARATION").reason
 
     if pending_action == "PEACE_TREATY" or pending_action == "CEASEFIRE":
         if pending_turns > 0:
             dw_text = "Peace Offer Pending"
-            dw_enabled = False
+            block_reason = "That country has not answered your peace offer yet."
         else:
             dw_text = "Edit Peace Offer"
     elif pending_action == "WAR_DECLARATION":
@@ -1231,7 +1245,7 @@ def _update_war_button(map_screen, owner, pending_action, pending_turns, at_war)
             if at_war or faction_peace_active:
                 if queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, map_screen.world.scenario_settings):
                     dw_text = "Battle Royale (No Peace)"
-                    dw_enabled = False
+                    block_reason = "Countries cannot make peace in Battle Royale."
                 else:
                     dw_text = "Ceasefire / Peace"
             elif my_master == owner:
@@ -1241,7 +1255,7 @@ def _update_war_button(map_screen, owner, pending_action, pending_turns, at_war)
             else:
                 dw_text = "Declare War"
 
-    set_btn(map_screen.btn_declare_war, True, dw_enabled, dw_text, "red")
+    set_country_action(map_screen, map_screen.btn_declare_war, block_reason, dw_text, "red")
 
 
 def _set_foreign_revocation_button(button, hosting, pending_action, expected_action, pending_turns,
@@ -1260,25 +1274,26 @@ def _update_volunteer_buttons(map_screen, owner, pending_action, pending_turns):
     volunteer_state = volunteers.mission_state(map_screen.world.nation_data, map_screen.session.player_country, owner)
     if volunteer_state == volunteers.AWAITING:
         if pending_action == volunteers.ACTION and pending_turns == 0:
-            set_btn(map_screen.btn_volunteers, True, True, "Undo Send Volunteers", "purple")
+            set_country_action(map_screen, map_screen.btn_volunteers, "", "Undo Send Volunteers", "purple")
             map_screen.btn_volunteers.callback = lambda: player_diplomacy_actions.handle_withdraw_volunteer_offer(map_screen)
         else:
-            set_btn(map_screen.btn_volunteers, True, False, "Waiting for Answer", "grey")
+            set_country_action(map_screen, map_screen.btn_volunteers, "That country has not answered your volunteer offer yet.",
+                               "Waiting for Answer", "purple")
     elif volunteer_state in (volunteers.OUTBOUND, volunteers.DEPLOYED):
         turns_left = map_screen.world.nation_data[map_screen.session.player_country]["volunteer_missions"][owner].get("turns_left")
         if pending_action == volunteers.RECALL_ACTION and pending_turns == 0:
             text = "Undo Recall Volunteers"
         else:
             text = "Recall Volunteers" if turns_left is None else f"Recall Volunteers ({turns_left}t)"
-        set_btn(map_screen.btn_volunteers, True, True, text, "purple")
+        set_country_action(map_screen, map_screen.btn_volunteers, "", text, "purple")
         map_screen.btn_volunteers.callback = lambda: player_diplomacy_actions.handle_recall_volunteers(map_screen)
     elif volunteer_state == volunteers.RETURNING:
         turns_left = map_screen.world.nation_data[map_screen.session.player_country]["volunteer_missions"][owner].get("turns_left", 0)
-        set_btn(map_screen.btn_volunteers, True, False, f"Volunteers Returning ({turns_left}t)", "grey")
+        set_country_action(map_screen, map_screen.btn_volunteers, "Your volunteers from that country are still on their way home.",
+                           f"Volunteers Returning ({turns_left}t)", "purple")
     else:
-        legal, _reason = volunteers.can_offer(map_screen, map_screen.session.player_country, owner)
-        enabled = legal and volunteers.remaining_capacity(map_screen, map_screen.session.player_country) > 0
-        set_btn(map_screen.btn_volunteers, True, enabled, "Send Volunteers", "purple")
+        block_reason = volunteers.send_block_reason(map_screen, map_screen.session.player_country, owner)
+        set_country_action(map_screen, map_screen.btn_volunteers, block_reason, "Send Volunteers", "purple")
         map_screen.btn_volunteers.callback = lambda: player_diplomacy_actions.handle_send_volunteers(map_screen)
 
     foreign_volunteer_state = volunteers.mission_state(
@@ -1291,8 +1306,8 @@ def _update_volunteer_buttons(map_screen, owner, pending_action, pending_turns):
     return volunteer_state
 
 
-def _set_commitment_button(button, legal, active, pending_start, pending_end, texts, color):
-    """Show a commitment button. `texts` is (undo start, undo end, end, start)."""
+def _set_commitment_button(map_screen, button, block_reason, active, pending_start, pending_end, texts, color):
+    """Show a commitment button. `texts` is (undo start, undo end, end, start). Only a start can be blocked."""
     undo_start, undo_end, end, start = texts
     if pending_start:
         text = undo_start
@@ -1302,15 +1317,15 @@ def _set_commitment_button(button, legal, active, pending_start, pending_end, te
         text = end
     else:
         text = start
-    set_btn(button, True, pending_start or pending_end or active or (legal and not active), text, color)
+    set_country_action(map_screen, button, "" if pending_start or pending_end or active else block_reason, text, color)
 
 
 def _update_guarantee_button(map_screen, owner, pending_action, pending_turns):
-    guarantee_legal = availability(map_screen, map_screen.session.player_country, owner, guarantees.ACTION).allowed
+    block_reason = availability(map_screen, map_screen.session.player_country, owner, guarantees.ACTION).reason
     already_guaranteed = owner in guarantees.guaranteed_targets(
         map_screen.session.player_country, map_screen.world.nation_data)
     _set_commitment_button(
-        map_screen.btn_guarantee, guarantee_legal, already_guaranteed,
+        map_screen, map_screen.btn_guarantee, block_reason, already_guaranteed,
         pending_action == guarantees.ACTION and pending_turns == 0,
         pending_action == guarantees.REVOKE_ACTION and pending_turns == 0,
         ("Undo Guarantee", "Undo Revoke Guarantee", "Revoke Guarantee", "Guarantee Independence"), "blue")
@@ -1318,7 +1333,7 @@ def _update_guarantee_button(map_screen, owner, pending_action, pending_turns):
 
 def _update_attache_buttons(map_screen, owner, pending_action, pending_turns):
     """Update both attaché buttons and return whether an attaché request can be forecast."""
-    attache_legal = availability(map_screen, map_screen.session.player_country, owner, military_attaches.ACTION).allowed
+    block_reason = availability(map_screen, map_screen.session.player_country, owner, military_attaches.ACTION).reason
     attached = owner in military_attaches.hosts_for(
         map_screen.session.player_country, map_screen.world.nation_data)
     pending_attache = (pending_action == military_attaches.ACTION
@@ -1326,7 +1341,7 @@ def _update_attache_buttons(map_screen, owner, pending_action, pending_turns):
     pending_withdraw_attache = (pending_action == military_attaches.WITHDRAW_ACTION
                                  and pending_turns == 0)
     _set_commitment_button(
-        map_screen.btn_military_attache, attache_legal, attached, pending_attache, pending_withdraw_attache,
+        map_screen, map_screen.btn_military_attache, block_reason, attached, pending_attache, pending_withdraw_attache,
         ("Undo Attaché Request", "Undo Attaché Withdrawal", "Withdraw Military Attaché", "Send Military Attaché"),
         "orange")
 
@@ -1357,10 +1372,10 @@ def _update_faction_offer_buttons(map_screen, owner, set_offer, at_war):
         (map_screen.btn_fac_join_req, "JOIN_FACTION_REQ", "green", explain_join),
         (map_screen.btn_fac_create, "CREATE_FACTION", "blue", False),
     )
-    set_offer(map_screen.btn_fac_kick, "KICK_FACTION_MEMBER", "red",
-              allow_fresh_offer=factions_enabled)
-    return [(button, action, set_offer(button, action, color,
-                                       allow_fresh_offer=not at_war, explain_leadership=explain))
+    disabled_reason = "" if factions_enabled else "factions are disabled"
+    set_offer(map_screen.btn_fac_kick, "KICK_FACTION_MEMBER", "red", block_reason=disabled_reason)
+    offer_reason = disabled_reason or ("the countries are at war" if at_war else "")
+    return [(button, action, set_offer(button, action, color, block_reason=offer_reason, explain_leadership=explain))
             for button, action, color, explain in offers]
 
 
@@ -1396,20 +1411,21 @@ def _update_foreign_country_buttons(map_screen, owner):
         pending_action = ""
         pending_turns = 0
 
-    def set_offer(button, action, color, *, allow_fresh_offer=True, explain_leadership=False):
-        """Show the draft state or use the shared rule for a fresh offer."""
+    def set_offer(button, action, color, *, block_reason="", explain_leadership=False):
+        """Show the draft state or use the shared rule for a fresh offer. Returns whether a fresh offer can be clicked."""
         label = action_display_name(action, short=True)
         if pending_action == action:
             drafting = state in (diplomacy_lifecycle.RequestState.DRAFT, diplomacy_lifecycle.RequestState.SCHEDULED)
             label = f"Undo {label}" if drafting else "Waiting for Answer"
-            set_btn(button, True, True, label, color)
+            set_country_action(map_screen, button, "", label, color)
             return False
-        result = availability(map_screen, player, owner, action) if allow_fresh_offer else None
-        allowed = result is not None and result.allowed
-        leadership_error = queries.faction_request_leadership_error(player, owner, action, nations) if explain_leadership else None
-        feedback = result is not None and leadership_error and result.reason == leadership_error
-        set_btn(button, True, bool(allowed or feedback), label, color)
-        return bool(allowed or feedback)
+        if not block_reason:
+            block_reason = availability(map_screen, player, owner, action).reason
+            if (explain_leadership and block_reason
+                    and block_reason == queries.faction_request_leadership_error(player, owner, action, nations)):
+                block_reason = ""
+        set_country_action(map_screen, button, block_reason, label, color)
+        return not block_reason
 
     _update_war_button(map_screen, owner, pending_action, pending_turns, at_war)
     forecast_join_wars = set_offer(map_screen.btn_join_wars, "JOIN_WARS", "orange")
@@ -1426,6 +1442,7 @@ def _update_foreign_country_buttons(map_screen, owner):
     # country. Indicators are hidden while a button is performing
     # a different follow-up action (undo, recall, withdrawal,
     # etc.), because those actions do not ask for a fresh reply.
+    # A blocked button keeps the mark that says why.
     predictions = (
         (map_screen.btn_join_wars, "JOIN_WARS", forecast_join_wars),
         (map_screen.btn_call_to_arms, "CALL_TO_ARMS", forecast_call_to_arms),
@@ -1439,8 +1456,8 @@ def _update_foreign_country_buttons(map_screen, owner):
         (map_screen.btn_military_attache, military_attaches.ACTION, can_forecast_attache),
     )
     for button, action, applicable in predictions:
-        set_bilateral_response_indicator(map_screen, button, owner,
-                                         action, applicable)
+        if applicable and not button.disabled:
+            set_bilateral_response_indicator(map_screen, button, owner, action)
 
     # HIDE ALLIANCE/FACTION BUTTONS IN BATTLE ROYALE
     if queries.get_scenario_flag("battle_royale", c.DEFAULT_BATTLE_ROYALE, map_screen.world.scenario_settings):
@@ -1465,8 +1482,7 @@ def _update_player_province_buttons(map_screen, owner):
         if is_tactical:
             # Disable all foreign interactions
             for button in map_screen.foreign_action_buttons:
-                set_bilateral_response_indicator(map_screen, button, owner, None, applicable=False)
-                set_btn(button, True, False, "Tactical: Disabled", "grey")
+                set_country_action(map_screen, button, "You cannot use diplomacy in Tactical Mode.", "Tactical: Disabled", "grey")
             return
         _update_foreign_country_buttons(map_screen, owner)
 

@@ -7,10 +7,12 @@ from unittest.mock import patch
 import pygame
 
 from map_logic.ai import ai_evaluation, ai_prompts
+from map_logic.diplomacy import volunteers
 from map_logic.diplomacy.action_definitions import availability
 from screens.game import map_buttons
 from screens.game.map_buttons import bilateral_response_forecast
-from tests.stub_map_screen import map_double
+from tests import app_harness
+from tests.stub_map_screen import StubMapScreen, map_double
 from ui.widgets.ui_elements import Button
 
 
@@ -21,6 +23,106 @@ def nation(**overrides):
             "pending_diplomacy": {}}
     data.update(overrides)
     return data
+
+
+class BlockedCountryActionTests(unittest.TestCase):
+    """Every grey button on the country menu carries the NO mark with its reason."""
+
+    @classmethod
+    def setUpClass(cls):
+        app_harness.boot()
+
+    def setUp(self):
+        self.game = StubMapScreen(["A", "B", "C"], human_players=["A"])
+        self.nations = self.game.world.nation_data
+        self.game.ai_response_images = {key: pygame.Surface((16, 16)) for key in ("YES", "NO", "MAYBE")}
+        map_buttons._build_province_buttons(self.game)
+        self.game.home_of("A")["units"] = [{"owner": "A", "type": "Infantry Type 1910", "health": 100, "max_health": 100}]
+
+    def update(self, owner="B"):
+        self.game._presentation_cache_revision += 1
+        self.game.selected_province = self.game.home_of(owner)
+        map_buttons._update_player_province_buttons(self.game, owner)
+        shown = [button for button in self.game.foreign_action_buttons if button.visible]
+        for button in shown:
+            if button.disabled:
+                self.assertIs(button.right_image, self.game.ai_response_images["NO"], button.text)
+                self.assertTrue(button.right_image_tooltip.endswith((".", "!")), button.text)
+                self.assertFalse(button.right_image_tooltip[0].islower(), button.text)
+        return shown
+
+    def test_each_blocked_button_says_why_in_each_situation(self):
+        settings = self.game.world.scenario_settings
+
+        def peace():
+            pass
+
+        def war():
+            self.game.set_war("A", "B")
+
+        def foreign_war():
+            self.game.set_war("B", "C")
+
+        def truce():
+            self.nations["A"]["truces"] = {"B": 3}
+            self.nations["B"]["truces"] = {"A": 3}
+
+        def peace_offer_sent():
+            self.game.set_war("A", "B")
+            self.nations["A"]["pending_diplomacy"]["B"] = {"action": "PEACE_TREATY", "turns": 1}
+
+        def same_faction():
+            self.game.set_faction("Pact", "B", "A")
+
+        def battle_royale():
+            self.game.set_war("A", "B")
+            settings["battle_royale"] = True
+
+        def everything_off():
+            settings.update(disable_factions=True, allow_guarantees=False, allow_volunteers=False,
+                            allow_military_attaches=False)
+
+        def no_divisions():
+            self.game.set_war("B", "C")
+            self.game.home_of("A")["units"] = []
+
+        def returning_volunteers():
+            self.nations["A"]["volunteer_missions"] = {"B": {"state": volunteers.RETURNING, "turns_left": 2}}
+
+        def unanswered_volunteers():
+            self.game.set_war("B", "C")
+            self.nations["A"]["volunteer_missions"] = {"B": {"state": volunteers.AWAITING, "held_units": []}}
+
+        def tactical():
+            self.game.session.tactical_mode = True
+
+        for situation in (peace, war, foreign_war, truce, peace_offer_sent, same_faction, battle_royale,
+                          everything_off, no_divisions, returning_volunteers, unanswered_volunteers, tactical):
+            with self.subTest(situation=situation.__name__):
+                self.setUp()
+                settings = self.game.world.scenario_settings
+                situation()
+                self.assertTrue(any(button.disabled for button in self.update()))
+
+    def test_the_guarantee_button_names_the_rule_that_blocks_it_and_then_clears(self):
+        button = self.game.btn_guarantee
+        self.update()
+        self.assertFalse(button.disabled)
+        self.assertIsNone(button.right_image)
+        self.game.world.scenario_settings["allow_guarantees"] = False
+        self.update()
+        self.assertEqual(button.right_image_tooltip, availability(self.game, "A", "B", "GUARANTEE").reason)
+        self.game.world.scenario_settings["allow_guarantees"] = True
+        self.update()
+        self.assertIsNone(button.right_image)
+        self.assertFalse(button.right_image_tooltip)
+
+    def test_a_promise_can_still_end_while_guarantees_are_off(self):
+        self.nations["A"]["guarantees"] = ["B"]
+        self.game.world.scenario_settings["allow_guarantees"] = False
+        self.update()
+        self.assertFalse(self.game.btn_guarantee.disabled)
+        self.assertIsNone(self.game.btn_guarantee.right_image)
 
 
 class BilateralResponseIndicatorTests(unittest.TestCase):

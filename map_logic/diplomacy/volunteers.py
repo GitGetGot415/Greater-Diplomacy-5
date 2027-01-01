@@ -158,6 +158,18 @@ def remaining_capacity(context, donor):
     return max(0, cap(context, donor) - committed_count(context, donor))
 
 
+def send_block_reason(context, donor, host):
+    """Why the donor cannot choose divisions for this host now, or "" when it can."""
+    _legal, reason = can_offer(context, donor, host)
+    if reason:
+        return reason
+    if not cap(context, donor):
+        return "You have no land divisions to send."
+    if not remaining_capacity(context, donor):
+        return "Your volunteer division limit is already in use."
+    return ""
+
+
 def available_units(context, donor):
     """(province, unit) pairs that may be placed in a new volunteer offer."""
     world_state = world_for(context)
