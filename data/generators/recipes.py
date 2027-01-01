@@ -128,9 +128,9 @@ class UnitFamily:
         self.production_group = stats.get("production_group") or (
             "Navy" if naval_unit else "Tanks" if (
                 "Tank" in prefix or "Armored Car" in prefix or prefix in c.TANK_GROUP_EXTRAS) else "Infantry")
-        self.ai_tank = "Tank" in prefix or "Armored" in prefix or prefix == "Cavalry"
+        is_tank = "Tank" in prefix or "Armored" in prefix or prefix == "Cavalry"
         self.ai_force_category = ("INFANTRY" if "Infantry" in prefix or prefix == "Militia" else
-                                  "TANKS" if self.ai_tank else "NAVY" if naval_unit else None)
+                                  "TANKS" if is_tank else "NAVY" if naval_unit else None)
         self.recruitment = recruitment or {
             "industry": "industry" if prefix == "Militia" else "basic_factory",
             "coastal": naval_unit,
@@ -156,7 +156,6 @@ class UnitFamily:
             if bombard_range > 0:
                 entry["bombard_range"] = bombard_range
             entry["naval_unit"] = self.naval_unit
-            entry["order"] = {}
             is_year = suffix.isdigit()
             tier = int(suffix) if is_year else i + 1
             research = {"tech": self.research_key, "level": max(1, tier if not is_year else 1)}
@@ -178,8 +177,6 @@ class UnitFamily:
                                  "recruitment": self.recruitment.copy(),
                                  "settings_family": self.prefix.removesuffix(" Type"),
                                  "production_group": self.production_group,
-                                 # Cavalry stages do not count toward the older tank quota.
-                                 "ai_tank": self.ai_tank and self.prefix != "Cavalry",
                                  "ai_force_category": (None if self.prefix == "Cavalry"
                                                        else self.ai_force_category)}
             out.append((name, entry))

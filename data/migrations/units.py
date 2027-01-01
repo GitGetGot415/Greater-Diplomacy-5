@@ -62,7 +62,6 @@ def legacy_unit_metadata(name, stats):
             "tier_label": name[len(family):].strip(), "division_suffix": suffix,
             "settings_family": family.removesuffix(" Type"),
             "production_group": legacy_unit_group(family, stats),
-            "ai_tank": "Tank" in name or "Armored" in name or name == "Cavalry",
             "ai_force_category": legacy_ai_force_category(name, family, stats),
             "requirements": requirements,
             "recruitment": {"industry": "industry" if family == "Militia" else "basic_factory",
