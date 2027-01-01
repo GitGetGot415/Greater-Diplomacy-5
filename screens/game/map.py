@@ -1714,63 +1714,9 @@ class Map(StateAccess, map_input.MapViewKeys, Screen):
             self._unit_selection_player = self.session.player_country
         if self.session.is_realtime:
             self._apply_host_realtime_snapshot()
-            session = self.realtime_session
-            player = session.players.get(self.realtime_player_id)
-            turn = session.turn_number
-            if (session.phase == "TURN" and turn == self._realtime_snapshot_turn
-                    and player and not player.submitted and not player.eliminated
-                    and not self.realtime_submission_pending
-                    and self._realtime_draft_dirty):
-                # Keep the server's last accepted draft current after a real
-                # player/state boundary.  Serializing every province and army
-                # every frame made an idle planning turn do map-wide work just
-                # to rediscover an unchanged draft.
-                from data.multiplayer.realtime.session import collect_map_commands, RealtimeError
-                commands = collect_map_commands(self, self.session.player_country)
-                fingerprint = f"{turn}:" + json.dumps(commands, sort_keys=True, separators=(",", ":"))
-                if fingerprint != self._realtime_draft_fingerprint:
-                    try:
-                        if session.sync_draft(self.realtime_player_id, turn, commands) is not False:
-                            self._realtime_draft_fingerprint = fingerprint
-                    except RealtimeError as error:
-                        self.show_feedback(f"Order Update Rejected: {error}")
-                self._realtime_draft_dirty = False
-        if self.session.is_realtime and self.realtime_client:
-            # Local import: desktop-only real-time networking stays off web code paths.
-            from data.multiplayer.realtime.session import apply_realtime_turn_snapshot
-            events = self.realtime_client.poll()
-            # A socket close can be queued next to the host's explicit
-            # shutdown frame.  The latter is the useful reason, so never let
-            # its companion disconnect event replace it.
-            if any(event.get("type") == "shutdown" for event in events):
-                events = [event for event in events if event.get("type") != "disconnected"]
-            for event in events:
-                payload = event.get("payload", {})
-                state = payload if event.get("type") == "state" else payload.get("state")
-                if state:
-                    self.realtime_session.update(state)
-                    player = self.realtime_session.players.get(self.realtime_player_id)
-                    if player and player.submitted:
-                        self.realtime_submission_pending = False
-                    view = self.realtime_session
-                    apply_realtime_turn_snapshot(self, view.snapshot, view.turn_number, view.phase)
-                elif event.get("type") in ("error", "disconnected", "shutdown"):
-                    message = payload.get("message", "Disconnected from real-time server.")
-                    self.realtime_submission_pending = False
-                    if event.get("type") in ("disconnected", "shutdown"):
-                        # Do not keep retrying a draft send after the relay or
-                        # host has gone away. The final authoritative state
-                        # remains visible, but this client is read-only.
-                        self.realtime_connection_error = message
-                        if event.get("type") == "shutdown":
-                            self.realtime_client.close()
-                        self.realtime_client = None
-                        self.show_feedback(
-                            f"Match Ended by Host: {message} Multiplayer actions are disabled."
-                            if event.get("type") == "shutdown" else
-                            "Connection lost. Multiplayer actions are disabled; rejoin from the menu.")
-                    else:
-                        self.show_feedback(message)
+            self._sync_realtime_draft()
+            if self.realtime_client:
+                self._receive_realtime_events()
         super().update()
         self.camera.update(self, c.SCREEN_HEIGHT)
 
@@ -1814,38 +1760,110 @@ class Map(StateAccess, map_input.MapViewKeys, Screen):
             self.open_tactical_battle()
 
         if self.session.multi_turn_processing_complete and not self.session.turn_worker_running:
-            self.session.multi_turn_processing_complete = False
-            self.session.progress["multi_turns"].total = 0
-            self.session.ai_is_thinking = False
-
-            if self.session.thread_error: return
-
-            self.refresh_map_layers(*self.ALL_MAP_LAYERS)
-            self.update_country_centers()
-
-            self.session.viewing_ai_moves = False # Safely unlock PyGame UI rendering
-
-            map_buttons.update_button_states(self)
-            self.show_feedback(self.session.autosave_error or "Multi-turn processing complete.")
+            self._finish_multi_turn()
             return
-
         if self.session.ai_processing_complete and not self.session.turn_worker_running:
-            self.session.ai_processing_complete = False
-            self.session.ai_is_thinking = False
-
-            if self.session.thread_error: return
-
-            if self.session.skip_ai_view:
-                self.session.viewing_ai_moves = True
-                turn_manager.advance_time(self)
-            else:
-                self.session.viewing_ai_moves = True
-                self.refresh_map_layers("political", "relations", "fog")
-                map_buttons.render_buttons(self)
-                elapsed_seconds = (pygame.time.get_ticks() - self.session.turn_start_time) / 1000.0
-                self.show_feedback(f"AI strategy generated in {elapsed_seconds:.2f}s.")
-                print(f"[PERFORMANCE] Phase 1 completed in {elapsed_seconds:.2f} seconds.")
+            self._finish_ai_phase()
+            if self.session.thread_error:
+                return
 
         self.bg_color = camera_handler.get_dynamic_ocean_color(self.camera, self.min_zoom)
         map_buttons.update_button_states(self)
         map_input.update_relations_hover(self)
+
+    def _sync_realtime_draft(self):
+        """Send this player's changed orders to the host during the planning time."""
+        session = self.realtime_session
+        player = session.players.get(self.realtime_player_id)
+        turn = session.turn_number
+        if (session.phase == "TURN" and turn == self._realtime_snapshot_turn
+                and player and not player.submitted and not player.eliminated
+                and not self.realtime_submission_pending
+                and self._realtime_draft_dirty):
+            # Keep the server's last accepted draft current after a real
+            # player/state boundary.  Serializing every province and army
+            # every frame made an idle planning turn do map-wide work just
+            # to rediscover an unchanged draft.
+            from data.multiplayer.realtime.session import collect_map_commands, RealtimeError
+            commands = collect_map_commands(self, self.session.player_country)
+            fingerprint = f"{turn}:" + json.dumps(commands, sort_keys=True, separators=(",", ":"))
+            if fingerprint != self._realtime_draft_fingerprint:
+                try:
+                    if session.sync_draft(self.realtime_player_id, turn, commands) is not False:
+                        self._realtime_draft_fingerprint = fingerprint
+                except RealtimeError as error:
+                    self.show_feedback(f"Order Update Rejected: {error}")
+            self._realtime_draft_dirty = False
+
+    def _receive_realtime_events(self):
+        """Apply the turn states and messages that arrived from the host."""
+        # Local import: desktop-only real-time networking stays off web code paths.
+        from data.multiplayer.realtime.session import apply_realtime_turn_snapshot
+        events = self.realtime_client.poll()
+        # A socket close can be queued next to the host's explicit
+        # shutdown frame.  The latter is the useful reason, so never let
+        # its companion disconnect event replace it.
+        if any(event.get("type") == "shutdown" for event in events):
+            events = [event for event in events if event.get("type") != "disconnected"]
+        for event in events:
+            payload = event.get("payload", {})
+            state = payload if event.get("type") == "state" else payload.get("state")
+            if state:
+                self.realtime_session.update(state)
+                player = self.realtime_session.players.get(self.realtime_player_id)
+                if player and player.submitted:
+                    self.realtime_submission_pending = False
+                view = self.realtime_session
+                apply_realtime_turn_snapshot(self, view.snapshot, view.turn_number, view.phase)
+            elif event.get("type") == "error":
+                self.realtime_submission_pending = False
+                self.show_feedback(payload.get("message", "Disconnected from real-time server."))
+            elif event.get("type") in ("disconnected", "shutdown"):
+                self._lose_realtime_connection(payload.get("message", "Disconnected from real-time server."),
+                                               event["type"] == "shutdown")
+
+    def _lose_realtime_connection(self, message, ended_by_host):
+        """Make this client read-only. The final state from the host stays visible.
+
+        The client does not keep retrying a draft send after the relay or host has gone away.
+        """
+        self.realtime_submission_pending = False
+        self.realtime_connection_error = message
+        if ended_by_host:
+            self.realtime_client.close()
+        self.realtime_client = None
+        self.show_feedback(f"Match Ended by Host: {message} Multiplayer actions are disabled." if ended_by_host else
+                           "Connection lost. Multiplayer actions are disabled; rejoin from the menu.")
+
+    def _finish_multi_turn(self):
+        self.session.multi_turn_processing_complete = False
+        self.session.progress["multi_turns"].total = 0
+        self.session.ai_is_thinking = False
+
+        if self.session.thread_error: return
+
+        self.refresh_map_layers(*self.ALL_MAP_LAYERS)
+        self.update_country_centers()
+
+        self.session.viewing_ai_moves = False # Safely unlock PyGame UI rendering
+
+        map_buttons.update_button_states(self)
+        self.show_feedback(self.session.autosave_error or "Multi-turn processing complete.")
+
+    def _finish_ai_phase(self):
+        """Show the AI moves, or resolve the turn at once if the player skips them."""
+        self.session.ai_processing_complete = False
+        self.session.ai_is_thinking = False
+
+        if self.session.thread_error: return
+
+        if self.session.skip_ai_view:
+            self.session.viewing_ai_moves = True
+            turn_manager.advance_time(self)
+        else:
+            self.session.viewing_ai_moves = True
+            self.refresh_map_layers("political", "relations", "fog")
+            map_buttons.render_buttons(self)
+            elapsed_seconds = (pygame.time.get_ticks() - self.session.turn_start_time) / 1000.0
+            self.show_feedback(f"AI strategy generated in {elapsed_seconds:.2f}s.")
+            print(f"[PERFORMANCE] Phase 1 completed in {elapsed_seconds:.2f} seconds.")

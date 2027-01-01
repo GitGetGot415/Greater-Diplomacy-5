@@ -62,22 +62,16 @@ def prepare_building_yields(map_screen):
             map_screen._tooltip_building_yields.append(("Basic Factory (Under Construction)", output))
 
 
-def _province_tooltip_lines(map_screen, prov):
-    # --- FOG OF WAR VISIBILITY CHECK ---
-    show_details = (map_screen.secondary_mode == "ECONOMY"
-                    or map_screen.base_layer != "RELATIONS" or not map_screen.selected_province)
-    is_visible = show_details and queries.is_province_visible(map_screen, prov["id"])
-
-    owner_id = prov.get('owner', 'Unclaimed')
+def _province_header_lines(map_screen, prov, owner_id):
+    """Return the tile's ID and owner, and the details of the primary map mode."""
     owner_display = map_screen.world.nation_data.get(owner_id, {}).get("name", owner_id)
-
     # Coastal Sea and Inland Sea display
     terrain = prov.get('terrain', 'Unknown')
     is_water = queries.is_water_province(prov)
     if is_water:
         owner_display = terrain.replace('_', ' ').title()
 
-    # 1. Start with the basic header info based on the primary map mode
+    # Start with the basic header of the primary map mode
     if map_screen.base_layer == "TERRAIN":
         terrain_display = terrain.replace('_', ' ').title()
         lines = [f"ID: {prov['id']} | {terrain_display}"]
@@ -98,128 +92,150 @@ def _province_tooltip_lines(map_screen, prov):
         if cores:
             core_names = [map_screen.world.nation_data.get(core, {}).get("name", core) for core in cores]
             lines.append(f"Cores: {', '.join(core_names)}")
-
-    # 2. Add contextual info based on secondary view mode
-    if not show_details or map_screen.secondary_mode == "BLANK":
-        # With a province selected, show only the Relations score and header.
-        pass
-
-    elif map_screen.secondary_mode == "UNITS":
-        # Older standalone UI fixtures may not have a unit view filter.
-        view_filter = map_screen.unit_view_filter
-        units = prov.get("units", [])
-        if view_filter != "ALL":
-            # Reuse map membership cached at state/input changes. Do not
-            # classify units again in the planning-frame draw path.
-            units = unit_render_index.index_for(map_screen).view_units_by_province.get(
-                id(prov), ())
-        # Filtered up front: a lone hidden submarine must not even trip the
-        # "something is here" partial-fog hint, or its position leaks through
-        # the "?" blip despite being otherwise invisible.
-        visible_units = queries.filter_visible_units(
-            units, map_screen.session.player_country, prov, map_screen.world.nation_data)
-        if not is_visible:
-            # Unknown stacks have no visible category, as on the map.
-            if (view_filter == "ALL"
-                    and map_screen.partial_visible_provinces is not None
-                    and prov["id"] in map_screen.partial_visible_provinces and visible_units):
-                lines.append("- ? (Unknown Units)")
-            else:
-                lines.append("(Units hidden by Fog of War)")
-        else:
-            units = visible_units
-            if not units:
-                lines.append("No Units Present" if view_filter == "ALL" else "No Units in Selected Category")
-            else:
-                lines.append("--- Units ---")
-                # Limit the preview after applying visibility and category.
-                for u in units[:UNIT_PREVIEW_LIMIT]:
-                    u_name = u.get("type", "Unit")
-                    level = u.get("level", 0)
-                    # Single-level families omit their numeral in visible labels.
-                    display_name = queries.get_unit_display_name(u_name, context=map_screen)
-
-                    if level > 0:
-                        # refactor: Use 'Type' for Infantry, 'Lvl' for others
-                        base_name = queries.get_base_unit_name(u_name, context=map_screen)
-                        label = "Type" if base_name == "Infantry" else "Lvl"
-                        lines.append(f"- {display_name} ({label} {level})")
-                    else:
-                        lines.append(f"- {display_name}")
-
-                if len(units) > UNIT_PREVIEW_LIMIT:
-                    lines.append(f"...and {len(units)-UNIT_PREVIEW_LIMIT} more")
-
-    elif map_screen.secondary_mode == "RESOURCES":
-        if not is_visible:
-            lines.append("(Resources hidden by Fog of War)")
-        else:
-            resources = prov.get("resources", {})
-            if isinstance(resources, dict) and resources:
-                lines.append("--- Resources ---")
-                for r_type, amount in resources.items():
-                    if amount > 0:
-                        lines.append(f"- {r_type}: {queries.format_number(amount)}")
-            else:
-                lines.append("No Natural Resources")
-
-    elif map_screen.secondary_mode == "ECONOMY":
-        if not is_visible:
-            lines.append("Province Yield: (Hidden by Fog of War)")
-        else:
-            output_multiplier = map_screen._tooltip_output_multiplier
-            if output_multiplier != 1.0:
-                lines.append(f"{output_multiplier:.0%} output during battle")
-            tile_yields = map_screen._tooltip_tile_yields
-            if tile_yields is None:
-                is_core, _territory, tile_yields = queries.ProvinceProduction(map_screen.world.nation_data, map_screen).tile_yield(prov)
-            else:
-                is_core = map_screen._tooltip_tile_is_core
-            lines.append(
-                f"Province Yield: +{queries.format_number(tile_yields['manpower'])} Manpower, "
-                f"+{queries.format_number(tile_yields['materials'])} Materials, "
-                f"+{queries.format_number(tile_yields['fuel'])} Fuel"
-            )
-            if not is_core and owner_id not in c.UNPLAYABLE_NATIONS:
-                lines.append("  *(Non-Core Penalties Applied)*")
-
-            cached_key, countries = map_screen._tooltip_conversions
-            if cached_key and cached_key == _conversion_key(map_screen):
-                conversion = countries.get(owner_id, {}).get(prov["id"])
-                if conversion:
-                    for key, title, fields in (
-                        ("conscription", "Conscription", (("manpower", "Manpower"), ("materials", "Materials"))),
-                        ("conversion", "Fuel Conversion", (("materials", "Materials"), ("fuel", "Fuel"))),
-                    ):
-                        entry = conversion.get(key, {})
-                        amounts = []
-                        for resource, label in fields:
-                            if amount := entry.get(resource):
-                                formatted = f"{amount:+,.2f}".rstrip("0").rstrip(".")
-                                if round(amount, 2) == 0:
-                                    formatted = f"{amount:+.2g}"
-                                amounts.append(f"{formatted} {label}")
-                        if amounts:
-                            lines.append(f"{title}: {', '.join(amounts)}")
-
-        lines.append("--- Buildings ---")
-        if not is_visible:
-            lines.append("(Hidden by Fog of War)")
-        else:
-            for b, output in map_screen._tooltip_building_yields:
-                p_mat = output['materials']
-                p_man = output['manpower']
-                p_fuel = output['fuel']
-
-                yields = []
-                if p_man > 0: yields.append(f"+{queries.format_number(p_man)} Manpower")
-                if p_mat > 0: yields.append(f"+{queries.format_number(p_mat)} Materials")
-                if p_fuel > 0: yields.append(f"+{queries.format_number(p_fuel)} Fuel")
-
-                prod_hint = f"({', '.join(yields)})" if yields else ""
-                lines.append(f"- {b} {prod_hint}")
-
     return lines
+
+
+def _unit_lines(map_screen, prov, is_visible):
+    lines = []
+    # Older standalone UI fixtures may not have a unit view filter.
+    view_filter = map_screen.unit_view_filter
+    units = prov.get("units", [])
+    if view_filter != "ALL":
+        # Reuse map membership cached at state/input changes. Do not
+        # classify units again in the planning-frame draw path.
+        units = unit_render_index.index_for(map_screen).view_units_by_province.get(
+            id(prov), ())
+    # Filtered up front: a lone hidden submarine must not even trip the
+    # "something is here" partial-fog hint, or its position leaks through
+    # the "?" blip despite being otherwise invisible.
+    visible_units = queries.filter_visible_units(
+        units, map_screen.session.player_country, prov, map_screen.world.nation_data)
+    if not is_visible:
+        # Unknown stacks have no visible category, as on the map.
+        if (view_filter == "ALL"
+                and map_screen.partial_visible_provinces is not None
+                and prov["id"] in map_screen.partial_visible_provinces and visible_units):
+            lines.append("- ? (Unknown Units)")
+        else:
+            lines.append("(Units hidden by Fog of War)")
+    else:
+        units = visible_units
+        if not units:
+            lines.append("No Units Present" if view_filter == "ALL" else "No Units in Selected Category")
+        else:
+            lines.append("--- Units ---")
+            # Limit the preview after applying visibility and category.
+            for u in units[:UNIT_PREVIEW_LIMIT]:
+                u_name = u.get("type", "Unit")
+                level = u.get("level", 0)
+                # Single-level families omit their numeral in visible labels.
+                display_name = queries.get_unit_display_name(u_name, context=map_screen)
+
+                if level > 0:
+                    # refactor: Use 'Type' for Infantry, 'Lvl' for others
+                    base_name = queries.get_base_unit_name(u_name, context=map_screen)
+                    label = "Type" if base_name == "Infantry" else "Lvl"
+                    lines.append(f"- {display_name} ({label} {level})")
+                else:
+                    lines.append(f"- {display_name}")
+
+            if len(units) > UNIT_PREVIEW_LIMIT:
+                lines.append(f"...and {len(units)-UNIT_PREVIEW_LIMIT} more")
+    return lines
+
+
+def _conversion_lines(map_screen, owner_id, prov):
+    """Return what this tile contributes to conscription and fuel conversion."""
+    lines = []
+    cached_key, countries = map_screen._tooltip_conversions
+    if not cached_key or cached_key != _conversion_key(map_screen):
+        return []
+    conversion = countries.get(owner_id, {}).get(prov["id"])
+    if conversion:
+        for key, title, fields in (
+            ("conscription", "Conscription", (("manpower", "Manpower"), ("materials", "Materials"))),
+            ("conversion", "Fuel Conversion", (("materials", "Materials"), ("fuel", "Fuel"))),
+        ):
+            entry = conversion.get(key, {})
+            amounts = []
+            for resource, label in fields:
+                if amount := entry.get(resource):
+                    formatted = f"{amount:+,.2f}".rstrip("0").rstrip(".")
+                    if round(amount, 2) == 0:
+                        formatted = f"{amount:+.2g}"
+                    amounts.append(f"{formatted} {label}")
+            if amounts:
+                lines.append(f"{title}: {', '.join(amounts)}")
+    return lines
+
+
+def _economy_lines(map_screen, prov, owner_id, is_visible):
+    lines = []
+    if not is_visible:
+        lines.append("Province Yield: (Hidden by Fog of War)")
+    else:
+        output_multiplier = map_screen._tooltip_output_multiplier
+        if output_multiplier != 1.0:
+            lines.append(f"{output_multiplier:.0%} output during battle")
+        tile_yields = map_screen._tooltip_tile_yields
+        if tile_yields is None:
+            is_core, _territory, tile_yields = queries.ProvinceProduction(map_screen.world.nation_data, map_screen).tile_yield(prov)
+        else:
+            is_core = map_screen._tooltip_tile_is_core
+        lines.append(
+            f"Province Yield: +{queries.format_number(tile_yields['manpower'])} Manpower, "
+            f"+{queries.format_number(tile_yields['materials'])} Materials, "
+            f"+{queries.format_number(tile_yields['fuel'])} Fuel"
+        )
+        if not is_core and owner_id not in c.UNPLAYABLE_NATIONS:
+            lines.append("  *(Non-Core Penalties Applied)*")
+
+        lines.extend(_conversion_lines(map_screen, owner_id, prov))
+
+    lines.append("--- Buildings ---")
+    if not is_visible:
+        lines.append("(Hidden by Fog of War)")
+    else:
+        for b, output in map_screen._tooltip_building_yields:
+            p_mat = output['materials']
+            p_man = output['manpower']
+            p_fuel = output['fuel']
+
+            yields = []
+            if p_man > 0: yields.append(f"+{queries.format_number(p_man)} Manpower")
+            if p_mat > 0: yields.append(f"+{queries.format_number(p_mat)} Materials")
+            if p_fuel > 0: yields.append(f"+{queries.format_number(p_fuel)} Fuel")
+
+            prod_hint = f"({', '.join(yields)})" if yields else ""
+            lines.append(f"- {b} {prod_hint}")
+    return lines
+
+
+def _province_tooltip_lines(map_screen, prov):
+    """Return the header and, unless a relations view has a selected tile, the secondary view's details."""
+    owner_id = prov.get('owner', 'Unclaimed')
+    mode = map_screen.secondary_mode
+    lines = _province_header_lines(map_screen, prov, owner_id)
+    if mode != "ECONOMY" and map_screen.base_layer == "RELATIONS" and map_screen.selected_province:
+        return lines
+    is_visible = queries.is_province_visible(map_screen, prov["id"])
+    if mode == "UNITS":
+        lines += _unit_lines(map_screen, prov, is_visible)
+    elif mode == "RESOURCES":
+        lines += _resource_lines(prov, is_visible)
+    elif mode == "ECONOMY":
+        lines += _economy_lines(map_screen, prov, owner_id, is_visible)
+    return lines
+
+
+def _resource_lines(prov, is_visible):
+    if not is_visible:
+        return ["(Resources hidden by Fog of War)"]
+    resources = prov.get("resources", {})
+    if not isinstance(resources, dict) or not resources:
+        return ["No Natural Resources"]
+    return ["--- Resources ---", *(f"- {name}: {queries.format_number(amount)}"
+                                   for name, amount in resources.items() if amount > 0)]
 
 
 def draw_tooltip(map_screen, surface):
