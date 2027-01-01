@@ -351,22 +351,7 @@ class Menu(Screen):
             if self.hildehrand_image else self._hildehrand_anchor_bottomleft
         )
 
-        self.title_image = self.title_rect = None
-        # A standalone game's menu shows no title. Its Credits screen names Greater Diplomacy 5.
-        try:
-            if not self.is_standalone:
-                raw_title = mod_assets.load_image(f"{c.BACKGROUNDS_DIR}/Title.png").convert_alpha()
-                title_width = min(raw_title.get_width(), c.SCREEN_WIDTH - 80)
-                title_scale = title_width / raw_title.get_width()
-                title_size = (title_width, int(raw_title.get_height() * title_scale))
-                self.title_image = pygame.transform.smoothscale(raw_title, title_size)
-                self.title_rect = self.title_image.get_rect()
-                self.title_rect.left = 20
-                self.title_rect.top = 20
-        except (pygame.error, OSError) as e:
-            print(f"[ERROR] Could not load the title image: {e}")
-            self.title_image = None
-            self.title_rect = None
+        self._load_title()
 
         # Intro animation clock; title/sign/buttons/text all ease in relative
         # to this timestamp. Start horizontally animated art off-screen even
@@ -387,65 +372,60 @@ class Menu(Screen):
             self.left_ground_rect.y,
         ) if self.left_ground_rect else (0, 0)
 
-        # (y offset from centre, label, color, icon, destination state) — one row
-        # per centred menu entry, so adding a screen is a single line here.
-        # Both menu button groups are generated from separate table settings.
-        self.elements = []
+        self._build_center_buttons()
+        self._build_bottom_texts()
+        self.version_status = ""
+        self.version_color = c.UI_TEXT_MUTED # Grey
 
-        # The primary New Game action is standalone so its position, size, and
-        # text size can be edited independently from the other menu buttons.
-        new_game_button_size = (200, 100)
-        new_game_text_size = 28
-        self.new_game_btn = Button(
-            MENU_BUTTON_GROUP_POSITION[0],
-            MENU_BUTTON_GROUP_POSITION[1],
-            new_game_button_size,
-            "green",
-            "New Game",
-            self.start_standalone_game if self.is_standalone else lambda: self.go_to("NEW_GAME"),
-            image=ui_elements.UI_ICONS.get("new_game"),
-            font_size=new_game_text_size,
-        )
-        self.elements.append(self.new_game_btn)
+        self._build_corner_buttons()
+        self._set_intro_delays()
 
-        main_button_size = (200, 45)
-        main_table_x, main_table_y = (MENU_BUTTON_GROUP_POSITION[0], MENU_BUTTON_GROUP_POSITION[1] + 110)
-        main_button_w, main_button_h = main_button_size
-        main_columns = 1
-        for index, button_data in enumerate(_menu_table_rows(MENU_MAIN_BUTTON_TABLE, self.is_standalone)):
-            row, column = divmod(index, main_columns)
-            button = Button(
-                main_table_x + column * (main_button_w + 10),
-                main_table_y + row * (main_button_h + 10),
-                main_button_size,
-                button_data["color"],
-                button_data["text"],
-                lambda state=button_data["state"]: self.go_to(state),
-                image=ui_elements.UI_ICONS.get(button_data.get("image")),
-                font_size=button_data.get("text_size"),
-            )
-            setattr(self, button_data["attribute"], button)
+        # The version text isn't a Button, so it rides the same right-edge
+        # slide-in as the refresh button just above it, sharing its delay.
+        self._version_text_intro_delay = 0.0 if self.is_standalone else self.refresh_btn._intro_delay
+        self._version_draw_pos = (0, 0)
+        self._position_center_buttons(0.0)
+
+        if self.is_standalone:
+            # A standalone game's menu shows no version text.
+            self.version_status = ""
+        else:
+            self.trigger_version_check()
+
+    def _load_title(self):
+        """Load the title picture. A standalone game's menu shows none: its Credits screen names Greater Diplomacy 5."""
+        self.title_image = self.title_rect = None
+        if self.is_standalone:
+            return
+        try:
+            picture = mod_assets.load_image(f"{c.BACKGROUNDS_DIR}/Title.png").convert_alpha()
+        except (pygame.error, OSError) as error:
+            print(f"[ERROR] Could not load the title image: {error}")
+            return
+        width = min(picture.get_width(), c.SCREEN_WIDTH - 80)
+        size = (width, int(picture.get_height() * (width / picture.get_width())))
+        self.title_image = pygame.transform.smoothscale(picture, size)
+        self.title_rect = self.title_image.get_rect(topleft=(20, 20))
+
+    def _add_button_table(self, table, left, top, size, gap):
+        """Add one column of buttons, from a menu table."""
+        for index, data in enumerate(_menu_table_rows(table, self.is_standalone)):
+            button = Button(left, top + index * (size[1] + gap), size, data["color"], data["text"],
+                            lambda state=data["state"]: self.go_to(state),
+                            image=ui_elements.UI_ICONS.get(data.get("image")), font_size=data.get("text_size"),
+                            sound_kind=MENU_BUTTON_SOUNDS.get(data["state"], "click"))
+            setattr(self, data["attribute"], button)
             self.elements.append(button)
 
-        button_size = (130, 40)
-        table_x, table_y = MENU_BUTTON_GROUP_POSITION[0] + 210, MENU_BUTTON_GROUP_POSITION[1]
-        button_w, button_h = button_size
-        columns = 1
-        for index, button_data in enumerate(_menu_table_rows(MENU_BUTTON_TABLE, self.is_standalone)):
-            row, column = divmod(index, columns)
-            button = Button(
-                table_x + column * (button_w + 10),
-                table_y + row * (button_h + 5),
-                button_size,
-                button_data["color"],
-                button_data["text"],
-                lambda state=button_data["state"]: self.go_to(state),
-                image=ui_elements.UI_ICONS.get(button_data.get("image")),
-                font_size=button_data.get("text_size"),
-                sound_kind=MENU_BUTTON_SOUNDS.get(button_data["state"], "click"),
-            )
-            setattr(self, button_data["attribute"], button)
-            self.elements.append(button)
+    def _build_center_buttons(self):
+        """New Game is larger than the buttons of the two tables."""
+        left, top = MENU_BUTTON_GROUP_POSITION
+        self.new_game_btn = Button(left, top, (200, 100), "green", "New Game",
+                                   self.start_standalone_game if self.is_standalone else lambda: self.go_to("NEW_GAME"),
+                                   image=ui_elements.UI_ICONS.get("new_game"), font_size=28)
+        self.elements = [self.new_game_btn]
+        self._add_button_table(MENU_MAIN_BUTTON_TABLE, left, top + 110, (200, 45), 10)
+        self._add_button_table(MENU_BUTTON_TABLE, left + 210, top, (130, 40), 5)
         if self.is_standalone:
             self._build_standalone_buttons()
 
@@ -454,37 +434,29 @@ class Menu(Screen):
         self._button_panel_target = bounds.inflate(2 * MENU_BUTTON_PANEL_PADDING, 2 * MENU_BUTTON_PANEL_PADDING)
         self.button_panel_rect = self._button_panel_target.copy()
 
+    def _build_bottom_texts(self):
+        """The Discord and GitHub links belong to Greater Diplomacy 5, not to a standalone game."""
         self.bottom_texts = []
         font = fonts.get("heading2")
-        
-        current_y = MENU_BOTTOM_TEXT_START_Y
-        # The Discord and GitHub links belong to Greater Diplomacy 5, not to a standalone game.
-        for item in [] if self.is_standalone else MENU_BOTTOM_TEXTS:
-            link_text = item.get("link_text", "")
-            main_text = item.get("main_text", "")
-            url = item.get("url")
-            
-            # Fetch width of the main text to correctly offset the link text to its right
-            main_w = font.size(main_text)[0] if main_text else 0
-            
-            # Setup dedicated rectangles for click masking and isolated drawing
-            main_rect = pygame.Rect(MENU_BOTTOM_TEXT_START_X, current_y, main_w, font.get_height())
-            link_rect = pygame.Rect(MENU_BOTTOM_TEXT_START_X + main_w, current_y, font.size(link_text)[0] if link_text else 0, font.get_height())
-            
+        height = font.get_height()
+        for index, item in enumerate([] if self.is_standalone else MENU_BOTTOM_TEXTS):
+            link_text, main_text = item.get("link_text", ""), item.get("main_text", "")
+            y = MENU_BOTTOM_TEXT_START_Y + index * MENU_BOTTOM_TEXT_STEP_Y
+            # The link starts where the main text ends. Each has its own rectangle for clicks and drawing.
+            main_rect = pygame.Rect(MENU_BOTTOM_TEXT_START_X, y, font.size(main_text)[0] if main_text else 0, height)
+            link_rect = pygame.Rect(main_rect.right, y, font.size(link_text)[0] if link_text else 0, height)
             self.bottom_texts.append({
                 "link_text": link_text,
                 "main_text": main_text,
-                "url": url,
+                "url": item.get("url"),
                 "link_rect": link_rect,
                 "main_rect": main_rect,
-                "_intro_target_main_y": main_rect.y,
-                "_intro_target_link_y": link_rect.y,
+                "_intro_target_main_y": y,
+                "_intro_target_link_y": y,
             })
-            current_y += MENU_BOTTOM_TEXT_STEP_Y
 
-        self.version_status = ""
-        self.version_color = c.UI_TEXT_MUTED # Grey
-
+    def _build_corner_buttons(self):
+        """Add the buttons at the edges of the screen, which slide in from the sides."""
         # Add refresh button in bottom right, above the text status
         self.refresh_btn = Button(
             c.SCREEN_WIDTH - 120,
@@ -554,6 +526,7 @@ class Menu(Screen):
             self.exit_btn._intro_start_margin = self.EXIT_INTRO_START_MARGIN
         self.edit_portrait_btn._intro_from_left = True
 
+    def _set_intro_delays(self):
         # Cascade the rise-in by vertical position: rows near the top of the
         # screen start first, rows near the bottom start last.
         all_target_ys = [btn.rect.y for btn in self.elements] + \
@@ -567,18 +540,6 @@ class Menu(Screen):
 
         for item in self.bottom_texts:
             item["_intro_delay"] = delay_for_y(item["_intro_target_main_y"])
-
-        # The version text isn't a Button, so it rides the same right-edge
-        # slide-in as the refresh button just above it, sharing its delay.
-        self._version_text_intro_delay = 0.0 if self.is_standalone else self.refresh_btn._intro_delay
-        self._version_draw_pos = (0, 0)
-        self._position_center_buttons(0.0)
-
-        if self.is_standalone:
-            # A standalone game's menu shows no version text.
-            self.version_status = ""
-        else:
-            self.trigger_version_check()
 
     def _load_scenery(self):
         """Load the sign, both grounds, and the Hildehrand portrait for the GD5 menu."""

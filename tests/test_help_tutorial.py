@@ -82,13 +82,13 @@ class HelpContentTests(unittest.TestCase):
                 help_window.load_tutorial(path)
 
     def test_every_named_icon_is_registered_at_startup(self):
-        # main.py fills ui_elements.UI_ICONS. An unregistered name would leave
+        # main.py fills ui_elements.UI_ICONS from UI_ICON_SYMBOLS. An unregistered name would leave
         # an empty icon slot in the shipped Help.
         tree = ast.parse((ROOT / "main.py").read_text(encoding="utf-8"))
         registered = set()
         for node in ast.walk(tree):
             if (isinstance(node, ast.Assign) and isinstance(node.value, ast.Dict)
-                    and any(isinstance(target, ast.Attribute) and target.attr == "UI_ICONS"
+                    and any(isinstance(target, ast.Name) and target.id == "UI_ICON_SYMBOLS"
                             for target in node.targets)):
                 registered.update(key.value for key in node.value.keys)
         self.assertTrue(registered)
