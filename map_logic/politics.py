@@ -144,7 +144,7 @@ POLICIES = (
         "id": "bewegungskrieg",
         "name": "Bewegungskrieg",
         "min_quality": 2,
-        "effects": {"land_speed": 1, "land_max_health": 0.80, "land_defense": 0.80, "land_unit_upkeep": 1.20},
+        "effects": {"land_speed": 1, "land_max_health": 0.80, "land_defense": 0.80, "fuel": 0.80, "land_unit_upkeep": 1.20},
     },
 
     # maybe more stuff related to conscription...
