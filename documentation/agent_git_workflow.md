@@ -1,6 +1,8 @@
 # Agent Git Workflow
 
-By default you should never do this. Unless the user allows it.
+By default you should never do this. Unless the user allows it. **This must be an explicit confirmation, not an implied one.**
+
+Did the user specifically request you do this? If they didn't, **STOP WHAT YOU'RE DOING.**
 
 ## Work on a local branch
 
