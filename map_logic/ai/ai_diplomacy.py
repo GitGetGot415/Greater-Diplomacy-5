@@ -1130,9 +1130,13 @@ def _fabricate_claims_during_war(context, ai_country, data, my_enemies, active_c
 
     my_claims = set(data.get("claims", []))
     owned_and_claimed = set(my_claims)
+    enemy_provinces = {enemy: [] for enemy in my_enemies}
     for prov in world_state.map_data.values():
-        if prov.get("owner") == ai_country:
+        owner = prov.get("owner")
+        if owner == ai_country:
             owned_and_claimed.add(prov["id"])
+        elif owner in enemy_provinces:
+            enemy_provinces[owner].append(prov)
 
     potential_targets_adjacent = []
     potential_targets_any = []
@@ -1142,8 +1146,8 @@ def _fabricate_claims_during_war(context, ai_country, data, my_enemies, active_c
         if queries.is_ai_diplo_on_cooldown(ai_country, enemy, "FABRICATE_CLAIM", world_state.nation_data):
             continue
 
-        for prov in world_state.map_data.values():
-            if prov.get("owner") == enemy and prov["id"] not in my_claims:
+        for prov in enemy_provinces[enemy]:
+            if prov["id"] not in my_claims:
                 potential_targets_any.append((enemy, prov))
                 if any(n_id in owned_and_claimed for n_id in prov.get("neighbors", [])):
                     potential_targets_adjacent.append((enemy, prov))
