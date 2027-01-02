@@ -8,7 +8,7 @@ import data.constants as c
 from data import queries
 from map_logic.diplomacy import diplomacy_lifecycle as lifecycle
 from map_logic.diplomacy.diplomacy_events import log_global_event
-from map_logic.diplomacy import peace_scope, war_calls
+from map_logic.diplomacy import deal as deal_mod, peace_scope, war_calls
 from map_logic.diplomacy.faction_actions import why_an_ai_may_not_leave
 from map_logic.diplomacy.action_definitions import BILATERAL_ACTIONS, LITE_RESPONSE_KEYS, UNILATERAL_ACTIONS, handlers_for
 
@@ -218,8 +218,10 @@ async def execute_ai_tasks(context, ai_tasks, active_countries_list):
     session_state.progress["responsive_tasks"].total = len(asking)
     ai_llm_runner.show_progress(session_state, "responsive_tasks")
 
-    for task in [t for t in answerable if not _needs_model(t)]:
-        record(task, await call(task))
+    # An answer changes no land, so the peace verdicts can share one land index.
+    with deal_mod.index_deal_land(world_state.map_data, world_state.nation_data):
+        for task in [t for t in answerable if not _needs_model(t)]:
+            record(task, await call(task))
 
     outcome = await ai_llm_runner.run_llm_batch(
         asking, call, record, record_fallback,
