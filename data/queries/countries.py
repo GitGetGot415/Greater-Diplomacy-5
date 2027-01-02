@@ -106,11 +106,14 @@ def get_visible_provinces(context):
         if owner in vision_countries:
             visible_set.add(prov["id"])
             
-        for u in prov.get("units", []):
-            if u.get("owner") in vision_countries:
-                friendly_unit_locations.append(prov)
-            if is_tactical and u is tactical_unit:
-                tactical_location = prov
+        units = prov.get("units")
+        if not units:
+            continue
+        # One friendly unit is enough, because all units on a tile see the same distance.
+        if any(u.get("owner") in vision_countries for u in units):
+            friendly_unit_locations.append(prov)
+        if is_tactical and any(u is tactical_unit for u in units):
+            tactical_location = prov
                 
     if is_tactical:
         # Override visibility for tactical mode entirely

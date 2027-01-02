@@ -114,6 +114,8 @@ class AIWorld:
         self.coastal_provinces = []
         self.combat_provinces = []
         self.water_ids = set()
+        self.ocean_ids = set()
+        self.coastal_ids = set()
         #: Dropping the dangling ids up front lets the pathfinder walk an edge
         #: without looking the destination province up to confirm it is real.
         self.neighbor_ids = {
@@ -150,7 +152,10 @@ class AIWorld:
         self._border_strength = {}
         self._relation = {}
         self._reachable = {}
+        self._transit_land = {}
         self._transit_distances = {}
+        self._enemy_perimeters = {}
+        self._passage_distances = {}
         self._front_distances = {}
         self._launch_distances = {}
         self._core_claim_targets = {}
@@ -193,8 +198,11 @@ class AIWorld:
             if queries.is_water_province(prov):
                 self.water_provinces.append(prov)
                 self.water_ids.add(prov_id)
+                if prov.get("terrain") in c.OCEAN_TERRAINS:
+                    self.ocean_ids.add(prov_id)
             if prov.get("is_coastal", False):
                 self.coastal_provinces.append(prov)
+                self.coastal_ids.add(prov_id)
 
             for u in prov.get("units", []):
                 u_owner = u.get("owner")
@@ -554,7 +562,7 @@ class AIWorld:
     def _knows_exactly(self, viewer, country):
         """A country sees its own side; with fog off it sees everyone."""
         return (country == viewer
-                or country in queries.get_all_friendly_countries(viewer, self.nation_data)
+                or country in queries.friendly_countries_view(viewer, self.nation_data)
                 or self.visible_provinces(viewer) is None)
 
     def _guess_scale(self, viewer):
@@ -833,32 +841,46 @@ class AIWorld:
         return strength(enemy_tiles, {enemy}) > strength(own_tiles, defenders)
 
     def _enemy_perimeter(self, enemy):
-        return {neighbor for province in self.provs_by_owner[enemy]
-                for neighbor in self.neighbor_ids[province["id"]]
-                if self.id_to_province[neighbor].get("owner") != enemy}
+        """The tiles that touch the enemy's land. Do not change the result."""
+        if enemy not in self._enemy_perimeters:
+            self._enemy_perimeters[enemy] = {neighbor for province in self.provs_by_owner.get(enemy, ())
+                                             for neighbor in self.neighbor_ids[province["id"]]
+                                             if self.id_to_province[neighbor].get("owner") != enemy}
+        return self._enemy_perimeters[enemy]
 
     def can_reach_enemy_front(self, country, enemy):
         return any(tile in self._transit_routes(country) for tile in self._enemy_perimeter(enemy))
 
     def access_improves_route(self, country, grantor, enemy):
-        """Whether passage through the grantor's land gives a shorter route to the enemy's perimeter.
+        """Whether passage through the grantor's land gives a shorter route to the enemy's perimeter."""
+        closer = self._passage_routes(country, grantor)
+        if not closer:
+            return False
+        targets = self._enemy_perimeter(enemy)
+        existing = self._transit_routes(country)
+        old_distance = min((existing[tile] for tile in targets if tile in existing), default=float("inf"))
+        return any(closer[tile] < old_distance for tile in targets if tile in closer)
+
+    def _passage_routes(self, country, grantor):
+        """Distances to the tiles that become closer when the grantor gives passage.
 
         Passage opens only the grantor's land, so a shorter route enters that land
         from a tile the country already reaches. The search starts at those entries
-        and follows only the tiles that become closer.
+        and follows only the tiles that become closer. One search answers for every enemy.
         """
-        targets = self._enemy_perimeter(enemy)
-        if not targets:
-            return False
+        key = (country, grantor, self._diplomacy_revision())
+        if key in self._passage_distances:
+            return self._passage_distances[key]
         existing = self._transit_routes(country)
-        old_distance = min((existing[tile] for tile in targets if tile in existing), default=float("inf"))
-        enemies = set(queries.get_enemies(country, self.nation_data))
+        land = self._transit_land_ids(country)
+        if grantor in queries.get_enemies(country, self.nation_data):
+            grantor = None
         closer = {}
         frontier = []
 
         def extend(current, tile, distance):
             if (distance < closer.get(tile, existing.get(tile, float("inf")))
-                    and self._transit_step_is_legal(country, current, tile, enemies, grantor)):
+                    and self._transit_step_is_legal(current, tile, land, grantor)):
                 closer[tile] = distance
                 heapq.heappush(frontier, (distance, tile))
 
@@ -868,36 +890,44 @@ class AIWorld:
                     extend(current, province["id"], existing[current] + 1)
         while frontier:
             distance, current = heapq.heappop(frontier)
-            if distance >= old_distance:
-                return False
-            if current in targets:
-                return True
             if distance > closer[current]:
                 continue
             for tile in self.neighbor_ids[current]:
                 extend(current, tile, distance + 1)
-        return False
+        self._passage_distances[key] = closer
+        return closer
 
-    def _transit_step_is_legal(self, country, current, tile, enemies, grantor=None):
-        """Whether an overland or coastal route may step between these neighbors.
+    def _diplomacy_revision(self):
+        """Changes when access or relations change. Plain country dictionaries have no revision."""
+        return getattr(getattr(self.nation_data, "world", None), "diplomacy_revision", 0)
+
+    def _transit_step_is_legal(self, current, tile, land, grantor=None):
+        """Whether an overland or coastal route over this open `land` may step between these neighbors.
 
         The land of a `grantor` counts as open, as if it had given passage.
         """
-        province = self.id_to_province[tile]
         if tile in self.water_ids:
-            return province.get("terrain") in c.OCEAN_TERRAINS and (
-                current in self.water_ids or self.id_to_province[current].get("is_coastal"))
-        owner = province.get("owner")
-        return (owner not in enemies and (owner == grantor or
-                queries.can_land_units_enter(country, province, self.nation_data))
-                and (current not in self.water_ids or province.get("is_coastal")))
+            return tile in self.ocean_ids and (current in self.water_ids or current in self.coastal_ids)
+        return ((tile in land or grantor is not None and self.id_to_province[tile].get("owner") == grantor)
+                and (current not in self.water_ids or tile in self.coastal_ids))
+
+    def _transit_land_ids(self, country):
+        """Land this country may cross without a fight."""
+        key = (country, self._diplomacy_revision())
+        if key not in self._transit_land:
+            enemies = set(queries.get_enemies(country, self.nation_data))
+            self._transit_land[key] = {
+                tile for representative, ids in self._land_entry_groups()
+                if representative.get("owner") not in enemies and queries.can_land_units_enter(country, representative, self.nation_data)
+                for tile in ids}
+        return self._transit_land[key]
 
     def _transit_routes(self, country):
         """Distances from our land through permitted land and connected coastal water."""
-        key = (country, getattr(getattr(self.nation_data, "world", None), "diplomacy_revision", 0))
+        key = (country, self._diplomacy_revision())
         if key in self._transit_distances:
             return self._transit_distances[key]
-        enemies = set(queries.get_enemies(country, self.nation_data))
+        land = self._transit_land_ids(country)
         starts = [province["id"] for province in self.provs_by_owner[country]
                   if province["id"] not in self.water_ids]
         distances = dict.fromkeys(starts, 0)
@@ -905,7 +935,7 @@ class AIWorld:
         while frontier:
             current = frontier.popleft()
             for tile in self.neighbor_ids[current]:
-                if tile not in distances and self._transit_step_is_legal(country, current, tile, enemies):
+                if tile not in distances and self._transit_step_is_legal(current, tile, land):
                     distances[tile] = distances[current] + 1
                     frontier.append(tile)
         self._transit_distances[key] = distances

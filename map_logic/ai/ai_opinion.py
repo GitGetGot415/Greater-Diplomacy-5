@@ -328,22 +328,25 @@ def peace_verdict(world, country, proposer, agreement, scenario_settings=None):
 def _peace_continuation_value(world, country, agreement, departing, worth):
     """Value of holdings being returned and recoverable homeland being conceded."""
     map_data, data = world.map_data, world.nation_data
-    prewar = deal_mod.prewar_index(data)
+    homelands = deal_mod.homelands(map_data, data).provinces
     transfers = deal_mod.tile_transfers(agreement, map_data, data)
     baseline = deal_mod.baseline_owners(agreement, map_data, data)
-    opponents = set(deal_mod.opponents_of(agreement, country))
+    opponents = deal_mod.opponents_of(agreement, country)
     side = deal_mod.side_of(agreement, country)
-    ours = set(agreement["sides"][side]) if side else {country}
-    restored = 0.0
-    at_risk = {}
-    for province in map_data.values():
-        tile, holder = province["id"], province.get("owner")
-        settled_owner = transfers.get(tile, baseline.get(tile, holder))
-        if holder in ours and settled_owner in opponents and baseline.get(tile) == settled_owner:
-            restored += deal_mod.tile_value(province)
-        if (departing == country and holder in opponents and settled_owner != country
-                and deal_mod.original_owner(province, prewar) == country):
-            at_risk[tile] = province
+    ours = agreement["sides"][side] if side else [country]
+
+    def held(owners, holders):
+        """(province, who owns it after the treaty) for the pre-war land of `owners` that `holders` have."""
+        for owner in owners:
+            for holder in holders:
+                for province in homelands.get(owner, {}).get(holder, ()):
+                    yield province, transfers.get(province["id"], baseline.get(province["id"], holder))
+
+    # A treaty returns only pre-war land of the other side.
+    restored = sum(deal_mod.tile_value(province) for province, settled_owner in held(opponents, ours)
+                   if settled_owner in opponents and baseline.get(province["id"]) == settled_owner)
+    at_risk = {province["id"]: province for province, settled_owner in held([country], opponents)
+               if settled_owner != country} if departing == country else {}
     return restored / worth, world.allied_relief_value(country, at_risk) / worth if at_risk else 0.0
 
 

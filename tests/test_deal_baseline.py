@@ -101,6 +101,14 @@ class BaselineTests(unittest.TestCase):
         self.assertEqual(self.baseline()[self.theirs["id"]], "C")
         self.assertLess(deal_mod.occupied_fraction(agreement, "B", map_data, nation_data), occupation_before)
 
+    def test_land_index_keeps_the_baseline_of_each_treaty_apart(self):
+        treaties = [(deal_mod.KIND_PEACE, ("A",), ("B",)), (deal_mod.KIND_PEACE, ("A",), ("C",)),
+                    (deal_mod.KIND_TRADE, ("A",), ("B",)), (deal_mod.KIND_PEACE, ("A",), ("B", "C"))]
+        expected = [self.baseline(*treaty) for treaty in treaties]
+        with deal_mod.index_deal_land(self.game.world.map_data, self.game.world.nation_data):
+            for _ in range(2):
+                self.assertEqual([self.baseline(*treaty) for treaty in treaties], expected)
+
     def test_it_agrees_with_what_execution_actually_does(self):
         """The picture and the outcome come from one function, so they cannot
         drift apart the way they did when each had its own copy of the rule."""
