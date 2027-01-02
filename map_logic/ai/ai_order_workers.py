@@ -90,7 +90,9 @@ class _StatePickler(pickle.Pickler):
             return HistoryEncoder, ()
         if isinstance(value, AIWorld):
             # Only purchases read the relief supply, and its cache cannot be copied.
-            return copyreg.__newobj__, (AIWorld,), {**vars(value), "_relief_supply": None}
+            # Only diplomacy reads the transit routes, so a worker does not need them.
+            return copyreg.__newobj__, (AIWorld,), {**vars(value), "_relief_supply": None, "_transit_land": {},
+                                                    "_transit_distances": {}, "_passage_distances": {}}
         return NotImplemented
 
 

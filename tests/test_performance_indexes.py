@@ -104,19 +104,20 @@ class PerformanceIndexTests(unittest.TestCase):
             id_to_province = {province["id"]: province for province in map_data.values()}
 
             def world(access):
-                countries = {"Avaria": {"at_war_with": ["Borland"], "claims": []}, "Borland": {"at_war_with": ["Avaria"], "claims": []},
+                countries = {"Avaria": {"at_war_with": ["Borland", "Dunmark"], "claims": []}, "Borland": {"at_war_with": ["Avaria"], "claims": []},
                              "Cordia": {"at_war_with": [], "claims": [], "military_access": access},
-                             "Dunmark": {"at_war_with": [], "claims": []}}
+                             "Dunmark": {"at_war_with": ["Avaria"], "claims": []}}
                 return ai_world.AIWorld(map_data, countries, id_to_province)
 
-            def distance(snapshot):
+            def distance(snapshot, enemy):
                 routes = snapshot._transit_routes("Avaria")
-                return min((routes[tile] for tile in snapshot._enemy_perimeter("Borland") if tile in routes), default=float("inf"))
+                return min((routes[tile] for tile in snapshot._enemy_perimeter(enemy) if tile in routes), default=float("inf"))
 
-            current = world([])
-            expected = distance(world(["Avaria"])) < distance(current)
-            self.assertEqual(current.access_improves_route("Avaria", "Cordia", "Borland"), expected, case)
-            results.add(expected)
+            current, granted = world([]), world(["Avaria"])
+            for enemy in ("Borland", "Dunmark"):
+                expected = distance(granted, enemy) < distance(current, enemy)
+                self.assertEqual(current.access_improves_route("Avaria", "Cordia", enemy), expected, (case, enemy))
+                results.add(expected)
         self.assertEqual(results, {True, False}, "the cases must cover both answers")
 
     def test_render_index_is_dense_over_occupied_provinces(self):
